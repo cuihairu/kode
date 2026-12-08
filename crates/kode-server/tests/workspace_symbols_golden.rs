@@ -154,12 +154,15 @@ fn workspace_symbols_golden_structure_is_complete() {
             }
             assert!(
                 hit.root_def_file.ends_with(".def")
-                    && hit.root_def_file.starts_with("tests/fixtures/"),
+                    && (hit.root_def_file.starts_with("templates/assets/")
+                        || hit.root_def_file.starts_with("tests/fixtures/")),
                 "root 落点出语料: {}",
                 hit.root_def_file
             );
             assert!(
-                hit.def_file.ends_with(".def") && hit.def_file.starts_with("tests/fixtures/"),
+                hit.def_file.ends_with(".def")
+                    && (hit.def_file.starts_with("templates/assets/")
+                        || hit.def_file.starts_with("tests/fixtures/")),
                 "声明落点出语料: {}",
                 hit.def_file
             );

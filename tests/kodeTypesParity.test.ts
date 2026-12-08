@@ -18,7 +18,7 @@ import { parseDefComposition, parseTypesXml } from '../src/compositionRoots';
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-types/tests/golden/type-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'

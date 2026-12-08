@@ -13,7 +13,7 @@ fn mini_root() -> PathBuf {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let seq = SEQ.fetch_add(1, Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("kode-types-golden-{}-{seq}", std::process::id()));
-    let defs = root.join("tests/fixtures/kbengine-demo-assets/scripts/entity_defs");
+    let defs = root.join("templates/assets/scripts/entity_defs");
     std::fs::create_dir_all(&defs).unwrap();
 
     // 继承环:A → B → A。
@@ -40,7 +40,7 @@ fn mini_root() -> PathBuf {
 
     // entities.xml 注册语料里没有 def 的实体名 → classification 补入分支。
     std::fs::write(
-        root.join("tests/fixtures/kbengine-demo-assets/scripts/entities.xml"),
+        root.join("templates/assets/scripts/entities.xml"),
         "<root>\n\t<Ghost hasBase=\"true\"></Ghost>\n</root>\n",
     )
     .unwrap();
@@ -80,7 +80,7 @@ fn dump_golden_reports_cycles_missing_and_skips_unknown_interface_tags() {
 fn alias_chain_to_missing_type_is_reported() {
     let root = mini_root();
     // 追加一条断链别名:X2 → Y2,而 Y2 无定义。
-    let defs = root.join("tests/fixtures/kbengine-demo-assets/scripts/entity_defs");
+    let defs = root.join("templates/assets/scripts/entity_defs");
     std::fs::write(
         defs.join("types.xml"),
         "<root>\n\t<X2> Y2 </X2>\n\t<SELF> SELF </SELF>\n</root>\n",

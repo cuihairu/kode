@@ -23,7 +23,7 @@ const canonicalTagOf = (name: string): string =>
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-index/tests/golden/symbol-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'

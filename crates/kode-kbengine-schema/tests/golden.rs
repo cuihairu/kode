@@ -23,7 +23,7 @@ fn schema_json() -> String {
     )
     .unwrap();
     let schema = build_schema_from_project(
-        &repo_root().join("tests/fixtures/kbengine-demo-assets"),
+        &repo_root().join("templates/assets"),
         Some(&engine_defaults),
         &BuildOptions::default(),
     )

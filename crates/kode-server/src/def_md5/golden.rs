@@ -196,7 +196,9 @@ fn kr_aud_81_component_params() -> DefMd5Params {
 pub fn golden_samples(repo_root: &Path) -> Vec<GoldenSample> {
     let fixtures = repo_root.join("tests/fixtures");
     let mut samples = Vec::new();
-    if let Some(mut params) = fixture_params(&fixtures, "kbengine-demo-assets") {
+    // The demo game corpus is the shippable template (single source of truth),
+    // not a tests/fixtures copy.
+    if let Some(mut params) = fixture_params(repo_root, "templates/assets") {
         // The demo-assets fixture is not engine-loadable (it lacks Flags, and
         // Monster.onAggro uses an undefined ENTITY_ID); here the md5 side only
         // adds the ENTITY_ID alias to make it computable (a regression-lock
@@ -208,7 +210,7 @@ pub fn golden_samples(repo_root: &Path) -> Vec<GoldenSample> {
                 .replace("</root>", "  <ENTITY_ID> UINT32 </ENTITY_ID>\n</root>");
         }
         samples.push(GoldenSample {
-            name: "kbengine-demo-assets",
+            name: "templates/assets",
             params,
         });
     }

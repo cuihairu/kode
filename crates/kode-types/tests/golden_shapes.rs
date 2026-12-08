@@ -17,7 +17,7 @@ fn shape_root() -> PathBuf {
         "kode-types-golden-shape-{}-{seq}",
         std::process::id()
     ));
-    let defs = root.join("tests/fixtures/kbengine-demo-assets/scripts/entity_defs");
+    let defs = root.join("templates/assets/scripts/entity_defs");
     std::fs::create_dir_all(&defs).unwrap();
 
     // Parent 指向未注册实体 → 继承链 missing(status_str 的 missing 分支);

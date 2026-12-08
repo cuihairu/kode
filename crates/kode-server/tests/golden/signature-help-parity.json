@@ -1,54 +1,12 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 119,
-  "probeCount": 586682,
-  "hitCount": 34561,
-  "resolvedCount": 5007,
+  "fileCount": 96,
+  "probeCount": 568833,
+  "hitCount": 32675,
+  "resolvedCount": 5003,
   "files": [
     {
-      "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
-      "probeCount": 22,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/electron-ws/base/Account.py",
-      "probeCount": 25,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/electron-ws/cell/Account.py",
-      "probeCount": 51,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/electron-ws/scripts/base/Boxe.py",
-      "probeCount": 22,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/electron-ws/server/scripts/cell/Gun.py",
-      "probeCount": 55,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/electron-ws/server/scripts/cell/Ship.py",
-      "probeCount": 56,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/play_demo.py",
-      "probeCount": 9586,
-      "hitCount": 1611,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Account.py",
+      "file": "templates/assets/scripts/base/Account.py",
       "probeCount": 14559,
       "hitCount": 712,
       "entries": [
@@ -63,7 +21,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
+              "file": "templates/assets/scripts/entity_defs/Account.def",
               "line": 24,
               "section": "ClientMethods",
               "exposed": false
@@ -96,7 +54,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
+              "file": "templates/assets/scripts/entity_defs/Account.def",
               "line": 29,
               "section": "BaseMethods",
               "exposed": true
@@ -153,19 +111,19 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Activity.py",
+      "file": "templates/assets/scripts/base/Activity.py",
       "probeCount": 5787,
       "hitCount": 339,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/ArenaMgr.py",
+      "file": "templates/assets/scripts/base/ArenaMgr.py",
       "probeCount": 5360,
       "hitCount": 337,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
+      "file": "templates/assets/scripts/base/Avatar.py",
       "probeCount": 219035,
       "hitCount": 15867,
       "entries": [
@@ -182,7 +140,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 92,
               "section": "ClientMethods",
               "exposed": false
@@ -259,7 +217,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 74,
               "section": "ClientMethods",
               "exposed": false
@@ -326,7 +284,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 98,
               "section": "ClientMethods",
               "exposed": false
@@ -374,7 +332,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/FormationCaster.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/FormationCaster.def",
               "line": 7,
               "section": "ClientMethods",
               "exposed": false
@@ -456,7 +414,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 41,
               "section": "BaseMethods",
               "exposed": true
@@ -508,7 +466,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 41,
               "section": "BaseMethods",
               "exposed": true
@@ -560,7 +518,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 37,
               "section": "BaseMethods",
               "exposed": true
@@ -613,7 +571,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 23,
               "section": "ClientMethods",
               "exposed": false
@@ -755,7 +713,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 89,
               "section": "BaseMethods",
               "exposed": false
@@ -859,7 +817,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 52,
               "section": "CellMethods",
               "exposed": false
@@ -1100,7 +1058,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 32,
               "section": "ClientMethods",
               "exposed": false
@@ -1444,7 +1402,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 27,
               "section": "ClientMethods",
               "exposed": false
@@ -1708,7 +1666,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 27,
               "section": "ClientMethods",
               "exposed": false
@@ -1970,7 +1928,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 62,
               "section": "BaseMethods",
               "exposed": true
@@ -2092,7 +2050,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 67,
               "section": "BaseMethods",
               "exposed": true
@@ -2205,7 +2163,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 13,
               "section": "ClientMethods",
               "exposed": false
@@ -2293,7 +2251,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 18,
               "section": "ClientMethods",
               "exposed": false
@@ -2380,7 +2338,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 35,
               "section": "CellMethods",
               "exposed": true
@@ -2437,7 +2395,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 35,
               "section": "CellMethods",
               "exposed": true
@@ -2495,7 +2453,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 41,
               "section": "CellMethods",
               "exposed": true
@@ -2668,7 +2626,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 41,
               "section": "CellMethods",
               "exposed": true
@@ -2835,7 +2793,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 67,
               "section": "BaseMethods",
               "exposed": true
@@ -2970,7 +2928,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 31,
               "section": "ClientMethods",
               "exposed": false
@@ -3183,7 +3141,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 104,
               "section": "CellMethods",
               "exposed": false
@@ -3256,7 +3214,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 95,
               "section": "CellMethods",
               "exposed": false
@@ -3332,7 +3290,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 14,
               "section": "ClientMethods",
               "exposed": false
@@ -3520,7 +3478,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 22,
               "section": "ClientMethods",
               "exposed": false
@@ -3653,7 +3611,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 95,
               "section": "CellMethods",
               "exposed": false
@@ -3760,7 +3718,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 55,
               "section": "BaseMethods",
               "exposed": true
@@ -3843,7 +3801,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 100,
               "section": "CellMethods",
               "exposed": false
@@ -4079,7 +4037,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 42,
               "section": "BaseMethods",
               "exposed": true
@@ -4370,7 +4328,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 42,
               "section": "BaseMethods",
               "exposed": true
@@ -4700,7 +4658,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 52,
               "section": "BaseMethods",
               "exposed": true
@@ -4732,7 +4690,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 55,
               "section": "BaseMethods",
               "exposed": true
@@ -4782,7 +4740,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 52,
               "section": "BaseMethods",
               "exposed": true
@@ -4814,7 +4772,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 59,
               "section": "BaseMethods",
               "exposed": true
@@ -4939,7 +4897,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 52,
               "section": "BaseMethods",
               "exposed": true
@@ -4969,7 +4927,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 52,
               "section": "BaseMethods",
               "exposed": true
@@ -5004,7 +4962,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 24,
               "section": "ClientMethods",
               "exposed": false
@@ -5132,7 +5090,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 100,
               "section": "CellMethods",
               "exposed": false
@@ -5392,7 +5350,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 14,
               "section": "ClientMethods",
               "exposed": false
@@ -5427,7 +5385,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 14,
               "section": "ClientMethods",
               "exposed": false
@@ -5461,7 +5419,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 85,
               "section": "CellMethods",
               "exposed": false
@@ -5591,7 +5549,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 24,
               "section": "ClientMethods",
               "exposed": false
@@ -5785,7 +5743,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 91,
               "section": "CellMethods",
               "exposed": false
@@ -5930,7 +5888,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 24,
               "section": "ClientMethods",
               "exposed": false
@@ -6119,7 +6077,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -6308,7 +6266,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -6492,7 +6450,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -6679,7 +6637,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 35,
               "section": "BaseMethods",
               "exposed": true
@@ -6748,7 +6706,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -6927,7 +6885,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -7101,7 +7059,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -7280,7 +7238,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 55,
               "section": "BaseMethods",
               "exposed": true
@@ -7372,7 +7330,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 35,
               "section": "BaseMethods",
               "exposed": true
@@ -7434,7 +7392,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 35,
               "section": "BaseMethods",
               "exposed": true
@@ -7496,7 +7454,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 69,
               "section": "ClientMethods",
               "exposed": false
@@ -7566,7 +7524,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/RankGoer.def",
               "line": 29,
               "section": "BaseMethods",
               "exposed": true
@@ -7596,7 +7554,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ArenaGoer.def",
               "line": 16,
               "section": "BaseMethods",
               "exposed": true
@@ -7626,7 +7584,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 52,
               "section": "BaseMethods",
               "exposed": true
@@ -7660,7 +7618,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 72,
               "section": "ClientMethods",
               "exposed": false
@@ -7770,7 +7728,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 135,
               "section": "CellMethods",
               "exposed": true
@@ -7802,7 +7760,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 142,
               "section": "CellMethods",
               "exposed": true
@@ -7884,7 +7842,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 149,
               "section": "CellMethods",
               "exposed": false
@@ -7951,7 +7909,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 154,
               "section": "CellMethods",
               "exposed": false
@@ -8018,7 +7976,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 110,
               "section": "BaseMethods",
               "exposed": true
@@ -8055,7 +8013,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 85,
               "section": "BaseMethods",
               "exposed": true
@@ -8092,7 +8050,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 85,
               "section": "BaseMethods",
               "exposed": true
@@ -8129,7 +8087,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 110,
               "section": "BaseMethods",
               "exposed": true
@@ -8166,7 +8124,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 85,
               "section": "BaseMethods",
               "exposed": true
@@ -8204,7 +8162,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 56,
               "section": "CellMethods",
               "exposed": false
@@ -8332,7 +8290,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 33,
               "section": "BaseMethods",
               "exposed": true
@@ -8509,7 +8467,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 38,
               "section": "BaseMethods",
               "exposed": true
@@ -8672,7 +8630,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 33,
               "section": "BaseMethods",
               "exposed": true
@@ -8850,7 +8808,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 33,
               "section": "BaseMethods",
               "exposed": true
@@ -9022,7 +8980,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 38,
               "section": "BaseMethods",
               "exposed": true
@@ -9180,7 +9138,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 33,
               "section": "BaseMethods",
               "exposed": true
@@ -9354,7 +9312,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/RankGoer.def",
               "line": 13,
               "section": "ClientMethods",
               "exposed": false
@@ -9519,7 +9477,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/RankGoer.def",
               "line": 19,
               "section": "ClientMethods",
               "exposed": false
@@ -9719,7 +9677,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 114,
               "section": "CellMethods",
               "exposed": false
@@ -9929,7 +9887,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -10194,7 +10152,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 114,
               "section": "CellMethods",
               "exposed": false
@@ -10394,7 +10352,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -10604,7 +10562,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -10837,7 +10795,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/TalismanUser.def",
               "line": 32,
               "section": "CellMethods",
               "exposed": false
@@ -11029,7 +10987,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/TalismanUser.def",
               "line": 9,
               "section": "ClientMethods",
               "exposed": false
@@ -11156,7 +11114,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/PetKeeper.def",
               "line": 21,
               "section": "ClientMethods",
               "exposed": false
@@ -11258,7 +11216,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 69,
               "section": "ClientMethods",
               "exposed": false
@@ -11308,7 +11266,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -11492,7 +11450,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 7,
               "section": "ClientMethods",
               "exposed": false
@@ -11704,7 +11662,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 15,
               "section": "ClientMethods",
               "exposed": false
@@ -11777,7 +11735,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -12110,7 +12068,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -12258,7 +12216,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -12551,7 +12509,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -12874,7 +12832,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -13207,7 +13165,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 129,
               "section": "CellMethods",
               "exposed": false
@@ -13340,7 +13298,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 129,
               "section": "CellMethods",
               "exposed": false
@@ -13520,7 +13478,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -13703,7 +13661,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 51,
               "section": "BaseMethods",
               "exposed": true
@@ -13835,7 +13793,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 56,
               "section": "BaseMethods",
               "exposed": true
@@ -14033,7 +13991,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 63,
               "section": "BaseMethods",
               "exposed": true
@@ -14131,7 +14089,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 68,
               "section": "BaseMethods",
               "exposed": true
@@ -14343,7 +14301,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -14495,7 +14453,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 45,
               "section": "BaseMethods",
               "exposed": true
@@ -14648,7 +14606,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 79,
               "section": "BaseMethods",
               "exposed": true
@@ -14821,7 +14779,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 79,
               "section": "BaseMethods",
               "exposed": true
@@ -14994,7 +14952,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 79,
               "section": "BaseMethods",
               "exposed": true
@@ -15167,7 +15125,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 84,
               "section": "BaseMethods",
               "exposed": true
@@ -15332,7 +15290,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 114,
               "section": "BaseMethods",
               "exposed": true
@@ -15364,7 +15322,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 109,
               "section": "BaseMethods",
               "exposed": true
@@ -15401,7 +15359,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 55,
               "section": "BaseMethods",
               "exposed": true
@@ -15583,7 +15541,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 49,
               "section": "BaseMethods",
               "exposed": true
@@ -15620,7 +15578,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 49,
               "section": "BaseMethods",
               "exposed": true
@@ -15658,7 +15616,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 11,
               "section": "ClientMethods",
               "exposed": false
@@ -15743,7 +15701,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 55,
               "section": "CellMethods",
               "exposed": false
@@ -15992,7 +15950,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 15,
               "section": "ClientMethods",
               "exposed": false
@@ -16130,7 +16088,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 11,
               "section": "ClientMethods",
               "exposed": false
@@ -16277,7 +16235,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 63,
               "section": "CellMethods",
               "exposed": false
@@ -16409,7 +16367,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 28,
               "section": "BaseMethods",
               "exposed": true
@@ -16526,7 +16484,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 63,
               "section": "CellMethods",
               "exposed": false
@@ -16658,7 +16616,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 24,
               "section": "BaseMethods",
               "exposed": true
@@ -16775,7 +16733,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 24,
               "section": "BaseMethods",
               "exposed": true
@@ -16892,7 +16850,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 28,
               "section": "BaseMethods",
               "exposed": true
@@ -17009,7 +16967,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 99,
               "section": "BaseMethods",
               "exposed": true
@@ -17089,7 +17047,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 25,
               "section": "BaseMethods",
               "exposed": true
@@ -17119,7 +17077,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 25,
               "section": "BaseMethods",
               "exposed": true
@@ -17151,7 +17109,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 28,
               "section": "BaseMethods",
               "exposed": true
@@ -17243,7 +17201,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 50,
               "section": "BaseMethods",
               "exposed": true
@@ -17411,7 +17369,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -17741,7 +17699,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 41,
               "section": "BaseMethods",
               "exposed": true
@@ -17776,7 +17734,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 114,
               "section": "CellMethods",
               "exposed": false
@@ -17969,7 +17927,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 35,
               "section": "ClientMethods",
               "exposed": false
@@ -18064,7 +18022,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -18202,7 +18160,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 35,
               "section": "ClientMethods",
               "exposed": false
@@ -18295,7 +18253,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 35,
               "section": "ClientMethods",
               "exposed": false
@@ -18390,7 +18348,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 114,
               "section": "CellMethods",
               "exposed": false
@@ -18562,7 +18520,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 119,
               "section": "BaseMethods",
               "exposed": true
@@ -18687,7 +18645,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -18812,7 +18770,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 125,
               "section": "BaseMethods",
               "exposed": true
@@ -18847,7 +18805,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 120,
               "section": "CellMethods",
               "exposed": false
@@ -18972,7 +18930,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 125,
               "section": "BaseMethods",
               "exposed": true
@@ -19005,7 +18963,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -19172,7 +19130,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 179,
               "section": "CellMethods",
               "exposed": true
@@ -19242,7 +19200,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 187,
               "section": "CellMethods",
               "exposed": false
@@ -19482,7 +19440,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 187,
               "section": "CellMethods",
               "exposed": false
@@ -19700,7 +19658,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 205,
               "section": "CellMethods",
               "exposed": false
@@ -19828,7 +19786,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 104,
               "section": "ClientMethods",
               "exposed": false
@@ -19991,7 +19949,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 205,
               "section": "CellMethods",
               "exposed": false
@@ -20118,7 +20076,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 108,
               "section": "ClientMethods",
               "exposed": false
@@ -20155,7 +20113,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 108,
               "section": "ClientMethods",
               "exposed": false
@@ -20193,7 +20151,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 207,
               "section": "CellMethods",
               "exposed": false
@@ -20354,7 +20312,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 215,
               "section": "CellMethods",
               "exposed": false
@@ -20542,7 +20500,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 84,
               "section": "ClientMethods",
               "exposed": false
@@ -20723,7 +20681,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 215,
               "section": "CellMethods",
               "exposed": false
@@ -20937,7 +20895,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 79,
               "section": "ClientMethods",
               "exposed": false
@@ -21209,7 +21167,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 203,
               "section": "CellMethods",
               "exposed": true
@@ -21301,7 +21259,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 42,
               "section": "ClientMethods",
               "exposed": false
@@ -21368,79 +21326,79 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Equipment.py",
+      "file": "templates/assets/scripts/base/Equipment.py",
       "probeCount": 1900,
       "hitCount": 107,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Formation.py",
+      "file": "templates/assets/scripts/base/Formation.py",
       "probeCount": 1568,
       "hitCount": 103,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Inventory.py",
+      "file": "templates/assets/scripts/base/Inventory.py",
       "probeCount": 777,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Item.py",
+      "file": "templates/assets/scripts/base/Item.py",
       "probeCount": 895,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Mail.py",
+      "file": "templates/assets/scripts/base/Mail.py",
       "probeCount": 1015,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Mall.py",
+      "file": "templates/assets/scripts/base/Mall.py",
       "probeCount": 2623,
       "hitCount": 146,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Monster.py",
+      "file": "templates/assets/scripts/base/Monster.py",
       "probeCount": 628,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Party.py",
+      "file": "templates/assets/scripts/base/Party.py",
       "probeCount": 9450,
       "hitCount": 1018,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Pet.py",
+      "file": "templates/assets/scripts/base/Pet.py",
       "probeCount": 681,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/RankMgr.py",
+      "file": "templates/assets/scripts/base/RankMgr.py",
       "probeCount": 4057,
       "hitCount": 624,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Sect.py",
+      "file": "templates/assets/scripts/base/Sect.py",
       "probeCount": 10937,
       "hitCount": 1964,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Server.py",
+      "file": "templates/assets/scripts/base/Server.py",
       "probeCount": 4102,
       "hitCount": 315,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Space.py",
+      "file": "templates/assets/scripts/base/Space.py",
       "probeCount": 1372,
       "hitCount": 11,
       "entries": [
@@ -21455,7 +21413,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+              "file": "templates/assets/scripts/entity_defs/Space.def",
               "line": 31,
               "section": "CellMethods",
               "exposed": false
@@ -21477,61 +21435,55 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Spaces.py",
+      "file": "templates/assets/scripts/base/Spaces.py",
       "probeCount": 2383,
       "hitCount": 128,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/SpatialRing.py",
+      "file": "templates/assets/scripts/base/SpatialRing.py",
       "probeCount": 835,
       "hitCount": 14,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/StorageBag.py",
+      "file": "templates/assets/scripts/base/StorageBag.py",
       "probeCount": 1001,
       "hitCount": 13,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/StorageSpace.py",
+      "file": "templates/assets/scripts/base/StorageSpace.py",
       "probeCount": 851,
       "hitCount": 15,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Talisman.py",
+      "file": "templates/assets/scripts/base/Talisman.py",
       "probeCount": 415,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Task.py",
+      "file": "templates/assets/scripts/base/Task.py",
       "probeCount": 2121,
       "hitCount": 106,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Trade.py",
+      "file": "templates/assets/scripts/base/Trade.py",
       "probeCount": 1153,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/TrainingAvatar.py",
-      "probeCount": 244,
-      "hitCount": 2,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/kbemain.py",
+      "file": "templates/assets/scripts/base/kbemain.py",
       "probeCount": 6295,
       "hitCount": 238,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Account.py",
+      "file": "templates/assets/scripts/bots/Account.py",
       "probeCount": 1069,
       "hitCount": 10,
       "entries": [
@@ -21548,7 +21500,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
+              "file": "templates/assets/scripts/entity_defs/Account.def",
               "line": 37,
               "section": "BaseMethods",
               "exposed": true
@@ -21580,13 +21532,13 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Activity.py",
+      "file": "templates/assets/scripts/bots/Activity.py",
       "probeCount": 475,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
+      "file": "templates/assets/scripts/bots/Avatar.py",
       "probeCount": 27248,
       "hitCount": 441,
       "entries": [
@@ -21601,7 +21553,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 114,
               "section": "BaseMethods",
               "exposed": true
@@ -21633,7 +21585,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 142,
               "section": "CellMethods",
               "exposed": true
@@ -21708,7 +21660,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 135,
               "section": "CellMethods",
               "exposed": true
@@ -21738,7 +21690,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 114,
               "section": "BaseMethods",
               "exposed": true
@@ -21768,7 +21720,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 61,
               "section": "BaseMethods",
               "exposed": true
@@ -21798,7 +21750,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 35,
               "section": "BaseMethods",
               "exposed": true
@@ -21828,7 +21780,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 133,
               "section": "BaseMethods",
               "exposed": true
@@ -21858,7 +21810,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 147,
               "section": "BaseMethods",
               "exposed": true
@@ -21888,7 +21840,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 170,
               "section": "BaseMethods",
               "exposed": true
@@ -21918,7 +21870,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 179,
               "section": "BaseMethods",
               "exposed": true
@@ -21950,7 +21902,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 142,
               "section": "CellMethods",
               "exposed": true
@@ -22065,7 +22017,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 114,
               "section": "BaseMethods",
               "exposed": true
@@ -22095,7 +22047,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 86,
               "section": "BaseMethods",
               "exposed": true
@@ -22125,7 +22077,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 85,
               "section": "BaseMethods",
               "exposed": true
@@ -22159,7 +22111,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/FormationCaster.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/FormationCaster.def",
               "line": 16,
               "section": "BaseMethods",
               "exposed": true
@@ -22401,7 +22353,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 48,
               "section": "BaseMethods",
               "exposed": true
@@ -22626,7 +22578,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 84,
               "section": "BaseMethods",
               "exposed": true
@@ -22656,7 +22608,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 66,
               "section": "BaseMethods",
               "exposed": true
@@ -22688,7 +22640,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/PetKeeper.def",
               "line": 30,
               "section": "BaseMethods",
               "exposed": true
@@ -22913,7 +22865,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/TalismanUser.def",
               "line": 23,
               "section": "BaseMethods",
               "exposed": true
@@ -22945,7 +22897,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/SectMember.def",
               "line": 55,
               "section": "BaseMethods",
               "exposed": true
@@ -23032,7 +22984,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/PetKeeper.def",
               "line": 34,
               "section": "BaseMethods",
               "exposed": true
@@ -23099,7 +23051,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/TalismanUser.def",
               "line": 17,
               "section": "BaseMethods",
               "exposed": true
@@ -23189,7 +23141,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 114,
               "section": "BaseMethods",
               "exposed": true
@@ -23221,7 +23173,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 142,
               "section": "CellMethods",
               "exposed": true
@@ -23338,7 +23290,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 35,
               "section": "CellMethods",
               "exposed": true
@@ -23393,7 +23345,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 66,
               "section": "BaseMethods",
               "exposed": true
@@ -23423,7 +23375,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 66,
               "section": "BaseMethods",
               "exposed": true
@@ -23453,7 +23405,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 125,
               "section": "BaseMethods",
               "exposed": true
@@ -23483,7 +23435,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 44,
               "section": "BaseMethods",
               "exposed": true
@@ -23513,7 +23465,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 184,
               "section": "BaseMethods",
               "exposed": true
@@ -23543,7 +23495,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 187,
               "section": "BaseMethods",
               "exposed": true
@@ -23573,7 +23525,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 56,
               "section": "BaseMethods",
               "exposed": true
@@ -23603,7 +23555,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 93,
               "section": "BaseMethods",
               "exposed": true
@@ -23633,7 +23585,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 194,
               "section": "BaseMethods",
               "exposed": true
@@ -23663,7 +23615,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
               "line": 61,
               "section": "BaseMethods",
               "exposed": true
@@ -23693,7 +23645,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/RankGoer.def",
               "line": 43,
               "section": "BaseMethods",
               "exposed": true
@@ -23726,7 +23678,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 115,
               "section": "BaseMethods",
               "exposed": true
@@ -23824,7 +23776,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 32,
               "section": "BaseMethods",
               "exposed": true
@@ -23907,7 +23859,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Partier.def",
               "line": 44,
               "section": "BaseMethods",
               "exposed": true
@@ -23987,7 +23939,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 139,
               "section": "BaseMethods",
               "exposed": true
@@ -24009,31 +23961,25 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Monster.py",
+      "file": "templates/assets/scripts/bots/Monster.py",
       "probeCount": 773,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Npc.py",
+      "file": "templates/assets/scripts/bots/Npc.py",
       "probeCount": 740,
       "hitCount": 6,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/TrainingAvatar.py",
-      "probeCount": 471,
-      "hitCount": 6,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/kbemain.py",
+      "file": "templates/assets/scripts/bots/kbemain.py",
       "probeCount": 601,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
+      "file": "templates/assets/scripts/cell/Avatar.py",
       "probeCount": 42040,
       "hitCount": 2086,
       "entries": [
@@ -24051,7 +23997,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -24156,7 +24102,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 133,
               "section": "CellMethods",
               "exposed": false
@@ -24186,7 +24132,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 30,
               "section": "CellMethods",
               "exposed": false
@@ -24220,7 +24166,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 94,
               "section": "BaseMethods",
               "exposed": false
@@ -24458,7 +24404,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 13,
               "section": "ClientMethods",
               "exposed": false
@@ -24540,7 +24486,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 49,
               "section": "CellMethods",
               "exposed": false
@@ -24597,7 +24543,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 49,
               "section": "CellMethods",
               "exposed": false
@@ -24655,7 +24601,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 18,
               "section": "ClientMethods",
               "exposed": false
@@ -24745,7 +24691,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/NpcTalker.def",
               "line": 77,
               "section": "BaseMethods",
               "exposed": false
@@ -24898,7 +24844,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -25016,7 +24962,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -25116,7 +25062,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 92,
               "section": "BaseMethods",
               "exposed": false
@@ -25150,7 +25096,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 72,
               "section": "ClientMethods",
               "exposed": false
@@ -25359,7 +25305,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 94,
               "section": "BaseMethods",
               "exposed": false
@@ -25392,7 +25338,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ROLE.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ROLE.def",
               "line": 3,
               "section": "CellMethods",
               "exposed": false
@@ -25474,7 +25420,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 124,
               "section": "BaseMethods",
               "exposed": false
@@ -25547,7 +25493,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -25645,7 +25591,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -25743,7 +25689,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -25841,7 +25787,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 127,
               "section": "BaseMethods",
               "exposed": false
@@ -25974,7 +25920,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -26072,7 +26018,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -26170,7 +26116,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 142,
               "section": "BaseMethods",
               "exposed": false
@@ -26271,7 +26217,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 229,
               "section": "CellMethods",
               "exposed": false
@@ -26484,7 +26430,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 131,
               "section": "BaseMethods",
               "exposed": false
@@ -26637,7 +26583,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 131,
               "section": "BaseMethods",
               "exposed": false
@@ -26793,7 +26739,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Social.def",
               "line": 135,
               "section": "BaseMethods",
               "exposed": false
@@ -26980,7 +26926,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 162,
               "section": "BaseMethods",
               "exposed": false
@@ -27017,7 +26963,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 162,
               "section": "BaseMethods",
               "exposed": false
@@ -27054,7 +27000,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 154,
               "section": "BaseMethods",
               "exposed": false
@@ -27126,7 +27072,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 162,
               "section": "BaseMethods",
               "exposed": false
@@ -27163,7 +27109,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 162,
               "section": "BaseMethods",
               "exposed": false
@@ -27203,7 +27149,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 196,
               "section": "CellMethods",
               "exposed": false
@@ -27417,7 +27363,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 157,
               "section": "BaseMethods",
               "exposed": false
@@ -27669,7 +27615,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
               "line": 162,
               "section": "BaseMethods",
               "exposed": false
@@ -27737,7 +27683,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 75,
               "section": "BaseMethods",
               "exposed": false
@@ -27825,7 +27771,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 75,
               "section": "BaseMethods",
               "exposed": false
@@ -27913,7 +27859,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -28011,7 +27957,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 75,
               "section": "BaseMethods",
               "exposed": false
@@ -28099,7 +28045,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 83,
               "section": "BaseMethods",
               "exposed": false
@@ -28172,7 +28118,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -28280,7 +28226,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -28408,7 +28354,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 83,
               "section": "BaseMethods",
               "exposed": false
@@ -28481,7 +28427,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/MailUser.def",
               "line": 83,
               "section": "BaseMethods",
               "exposed": false
@@ -28554,7 +28500,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -28663,7 +28609,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 70,
               "section": "BaseMethods",
               "exposed": false
@@ -28772,7 +28718,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 70,
               "section": "BaseMethods",
               "exposed": false
@@ -28900,7 +28846,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -28999,7 +28945,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
               "line": 75,
               "section": "BaseMethods",
               "exposed": false
@@ -29127,7 +29073,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -29225,7 +29171,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -29333,7 +29279,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 101,
               "section": "BaseMethods",
               "exposed": false
@@ -29396,7 +29342,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -29494,7 +29440,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 101,
               "section": "BaseMethods",
               "exposed": false
@@ -29557,7 +29503,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 101,
               "section": "BaseMethods",
               "exposed": false
@@ -29620,7 +29566,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 101,
               "section": "BaseMethods",
               "exposed": false
@@ -29683,7 +29629,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
               "line": 101,
               "section": "BaseMethods",
               "exposed": false
@@ -29746,7 +29692,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -29844,7 +29790,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 39,
               "section": "BaseMethods",
               "exposed": false
@@ -29927,7 +29873,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 39,
               "section": "BaseMethods",
               "exposed": false
@@ -30010,7 +29956,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Shopper.def",
               "line": 39,
               "section": "BaseMethods",
               "exposed": false
@@ -30093,7 +30039,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -30201,7 +30147,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -30310,7 +30256,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 118,
               "section": "BaseMethods",
               "exposed": false
@@ -30442,25 +30388,19 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/EliteMonster.py",
-      "probeCount": 268,
-      "hitCount": 12,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Formation.py",
+      "file": "templates/assets/scripts/cell/Formation.py",
       "probeCount": 1532,
       "hitCount": 58,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Inventory.py",
+      "file": "templates/assets/scripts/cell/Inventory.py",
       "probeCount": 2234,
       "hitCount": 148,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py",
+      "file": "templates/assets/scripts/cell/Monster.py",
       "probeCount": 10315,
       "hitCount": 546,
       "entries": [
@@ -30477,7 +30417,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+              "file": "templates/assets/scripts/entity_defs/Monster.def",
               "line": 28,
               "section": "CellMethods",
               "exposed": false
@@ -30560,7 +30500,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -30712,7 +30652,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 89,
               "section": "BaseMethods",
               "exposed": false
@@ -30842,7 +30782,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
               "line": 90,
               "section": "BaseMethods",
               "exposed": false
@@ -30872,7 +30812,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ArenaGoer.def",
               "line": 22,
               "section": "BaseMethods",
               "exposed": false
@@ -30905,7 +30845,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
               "line": 26,
               "section": "CellMethods",
               "exposed": false
@@ -31123,7 +31063,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/ActivityGoer.def",
               "line": 48,
               "section": "BaseMethods",
               "exposed": false
@@ -31258,7 +31198,7 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 131,
               "section": "CellMethods",
               "exposed": false
@@ -31291,7 +31231,7 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
               "line": 138,
               "section": "CellMethods",
               "exposed": false
@@ -31388,400 +31328,279 @@
       ]
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Npc.py",
+      "file": "templates/assets/scripts/cell/Npc.py",
       "probeCount": 2225,
       "hitCount": 148,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Pet.py",
+      "file": "templates/assets/scripts/cell/Pet.py",
       "probeCount": 2120,
       "hitCount": 213,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Space.py",
+      "file": "templates/assets/scripts/cell/Space.py",
       "probeCount": 7130,
       "hitCount": 411,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/TrainingAvatar.py",
-      "probeCount": 2049,
-      "hitCount": 60,
-      "entries": [
-        {
-          "line": 38,
-          "call": {
-            "methodName": "reqHeal",
-            "section": null
-          },
-          "help": {
-            "label": "def reqHeal(self, arg1: int)",
-            "parameters": [
-              "arg1: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
-            "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
-              "line": 13,
-              "section": "CellMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 27,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 28,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 29,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 30,
-              "activeArgument": 0,
-              "activeParameter": 0
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/TrainingMonster.py",
-      "probeCount": 1199,
-      "hitCount": 47,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/kbemain.py",
+      "file": "templates/assets/scripts/cell/kbemain.py",
       "probeCount": 1100,
       "hitCount": 26,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/monster_ai.py",
+      "file": "templates/assets/scripts/cell/monster_ai.py",
       "probeCount": 4543,
       "hitCount": 58,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Account.py",
+      "file": "templates/assets/scripts/client/Account.py",
       "probeCount": 99,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Activity.py",
+      "file": "templates/assets/scripts/client/Activity.py",
       "probeCount": 322,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Avatar.py",
+      "file": "templates/assets/scripts/client/Avatar.py",
       "probeCount": 7904,
       "hitCount": 52,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Monster.py",
+      "file": "templates/assets/scripts/client/Monster.py",
       "probeCount": 452,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Npc.py",
+      "file": "templates/assets/scripts/client/Npc.py",
       "probeCount": 241,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/TrainingAvatar.py",
-      "probeCount": 112,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/DemoConsts.py",
+      "file": "templates/assets/scripts/common/DemoConsts.py",
       "probeCount": 6544,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/Evidence.py",
+      "file": "templates/assets/scripts/common/Evidence.py",
       "probeCount": 883,
       "hitCount": 38,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/Functor.py",
+      "file": "templates/assets/scripts/common/Functor.py",
       "probeCount": 269,
       "hitCount": 21,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KBEDebug.py",
+      "file": "templates/assets/scripts/common/KBEDebug.py",
       "probeCount": 648,
       "hitCount": 123,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KodeHotReload.py",
+      "file": "templates/assets/scripts/common/KodeHotReload.py",
       "probeCount": 18687,
       "hitCount": 1852,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/activities.py",
+      "file": "templates/assets/scripts/common/activities.py",
       "probeCount": 8533,
       "hitCount": 278,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/arena.py",
+      "file": "templates/assets/scripts/common/arena.py",
       "probeCount": 2191,
       "hitCount": 51,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/chat.py",
+      "file": "templates/assets/scripts/common/chat.py",
       "probeCount": 3187,
       "hitCount": 34,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/containers.py",
+      "file": "templates/assets/scripts/common/containers.py",
       "probeCount": 4349,
       "hitCount": 45,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/cultivation.py",
+      "file": "templates/assets/scripts/common/cultivation.py",
       "probeCount": 21503,
       "hitCount": 480,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/dao.py",
+      "file": "templates/assets/scripts/common/dao.py",
       "probeCount": 1644,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/mail.py",
+      "file": "templates/assets/scripts/common/mail.py",
       "probeCount": 7126,
       "hitCount": 95,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/mall.py",
+      "file": "templates/assets/scripts/common/mall.py",
       "probeCount": 1831,
       "hitCount": 43,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/npcs.py",
+      "file": "templates/assets/scripts/common/npcs.py",
       "probeCount": 2617,
       "hitCount": 32,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/party_core.py",
+      "file": "templates/assets/scripts/common/party_core.py",
       "probeCount": 3375,
       "hitCount": 28,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/quests.py",
+      "file": "templates/assets/scripts/common/quests.py",
       "probeCount": 5504,
       "hitCount": 77,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/rankings.py",
+      "file": "templates/assets/scripts/common/rankings.py",
       "probeCount": 5367,
       "hitCount": 443,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/redis_client.py",
+      "file": "templates/assets/scripts/common/redis_client.py",
       "probeCount": 8079,
       "hitCount": 431,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/skills.py",
+      "file": "templates/assets/scripts/common/skills.py",
       "probeCount": 5876,
       "hitCount": 97,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/__init__.py",
-      "probeCount": 67,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/alias_probe.py",
-      "probeCount": 137,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/legacy/__init__.py",
-      "probeCount": 75,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/legacy/health.py",
-      "probeCount": 137,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/__init__.py",
-      "probeCount": 58,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/brain.py",
-      "probeCount": 359,
-      "hitCount": 20,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/combat.py",
-      "probeCount": 437,
-      "hitCount": 37,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/critical.py",
-      "probeCount": 212,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/damage.py",
-      "probeCount": 82,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/elite.py",
-      "probeCount": 138,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/health.py",
-      "probeCount": 532,
-      "hitCount": 29,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/history.py",
-      "probeCount": 321,
-      "hitCount": 21,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/inventory.py",
-      "probeCount": 252,
-      "hitCount": 5,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/movement.py",
-      "probeCount": 368,
-      "hitCount": 8,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/rewards.py",
-      "probeCount": 170,
-      "hitCount": 20,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/probes.py",
-      "probeCount": 575,
-      "hitCount": 8,
-      "entries": []
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/xreload.py",
+      "file": "templates/assets/scripts/common/xreload.py",
       "probeCount": 9693,
       "hitCount": 236,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/GameTables.py",
+      "file": "templates/assets/scripts/data/config/GameTables.py",
       "probeCount": 2834,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/__init__.py",
+      "file": "templates/assets/scripts/data/config/__init__.py",
       "probeCount": 455,
       "hitCount": 0,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/db/kbemain.py",
+      "file": "templates/assets/scripts/db/kbemain.py",
       "probeCount": 927,
       "hitCount": 62,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/interface/Poller.py",
+      "file": "templates/assets/scripts/interface/Poller.py",
       "probeCount": 1782,
       "hitCount": 229,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/interface/kbemain.py",
+      "file": "templates/assets/scripts/interface/kbemain.py",
       "probeCount": 5416,
       "hitCount": 443,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/interfaces/ROLE.py",
+      "file": "templates/assets/scripts/interfaces/ROLE.py",
       "probeCount": 478,
       "hitCount": 10,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/logger/kbemain.py",
+      "file": "templates/assets/scripts/logger/kbemain.py",
       "probeCount": 1193,
       "hitCount": 43,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/login/kbemain.py",
+      "file": "templates/assets/scripts/login/kbemain.py",
       "probeCount": 2603,
       "hitCount": 62,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/user_type/POSITION_DATA.py",
+      "file": "templates/assets/scripts/user_type/POSITION_DATA.py",
       "probeCount": 908,
       "hitCount": 42,
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/user_type/SKILL_SLOT_DATA.py",
+      "file": "templates/assets/scripts/user_type/SKILL_SLOT_DATA.py",
       "probeCount": 2060,
       "hitCount": 55,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
+      "probeCount": 22,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/base/Account.py",
+      "probeCount": 25,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/cell/Account.py",
+      "probeCount": 51,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/scripts/base/Boxe.py",
+      "probeCount": 22,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/server/scripts/cell/Gun.py",
+      "probeCount": 55,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/electron-ws/server/scripts/cell/Ship.py",
+      "probeCount": 56,
+      "hitCount": 0,
       "entries": []
     },
     {

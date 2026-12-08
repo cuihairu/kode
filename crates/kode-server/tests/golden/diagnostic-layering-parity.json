@@ -52,6 +52,62 @@
   ],
   "files": [
     {
+      "file": "templates/assets/scripts/entity_defs/Activity.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "heavy-sync-broadcast",
+          "severity": "warning",
+          "line": 46,
+          "offset": 1616,
+          "length": 13,
+          "message": "属性 bannerText(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
+        }
+      ]
+    },
+    {
+      "file": "templates/assets/scripts/entity_defs/Avatar.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "unknown-type-reference",
+          "severity": "error",
+          "line": 95,
+          "offset": 3687,
+          "length": 9,
+          "message": "自定义类型 Inventory 未在 types.xml 中注册，请先在 types.xml 注册后再引用"
+        }
+      ]
+    },
+    {
+      "file": "templates/assets/scripts/entity_defs/Formation.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "heavy-sync-broadcast",
+          "severity": "warning",
+          "line": 9,
+          "offset": 288,
+          "length": 13,
+          "message": "属性 kind(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
+        }
+      ]
+    },
+    {
+      "file": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "redundant-detail-level",
+          "severity": "info",
+          "line": 33,
+          "offset": 1235,
+          "length": 5,
+          "message": "属性 sight 的 Flags 无客户端可见性,配置 <DetailLevel> 不产生任何效果(冗余字段)"
+        }
+      ]
+    },
+    {
       "file": "tests/fixtures/electron-ws/entity_defs/Bad.def",
       "findingCount": 2,
       "findings": [
@@ -112,62 +168,6 @@
           "offset": 23,
           "length": 39,
           "message": "属性 crew 缺少 <Flags> 定义 — 引擎会拒绝加载(缺 flagsNode 即 return false,无默认值)。常用: ALL_CLIENTS / BASE_AND_CLIENT / CELL_PUBLIC Own 系。组件属性(Components 段)才可省略(默认 BASE|CELL_PUBLIC|CLIENT)。"
-        }
-      ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
-      "findingCount": 1,
-      "findings": [
-        {
-          "check": "heavy-sync-broadcast",
-          "severity": "warning",
-          "line": 46,
-          "offset": 1616,
-          "length": 13,
-          "message": "属性 bannerText(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
-        }
-      ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-      "findingCount": 1,
-      "findings": [
-        {
-          "check": "unknown-type-reference",
-          "severity": "error",
-          "line": 95,
-          "offset": 3687,
-          "length": 9,
-          "message": "自定义类型 Inventory 未在 types.xml 中注册，请先在 types.xml 注册后再引用"
-        }
-      ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Formation.def",
-      "findingCount": 1,
-      "findings": [
-        {
-          "check": "heavy-sync-broadcast",
-          "severity": "warning",
-          "line": 9,
-          "offset": 288,
-          "length": 13,
-          "message": "属性 kind(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
-        }
-      ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-      "findingCount": 1,
-      "findings": [
-        {
-          "check": "redundant-detail-level",
-          "severity": "info",
-          "line": 33,
-          "offset": 1235,
-          "length": 5,
-          "message": "属性 sight 的 Flags 无客户端可见性,配置 <DetailLevel> 不产生任何效果(冗余字段)"
         }
       ]
     },

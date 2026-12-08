@@ -19,7 +19,7 @@ fn repo_root() -> PathBuf {
 fn fixture_project() -> PathBuf {
     // Read-only reference to the repository-shared fixture (kbengine-demo-assets = a verbatim
     // snapshot of the official template).
-    repo_root().join("tests/fixtures/kbengine-demo-assets")
+    repo_root().join("templates/assets")
 }
 
 fn engine_defaults_xml() -> String {

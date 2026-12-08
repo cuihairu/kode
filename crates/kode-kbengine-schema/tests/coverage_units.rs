@@ -1221,7 +1221,7 @@ fn builder_entities_xml_missing_is_error() {
 
 #[test]
 fn builder_demo_project_full_assembly() {
-    let root = repo_root().join("tests/fixtures/kbengine-demo-assets");
+    let root = repo_root().join("templates/assets");
     let schema = build_schema_from_project(
         &root,
         Some(&engine_defaults_xml()),

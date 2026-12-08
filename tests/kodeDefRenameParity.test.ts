@@ -19,7 +19,7 @@ import { getDirectChildElements, parseDefDocument } from '../src/backend/defPars
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-server/tests/golden/def-rename-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'

@@ -27,7 +27,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-server/tests/golden/signature-help-parity.json');
 const CALL_AT_GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-server/tests/golden/python-call-at-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'

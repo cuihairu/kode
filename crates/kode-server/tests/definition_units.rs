@@ -391,7 +391,7 @@ fn def_property_word_with_unrelated_registry_is_null() {
 #[test]
 fn definition_golden_dump_processes_alias_corpus() {
     let tmp = std::env::temp_dir().join(format!("kode-def-golden-{}", std::process::id()));
-    let corpus = tmp.join("tests/fixtures/kbengine-demo-assets");
+    let corpus = tmp.join("templates/assets");
     std::fs::create_dir_all(&corpus).expect("mkdir corpus");
     let alias_text = "<root>\n\t<HP_ALIAS>\n\t\t<Type> HP </Type>\n\t</HP_ALIAS>\n</root>\n";
     std::fs::write(corpus.join("alias.xml"), alias_text).expect("write alias.xml");

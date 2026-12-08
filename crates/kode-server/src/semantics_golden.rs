@@ -1,6 +1,6 @@
 //! KSEM-SEM-GOLDEN (RUST-116, formerly SEM-014) semantic fixture golden data.
 //!
-//! Uses the real asset fixture tests/fixtures/kbengine-demo-assets as the
+//! Uses the real asset fixture templates/assets as the
 //! corpus and snapshots the deterministic output of the semantics pure-lib
 //! face whole into a frozen golden
 //! (crates/kode-server/tests/golden/semantics-facts.json): doclass corpus
@@ -30,7 +30,7 @@ use crate::semantics::rename_policy::{classify_symbol_owner, SymbolOwner};
 use crate::semantics::snapshot::ReferenceKind;
 
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/semantics-facts.json";
-pub const FIXTURE_REL_PATH: &str = "tests/fixtures/kbengine-demo-assets";
+pub const FIXTURE_REL_PATH: &str = "templates/assets";
 
 /// Recursively collects the corpus (paths relative to the fixture root, ascending, deterministic): `*.def` / `*.py` /
 /// `entities.xml`。

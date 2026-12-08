@@ -268,7 +268,7 @@ fn nested_array_before_host_bytes() {
 fn golden_samples_load_fixtures() {
     // demo-assets 与 parity-project 夹具可装载(至少一个样本)。
     let names: Vec<&str> = golden_samples(repo_root()).iter().map(|s| s.name).collect();
-    assert!(names.contains(&"kbengine-demo-assets"));
+    assert!(names.contains(&"templates/assets"));
     assert!(names.contains(&"parity-project"));
     assert!(names.contains(&"minimal-single-entity"));
 }
@@ -1627,7 +1627,7 @@ fn golden_samples_pick_up_component_scripts_and_nested_def_dirs() {
     // entity_defs/{interfaces,components}/*.def 全部被扫进样本参数,
     // 证明 fixture 扫描面完整(真实 demo-assets 缺 components 脚本目录)。
     let tmp = std::env::temp_dir().join(format!("kode-def-md5-scan-{}", std::process::id()));
-    let scripts = tmp.join("tests/fixtures/kbengine-demo-assets/scripts");
+    let scripts = tmp.join("templates/assets/scripts");
     let entity_defs = scripts.join("entity_defs");
     for dir in [
         entity_defs.join("interfaces"),
@@ -1657,8 +1657,8 @@ fn golden_samples_pick_up_component_scripts_and_nested_def_dirs() {
     let samples = kode_server::def_md5::golden_samples(&tmp);
     let sample = samples
         .iter()
-        .find(|s| s.name == "kbengine-demo-assets")
-        .expect("kbengine-demo-assets sample");
+        .find(|s| s.name == "templates/assets")
+        .expect("templates/assets sample");
     assert!(sample.params.defs.contains_key("Avatar"));
     assert!(
         sample.params.defs.contains_key("ROLE"),

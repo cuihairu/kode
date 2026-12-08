@@ -15,7 +15,7 @@ use crate::xml::Document;
 
 /// Parity corpora (repo-relative paths; order-independent — the output is generated deterministically sorted by path).
 pub const PARITY_CORPORA: &[&str] = &[
-    "tests/fixtures/kbengine-demo-assets",
+    "templates/assets",
     "tests/fixtures/parity-project",
     "tests/fixtures/electron-ws",
     "tests/fixtures/kbengine-tpl-scripts",

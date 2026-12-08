@@ -24,7 +24,7 @@ use super::values::{decode_value, encode_value};
 /// The submit-side golden's path relative to the repo root (same convention as flag-domains).
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/wire-parity.json";
 
-/// The schema resolution fixture (mirroring the declarations of `tests/fixtures/kbengine-demo-assets/scripts/
+/// The schema resolution fixture (mirroring the declarations of `templates/assets/scripts/
 /// entity_defs/types.xml`; inlined rather than read from disk, so golden regeneration never depends on cwd):
 /// ITEM_ID->UINT16 alias chain, SKILL_SLOT (FD: slot_list ARRAY<UINT32> + count),
 /// POSITION (x,y,z FLOAT), ITEM_IDS ARRAY<ITEM_ID>; the SER-14 supplement face =
@@ -306,7 +306,7 @@ pub fn dump_wire_golden() -> String {
     assert_eq!(back, skill_slot_value, "SKILL_SLOT round-trip mismatch");
     samples.push(serde_json::json!({
         "name": "fixed_dict_skill_slot",
-        "provenance": "datatype.cpp:2592-2660 FixedDict=声明序逐键(无键名/无计数);键序=vector push 序 datatype.h:691;夹具=tests/fixtures/kbengine-demo-assets/scripts/entity_defs/types.xml SKILL_SLOT",
+        "provenance": "datatype.cpp:2592-2660 FixedDict=声明序逐键(无键名/无计数);键序=vector push 序 datatype.h:691;夹具=templates/assets/scripts/entity_defs/types.xml SKILL_SLOT",
         "kind": "value",
         "layout": skill_slot_layout,
         "value": skill_slot_value,
@@ -322,7 +322,7 @@ pub fn dump_wire_golden() -> String {
     assert_eq!(back, item_ids_value, "ITEM_IDS round-trip mismatch");
     samples.push(serde_json::json!({
         "name": "array_of_alias_item_ids",
-        "provenance": "datatype.cpp:1837-1846 ARRAY=u32 元素数+各元素按 <of>;元素走别名 ITEM_ID→UINT16;夹具=tests/fixtures/kbengine-demo-assets/scripts/entity_defs/types.xml ITEM_IDS",
+        "provenance": "datatype.cpp:1837-1846 ARRAY=u32 元素数+各元素按 <of>;元素走别名 ITEM_ID→UINT16;夹具=templates/assets/scripts/entity_defs/types.xml ITEM_IDS",
         "kind": "value",
         "layout": item_ids_layout,
         "value": item_ids_value,

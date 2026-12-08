@@ -21,7 +21,7 @@ import { buildDefChain } from '../src/backend/defChain';
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-server/tests/golden/hover-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'

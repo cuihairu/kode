@@ -1,10 +1,6 @@
 {
-  "corpusCount": 153,
+  "corpusCount": 125,
   "doclass": [
-    {
-      "class": "other",
-      "path": "play_demo.py"
-    },
     {
       "class": "python-entity/base",
       "path": "scripts/base/Account.py"
@@ -103,10 +99,6 @@
     },
     {
       "class": "python-entity/base",
-      "path": "scripts/base/TrainingAvatar.py"
-    },
-    {
-      "class": "python-entity/base",
       "path": "scripts/base/kbemain.py"
     },
     {
@@ -131,19 +123,11 @@
     },
     {
       "class": "other",
-      "path": "scripts/bots/TrainingAvatar.py"
-    },
-    {
-      "class": "other",
       "path": "scripts/bots/kbemain.py"
     },
     {
       "class": "python-entity/cell",
       "path": "scripts/cell/Avatar.py"
-    },
-    {
-      "class": "python-entity/cell",
-      "path": "scripts/cell/EliteMonster.py"
     },
     {
       "class": "python-entity/cell",
@@ -168,14 +152,6 @@
     {
       "class": "python-entity/cell",
       "path": "scripts/cell/Space.py"
-    },
-    {
-      "class": "python-entity/cell",
-      "path": "scripts/cell/TrainingAvatar.py"
-    },
-    {
-      "class": "python-entity/cell",
-      "path": "scripts/cell/TrainingMonster.py"
     },
     {
       "class": "python-entity/cell",
@@ -204,10 +180,6 @@
     {
       "class": "python-entity/client",
       "path": "scripts/client/Npc.py"
-    },
-    {
-      "class": "python-entity/client",
-      "path": "scripts/client/TrainingAvatar.py"
     },
     {
       "class": "other",
@@ -287,70 +259,6 @@
     },
     {
       "class": "other",
-      "path": "scripts/common/training/__init__.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/alias_probe.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/legacy/__init__.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/legacy/health.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/__init__.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/brain.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/combat.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/critical.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/damage.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/elite.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/health.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/history.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/inventory.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/movement.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/mixins/rewards.py"
-    },
-    {
-      "class": "other",
-      "path": "scripts/common/training/probes.py"
-    },
-    {
-      "class": "other",
       "path": "scripts/common/xreload.py"
     },
     {
@@ -384,14 +292,6 @@
     {
       "class": "def/entity",
       "path": "scripts/entity_defs/Avatar.def"
-    },
-    {
-      "class": "def/entity",
-      "path": "scripts/entity_defs/Critical.def"
-    },
-    {
-      "class": "def/entity",
-      "path": "scripts/entity_defs/EliteMonster.def"
     },
     {
       "class": "def/entity",
@@ -472,14 +372,6 @@
     {
       "class": "def/entity",
       "path": "scripts/entity_defs/Trade.def"
-    },
-    {
-      "class": "def/entity",
-      "path": "scripts/entity_defs/TrainingAvatar.def"
-    },
-    {
-      "class": "def/entity",
-      "path": "scripts/entity_defs/TrainingMonster.def"
     },
     {
       "class": "def/component",
@@ -575,10 +467,6 @@
     },
     {
       "class": "def/interface",
-      "path": "scripts/entity_defs/interfaces/TRAINING_ACTOR.def"
-    },
-    {
-      "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/TalismanUser.def"
     },
     {
@@ -617,7 +505,7 @@
   "duplicateDefs": [],
   "duplicatePyClasses": [],
   "duplicateRegistrations": [],
-  "fixture": "tests/fixtures/kbengine-demo-assets",
+  "fixture": "templates/assets",
   "nav": [
     {
       "def_facets": [
@@ -651,11 +539,14 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 9
+        "line": 10
       }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base",
+        "client"
+      ],
       "def_file": "scripts/entity_defs/Activity.def",
       "entity": "Activity",
       "python": [
@@ -676,7 +567,20 @@
           "file": "scripts/client/Activity.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ],
+          [
+            "hasClient",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 57
+      }
     },
     {
       "def_facets": [],
@@ -693,7 +597,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/ArenaMgr.def",
       "entity": "ArenaMgr",
       "python": [
@@ -707,7 +613,16 @@
           "file": "scripts/base/ArenaMgr.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 48
+      }
     },
     {
       "def_facets": [
@@ -760,7 +675,7 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 12
+        "line": 13
       }
     },
     {
@@ -786,46 +701,10 @@
     },
     {
       "def_facets": [],
-      "def_file": "scripts/entity_defs/Critical.def",
-      "entity": "Critical",
-      "python": [],
-      "registration": null
-    },
-    {
-      "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/Cultivation.def",
       "entity": "Cultivation",
       "python": [],
       "registration": null
-    },
-    {
-      "def_facets": [
-        "cell"
-      ],
-      "def_file": "scripts/entity_defs/EliteMonster.def",
-      "entity": "EliteMonster",
-      "python": [
-        {
-          "bases": [
-            "EliteDamageMixin",
-            "TrainingMonster"
-          ],
-          "class_end_line": 6,
-          "class_line": 4,
-          "facet": "cell",
-          "file": "scripts/cell/EliteMonster.py"
-        }
-      ],
-      "registration": {
-        "attributes": [
-          [
-            "hasCell",
-            "true"
-          ]
-        ],
-        "file": "scripts/entities.xml",
-        "line": 18
-      }
     },
     {
       "def_facets": [],
@@ -835,7 +714,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Equipment.def",
       "entity": "Equipment",
       "python": [
@@ -849,7 +730,16 @@
           "file": "scripts/base/Equipment.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 32
+      }
     },
     {
       "def_facets": [],
@@ -859,7 +749,10 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base",
+        "cell"
+      ],
       "def_file": "scripts/entity_defs/Formation.def",
       "entity": "Formation",
       "python": [
@@ -882,7 +775,20 @@
           "file": "scripts/cell/Formation.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ],
+          [
+            "hasCell",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 38
+      }
     },
     {
       "def_facets": [],
@@ -918,7 +824,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Item.def",
       "entity": "Item",
       "python": [
@@ -932,10 +840,21 @@
           "file": "scripts/base/Item.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 29
+      }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Mail.def",
       "entity": "Mail",
       "python": [
@@ -949,7 +868,16 @@
           "file": "scripts/base/Mail.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 53
+      }
     },
     {
       "def_facets": [],
@@ -959,7 +887,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Mall.def",
       "entity": "Mall",
       "python": [
@@ -973,7 +903,16 @@
           "file": "scripts/base/Mall.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 77
+      }
     },
     {
       "def_facets": [],
@@ -1030,11 +969,14 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 15
+        "line": 20
       }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "cell",
+        "client"
+      ],
       "def_file": "scripts/entity_defs/Npc.def",
       "entity": "Npc",
       "python": [
@@ -1055,7 +997,20 @@
           "file": "scripts/client/Npc.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasCell",
+            "true"
+          ],
+          [
+            "hasClient",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 24
+      }
     },
     {
       "def_facets": [],
@@ -1079,7 +1034,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Party.def",
       "entity": "Party",
       "python": [
@@ -1093,10 +1050,22 @@
           "file": "scripts/base/Party.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 78
+      }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base",
+        "cell"
+      ],
       "def_file": "scripts/entity_defs/Pet.def",
       "entity": "Pet",
       "python": [
@@ -1119,7 +1088,20 @@
           "file": "scripts/cell/Pet.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ],
+          [
+            "hasCell",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 36
+      }
     },
     {
       "def_facets": [],
@@ -1150,7 +1132,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/RankMgr.def",
       "entity": "RankMgr",
       "python": [
@@ -1164,7 +1148,16 @@
           "file": "scripts/base/RankMgr.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 67
+      }
     },
     {
       "def_facets": [],
@@ -1174,7 +1167,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Sect.def",
       "entity": "Sect",
       "python": [
@@ -1188,7 +1183,16 @@
           "file": "scripts/base/Sect.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 40
+      }
     },
     {
       "def_facets": [],
@@ -1198,7 +1202,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Server.def",
       "entity": "Server",
       "python": [
@@ -1212,7 +1218,16 @@
           "file": "scripts/base/Server.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 62
+      }
     },
     {
       "def_facets": [],
@@ -1267,7 +1282,7 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 11
+        "line": 12
       }
     },
     {
@@ -1295,11 +1310,13 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 10
+        "line": 11
       }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/SpatialRing.def",
       "entity": "SpatialRing",
       "python": [
@@ -1313,10 +1330,21 @@
           "file": "scripts/base/SpatialRing.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 74
+      }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/StorageBag.def",
       "entity": "StorageBag",
       "python": [
@@ -1330,10 +1358,21 @@
           "file": "scripts/base/StorageBag.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 73
+      }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/StorageSpace.def",
       "entity": "StorageSpace",
       "python": [
@@ -1347,17 +1386,21 @@
           "file": "scripts/base/StorageSpace.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 75
+      }
     },
     {
-      "def_facets": [],
-      "def_file": "scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
-      "entity": "TRAINING_ACTOR",
-      "python": [],
-      "registration": null
-    },
-    {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Talisman.def",
       "entity": "Talisman",
       "python": [
@@ -1371,7 +1414,16 @@
           "file": "scripts/base/Talisman.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 34
+      }
     },
     {
       "def_facets": [],
@@ -1381,7 +1433,9 @@
       "registration": null
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Task.def",
       "entity": "Task",
       "python": [
@@ -1395,10 +1449,21 @@
           "file": "scripts/base/Task.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 44
+      }
     },
     {
-      "def_facets": [],
+      "def_facets": [
+        "base"
+      ],
       "def_file": "scripts/entity_defs/Trade.def",
       "entity": "Trade",
       "python": [
@@ -1412,7 +1477,16 @@
           "file": "scripts/base/Trade.py"
         }
       ],
-      "registration": null
+      "registration": {
+        "attributes": [
+          [
+            "hasBase",
+            "true"
+          ]
+        ],
+        "file": "scripts/entities.xml",
+        "line": 76
+      }
     },
     {
       "def_facets": [],
@@ -1420,109 +1494,9 @@
       "entity": "Trader",
       "python": [],
       "registration": null
-    },
-    {
-      "def_facets": [
-        "base",
-        "cell",
-        "client"
-      ],
-      "def_file": "scripts/entity_defs/TrainingAvatar.def",
-      "entity": "TrainingAvatar",
-      "python": [
-        {
-          "bases": [
-            "KBEngine.Entity"
-          ],
-          "class_end_line": 11,
-          "class_line": 3,
-          "facet": "base",
-          "file": "scripts/base/TrainingAvatar.py"
-        },
-        {
-          "bases": [
-            "Critical",
-            "CombatMixin",
-            "vitals.HealthMixin",
-            "HistoryMixin",
-            "InventoryMixin",
-            "MovementMixin",
-            "BoundsMixin",
-            "RewardMixin",
-            "KBEngine.Entity"
-          ],
-          "class_end_line": 58,
-          "class_line": 12,
-          "facet": "cell",
-          "file": "scripts/cell/TrainingAvatar.py"
-        },
-        {
-          "bases": [],
-          "class_end_line": 3,
-          "class_line": 0,
-          "facet": "client",
-          "file": "scripts/client/TrainingAvatar.py"
-        }
-      ],
-      "registration": {
-        "attributes": [
-          [
-            "hasBase",
-            "true"
-          ],
-          [
-            "hasCell",
-            "true"
-          ],
-          [
-            "hasClient",
-            "true"
-          ]
-        ],
-        "file": "scripts/entities.xml",
-        "line": 16
-      }
-    },
-    {
-      "def_facets": [
-        "cell"
-      ],
-      "def_file": "scripts/entity_defs/TrainingMonster.def",
-      "entity": "TrainingMonster",
-      "python": [
-        {
-          "bases": [
-            "BrainMixin",
-            "CombatMixin",
-            "HealthMixin",
-            "HistoryMixin",
-            "InventoryMixin",
-            "RewardMixin",
-            "KBEngine.Entity"
-          ],
-          "class_end_line": 34,
-          "class_line": 9,
-          "facet": "cell",
-          "file": "scripts/cell/TrainingMonster.py"
-        }
-      ],
-      "registration": {
-        "attributes": [
-          [
-            "hasCell",
-            "true"
-          ]
-        ],
-        "file": "scripts/entities.xml",
-        "line": 17
-      }
     }
   ],
   "navIgnored": [
-    {
-      "path": "play_demo.py",
-      "reason": "not-script-layout"
-    },
     {
       "path": "scripts/base/kbemain.py",
       "reason": "entity-not-registered"
@@ -1545,10 +1519,6 @@
     },
     {
       "path": "scripts/bots/Npc.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/bots/TrainingAvatar.py",
       "reason": "not-script-layout"
     },
     {
@@ -1640,70 +1610,6 @@
       "reason": "not-script-layout"
     },
     {
-      "path": "scripts/common/training/__init__.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/alias_probe.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/legacy/__init__.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/legacy/health.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/__init__.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/brain.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/combat.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/critical.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/damage.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/elite.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/health.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/history.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/inventory.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/movement.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/mixins/rewards.py",
-      "reason": "not-script-layout"
-    },
-    {
-      "path": "scripts/common/training/probes.py",
-      "reason": "not-script-layout"
-    },
-    {
       "path": "scripts/common/xreload.py",
       "reason": "not-script-layout"
     },
@@ -1754,11 +1660,6 @@
       "owner": "generated",
       "path": ".kbengine/stubs/KBEngine.pyi",
       "probe": "generated-stub"
-    },
-    {
-      "name": "play_demo",
-      "owner": "unknown",
-      "path": "play_demo.py"
     },
     {
       "name": "Account",
@@ -1887,11 +1788,6 @@
       "path": "scripts/base/Trade.py"
     },
     {
-      "name": "TrainingAvatar",
-      "owner": "user-code",
-      "path": "scripts/base/TrainingAvatar.py"
-    },
-    {
       "name": "kbemain",
       "owner": "user-code",
       "path": "scripts/base/kbemain.py"
@@ -1922,11 +1818,6 @@
       "path": "scripts/bots/Npc.py"
     },
     {
-      "name": "TrainingAvatar",
-      "owner": "unknown",
-      "path": "scripts/bots/TrainingAvatar.py"
-    },
-    {
       "name": "kbemain",
       "owner": "unknown",
       "path": "scripts/bots/kbemain.py"
@@ -1935,11 +1826,6 @@
       "name": "Avatar",
       "owner": "user-code",
       "path": "scripts/cell/Avatar.py"
-    },
-    {
-      "name": "EliteMonster",
-      "owner": "user-code",
-      "path": "scripts/cell/EliteMonster.py"
     },
     {
       "name": "Formation",
@@ -1970,16 +1856,6 @@
       "name": "Space",
       "owner": "user-code",
       "path": "scripts/cell/Space.py"
-    },
-    {
-      "name": "TrainingAvatar",
-      "owner": "user-code",
-      "path": "scripts/cell/TrainingAvatar.py"
-    },
-    {
-      "name": "TrainingMonster",
-      "owner": "user-code",
-      "path": "scripts/cell/TrainingMonster.py"
     },
     {
       "name": "kbemain",
@@ -2015,11 +1891,6 @@
       "name": "Npc",
       "owner": "user-code",
       "path": "scripts/client/Npc.py"
-    },
-    {
-      "name": "TrainingAvatar",
-      "owner": "user-code",
-      "path": "scripts/client/TrainingAvatar.py"
     },
     {
       "name": "DemoConsts",
@@ -2115,86 +1986,6 @@
       "name": "skills",
       "owner": "unknown",
       "path": "scripts/common/skills.py"
-    },
-    {
-      "name": "__init__",
-      "owner": "unknown",
-      "path": "scripts/common/training/__init__.py"
-    },
-    {
-      "name": "alias_probe",
-      "owner": "unknown",
-      "path": "scripts/common/training/alias_probe.py"
-    },
-    {
-      "name": "__init__",
-      "owner": "unknown",
-      "path": "scripts/common/training/legacy/__init__.py"
-    },
-    {
-      "name": "health",
-      "owner": "unknown",
-      "path": "scripts/common/training/legacy/health.py"
-    },
-    {
-      "name": "__init__",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/__init__.py"
-    },
-    {
-      "name": "brain",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/brain.py"
-    },
-    {
-      "name": "combat",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/combat.py"
-    },
-    {
-      "name": "critical",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/critical.py"
-    },
-    {
-      "name": "damage",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/damage.py"
-    },
-    {
-      "name": "elite",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/elite.py"
-    },
-    {
-      "name": "health",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/health.py"
-    },
-    {
-      "name": "history",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/history.py"
-    },
-    {
-      "name": "inventory",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/inventory.py"
-    },
-    {
-      "name": "movement",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/movement.py"
-    },
-    {
-      "name": "rewards",
-      "owner": "unknown",
-      "path": "scripts/common/training/mixins/rewards.py"
-    },
-    {
-      "name": "probes",
-      "owner": "unknown",
-      "path": "scripts/common/training/probes.py"
     },
     {
       "name": "xreload",

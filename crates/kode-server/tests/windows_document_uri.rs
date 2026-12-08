@@ -21,7 +21,7 @@ fn windows_document_path_is_opened_and_served() {
     // The manifest anchors defs_root resolution (entities_dirs is fed by
     // entities.xml opens only), so it must be ingested under a drive path too.
     let manifest =
-        include_str!("../../../tests/fixtures/kbengine-demo-assets/scripts/entities.xml");
+        include_str!("../../../templates/assets/scripts/entities.xml");
     handle_message(
         &mut state,
         IncomingMessage::Notification(Notification {
@@ -34,10 +34,10 @@ fn windows_document_path_is_opened_and_served() {
     );
     let avatar_uri = r"D:\project\scripts\entity_defs\Avatar.def";
     let avatar =
-        include_str!("../../../tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def");
+        include_str!("../../../templates/assets/scripts/entity_defs/Avatar.def");
     let combat_uri = r"D:\project\scripts\entity_defs\interfaces\Combat.def";
     let combat = include_str!(
-        "../../../tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def"
+        "../../../templates/assets/scripts/entity_defs/interfaces/Combat.def"
     );
     for (uri, text) in [(avatar_uri, avatar), (combat_uri, combat)] {
         handle_message(

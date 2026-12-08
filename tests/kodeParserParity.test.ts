@@ -18,7 +18,7 @@ import {
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-parser/tests/golden/def-parity.json');
 const CORPORA = [
-  'tests/fixtures/kbengine-demo-assets',
+  'templates/assets',
   'tests/fixtures/parity-project',
   'tests/fixtures/electron-ws',
   'tests/fixtures/kbengine-tpl-scripts'
@@ -469,7 +469,7 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
   });
 
   it('语料语义抽查:Avatar 属性/Monster 父链与既有 TS 测试认知一致', () => {
-    const avatar = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/Avatar.def'));
+    const avatar = corpus.find(f => f.file.endsWith('templates/assets/scripts/entity_defs/Avatar.def'));
     expect(avatar).toBeDefined();
     const record = avatar!.record as { properties: Array<{ name: string; type: string | null; flags: string[]; detailLevel: string | null }>; interfaces: string[]; clientMethods: unknown[]; baseMethods: Array<{ name: string; exposed: boolean }> };
     // Module split (2026-11-29 user order): Avatar.def keeps only its own
@@ -497,13 +497,13 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
     // (moved losslessly out of Avatar.def by the split).
-    const combat = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def'));
+    const combat = corpus.find(f => f.file.endsWith('templates/assets/scripts/entity_defs/interfaces/Combat.def'));
     expect(combat).toBeDefined();
     const combatRecord = combat!.record as { properties: Array<{ name: string; detailLevel: string | null; flags: string[] }>; baseMethods: Array<{ name: string; exposed: boolean }> };
     expect(combatRecord.properties.find(p => p.name === 'sight')!.detailLevel).toBe('MEDIUM');
     expect(combatRecord.properties.find(p => p.name === 'hp')!.flags).toEqual(['ALL_CLIENTS']);
     expect(combatRecord.baseMethods.find(m => m.name === 'reqCastSkill')!.exposed).toBe(true);
-    const monster = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/Monster.def'));
+    const monster = corpus.find(f => f.file.endsWith('templates/assets/scripts/entity_defs/Monster.def'));
     expect((monster!.record as { parent: string | null }).parent).toBe('Avatar');
   });
 });

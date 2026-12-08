@@ -60,7 +60,7 @@ fn def_md5_golden_covers_anchor_and_fixtures() {
         .map(|s| s["name"].as_str().expect("name"))
         .collect();
     assert!(names.contains(&"minimal-single-entity"), "锚点样本");
-    assert!(names.contains(&"kbengine-demo-assets"), "回归锁样本");
+    assert!(names.contains(&"templates/assets"), "回归锁样本");
     assert!(names.contains(&"parity-project"), "对拍样本");
     // KR-AUD-80/81 引擎对拍样本(接口文本/元素两形态 + 组件 <Type> 文本)。
     assert!(
