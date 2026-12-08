@@ -58,7 +58,8 @@ import {
   revealSourceCommand,
   RpcCodeLensProvider,
   revealMroChainCommand,
-  TypesXmlCodeLensProvider
+  TypesXmlCodeLensProvider,
+  UserTypeSerializationCodeLensProvider
 } from '../languageProviders';
 import { MRO_CHAIN_COMMAND } from '../backend/mroChainLens';
 import { StartupScriptCompletionProvider, StartupScriptHoverProvider } from '../kbengineStartupScript';
@@ -116,6 +117,7 @@ export interface LanguageServicesShared {
   engineSpiCodeLensProviderImpl: EngineSpiCodeLensProvider;
   eventCodeLensProviderImpl: EventCodeLensProvider;
   typesXmlCodeLensProviderImpl: TypesXmlCodeLensProvider;
+  userTypeSerializationCodeLensProviderImpl: UserTypeSerializationCodeLensProvider;
 }
 
 export function activateLanguageServices(deps: LanguageServicesDeps): LanguageServicesShared {
@@ -739,6 +741,17 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     registerTypeStorageIndexWatchers(() => typesXmlCodeLensProviderImpl.fireConfigurationChanged())
   );
 
+  const userTypeSerializationCodeLensProviderImpl = new UserTypeSerializationCodeLensProvider();
+  const userTypeSerializationCodeLensProvider = vscode.languages.registerCodeLensProvider(
+    pythonDocumentSelector,
+    userTypeSerializationCodeLensProviderImpl
+  );
+  context.subscriptions.push(userTypeSerializationCodeLensProvider, userTypeSerializationCodeLensProviderImpl);
+  context.subscriptions.push(vscode.commands.registerCommand(
+    'kbengine.userTypeSerialization.show',
+    (title?: string) => { void vscode.window.showInformationMessage(title ?? 'user_type 序列化契约'); }
+  ));
+
   // Source mirror for generated stubs (T-05): the original types.xml line is kept above declaration/field lines; clicking
   // jumps straight to the original declaration; deriving the source from generated line numbers is forbidden.
   const generatedSourceLensProviderImpl = new GeneratedSourceCodeLensProvider(
@@ -1059,6 +1072,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     mroChainCodeLensProviderImpl,
     engineSpiCodeLensProviderImpl,
     eventCodeLensProviderImpl,
-    typesXmlCodeLensProviderImpl
+    typesXmlCodeLensProviderImpl,
+    userTypeSerializationCodeLensProviderImpl
   };
 }

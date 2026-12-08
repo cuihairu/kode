@@ -63,6 +63,79 @@ export interface IsSameTypeTarget {
   evidence: string;
 }
 
+/** The runtime dict value shape proven by createFromDict's wire-list loop. */
+export interface DictSubclassValueBinding {
+  /** Wire FixedDict field iterated from dictData["..."] (e.g. values). */
+  wireField: string;
+  /** Element key read from each wire record (e.g. uuid). */
+  keyField: string;
+  /** Element object stored as the dict value (must be the loop's record variable). */
+  valueIsLoopRecord: true;
+  /** Exact picker class returned by createObjFromDict. */
+  pickerClass: string;
+  /** Dict subclass returned by createObjFromDict and implementing createFromDict. */
+  runtimeClass: string;
+  evidence: string;
+}
+
+export type RuntimeClassShape = 'dict' | 'list' | 'object';
+
+export interface UserTypeSerializationLensSpec {
+  method: string;
+  line: number;
+  ownerClass: string;
+  title: string;
+}
+
+/** Build explanatory method lenses from an implementedBy picker and its runtime class. */
+export function extractUserTypeSerializationLensSpecs(
+  source: string,
+  wireTypeName: string,
+  implementedBy: string
+): UserTypeSerializationLensSpec[] {
+  const ast = parsePythonAst(source);
+  const symbol = implementedBy.trim().split('.').at(-1);
+  if (!symbol) { return []; }
+  const assignments = descendantsNamed(ast.root, 'AssignStatement').filter(assign => {
+    const target = childNamed(assign, 'VariableName');
+    return !!target && nodeText(ast.source, target) === symbol && assign.parent?.name === 'Script';
+  });
+  if (assignments.length !== 1) { return []; }
+  const pickerCall = childNamed(assignments[0]!, 'CallExpression');
+  const pickerNameNode = pickerCall && childNamed(pickerCall, 'VariableName');
+  if (!pickerNameNode) { return []; }
+  const pickerClass = nodeText(ast.source, pickerNameNode);
+  const runtimeClass = extractCreateObjFromDictReturn(source, pickerClass).className;
+  if (!runtimeClass) { return []; }
+  const runtimeClassNode = collectClasses(ast).find(cls => cls.name === runtimeClass)?.node;
+  if (!runtimeClassNode) { return []; }
+  const bases = childNamed(runtimeClassNode, 'ArgList');
+  const baseNames = bases ? childrenNamed(bases, 'VariableName').map(node => nodeText(ast.source, node)) : [];
+  const shape: RuntimeClassShape = baseNames.includes('dict') ? 'dict' : baseNames.includes('list') ? 'list' : 'object';
+  const memoryLabel = `${runtimeClass} (${shape})`;
+  const specs: UserTypeSerializationLensSpec[] = [];
+  const addMethods = (owner: AstClass, methods: readonly string[], titleFor: (method: string) => string): void => {
+    for (const method of collectMethods(ast, owner)) {
+      if (!methods.includes(method.name)) { continue; }
+      specs.push({ method: method.name, line: method.startLine, ownerClass: owner.name, title: titleFor(method.name) });
+    }
+  };
+  const picker = collectClasses(ast).find(cls => cls.name === pickerClass);
+  if (!picker) { return []; }
+  addMethods(picker, ['createObjFromDict', 'getDictFromObj', 'isSameType'], method => {
+    if (method === 'createObjFromDict') { return `wire ${wireTypeName} → memory ${memoryLabel}`; }
+    if (method === 'getDictFromObj') { return `memory ${memoryLabel} → wire ${wireTypeName}`; }
+    return `类型判定 · isinstance(obj, ${runtimeClass})`;
+  });
+  const runtime = collectClasses(ast).find(cls => cls.name === runtimeClass);
+  if (runtime) {
+    addMethods(runtime, ['createFromDict', 'asDict'], method => method === 'createFromDict'
+      ? `反序列化 · wire ${wireTypeName} → ${memoryLabel}`
+      : `序列化 · ${memoryLabel} → wire ${wireTypeName}`);
+  }
+  return specs;
+}
+
 /**
  * Extract the real class returned by `createObjFromDict`.
  *
@@ -72,17 +145,20 @@ export interface IsSameTypeTarget {
  *    same method body (indirection form); class = that call's callee name.
  *  - otherwise -> unknown (kept honest, never guessed).
  */
-export function extractCreateObjFromDictReturn(implSource: string): CreateObjFromDictReturn {
+export function extractCreateObjFromDictReturn(implSource: string, ownerClassName?: string): CreateObjFromDictReturn {
   const ast = parsePythonAst(implSource);
-  const method = findMethod(ast, 'createObjFromDict');
+  const method = findMethod(ast, 'createObjFromDict', ownerClassName);
   if (!method) {
     return { className: null, form: 'unknown', evidence: '' };
   }
   return resolveReturnClass(ast.source, method);
 }
 
-function findMethod(ast: ReturnType<typeof parsePythonAst>, name: string): AstFunction | null {
+function findMethod(ast: ReturnType<typeof parsePythonAst>, name: string, ownerClassName?: string): AstFunction | null {
   for (const cls of collectClasses(ast)) {
+    if (ownerClassName && cls.name !== ownerClassName) {
+      continue;
+    }
     for (const m of collectMethods(ast, cls)) {
       if (m.name === name) {
         return m;
@@ -90,6 +166,9 @@ function findMethod(ast: ReturnType<typeof parsePythonAst>, name: string): AstFu
     }
   }
   // Module-level function named `createObjFromDict` (function-object form).
+  if (ownerClassName) {
+    return null;
+  }
   for (const fn of descendantsNamed(ast.root, 'FunctionDefinition')) {
     const nameNode = childNamed(fn, 'VariableName');
     const body = childNamed(fn, 'Body');
@@ -124,6 +203,19 @@ function resolveReturnClass(source: string, method: AstFunction): CreateObjFromD
       if (callee) {
         return {
           className: nodeText(source, callee),
+          form: 'direct',
+          evidence: nodeText(source, call)
+        };
+      }
+      // Chained constructor form: `return TItemInfoList().createFromDict(data)`.
+      // Resolve only when the receiver itself is a direct, zero-arg class call.
+      const member = childNamed(call, 'MemberExpression');
+      const receiverCall = member && childNamed(member, 'CallExpression');
+      const receiverClass = receiverCall && childNamed(receiverCall, 'VariableName');
+      const receiverArgs = receiverCall && childNamed(receiverCall, 'ArgList');
+      if (receiverClass && receiverArgs && childrenNamed(receiverArgs, 'VariableName').length === 0) {
+        return {
+          className: nodeText(source, receiverClass),
           form: 'direct',
           evidence: nodeText(source, call)
         };
@@ -214,6 +306,12 @@ function findClass(ast: ReturnType<typeof parsePythonAst>, name: string): AstCla
   return collectClasses(ast).find(c => c.name === name) ?? null;
 }
 
+function classHasBase(source: string, classNode: SyntaxNode, expected: string): boolean {
+  const argList = childNamed(classNode, 'ArgList');
+  if (!argList) { return false; }
+  return childrenNamed(argList, 'VariableName').some(node => nodeText(source, node) === expected);
+}
+
 function lineOf(source: string, offset: number): number {
   let line = 0;
   for (let i = 0; i < offset; i += 1) {
@@ -229,9 +327,84 @@ function lineOf(source: string, offset: number): number {
  * This is the contract guard the engine runs after createObjFromDict; it must
  * agree with the FDREAL-02 result (cross-check anchor).
  */
-export function extractIsSameTypeTarget(implSource: string): IsSameTypeTarget {
+export function extractRuntimeDictValueBinding(
+  implSource: string,
+  implementedBy: string
+): DictSubclassValueBinding | null {
+  const symbol = implementedBy.trim().split('.').at(-1);
+  if (!symbol) { return null; }
   const ast = parsePythonAst(implSource);
-  const method = findMethod(ast, 'isSameType');
+  const objectAssignments = descendantsNamed(ast.root, 'AssignStatement').filter(assign => {
+    const target = childNamed(assign, 'VariableName');
+    if (!target || nodeText(ast.source, target) !== symbol) { return false; }
+    let parent = assign.parent;
+    while (parent && parent.name !== 'ClassDefinition' && parent.name !== 'Script') {
+      parent = parent.parent;
+    }
+    return parent?.name === 'Script' || parent === ast.root;
+  });
+  if (objectAssignments.length !== 1) { return null; }
+  const objectAssignment = objectAssignments[0];
+  if (!objectAssignment) { return null; }
+  const pickerCall = childNamed(objectAssignment, 'CallExpression');
+  const pickerName = pickerCall && childNamed(pickerCall, 'VariableName');
+  if (!pickerName) { return null; }
+  const pickerClass = nodeText(ast.source, pickerName);
+  const pickerClassCount = collectClasses(ast).filter(cls => cls.name === pickerClass).length;
+  if (pickerClassCount !== 1) { return null; }
+  const pickerReturn = extractCreateObjFromDictReturn(implSource, pickerClass);
+  const realClass = pickerReturn.className;
+  if (!realClass || pickerReturn.form === 'unknown') { return null; }
+  const isSameType = extractIsSameTypeTarget(implSource, pickerClass);
+  if (isSameType.className !== realClass) { return null; }
+  const runtimeClassInfo = collectClasses(ast).find(cls => cls.name === realClass);
+  if (!runtimeClassInfo || !classHasBase(ast.source, runtimeClassInfo.node, 'dict')) { return null; }
+  const method = findMethod(ast, 'createFromDict', realClass);
+  if (!method) { return null; }
+  const params = childNamed(method.node, 'ParamList') ?? childNamed(method.node, 'ArgList');
+  const parameterNames = params ? descendantsNamed(params, 'VariableName').map(node => nodeText(ast.source, node)) : [];
+  const dictParam = parameterNames.find(name => name !== 'self' && name !== 'cls');
+  if (!dictParam) { return null; }
+  for (const loop of descendantsNamed(method.body, 'ForStatement')) {
+    const loopVarNode = childNamed(loop, 'VariableName');
+    const iterable = childNamed(loop, 'MemberExpression');
+    const iterableBase = iterable && childNamed(iterable, 'VariableName');
+    const iterableKey = iterable && childNamed(iterable, 'Subscript');
+    const wireFieldNode = iterableKey && descendantsNamed(iterableKey, 'String')[0];
+    if (!loopVarNode || !iterable || !iterableBase || !wireFieldNode
+        || nodeText(ast.source, iterableBase) !== dictParam) { continue; }
+    const wireField = nodeText(ast.source, wireFieldNode).slice(1, -1);
+    const loopVar = nodeText(ast.source, loopVarNode);
+    for (const assign of descendantsNamed(childNamed(loop, 'Body') ?? loop, 'AssignStatement')) {
+      const target = childNamed(assign, 'MemberExpression');
+      const targetBase = target && childNamed(target, 'VariableName');
+      const targetSubscript = target && childNamed(target, 'Subscript');
+      const keyExpr = targetSubscript && childNamed(targetSubscript, 'MemberExpression');
+      const keyBase = keyExpr && childNamed(keyExpr, 'VariableName');
+      const keySubscript = keyExpr && childNamed(keyExpr, 'Subscript');
+      const keyName = keySubscript && descendantsNamed(keySubscript, 'String')[0];
+      const value = childNamed(assign, 'VariableName');
+      if (targetBase && targetSubscript && keyBase && keyName && value
+          && nodeText(ast.source, targetBase) === 'self'
+          && nodeText(ast.source, keyBase) === loopVar
+          && nodeText(ast.source, value) === loopVar) {
+        return {
+          wireField,
+          keyField: nodeText(ast.source, keyName).slice(1, -1),
+          valueIsLoopRecord: true,
+          pickerClass,
+          runtimeClass: realClass,
+          evidence: nodeText(ast.source, assign)
+        };
+      }
+    }
+  }
+  return null;
+}
+
+export function extractIsSameTypeTarget(implSource: string, ownerClassName?: string): IsSameTypeTarget {
+  const ast = parsePythonAst(implSource);
+  const method = findMethod(ast, 'isSameType', ownerClassName);
   if (!method) {
     return { className: null, form: 'unknown', evidence: '' };
   }

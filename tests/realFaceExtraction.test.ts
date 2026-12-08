@@ -4,6 +4,8 @@ import { resolve } from 'path';
 import {
   extractCreateObjFromDictReturn,
   extractRealFaceFields,
+  extractRuntimeDictValueBinding,
+  extractUserTypeSerializationLensSpecs,
   extractIsSameTypeTarget
 } from '../src/backend/realFaceExtraction';
 
@@ -65,6 +67,79 @@ describe('extractRealFaceFields — real-face 字段(真 AST 扫 __init__ / self
     const names = fields.map(f => f.name);
     expect(names.filter(n => n === '_slots')).toHaveLength(1);
     expect(names.filter(n => n === '_count')).toHaveLength(1);
+  });
+});
+
+describe('extractRuntimeDictValueBinding — picker → dict 子类运行时映射', () => {
+  it('implementedBy picker 绑定 dict 子类并从 values[] / uuid 推导键值语义', () => {
+    const source = `class ITEM_INFO_LIST_PICKLER:
+  def createObjFromDict(self, dictData):
+    inst = TItemInfoList()
+    inst.createFromDict(dictData)
+    return inst
+  def isSameType(self, obj):
+    return isinstance(obj, TItemInfoList)
+
+class TItemInfoList(dict):
+  def asDict(self):
+    datas = []
+    dct = {"values": datas}
+    for k, v in self.items():
+      datas.append(v)
+    return dct
+  def createFromDict(self, dictData):
+    for data in dictData["values"]:
+      self[data["uuid"]] = data
+    return self
+
+item_info_list_inst = ITEM_INFO_LIST_PICKLER()
+`;
+    const binding = extractRuntimeDictValueBinding(source, 'ITEM_INFO_LIST.item_info_list_inst');
+    expect(binding).toMatchObject({
+      pickerClass: 'ITEM_INFO_LIST_PICKLER',
+      runtimeClass: 'TItemInfoList',
+      wireField: 'values',
+      keyField: 'uuid',
+      valueIsLoopRecord: true
+    });
+  });
+
+  it('实现对象不是唯一顶层 picker 绑定时不猜', () => {
+    const source = `class Picker:
+  def createObjFromDict(self, d):
+    return TMap().createFromDict(d)
+class TMap(dict):
+  def createFromDict(self, d):
+    for item in d["values"]:
+      self[item["uuid"]] = item
+    return self
+inst = Picker()
+other = Picker()
+`;
+    expect(extractRuntimeDictValueBinding(source, 'TYPE.inst')).toBeNull();
+  });
+});
+
+describe('user_type serialization CodeLens specs', () => {
+  it('区分 dict 运行时映射与 XML wire TypedDict，并列出 picker/运行时方法方向', () => {
+    const specs = extractUserTypeSerializationLensSpecs(
+      loadFixture('ITEM_INFO_LIST'),
+      'ITEMINFO_LIST',
+      'ITEM_INFO_LIST.item_info_list_inst'
+    );
+    expect(specs.map(spec => `${spec.ownerClass}.${spec.method}: ${spec.title}`)).toEqual([
+      'ITEM_INFO_LIST_PICKLER.createObjFromDict: wire ITEMINFO_LIST → memory TItemInfoList (dict)',
+      'ITEM_INFO_LIST_PICKLER.getDictFromObj: memory TItemInfoList (dict) → wire ITEMINFO_LIST',
+      'ITEM_INFO_LIST_PICKLER.isSameType: 类型判定 · isinstance(obj, TItemInfoList)',
+      'TItemInfoList.asDict: 序列化 · TItemInfoList (dict) → wire ITEMINFO_LIST',
+      'TItemInfoList.createFromDict: 反序列化 · wire ITEMINFO_LIST → TItemInfoList (dict)'
+    ]);
+  });
+
+  it('为 list 子类明确标注序列形态', () => {
+    const source = `class Picker:\n    def createObjFromDict(self, data):\n        return RuntimeList()\n    def getDictFromObj(self, obj):\n        return obj.asDict()\n    def isSameType(self, obj):\n        return isinstance(obj, RuntimeList)\nclass RuntimeList(list):\n    def asDict(self):\n        return {}\n    def createFromDict(self, data):\n        return self\npicker = Picker()\n`;
+    const specs = extractUserTypeSerializationLensSpecs(source, 'WIRE_LIST', 'module.picker');
+    expect(specs.some(spec => spec.title.includes('RuntimeList (list)'))).toBe(true);
   });
 });
 

@@ -46,6 +46,7 @@ export function getLanguageFeatureConfig() {
     // an independent switch (turning off the access mirror does not turn off the load semantics hint)
     codeLensPropertyInitOrder: config.get<boolean>('codeLens.propertyInitOrder', true),
     codeLensTypesXml: config.get<boolean>('codeLens.typesXml', true),
+    codeLensUserTypeSerialization: config.get<boolean>('codeLens.userTypeSerialization', true),
     // KODE-CFG-015: the engine SPI function annotation mirror (method names matching KODE-CFG-012's 36-method
     // table, component roles derived from configuration), an independent switch, on by default
     codeLensEngineSpi: config.get<boolean>('codeLens.engineSpi', true),

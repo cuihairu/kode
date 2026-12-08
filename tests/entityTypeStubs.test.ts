@@ -3,6 +3,7 @@ import { buildEntityTypeStubPlan } from '../src/entityTypeStubs';
 import { buildPythonTypeStubPlan } from '../src/pythonTypeStubs';
 import type { CustomTypeInfo } from '../src/definitionWorkspace';
 import type { EntityMapping } from '../src/entityMapping';
+import { resolve } from 'path';
 
 const customType: CustomTypeInfo = {
   name: 'ITEM_INFO',
@@ -54,6 +55,78 @@ const guardMapping = {
 } as unknown as EntityMapping;
 
 describe('buildEntityTypeStubPlan', () => {
+  it('implementedBy picker maps runtime dict values to the XML element type', () => {
+    const workspaceRoot = resolve(__dirname, '../templates/assets');
+    const typesXml = resolve(workspaceRoot, 'scripts/entity_defs/types.xml');
+    const pickerPython = resolve(workspaceRoot, 'scripts/user_type/ITEM_INFO_LIST.py');
+    const itemInfo: CustomTypeInfo = {
+      name: 'ITEM_INFO',
+      filePath: typesXml,
+      line: 95,
+      implementedByLine: 95,
+      startOffset: 0,
+      endOffset: 1,
+      aliasType: 'FIXED_DICT',
+      rawValue: 'FIXED_DICT',
+      structure: { name: 'FIXED_DICT', rawValue: 'FIXED_DICT', children: [], line: 95 },
+      properties: [{ name: 'uuid', typeName: 'UINT64', line: 98, typeLine: 99 }]
+    };
+    const itemInfoList: CustomTypeInfo = {
+      name: 'ITEMINFO_LIST',
+      filePath: typesXml,
+      line: 111,
+      implementedByLine: 121,
+      startOffset: 0,
+      endOffset: 1,
+      aliasType: 'FIXED_DICT',
+      rawValue: 'FIXED_DICT',
+      structure: {
+        name: 'FIXED_DICT', rawValue: 'FIXED_DICT', children: [], line: 111
+      },
+      implementedBy: 'ITEM_INFO_LIST.item_info_list_inst',
+      pythonFilePath: pickerPython,
+      properties: [{
+        name: 'values',
+        typeName: 'ARRAY',
+        typeStructure: {
+          name: 'ARRAY', rawValue: 'ARRAY', line: null,
+          children: [{ tag: 'of', value: { name: 'ITEM_INFO', rawValue: 'ITEM_INFO', line: null, children: [] } }]
+        },
+        line: 114,
+        typeLine: 115
+      }]
+    };
+    const mapping = {
+      name: 'Avatar',
+      defFile: resolve(workspaceRoot, 'scripts/entity_defs/Avatar.def'),
+      pythonFile: resolve(workspaceRoot, 'scripts/base/Avatar.py'),
+      pythonFiles: [resolve(workspaceRoot, 'scripts/base/Avatar.py')],
+      properties: { equipPlusList: { defFile: resolve(workspaceRoot, 'scripts/entity_defs/Avatar.def'), line: 1 } },
+      methods: {},
+      propertyDefinitions: [{
+        defFile: resolve(workspaceRoot, 'scripts/entity_defs/Avatar.def'),
+        line: 1,
+        identity: { symbolName: 'equipPlusList' },
+        domains: [],
+        persistent: false,
+        typeName: 'ITEMINFO_LIST'
+      }]
+    } as unknown as EntityMapping;
+
+    const plan = buildEntityTypeStubPlan([mapping], [itemInfo, itemInfoList], { workspaceRoot });
+    expect(plan.entries[0]?.properties).toContainEqual(expect.objectContaining({
+      name: 'equipPlusList',
+      annotation: 'Dict[int, ITEM_INFO]'
+    }));
+    expect(plan.content).toContain('from scripts.entity_defs.kbe_types import ITEM_INFO');
+    expect(plan.content).toContain('    equipPlusList: Dict[int, ITEM_INFO]');
+  });
+
+  it('keeps the XML wire type when picker/dict conversion evidence is incomplete', () => {
+    const plan = buildEntityTypeStubPlan([avatarMapping], [customType]);
+    expect(plan.entries[0]?.properties[0]?.annotation).toBe('ITEM_INFO');
+  });
+
   it('creates per-entity declarations for custom .def property types', () => {
     const plan = buildEntityTypeStubPlan([avatarMapping], [customType]);
     expect(plan.entries).toEqual([{

@@ -9,11 +9,12 @@ import { chainPickShapes, formatMroChainTitle, hasMroChainToPresent, MRO_CHAIN_C
 import type { MroMethodChain } from '../backend/pythonClassIndex';
 import { PythonClassIndex } from '../backend/pythonClassIndex';
 import { getTypeStorageUsageIndexReadOnly, indexTypeStorageUsageEntries, onTypeStorageUsageIndexPublished, TypeStorageUsage } from '../databaseSchema';
-import { findEntityDefinitionFile, getDefinitionWorkspaceLayout, getWorkspaceRootForDocument, resolveEntityAnnotationType } from '../definitionWorkspace';
+import { findEntityDefinitionFile, getCustomTypeInfos, getDefinitionWorkspaceLayout, getWorkspaceRootForDocument, resolveEntityAnnotationType } from '../definitionWorkspace';
 import { getLineCharacterAtOffset } from '../backend/defRenamer';
 import { findPythonReceiverCalls } from '../backend/pythonLanguageUtils';
 import { KBENGINE_SOURCE_REVEAL_COMMAND } from '../sourceRevealCommand';
 import { getLanguageFeatureConfig } from './shared';
+import { extractUserTypeSerializationLensSpecs } from '../backend/realFaceExtraction';
 export class RpcCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
@@ -361,6 +362,41 @@ export function buildTypesXmlStorageLensSpecs(
     }
   }
   return specs;
+}
+
+export class UserTypeSerializationCodeLensProvider implements vscode.CodeLensProvider {
+  private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
+
+  fireConfigurationChanged(): void {
+    this.onDidChangeCodeLensesEmitter.fire();
+  }
+
+  provideCodeLenses(document: vscode.TextDocument, token?: vscode.CancellationToken): vscode.CodeLens[] {
+    if (token?.isCancellationRequested || document.isClosed || !getLanguageFeatureConfig().codeLensUserTypeSerialization) { return []; }
+    const workspaceRoot = getWorkspaceRootForDocument(document);
+    if (!workspaceRoot) { return []; }
+    const source = document.getText();
+    const specs = new Map<string, { line: number; title: string }>();
+    for (const type of getCustomTypeInfos(workspaceRoot)) {
+      if (!type.implementedBy || !type.pythonFilePath || type.pythonFilePath.toLowerCase() !== document.fileName.toLowerCase()) { continue; }
+      for (const spec of extractUserTypeSerializationLensSpecs(source, type.name, type.implementedBy)) {
+        specs.set(`${spec.line}:${spec.title}`, { line: spec.line, title: spec.title });
+      }
+    }
+    return [...specs.values()].map(spec => new vscode.CodeLens(
+      new vscode.Range(spec.line, 0, spec.line, 0),
+      {
+        title: spec.title,
+        command: 'kbengine.userTypeSerialization.show',
+        arguments: [spec.title]
+      }
+    ));
+  }
+
+  dispose(): void {
+    this.onDidChangeCodeLensesEmitter.dispose();
+  }
 }
 
 // IDE-ARC-005: the workspace-wide watcher (invalidate-and-refetch for def/types.xml/entities.xml) has been extracted to the assembly

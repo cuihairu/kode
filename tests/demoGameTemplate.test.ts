@@ -107,6 +107,7 @@ describe('demo game template loader (DEMO-GAME-006)', () => {
       'scripts/common/KBEDebug.py',
       'scripts/user_type/POSITION_DATA.py',
       'scripts/user_type/SKILL_SLOT_DATA.py',
+      'scripts/user_type/ITEM_INFO_LIST.py',
       'res/server/kbengine.xml',
       'res/server/server_errors.xml',
       'start_server.sh',
@@ -238,11 +239,13 @@ describe('demo game template plan integration (DEMO-GAME-006)', () => {
     const entries = loadDemoGameTemplateEntries(TEMPLATE_ROOT);
     const plan = planProjectCreation(
       '/ws/occupied',
-      { exists: candidate => candidate === '/ws/occupied/scripts/entities.xml' },
+      { exists: candidate => candidate === path.join('/ws/occupied', 'scripts', 'entities.xml') },
       entries
     );
     expect(plan.entries).toHaveLength(entries.length);
-    expect(plan.conflicts.map(conflict => conflict.absolutePath)).toEqual(['/ws/occupied/scripts/entities.xml']);
+    expect(plan.conflicts.map(conflict => conflict.absolutePath)).toEqual([
+      path.join('/ws/occupied', 'scripts', 'entities.xml')
+    ]);
   });
 
   it('a materialized demo template is recognized by identifyProjectLayout on all three asset faces', () => {

@@ -291,7 +291,8 @@ export function activate(context: vscode.ExtensionContext) {
     mroChainCodeLensProviderImpl,
     engineSpiCodeLensProviderImpl,
     eventCodeLensProviderImpl,
-    typesXmlCodeLensProviderImpl
+    typesXmlCodeLensProviderImpl,
+    userTypeSerializationCodeLensProviderImpl
   } = activateLanguageServices({
     context,
     entityMappingManager,
@@ -820,6 +821,7 @@ export function activate(context: vscode.ExtensionContext) {
       propertyCodeLensProviderImpl.fireConfigurationChanged();
       mroChainCodeLensProviderImpl.fireConfigurationChanged();
       typesXmlCodeLensProviderImpl.fireConfigurationChanged();
+      userTypeSerializationCodeLensProviderImpl.fireConfigurationChanged();
       engineSpiCodeLensProviderImpl.fireConfigurationChanged();
     }
 

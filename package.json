@@ -2106,6 +2106,11 @@
             "default": true,
             "markdownDescription": "%kbengine.config.codeLens.typesXml.description%"
           },
+          "kbengine.codeLens.userTypeSerialization": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%kbengine.config.codeLens.userTypeSerialization.description%"
+          },
           "kbengine.codeLens.engineSpi": {
             "type": "boolean",
             "default": true,

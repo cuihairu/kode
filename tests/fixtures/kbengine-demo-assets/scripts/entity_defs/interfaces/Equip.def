@@ -4,6 +4,12 @@
 	     of Avatar.def by the module split; merged back by the engine
 	     (entitydef.cpp loadInterfaces). -->
 	<Properties>
+		<!-- Runtime mapping (DEMO-GAME-076): FIXED_DICT wire values[] is
+		     adapted by ITEM_INFO_LIST_PICKLER into uuid -> ITEM_INFO. -->
+		<equipPlusList>
+			<Type> ITEMINFO_LIST </Type>
+			<Flags> BASE </Flags>
+		</equipPlusList>
 		<!-- Worn equipment (DEMO-GAME-015): EQUIP_SLOT.dbid = Equipment
 		     entity dbid, strengthen mirrors the entity for client sync. -->
 		<equipSlots>

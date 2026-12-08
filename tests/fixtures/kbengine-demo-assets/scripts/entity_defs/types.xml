@@ -95,6 +95,9 @@
 	<ITEM_INFO>
 		FIXED_DICT
 		<Properties>
+			<uuid>
+				<Type> UINT64 </Type>
+			</uuid>
 			<itemId>
 				<Type> ITEM_ID </Type>
 			</itemId>
@@ -103,6 +106,20 @@
 			</count>
 		</Properties>
 	</ITEM_INFO>
+
+	<!-- Runtime dict adapter: wire values[] records become uuid -> ITEM_INFO in TItemInfoList. -->
+	<ITEMINFO_LIST>
+		FIXED_DICT
+		<Properties>
+			<values>
+				<Type>
+					ARRAY
+					<of> ITEM_INFO </of>
+				</Type>
+			</values>
+		</Properties>
+		<implementedBy> ITEM_INFO_LIST.item_info_list_inst </implementedBy>
+	</ITEMINFO_LIST>
 
 	<EQUIP_SLOT>
 		FIXED_DICT
