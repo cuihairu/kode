@@ -843,7 +843,9 @@ Excel 生成的配置表/配置类(dict 绑定与 `*Config`/`*Data` 类)是只�
 
 生成存根的形状:每个声明的管理器出一个表类——`get`/`__getitem__` 每键一个 `@overload`(键字面量 + 声明类型)、object 兜底 overload、直读属性注解与 `@dataclass` 式属性类,外加管理器名的模块级绑定——于是 `config.get("hp")`、`config["hp"]`、`config.hp` 在 Pylance/pyright 下都带声明类型。
 
-交付边界:设置已收声明、存根生成器已按契约测试;受门禁的是写盘面——把生成存根落到 Pylance 存根路径,要等 Pylance 崩溃定性批(PYLANCE-CRASH-001)排除「kode 写盘触发崩溃」嫌疑之后。现在写下的声明已经是该面的合法输入。
+声明落地:扩展把声明物化成生成存根 `config_gen.pyi`,落在解析出的存根目录里(kode 管理默认 `.kbengine/stubs`,或你自己的 `kbengine.python.stubDir`),走与 KBEngine 存根包、配置 TypedDict 模块同一条车道。写盘面受 `kbengine.python.stubExport` 主开关约束,只在内容漂移时重写(内容一致→零写,产物不会再次触发自己的 watcher),**永不覆盖**用户自有目录里的同名文件(那个文件归你)。声明为空或整体畸形时,一条文件都不落。改声明即重新物化(工作区配置监听覆盖 `kbengine.configData.schemas`、`kbengine.python.stubDir`、`kbengine.python.stubExport`)。
+
+诚实边界:存根只改类型检查器与 Pylance 看到的东西,运行期行为不变,声明的键也不对真实表做校验。声明被清空后,上一次生成的文件会留到下次漂移写之前(本车道不删自己产物,与 TypedDict 车道一致),想彻底去掉提示请手动删该文件。
 
 ## 常见问题
 

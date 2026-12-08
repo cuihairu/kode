@@ -442,8 +442,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-08 (config TypedDict stub export batch): diagnostics.ts gains
   // one top import (exportConfigTypedDictStubs), so both anchors shift +1
   // (239/252 -> 240/253, re-probed in place); baseline cites follow.
-  ['src/activate/diagnostics.ts', 240, "startLanguageServiceOperation('diagnostics'"],
-  ['src/activate/diagnostics.ts', 253, "startLanguageServiceOperation('diagnostics'"],
+  // 2026-12-08 (config getchain stub write batch, CFG-GETCHAIN-003): one more
+  // top import (exportConfigGetChainStubs) -> both anchors +1 (240/253 -> 241/254,
+  // re-probed in place); baseline cites follow.
+  ['src/activate/diagnostics.ts', 241, "startLanguageServiceOperation('diagnostics'"],
+  ['src/activate/diagnostics.ts', 254, "startLanguageServiceOperation('diagnostics'"],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的

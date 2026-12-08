@@ -1,0 +1,156 @@
+/**
+ * CFG-GETCHAIN-003 disk-write / wiring face: materialize the declarative
+ * `config.getXXX()` manager schema (`kbengine.configData.schemas`, parsed and
+ * rendered by src/backend/configGetChainStubs.ts) into a single generated
+ * `.pyi` under the kode-managed stub directory, so Pylance / pyright / pyrefly
+ * resolve `config.get("hp")` / `config["hp"]` / `config.hp` to the declared
+ * types instead of `Any` (the runtime object is a dict, so inference has no
+ * answer).
+ *
+ * This is the surface that was blocked by the PYLANCE-CRASH-001 forensics gate
+ * (the pure generator already shipped in src/backend/configGetChainStubs.ts;
+ * the write lane waited for the suspicion that kode's disk writes trigger the
+ * Pylance crash to be ruled out). Ruling (2026-12-08): the crash root cause was
+ * on the Pylance side (its own file-watcher → index-cache invalidation
+ * recursion), already fixed by Pylance — kode's disk writes are exonerated, so
+ * this write surface opens.
+ *
+ * Write discipline (identical to exportPythonTypeStubs / exportConfigTypedDictStubs):
+ * - user-owned stub dirs never overwrite an existing file (user assets);
+ * - kode-managed dirs rewrite only on content drift (identical content → zero
+ *   write, so the write never re-triggers a watcher that would re-invalidate);
+ * - the generated `.pyi` is NOT watched by the config-data file watcher (only
+ *   `.py` sources are watched), so writing our own artifact cannot
+ *   self-sustain a write / watch / invalidate / rewrite loop.
+ *
+ * Difference from the TypedDict lane: the content is driven purely by the
+ * declaration setting, never by scanned config sources — so the declaration
+ * alone decides whether a file lands (no source snapshot to keep in sync).
+ */
+import * as vscode from 'vscode';
+import {
+  generateConfigGetChainStubPyi,
+  parseConfigGetChainDeclarations,
+  type ConfigGetChainDeclaration
+} from './backend/configGetChainStubs';
+import {
+  fileSystemStubExportDeps,
+  readManagedDirSetting,
+  readStubDirSetting,
+  resolveManagedDirName,
+  resolveStubDir,
+  type StubExportDeps
+} from './pythonStubExport';
+
+/** Generated artifact name under the stub dir (a single merged module, one per workspace). */
+export const CONFIG_GETCHAIN_STUB_FILE_NAME = 'config_gen.pyi';
+
+function joinPath(...segments: string[]): string {
+  return segments.join('/').replace(/\\/g, '/');
+}
+
+/** Landing path under the resolved stub dir (kode-managed default: .kbengine/stubs). */
+export function configGetChainStubFilePath(
+  resolvedDir: string
+): string {
+  return joinPath(resolvedDir, CONFIG_GETCHAIN_STUB_FILE_NAME);
+}
+
+export interface ConfigGetChainStubPlan {
+  /** Full module text ready to write; null when no declaration is usable (no file). */
+  content: string | null;
+  declarations: ConfigGetChainDeclaration[];
+}
+
+/**
+ * Build the `.pyi` module text from the raw declaration setting value (pure:
+ * no IO). Returns null content when nothing is emittable — an empty or
+ * fully-malformed declaration set declares no type at all.
+ */
+export function buildConfigGetChainStubContent(
+  rawDeclarations: unknown
+): ConfigGetChainStubPlan {
+  const declarations = parseConfigGetChainDeclarations(rawDeclarations);
+  if (declarations.length === 0) {
+    return { content: null, declarations: [] };
+  }
+  return { content: generateConfigGetChainStubPyi(declarations), declarations };
+}
+
+/**
+ * Read the `kbengine.configData.schemas` declaration (unknown shape by design:
+ * the parser tolerates user-written JSON and drops malformed entries one by one).
+ */
+export function readConfigGetChainSchemas(): unknown {
+  return vscode.workspace.getConfiguration('kbengine').get<unknown>('configData.schemas');
+}
+
+/**
+ * Per workspace, write the declarative config-manager module into the stub dir
+ * (same discipline as exportConfigTypedDictStubs): shares the
+ * `kbengine.python.stubExport` master gate; a user-owned dir never overwrites an
+ * existing same-name file; the managed default dir rewrites only on content
+ * drift (zero write on identical content). No usable declaration → no file
+ * written. Returns the folder names that actually received a write.
+ */
+export async function exportConfigGetChainStubs(
+  deps: StubExportDeps = fileSystemStubExportDeps,
+  options: {
+    silent?: boolean;
+    schemas?: unknown;
+  } = {}
+): Promise<string[]> {
+  const enabled = vscode.workspace
+    .getConfiguration('kbengine')
+    .get<boolean>('python.stubExport', true);
+  if (!enabled) {
+    if (!options.silent) {
+      await vscode.window.showInformationMessage(
+        'KBEngine 配置管理器存根导出已关闭(kbengine.python.stubExport)'
+      );
+    }
+    return [];
+  }
+  const raw = options.schemas === undefined ? readConfigGetChainSchemas() : options.schemas;
+  const plan = buildConfigGetChainStubContent(raw);
+  if (plan.content === null) {
+    return [];
+  }
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  const written: string[] = [];
+  for (const folder of folders) {
+    const resolved = resolveStubDir(folder.uri.fsPath, {
+      setting: readStubDirSetting(),
+      managedDir: resolveManagedDirName(readManagedDirSetting()).name,
+      folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
+      filePath: vscode.window.activeTextEditor?.document.fileName
+    });
+    const target = configGetChainStubFilePath(resolved.dir);
+    // user-owned dir: existing same-name file is a user asset, never touched
+    if (resolved.userOwned && deps.exists(target)) {
+      continue;
+    }
+    let unchanged = false;
+    try {
+      unchanged = deps.exists(target) && deps.readFile(target) === plan.content;
+    } catch {
+      unchanged = false;
+    }
+    if (unchanged) {
+      continue;
+    }
+    try {
+      deps.mkdir(resolved.dir);
+      deps.writeFile(target, plan.content);
+      written.push(folder.name);
+    } catch {
+      // unwritable dir: skip this folder, do not block the rest
+    }
+  }
+  if (written.length > 0 && !options.silent) {
+    await vscode.window.showInformationMessage(
+      `已为 ${written.join('、')} 导出配置管理器存根 ${CONFIG_GETCHAIN_STUB_FILE_NAME}(供 Pylance/pyright 解析 config.getXXX() / config[key] 的声明类型)`
+    );
+  }
+  return written;
+}

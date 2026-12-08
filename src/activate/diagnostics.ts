@@ -26,6 +26,7 @@ import {
   type ConfigSourceInput
 } from '../configDataMutation';
 import { ConfigSchemaHoverProvider } from '../configSchemaHover';
+import { exportConfigGetChainStubs } from '../exportConfigGetChainStubs';
 import { exportConfigTypedDictStubs } from '../exportConfigTypedDictStubs';
 import { RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT, receiverNoneDiagnosticItemsAsync, type ReceiverDiagnosticItem } from '../backend/receiverNoneDiagnostics';
 import { buildReceiverNoneItemsWithRust } from '../backend/receiverNoneRust';
@@ -874,6 +875,12 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         discover ||= Boolean(!projectReady && root && getDefinitionWorkspaceLayout(root).entityDefsRoot);
         if (discover) {
           const settings = readConfigDataSettings();
+          // CFG-GETCHAIN-003: the declarative config-manager stub reads
+          // kbengine.configData.schemas only (no config source snapshot in the
+          // content), so it is exported before the configData enabled gate —
+          // switching the config diagnostics off must not swallow a declared
+          // schema, and it never needs the scanned sources.
+          void exportConfigGetChainStubs(undefined, { silent: true });
           if (!root || !settings.enabled) {
             scope = undefined;
             watchRoots([]);
@@ -1002,7 +1009,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       vscode.workspace.onDidChangeConfiguration(event => {
         if ([
           'kbengine.configData', 'kbengine.assetsRoot', 'kbengine.engineRoot',
-          'kbengine.managedDir', 'kbengine.index.scanExcludeGlobs'
+          'kbengine.managedDir', 'kbengine.index.scanExcludeGlobs',
+          'kbengine.configData.schemas', 'kbengine.python.stubDir', 'kbengine.python.stubExport'
         ].some(key => event.affectsConfiguration(key))) {
           refreshScope();
         }

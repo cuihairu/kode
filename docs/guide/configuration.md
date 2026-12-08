@@ -852,7 +852,9 @@ Every key must be a Python identifier and every value a plain annotation text (`
 
 Generated stub shape: each declared manager becomes a table class with one `@overload` per key on `get`/`__getitem__` (key literal + declared type), an object fallback overload, direct attribute annotations and a `@dataclass`-style class, plus a module-level binding for the manager name — so `config.get("hp")`, `config["hp"]` and `config.hp` all carry the declared type under Pylance/pyright.
 
-Shipment boundary: the setting collects declarations and the stub generator is contract-tested; what is gated is the write face — landing the generated stub into the Pylance stub path happens only after the Pylance crash triage (PYLANCE-CRASH-001) clears the suspicion that kode writes trigger it. Declarations written now are already valid input for that face.
+Landing the declaration: the extension materializes it into a generated stub `config_gen.pyi` inside the resolved stub directory (the kode-managed default `.kbengine/stubs`, or your `kbengine.python.stubDir`), through the same lane as the KBEngine stub package and the config TypedDict module. The write face honors the `kbengine.python.stubExport` master switch, rewrites only when the content drifts (identical content → zero write, so the artifact cannot re-trigger its own watcher), and never touches an existing same-named file in a user-owned stub directory — that file stays yours. An empty or entirely malformed declaration set lands no file at all. Editing the declaration re-materializes the stub (the workspace config watcher covers `kbengine.configData.schemas`, `kbengine.python.stubDir` and `kbengine.python.stubExport`).
+
+Honest boundary: the stub only changes what the type checker and Pylance see — runtime behaviour is untouched, and the declared keys are not verified against the real table. A declaration that is emptied out leaves the previously generated file in place until the next drift write (this lane does not delete its own artifacts, same as the TypedDict lane) — delete the file by hand if you want those hints gone.
 
 ## FAQ
 

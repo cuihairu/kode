@@ -254,7 +254,7 @@ flowchart TD
   DROP["staleDropped 丢弃,不发布"]
   GEN{"同版本+同诊断输入代<br/>已发布?(A6-2 零重算)"}
   SKIP["skippedCurrentVersion 跳过"]
-  CALC["computeAndPublish<br/>def 侧打点 activate/diagnostics.ts:240 / entities 侧 :253"]
+  CALC["computeAndPublish<br/>def 侧打点 activate/diagnostics.ts:241 / entities 侧 :254"]
   VD["validateDocument(languageProviders/validation.ts:20)<br/>parseDefAst 一次结果共用标量+结构校验(languageProviders/validation.ts:20,批92)"]
   VEX["validateEntitiesXmlDocument(languageProviders/validation.ts:329)<br/>documentStore 'entities-analysis' 命名空间缓存(languageProviders/validation.ts:342,A6-3)"]
   SHDD["kode2 shadow 对拍+语料镜像腿<br/>shadowObserveDefDocument(:1873,fire-and-forget)"]
