@@ -12,6 +12,7 @@ import {
   setKodeCoreShadowGate
 } from '../src/backend/kodeCoreShadowFaces';
 import { KBEngineHoverProvider } from '../src/languageProviders/hover';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { Position, makeTextDocument } from './helpers/vscodeStub';
 
 // QA-003(旧 KSEM-QA-03)编辑与跨工程隔离:未保存修改、连续输入、同名跨根、
@@ -27,7 +28,7 @@ const serverBinary = join(repoRoot, 'target', 'debug', 'kode-server');
 // Anchor file note (2026-11-29 module split): Avatar.def was split into
 // interfaces/<Module>.def; the hp property now lives in interfaces/Combat.def
 // (its first <Default> 100 is hp's own, so withDefault still targets hp).
-const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
+const DEFA = join(DEMO_ASSETS_ROOT, 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
 const DEFB = join(repoRoot, 'tests', 'fixtures', 'editIsolation-rootB', 'scripts', 'entity_defs', 'Avatar.def');
 
 const suite = existsSync(serverBinary) ? describe : describe.skip;

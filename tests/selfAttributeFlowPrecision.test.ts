@@ -13,6 +13,7 @@
  * 不破坏);首例直连断言防旧二进制静默假绿。
  */
 import { existsSync, readFileSync } from 'fs';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { KodeCoreClient } from '../src/backend/kodeCoreClient';
@@ -216,7 +217,7 @@ suite('selfAttributeFlow AST 真域精度(精确性主车道批 A)', () => {
 suite('demo-asset:KodeHotReload.py in-file 调用注解与裸名写链(真实夹具)', () => {
   it('self.http → 嵌套类调用注解 HTTPServer;self.last 裸名写链 → list', async () => {
     const text = readFileSync(
-      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'common', 'KodeHotReload.py'),
+      join(DEMO_ASSETS_ROOT, 'scripts', 'common', 'KodeHotReload.py'),
       'utf8'
     );
     const lines = text.split('\n');
@@ -243,7 +244,7 @@ suite('demo-asset:KodeHotReload.py in-file 调用注解与裸名写链(真实夹
 suite('demo-asset:Space.py 裸名 list 写链(真实夹具)', () => {
   it('self.monsterIds = spawned → list;写点与后续读点基线一致', async () => {
     const text = readFileSync(
-      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'cell', 'Space.py'),
+      join(DEMO_ASSETS_ROOT, 'scripts', 'cell', 'Space.py'),
       'utf8'
     );
     const lines = text.split('\n');
@@ -270,7 +271,7 @@ suite('demo-asset:Space.py 裸名 list 写链(真实夹具)', () => {
 suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹具)', () => {
   it('条件使用位:TS 收窄空集 vs Rust 基线 None 面,分支内两侧同为 None 基线', async () => {
     const text = readFileSync(
-      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'base', 'Account.py'),
+      join(DEMO_ASSETS_ROOT, 'scripts', 'base', 'Account.py'),
       'utf8'
     );
     const lines = text.split('\n');
@@ -321,7 +322,7 @@ suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹
 suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => {
   it('self.dungeonLoot = {multi-line dict} -> both engines dict face', async () => {
     const text = readFileSync(
-      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'cell', 'Space.py'),
+      join(DEMO_ASSETS_ROOT, 'scripts', 'cell', 'Space.py'),
       'utf8'
     );
     const lines = text.split('\n');
@@ -358,7 +359,7 @@ suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => 
 suite('demo-asset:redis_client.py bare-name rollback + class call write (real fixture)', () => {
   it('snapshot rollback write -> bytes; ReplyParser reconnect write -> ReplyParser', async () => {
     const text = readFileSync(
-      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'common', 'redis_client.py'),
+      join(DEMO_ASSETS_ROOT, 'scripts', 'common', 'redis_client.py'),
       'utf8'
     );
     const lines = text.split('\n');

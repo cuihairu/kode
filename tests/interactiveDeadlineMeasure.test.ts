@@ -11,6 +11,7 @@ import {
   setKodeCoreShadowGate
 } from '../src/backend/kodeCoreShadowFaces';
 import { KBEngineHoverProvider } from '../src/languageProviders/hover';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { Position, makeTextDocument } from './helpers/vscodeStub';
 
 // QA-004(旧 KSEM-QA-04)交互截止与降级测量:①真实二进制热态下分段计时
@@ -31,7 +32,7 @@ const deadServerHelper = join(__dirname, 'helpers', 'kodeDeadServer.cjs');
 // Anchor file note (2026-11-29 module split): Avatar.def was split into
 // interfaces/<Module>.def; the hp property now lives in interfaces/Combat.def,
 // so the hover timing sample anchors there.
-const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
+const DEFA = join(DEMO_ASSETS_ROOT, 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
 const SAMPLES = 40;
 const INTERACTIVE_BUDGET_MS = 2000;
 

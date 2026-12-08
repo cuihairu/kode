@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import type { PythonSymbolCall, PythonSymbolMethod, PythonSymbolsRustResult } from '../src/backend/pythonCallGraphRust';
 import { parsePythonMethodBlocks, rustSymbolsToIndexedMethodLocations } from '../src/entityMapping';
+import { demoAsset } from './helpers/demoAssets';
 
 // C-20 交付⑤:Rust 符号表 → C-19 方法定位的列号口径漂移回归。
 //
@@ -13,7 +14,7 @@ import { parsePythonMethodBlocks, rustSymbolsToIndexedMethodLocations } from '..
 // TS 正则自建逐字段一致(含装饰器形态与调用点 self. 前缀列偏移)。
 
 const readFixture = (name: string): string =>
-  readFileSync(`tests/fixtures/kbengine-demo-assets/scripts/cell/${name}`, 'utf8');
+  readFileSync(demoAsset('scripts', 'cell', name), 'utf8');
 
 const sym = (
   name: string,
@@ -73,7 +74,7 @@ const normalized = (methods: ReturnType<typeof parsePythonMethodBlocks>) =>
 
 describe('rustSymbolsToIndexedMethodLocations', () => {
   it('Monster.py:Rust 0-based 符号与 TS 正则自建逐字段一致(含调用点 self. 列偏移)', () => {
-    const path = 'tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py';
+    const path = demoAsset('scripts', 'cell', 'Monster.py');
     const text = readFixture('Monster.py');
     const symbols = fileSymbols(path, [
       // DEMO-GAME-068 migrated the fixture (tab indent, GameTables payouts);
@@ -98,7 +99,7 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
   });
 
   it('Avatar.py:同一口径(notifyMove 的 onMove 调用 0-based 453 col 2 → 1-based 454 col 7)', () => {
-    const path = 'tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py';
+    const path = demoAsset('scripts', 'cell', 'Avatar.py');
     const text = readFixture('Avatar.py');
     const symbols = fileSymbols(path, [
       sym('INFO_MSG', 13, 0, 19, []),
