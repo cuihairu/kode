@@ -136,7 +136,9 @@ describe('存根路径面(kbeStubDir/kbeStubFilePath/kbeStubPackageInitPath)', (
     expect(KBE_STUB_FILE_NAME).toBe('KBEngine.pyi');
     expect(KBE_STUB_GENERATED_MARKER).toBe('# KBEngine.pyi — kode generated');
     expect(KBENGINE_STUB_TEMPLATE_RELATIVE_ROOT).toBe('typings');
-    expect(resolveKbengineStubTemplateRoot('/ext')).toBe('/ext/typings');
+    // Native fs path (path.join): backslash on Windows, forward slash on POSIX.
+    // Build the expectation with join so it matches the platform separator.
+    expect(resolveKbengineStubTemplateRoot('/ext')).toBe(join('/ext', KBENGINE_STUB_TEMPLATE_RELATIVE_ROOT));
   });
 });
 
