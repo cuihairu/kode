@@ -34,6 +34,9 @@ describe('KODE-PERF-002 流诊断平方级行号计算消除', () => {
     }
   });
 
+  // 60s test-level timeout: the warm-up + measured walk can both stall under
+  // CI worker contention (2026-12-08 run 47955413751 hit vitest's default
+  // 5000ms test timeout with two walks queued behind 1081 workers).
   it('10 万行文件诊断耗时:线性完成(旧码平方级同规模 >180s 不可用)', () => {
     const lines: string[] = [];
     // 100k 行:200 条访问行 × 250 访问点 = 5 万访问点,散布全文件(高 index
@@ -64,5 +67,5 @@ describe('KODE-PERF-002 流诊断平方级行号计算消除', () => {
     // 1081 worker CI 争抢下曾实测 6.1s(2026-12-08 run 47950486246 爆过
     // 5000ms 门),给 20s 上限;真回平方级同规模仍是数分钟级,prove-red 力不减。
     expect(elapsedMs).toBeLessThan(20000);
-  });
+  }, 60000);
 });
