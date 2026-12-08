@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as vscode from 'vscode';
 import { Uri } from './fake-vscode/core';
 import { patternGlob } from './helpers/findPattern';
+import { demoAsset } from './helpers/demoAssets';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { GlobalDataDictIndex } from '../src/globalDataIndex';
 import { getActiveOperationCounts } from '../src/languageServiceMetrics';
@@ -14,12 +15,6 @@ import { WorkspaceIndex } from '../src/workspaceIndex';
 // KR-AUD-26/27/28/29(索引域外部审核落地)prove-red 用例:
 // 每条先在未修复实现上红、修复后绿,口径与 docs/review/external-deep-audit-2026-11-04.md
 // IDX-2/IDX-3/IDX-4/IDX-5 的证据段一一对应。
-
-const settle = async (times = 4): Promise<void> => {
-  for (let i = 0; i < times; i += 1) {
-    await new Promise(resolve => setImmediate(resolve));
-  }
-};
 
 const waitFor = async (probe: () => boolean, timeoutMs = 3000): Promise<boolean> => {
   const deadline = Date.now() + timeoutMs;
@@ -38,7 +33,7 @@ const waitFor = async (probe: () => boolean, timeoutMs = 3000): Promise<boolean>
 // ---------------------------------------------------------------------------
 describe('KR-AUD-26 组合根派生连续让位 8 次后正确收尾', () => {
   it('fall-through 按最后快照落地:rootsMap 落地 + metrics end + rootsPromise 清理', async () => {
-    const FIXTURE = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+    const FIXTURE = demoAsset();
     const ORIGINAL = stubWorkspace.findFiles;
     const matcherFor = (glob: string): ((name: string) => boolean) =>
       glob.includes('entities.xml') ? (name => name === 'entities.xml')

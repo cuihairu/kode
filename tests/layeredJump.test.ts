@@ -6,6 +6,7 @@ import { Position, Uri } from './fake-vscode/core';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { makeTextDocument } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
+import { demoAsset } from './helpers/demoAssets';
 import { EntityMappingManager } from '../src/entityMapping';
 import { PythonClassIndex } from '../src/backend/pythonClassIndex';
 import { PythonDefinitionProvider, TracedDefinitionResult, setPythonMroJumpEnabled } from '../src/languageProviders';
@@ -16,7 +17,7 @@ import { PythonDefinitionProvider, TracedDefinitionResult, setPythonMroJumpEnabl
 // 层3 file-scope(当前文件类作用域 / 本文件 MRO)
 // 任何一层命中即返回;全部落空才 null,且 layers 说明查过哪些层。
 
-const FIXTURE = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const FIXTURE = demoAsset();
 
 const lineOf = (content: string, needle: string): number => {
   const index = content.split('\n').findIndex(line => line.includes(needle));

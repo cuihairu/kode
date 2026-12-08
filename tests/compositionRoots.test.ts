@@ -6,6 +6,7 @@ import { Position, Uri } from './fake-vscode/core';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { makeTextDocument } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
+import { demoAsset } from './helpers/demoAssets';
 import {
   deriveCompositionRoots,
   parseDefComposition,
@@ -14,7 +15,7 @@ import {
   resolveFieldClassSymbols
 } from '../src/compositionRoots';
 import { EntityMappingManager } from '../src/entityMapping';
-import { PythonClassIndex, PY_SCAN_EXCLUDE } from '../src/backend/pythonClassIndex';
+import { PythonClassIndex } from '../src/backend/pythonClassIndex';
 import { PythonDefinitionProvider } from '../src/languageProviders';
 
 // 组合根(用户 2026-10-16 纠正):entities.xml 派生一组组合根——每个实体、
@@ -22,7 +23,7 @@ import { PythonDefinitionProvider } from '../src/languageProviders';
 // 每一个组合根 → 逐根 MRO(Python 继承 + def 父/接口/组件)里找,多根命中全返回。
 // 分层:① 纯派生单测 ② 真实夹具派生与收录查询 ③ ≥2 实体 4 组端到端跳转。
 
-const FIXTURE = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const FIXTURE = demoAsset();
 
 const lineOf = (content: string, needle: string): number => {
   const index = content.split('\n').findIndex(line => line.includes(needle));
@@ -143,7 +144,7 @@ describe('组合根派生(纯函数)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 真实夹具(kbengine-demo-assets:官方模板快照 + Avatar/Monster/ROLE/user_type)
+// 真实资产根(templates/assets:官方模板 + Avatar/Monster/ROLE/user_type)
 // 侧:三输入交叉派生、收录查询、≥2 实体 4 组端到端跳转。
 // 本机 D:\workspaces\kbengine 真实树无实体级跨类调用素材(全仓 62 处跨类
 // self 调用清点后仅 six.py 同文件一例),故验收按仓内指定端到端夹具走,
@@ -314,7 +315,6 @@ describe('组合根:≥2 实体 4 组端到端跳转', () => {
 
       for (const group of GROUPS) {
         const callAbs = path.join(FIXTURE, ...group.callFile.split('/'));
-        const defAbs = path.join(FIXTURE, ...group.defFile.split('/'));
         const callText = readFixture(group.callFile);
         const defText = readFixture(group.defFile);
         const callLine = lineOf(callText, group.callNeedle);
@@ -326,7 +326,6 @@ describe('组合根:≥2 实体 4 组端到端跳转', () => {
         // ① 候选路径:命中组合根标注
         const candidates = await index.resolveSelfMethodCandidates(callAbs, callLine, group.method);
         expect(candidates.length, `${group.label} 应有候选`).toBeGreaterThan(0);
-        process.stdout.write('DBG '+group.label+' CANDS='+JSON.stringify(candidates.map(c=>({f:c.filePath.split('kbengine-demo-assets/')[1],c:c.compositionRoot,m:c.mro})))+'\n');
         const viaRoot = candidates.filter(candidate => candidate.compositionRoot === group.root);
         expect(viaRoot.length, `${group.label} 应命中组合根 ${group.root}`).toBeGreaterThan(0);
         expect(viaRoot[0].filePath.replace(/\\/g, '/')).toContain(group.defFile.replace(/\\/g, '/'));

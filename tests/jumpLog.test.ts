@@ -5,6 +5,7 @@ import { Position, Uri } from './fake-vscode/core';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { makeTextDocument } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
+import { demoAsset } from './helpers/demoAssets';
 import { EntityMappingManager } from '../src/entityMapping';
 import { PythonClassIndex } from '../src/backend/pythonClassIndex';
 import { PythonDefinitionProvider } from '../src/languageProviders';
@@ -20,7 +21,7 @@ import {
 // 每层结果、耗时」打到 KBEngine Navigation 通道,前缀 [kode-jump]。本测试
 // 锁:命中与失败两条路径都留下完整决策链,且不倾倒整文件内容。
 
-const FIXTURE = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const FIXTURE = demoAsset();
 
 const lineOf = (content: string, needle: string): number =>
   content.split('\n').findIndex(line => line.includes(needle));

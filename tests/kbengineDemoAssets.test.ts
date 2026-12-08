@@ -23,15 +23,15 @@ import {
 import { mergeConfigXml, parseConfigXml } from './helpers/configCoreContract';
 import { messages } from './fake-vscode/windowState';
 import { Position, Uri, makeTextDocument, workspace as stubWorkspace } from './helpers/vscodeStub';
+import { demoAsset } from './helpers/demoAssets';
 
 // 批132:kbengine 官方 SDK 模板之上的完整测试验证工程(端到端走查)。
 //
 // 来源:用户 2026-10-15「最好创建一个相对完整的测试验证的模板项目,
 // kbengine 的模板里有的」。做法:
-//   ① tests/fixtures/kbengine-demo-assets = 官方模板逐字快照
-//      (/home/cui/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets,
-//      63 文件全量入库)——真模板,不是我编的布局;
-//   ② 在官方模板之上补齐引擎模板里没有的丰富实体模型:Avatar/Monster def、
+//   ① 单一事实源 = templates/assets(2026-11-29 用户令;TEST-DEMO-SRC 阶段4:
+//      原 tests/fixtures/kbengine-demo-assets 镜像逐字迁出,cpSync 源换这里);
+//   ② templates/assets 自带引擎模板没有的丰富实体模型:Avatar/Monster def、
 //      interfaces/ROLE.def、components/Inventory.def、含 implementedBy 的
 //      types.xml、各角色脚本(base/cell/client/interfaces/cell 组件)与
 //      user_type 实现模块;
@@ -46,7 +46,7 @@ import { Position, Uri, makeTextDocument, workspace as stubWorkspace } from './h
 //
 // 光标约定(同 batch111 走查):`|` 即落点,且落在 `|` 之后第一个字符上;
 // 标签名落点写作 `<|Name`(左尖括号必须是原文自己的,不得另插)。
-const KBE_DEMO_ASSETS = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const KBE_DEMO_ASSETS = demoAsset();
 const WS_DIR_NAME = 'kbengine_demo_assets';
 
 let wsRoot = '';
