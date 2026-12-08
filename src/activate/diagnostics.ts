@@ -26,6 +26,7 @@ import {
   type ConfigSourceInput
 } from '../configDataMutation';
 import { ConfigSchemaHoverProvider } from '../configSchemaHover';
+import { exportConfigTypedDictStubs } from '../exportConfigTypedDictStubs';
 import { RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT, receiverNoneDiagnosticItemsAsync, type ReceiverDiagnosticItem } from '../backend/receiverNoneDiagnostics';
 import { buildReceiverNoneItemsWithRust } from '../backend/receiverNoneRust';
 import { buildAttributeNoneItemsWithRust } from '../backend/attributeNoneRust';
@@ -785,6 +786,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     let files = new Map<string, ScannedFile>();
     let index: ConfigDataIndex | undefined;
     let schema: readonly ConfigSchemaEntry[] = [];
+    // Config-dict TypedDict materialization: keep the live config sources (same
+    // set the index consumes) so the .pyi stub can be regenerated from the exact
+    // current snapshot on every discover/incremental update.
+    let configSources: ConfigSourceInput[] = [];
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     let watchers: vscode.Disposable[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -906,9 +911,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           index = new ConfigDataIndex(settings);
           projectReady = hasLayout;
           files = nextFiles;
+          configSources = sources;
           collection.clear();
           publishFindings(root, index.update(sources));
           schema = index.schema;
+          void exportConfigTypedDictStubs(undefined, { silent: true, sources: () => configSources, settings });
           return;
         }
 
@@ -938,6 +945,20 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         publishFindings(root, index.update(updated, removed));
         schema = index.schema;
+        if (updated.length > 0 || removed.length > 0) {
+          // Rebuild the live source snapshot (upsert on update, drop on delete)
+          // and regenerate the TypedDict .pyi from the current set.
+          const byFile = new Map(configSources.map(source => [source.file, source]));
+          for (const source of updated) {
+            byFile.set(source.file, source);
+          }
+          for (const file of removed) {
+            byFile.delete(file);
+          }
+          configSources = [...byFile.values()];
+          const settings = readConfigDataSettings();
+          void exportConfigTypedDictStubs(undefined, { silent: true, sources: () => configSources, settings });
+        }
       } catch (error) {
         // discovery/update failure keeps the old diagnostics; needsDiscovery/changes consumed this round are not refilled
         // (no automatic full rescan — 2026-11-24 Navigation screen-flood batch ruling); the next input through
