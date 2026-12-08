@@ -63,9 +63,11 @@ describe('KODE-PERF-002 流诊断平方级行号计算消除', () => {
     const elapsedMs = performance.now() - startedAt;
     expect(findings).toEqual([]); // 无类 → 流 null,零 finding
     // 旧码平方级:5 万匹配 × 均 index 5 万 = 25 亿字符切片/分裂 → 数分钟;
-    // 新码线性:行起始表 + 双指针,应毫秒级。界留 CI 抖动裕度:本机热态 ~110ms,
-    // 1081 worker CI 争抢下曾实测 6.1s(2026-12-08 run 47950486246 爆过
-    // 5000ms 门),给 20s 上限;真回平方级同规模仍是数分钟级,prove-red 力不减。
+    // 新码线性:行起始表 + 双指针,应毫秒级。
+    // CI headroom: the steady state is ~110ms locally, but contention across
+    // 1081 workers measured 6.1s on 2026-12-08 (run 47950486246 blew the old
+    // 5000ms bound), so the ceiling is 20s. A true quadratic regression on
+    // this input still takes minutes, so the prove-red force is unchanged.
     expect(elapsedMs).toBeLessThan(20000);
   }, 60000);
 });
