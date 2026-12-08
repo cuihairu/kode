@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildEntityTypeStubPlan } from '../src/entityTypeStubs';
 import { buildPythonTypeStubPlan } from '../src/pythonTypeStubs';
-import type { CustomTypeInfo } from '../src/definitionWorkspace';
+import {
+  resolveEntityAnnotationTypeWithReason,
+  resolveEntityFixedDictMember,
+  type CustomTypeInfo
+} from '../src/definitionWorkspace';
+import { resolveSelfPropertyAnnotation } from '../src/backend/selfPropertyTypeInference';
 import type { EntityMapping } from '../src/entityMapping';
 import { resolve } from 'path';
 
@@ -120,6 +125,50 @@ describe('buildEntityTypeStubPlan', () => {
     }));
     expect(plan.content).toContain('from scripts.entity_defs.kbe_types import ITEM_INFO');
     expect(plan.content).toContain('    equipPlusList: Dict[int, ITEM_INFO]');
+  });
+
+  it('hover and inlay resolve the runtime dict value, not the XML wire field', () => {
+    const workspaceRoot = resolve(__dirname, '../templates/assets');
+    expect(resolveEntityAnnotationTypeWithReason(workspaceRoot, 'ITEMINFO_LIST').annotation)
+      .toBe('Dict[int, ITEM_INFO]');
+    expect(resolveEntityFixedDictMember(workspaceRoot, 'ITEMINFO_LIST', 'get', true))
+      .toBe('ITEM_INFO | None');
+    expect(resolveEntityFixedDictMember(workspaceRoot, 'ITEMINFO_LIST', 'items', true))
+      .toBe('ItemsView[int, ITEM_INFO]');
+  });
+
+  it('resolves self.equipPlusList.get(uuid) to ITEM_INFO', async () => {
+    const workspaceRoot = resolve(__dirname, '../templates/assets');
+    const annotate = (raw: string) => resolveEntityAnnotationTypeWithReason(workspaceRoot, raw);
+    const dictValue = (containerAnnotation: string, keyLiteral?: string | null): string | null => {
+      if (keyLiteral != null) {
+        const fieldType = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, keyLiteral, false);
+        if (fieldType !== null) { return fieldType; }
+      }
+      const withNone = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true);
+      return withNone !== null && withNone.endsWith(' | None')
+        ? withNone.slice(0, -' | None'.length)
+        : null;
+    };
+    const resolved = await resolveSelfPropertyAnnotation(
+      [
+        'class Avatar:',
+        '    def use(self, uuid):',
+        '        item = self.equipPlusList.get(uuid)'
+      ],
+      2,
+      'item',
+      null,
+      () => Promise.resolve({
+        typeName: 'ITEMINFO_LIST',
+        rawTypeName: 'ITEMINFO_LIST',
+        line: 9,
+        defFile: resolve(workspaceRoot, 'scripts/entity_defs/interfaces/Equip.def')
+      }),
+      annotate,
+      dictValue
+    );
+    expect(resolved?.annotation).toBe('ITEM_INFO');
   });
 
   it('keeps the XML wire type when picker/dict conversion evidence is incomplete', () => {

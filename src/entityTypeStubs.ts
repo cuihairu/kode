@@ -2,7 +2,7 @@ import type { EntityMapping } from './entityMapping';
 import {
   dedupeCustomTypesByName,
   getCustomTypeInfos,
-  readWorkspaceTextFile,
+  runtimeDictAnnotationForTypeName,
   type CustomTypeInfo
 } from './definitionWorkspace';
 import { EntityMappingManager } from './entityMapping';
@@ -25,7 +25,6 @@ import {
   resolveAnnotationTypeWithRegistry
 } from './pythonTypeStubs';
 import { PYTHON_FAMILY_BASE, inferPythonLiteralAnnotation } from './backend/pythonLiteralTypes';
-import { extractRuntimeDictValueBinding } from './backend/realFaceExtraction';
 import {
   childProcessPyrightRunner,
   detectPyrightCommand,
@@ -266,31 +265,6 @@ interface EntityStubContext {
   customTypeList: readonly CustomTypeInfo[];
 }
 
-function runtimeDictAnnotationForType(
-  typeName: string | undefined,
-  context: EntityStubContext
-): string | null {
-  const customType = typeName ? context.customTypes.get(typeName.trim()) : undefined;
-  if (!customType?.implementedBy || !customType.pythonFilePath) { return null; }
-  const binding = extractRuntimeDictValueBinding(
-    readWorkspaceTextFile(customType.pythonFilePath),
-    customType.implementedBy
-  );
-  if (!binding) { return null; }
-  const wireProperty = customType.properties.find(property => property.name === binding.wireField);
-  const wireShape = wireProperty?.typeStructure;
-  if (!wireProperty || wireShape?.name !== 'ARRAY') { return null; }
-  const elementName = wireShape.children.find(child => child.tag === 'of')?.value.name.trim();
-  const elementType = elementName ? context.customTypes.get(elementName) : undefined;
-  if (!elementName || !elementType || elementType.aliasType !== 'FIXED_DICT') { return null; }
-  const keyProperty = elementType.properties.find(property => property.name === binding.keyField);
-  if (!keyProperty?.typeName) { return null; }
-  const keyAnnotation = annotationForDefType(keyProperty.typeName, context, keyProperty.defaultValue).annotation;
-  const valueAnnotation = annotationForDefType(elementName, context).annotation;
-  if (keyAnnotation === PYTHON_TYPE_STUB_FALLBACK || valueAnnotation === PYTHON_TYPE_STUB_FALLBACK) { return null; }
-  return `Dict[${keyAnnotation}, ${valueAnnotation}]`;
-}
-
 function annotationForDefType(
   typeName: string | undefined,
   context: EntityStubContext,
@@ -407,7 +381,10 @@ export function buildEntityTypeStubPlan(
           .filter(([name]) => !name.includes('[]'))
           .map(([name, location]) => {
             const propertyInfo = propertyDefinitions.get(name);
-            const runtimeDictAnnotation = runtimeDictAnnotationForType(propertyInfo?.typeName, context);
+            const runtimeDictAnnotation = runtimeDictAnnotationForTypeName(
+              propertyInfo?.typeName,
+              context.customTypeList
+            );
             let resolved = runtimeDictAnnotation
               ? { annotation: runtimeDictAnnotation }
               : annotationForDefType(

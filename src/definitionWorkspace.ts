@@ -33,10 +33,16 @@ import { extractInlineFixedDictTypes } from './backend/inlineFixedDictTypes';
 // The unified annotation-resolution base (pure-logic half) lives in pythonTypeStubs; here only the registry is passed; all calls
 // happen inside function bodies; the module cycle (pythonTypeStubs→definitionWorkspace) is a lazy reference.
 import {
+  PYTHON_TYPE_STUB_FALLBACK,
   resolveAnnotationTypeWithReason,
+  resolveCustomTypePropertyAnnotation,
   resolveFixedDictMember,
   type ResolvedAnnotationWithReason
 } from './pythonTypeStubs';
+import {
+  extractRuntimeDictValueBinding,
+  type DictSubclassValueBinding
+} from './backend/realFaceExtraction';
 import { startLanguageServiceOperation } from './languageServiceMetrics';
 import { readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
 import { getSemanticIndex } from './backend/semanticIndex';
@@ -565,6 +571,83 @@ function getInlineFixedDictTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
 }
 
 /**
+ * A FIXED_DICT whose implementedBy picker/serializer is proven to return a dict subclass:
+ * the engine's wire `values: ARRAY[ITEM_INFO]` is converted in memory to `uuid -> ITEM_INFO`.
+ * The wire TypedDict shape must never be used for `.get()`/`.items()` on the runtime object.
+ */
+interface RuntimeDictType {
+  annotation: string;
+  keyAnnotation: string;
+  valueAnnotation: string;
+  elementType: CustomTypeInfo;
+  binding: DictSubclassValueBinding;
+}
+
+function runtimeDictTypeOf(
+  typeName: string,
+  entries: readonly CustomTypeInfo[]
+): RuntimeDictType | null {
+  const trimmed = typeName.trim();
+  const info = entries.find(item => item.name === trimmed);
+  if (!info?.implementedBy || !info.pythonFilePath) { return null; }
+  const binding = extractRuntimeDictValueBinding(
+    readWorkspaceTextFile(info.pythonFilePath),
+    info.implementedBy
+  );
+  if (!binding) { return null; }
+  const wireProperty = info.properties.find(property => property.name === binding.wireField);
+  const wireShape = wireProperty?.typeStructure;
+  if (!wireProperty || wireShape?.name !== 'ARRAY') { return null; }
+  const elementName = wireShape.children.find(child => child.tag === 'of')?.value.name.trim();
+  const elementType = elementName ? entries.find(item => item.name === elementName) : undefined;
+  if (!elementName || !elementType || elementType.aliasType !== 'FIXED_DICT') { return null; }
+  const keyProperty = elementType.properties.find(property => property.name === binding.keyField);
+  if (!keyProperty?.typeName) { return null; }
+  const keyAnnotation = resolveAnnotationTypeWithReason(keyProperty.typeName, entries).annotation;
+  const valueAnnotation = resolveAnnotationTypeWithReason(elementName, entries).annotation;
+  if (keyAnnotation === PYTHON_TYPE_STUB_FALLBACK || valueAnnotation === PYTHON_TYPE_STUB_FALLBACK) {
+    return null;
+  }
+  return {
+    annotation: `Dict[${keyAnnotation}, ${valueAnnotation}]`,
+    keyAnnotation,
+    valueAnnotation,
+    elementType,
+    binding
+  };
+}
+
+/** Entity stub face shares the exact runtime-dict derivation used by hover/inlay. */
+export function runtimeDictAnnotationForTypeName(
+  typeName: string | undefined,
+  entries: readonly CustomTypeInfo[]
+): string | null {
+  return typeName ? runtimeDictTypeOf(typeName, entries)?.annotation ?? null : null;
+}
+
+/** Runtime dict member face: dict methods and element fields come from the memory shape, not XML wire fields. */
+export function resolveRuntimeDictMember(
+  typeName: string,
+  member: string,
+  isCall: boolean,
+  entries: readonly CustomTypeInfo[]
+): string | null {
+  const runtime = runtimeDictTypeOf(typeName, entries);
+  if (!runtime) { return null; }
+  if (isCall) {
+    switch (member) {
+      case 'get': return `${runtime.valueAnnotation} | None`;
+      case 'items': return `ItemsView[${runtime.keyAnnotation}, ${runtime.valueAnnotation}]`;
+      case 'keys': return `KeysView[${runtime.keyAnnotation}]`;
+      case 'values': return `ValuesView[${runtime.valueAnnotation}]`;
+      default: return null;
+    }
+  }
+  const field = runtime.elementType.properties.find(property => property.name === member);
+  return field ? resolveCustomTypePropertyAnnotation(field, entries) : null;
+}
+
+/**
  * Type registry snapshot (PR4 A4-3, carried uniformly by the semantic index): build products are stored in the
  * semanticIndex snapshot store (key = normalized root path + aliasDiscovery toggle), queries are
  * purely in-memory — per-call statSync fingerprinting is abolished. Rebuilds are driven only by update events:
@@ -625,6 +708,13 @@ export function resolveEntityAnnotationTypeWithReason(
       metrics.countCacheHit();
     }
     const resolved = resolveAnnotationTypeWithReason(raw, snapshot.entries);
+    // A wire FIXED_DICT with a proven dict-subclass serializer lives in memory as Dict[K, V];
+    // every Python-side consumer (hover, inlay, generated entity stub) must see that runtime shape.
+    const runtime = runtimeDictTypeOf(resolved.annotation, snapshot.entries);
+    if (runtime) {
+      metrics.end('ok');
+      return { annotation: runtime.annotation, reason: null };
+    }
     metrics.end('ok');
     return resolved;
   } catch (error) {
@@ -682,6 +772,8 @@ export function resolveEntityFixedDictMember(
     return null;
   }
   const entries = getEntityCustomTypesSnapshot(workspaceRoot);
+  const runtimeMember = resolveRuntimeDictMember(rootTypeName, member, isCall, entries);
+  if (runtimeMember !== null) { return runtimeMember; }
   const hit = resolveFixedDictMember(rootTypeName, member, isCall, entries);
   return hit ? hit.annotation : null;
 }
