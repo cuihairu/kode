@@ -146,9 +146,11 @@ wire message ids for diagnosis.
 
 ## Edit and re-verify
 
-`templates/assets` is the source of truth. The cluster runs from a copy,
-so after editing scripts/defs under `templates/assets` you must restart
-the cluster (the copy is refreshed from the repo on `start`). The mirror
-tree `tests/fixtures/kbengine-demo-assets` must stay byte-identical for
-the scripts the extension's test corpus covers — the test gates enforce
-this.
+`templates/assets` is the single source of truth. The cluster runs from a
+copy, so after editing scripts/defs under `templates/assets` you must
+restart the cluster (the copy is refreshed from the repo on `start`).
+tests/demoGameTemplate.test.ts locks the template's internal consistency
+(entities.xml registry <-> entity_defs closure, declared script faces,
+module accounting) and keeps the fixture mirror
+tests/fixtures/kbengine-demo-assets as a superset snapshot — editing a
+template file no longer requires a manual copy into the fixture.

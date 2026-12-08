@@ -8,10 +8,12 @@
  * The template lives in the extension install directory (the vsce packaging
  * side; .vscodeignore does not exclude templates/), and the contents of
  * dozens of files are not embedded in code — the single source of truth is
- * the on-disk file, and the byte-for-byte comparison contract with the
- * fixture is locked by tests/demoGameTemplate.test.ts (apart from the
- * scripts/entities.xml cut, template files must be identical to the
- * same-named fixture files).
+ * the on-disk file. The template must stand on its own: tests/
+ * demoGameTemplate.test.ts locks its INTERNAL consistency (the entities.xml
+ * registry matches the entity_defs on disk, every registered entity ships a
+ * script face, no orphan modules) and keeps the fixture mirror as a superset
+ * snapshot — it no longer compares bytes across the two trees, so editing a
+ * template file never forces a manual copy into the fixture.
  *
  * The manifest has the same shape as the minimal template: directory entries
  * (parent before child) first, the files under them following; the existing

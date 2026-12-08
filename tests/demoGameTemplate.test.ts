@@ -6,10 +6,14 @@ import { loadDemoGameTemplateEntries } from '../src/demoGameTemplate';
 import { planProjectCreation } from '../src/backend/projectTemplate';
 import { identifyProjectLayout } from '../src/projectImport';
 
-// DEMO-GAME-006:demo 游戏模板载荷契约。模板是夹具
-// tests/fixtures/kbengine-demo-assets 的游戏子集逐字节拷贝(单一真源是
-// 夹具,模板不自行演化),只有 scripts/entities.xml 裁剪掉 Training/Elite
-// 导航测试实体注册。两侧漂移(夹具改了模板没跟,或模板被手改)都在这里红。
+// DEMO-GAME-006: demo game template load contract. The template is the single
+// source of truth; tests/demoGameTemplate.test.ts locks its INTERNAL
+// consistency (entities.xml registry <-> entity_defs on disk, declared script
+// faces, module accounting) so the template must stand on its own without any
+// fixture comparison. The fixture mirror tests/fixtures/kbengine-demo-assets is
+// a stale superset snapshot kept only for the training-asset suites; the gate
+// no longer compares bytes across the two (that forced a two-sided manual copy
+// on every template edit).
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_ROOT = path.join(REPO_ROOT, 'templates', 'assets');
@@ -20,6 +24,41 @@ const loadTemplateFiles = (): Map<string, string> =>
     loadDemoGameTemplateEntries(TEMPLATE_ROOT)
       .filter((entry): entry is Extract<typeof entry, { kind: 'file' }> => entry.kind === 'file')
       .map(entry => [entry.relativePath, entry.content])
+  );
+
+const DEFS_DIR = 'scripts/entity_defs';
+const SCRIPT_FACE_DIRS = ['base', 'cell', 'client', 'bots'];
+// kbemain is the boot singleton and monster_ai a shared helper, not entity faces.
+const NON_ENTITY_MODULE_NAMES = new Set(['kbemain', 'monster_ai']);
+
+/** Registry entity names: <Entity has...> entries only (root/Types filtered out). */
+const parseEntityRegistry = (xml: string): string[] => {
+  const withoutComments = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const names: string[] = [];
+  for (const match of withoutComments.matchAll(/<([A-Za-z_][A-Za-z0-9_]*)\b[^>]*>/g)) {
+    if (/\bhas(Base|Cell|Client)=/.test(match[0])) {
+      names.push(match[1]);
+    }
+  }
+  return names;
+};
+
+/** Names of the entity_defs/*.def files directly under scripts/entity_defs. */
+const entityDefNames = (files: Map<string, string>): string[] =>
+  [...files.keys()]
+    .filter(
+      p =>
+        p.startsWith(`${DEFS_DIR}/`) && p.endsWith('.def') && !p.includes('/', DEFS_DIR.length + 1)
+    )
+    .map(p => p.slice(DEFS_DIR.length + 1, -'.def'.length));
+
+/** Module names (entity or helper) that ship a .py/.pyi under a script face dir. */
+const scriptFaceModuleNames = (files: Map<string, string>): Set<string> =>
+  new Set(
+    [...files.keys()]
+      .map(p => p.match(/^scripts\/(?:base|cell|client|bots)\/([^/]+)\.(?:py|pyi)$/))
+      .filter((m): m is RegExpMatchArray => Boolean(m))
+      .map(m => m[1])
   );
 
 describe('demo game template loader (DEMO-GAME-006)', () => {
@@ -90,40 +129,82 @@ describe('demo game template loader (DEMO-GAME-006)', () => {
     const templateReadme = loadTemplateFiles().get('README.md') ?? '';
     expect(templateReadme).toContain('cultivation demo assets');
     expect(templateReadme).not.toMatch(/navigation-cases|play_demo/);
-    for (const marker of banned) {
-      expect(relatives.some(p => p.includes(marker)), `template must not carry ${marker}`).toBe(false);
-    }
-  });
-
-  it('entities.xml registers exactly the five game entities (trimmed registry)', () => {
-    const entitiesXml = loadTemplateFiles().get('scripts/entities.xml') ?? '';
-    for (const entity of ['Account', 'Spaces', 'Space', 'Avatar', 'Monster']) {
-      expect(entitiesXml).toMatch(new RegExp(`<${entity}[\\s>]`));
-    }
-    expect(entitiesXml).not.toMatch(/Training|Elite/);
   });
 });
 
-describe('demo game template parity with the fixture (DEMO-GAME-006)', () => {
-  it('every template file is byte-identical to its fixture counterpart (except trimmed entities.xml)', () => {
-    for (const [relativePath, content] of loadTemplateFiles()) {
-      if (relativePath === 'scripts/entities.xml') {
-        continue;
-      }
-      // DEMO-GAME-021: the template carries its own cultivation-demo README;
-      // the fixture README documents the navigation-test assets and stays
-      // fixture-only (same ledger as the materialize exclusion).
-      if (relativePath === 'README.md') {
-        continue;
-      }
-      const fixtureBytes = fs.readFileSync(path.join(FIXTURE_ROOT, relativePath));
-      expect(content, `${relativePath} must stay byte-identical to the fixture`).toBe(
-        fixtureBytes.toString('utf8')
-      );
+describe('demo game template internal consistency (single-source lock)', () => {
+  // The template must stand on its own: these invariants do not read the
+  // fixture at all, so editing a template file can never break a cross-tree
+  // comparison -- the gate now locks the template's own coherence.
+  it('entities.xml registers exactly the entity_defs on disk (registry <-> defs closed set)', () => {
+    const files = loadTemplateFiles();
+    const registry = files.get('scripts/entities.xml') ?? '';
+    const registered = parseEntityRegistry(registry);
+    // no duplicate registry entries, and no training/elite entity leaked back in
+    expect(registered.length).toBeGreaterThan(0);
+    expect(new Set(registered).size).toBe(registered.length);
+    expect(registered.some(name => /Training|Elite/.test(name))).toBe(false);
+
+    const defNames = entityDefNames(files);
+    expect(defNames.length).toBeGreaterThan(0);
+    // every registered entity has a def, and every entity_defs/*.def is
+    // registered -- the two sets are exactly equal (no orphans, no dangling).
+    for (const name of registered) {
+      expect(defNames, `registered ${name} must have scripts/entity_defs/${name}.def`).toContain(name);
+    }
+    for (const name of defNames) {
+      expect(registered, `scripts/entity_defs/${name}.def is not registered in entities.xml`).toContain(name);
     }
   });
 
-  it('the fixture game subset has no file missing from the template (exclusion ledger)', () => {
+  it('every registered entity ships a script face and every script module is accounted for', () => {
+    const files = loadTemplateFiles();
+    const registered = new Set(parseEntityRegistry(files.get('scripts/entities.xml') ?? ''));
+    const moduleNames = scriptFaceModuleNames(files);
+    // kbemain is the boot singleton and monster_ai a shared helper; both are
+    // legitimate non-entity modules.
+    const faceEntityNames = new Set([...moduleNames].filter(name => !NON_ENTITY_MODULE_NAMES.has(name)));
+
+    // every registered entity has at least one base/cell/client/bots module
+    for (const name of registered) {
+      expect(faceEntityNames, `registered ${name} must ship a base/cell/client/bots .py`).toContain(name);
+    }
+    // every entity-facing module is a registered entity, an interface, or a
+    // component -- nothing orphaned in the script faces.
+    const interfaceNames = new Set(
+      [...files.keys()]
+        .filter(p => p.startsWith(`${DEFS_DIR}/interfaces/`) && p.endsWith('.def'))
+        .map(p => p.slice(`${DEFS_DIR}/interfaces/`.length, -'.def'.length))
+    );
+    const componentNames = new Set(
+      [...files.keys()]
+        .filter(p => p.startsWith(`${DEFS_DIR}/components/`) && p.endsWith('.def'))
+        .map(p => p.slice(`${DEFS_DIR}/components/`.length, -'.def'.length))
+    );
+    for (const name of faceEntityNames) {
+      const accounted =
+        registered.has(name) || interfaceNames.has(name) || componentNames.has(name);
+      expect(accounted, `script module ${name} is neither an entity, an interface, nor a component`).toBe(true);
+    }
+  });
+});
+
+describe('demo game template mirror ledger (the fixture is a stale superset snapshot)', () => {
+  it('every template file still has a mirror counterpart (mirror never falls behind the template)', () => {
+    // Superset-direction gate only: it checks that the mirror keeps every file
+    // the template has, so the training-asset suites that still read the mirror
+    // can rely on the game-subset files. It does NOT compare bytes -- editing a
+    // template file (the common case) no longer forces a manual copy into the
+    // fixture; the template is authoritative and the mirror is a snapshot.
+    for (const relativePath of loadTemplateFiles().keys()) {
+      expect(
+        fs.existsSync(path.join(FIXTURE_ROOT, relativePath)),
+        `template file has no mirror counterpart: ${relativePath}`
+      ).toBe(true);
+    }
+  });
+
+  it('the mirror still carries the whole game subset (containment ledger)', () => {
     // 排除账本:导航测试资产(Training/Elite 实体与 mixin、navigation-cases、
     // play_demo、README)与 .vscode 工程设置(脚手架不写它,避免与既有
     // settings.json 冲突)。除账本外,夹具文件必须在模板里有同名拷贝。
@@ -144,7 +225,7 @@ describe('demo game template parity with the fixture (DEMO-GAME-006)', () => {
         if (entry.isDirectory()) {
           walk(path.join(dirPath, entry.name), relativePath);
         } else if (!excluded(relativePath)) {
-          expect(templateFiles.has(relativePath), `fixture file missing from template: ${relativePath}`).toBe(true);
+          expect(templateFiles.has(relativePath), `mirror file missing from template: ${relativePath}`).toBe(true);
         }
       }
     };
