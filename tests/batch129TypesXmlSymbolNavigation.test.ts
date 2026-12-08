@@ -8,6 +8,7 @@ import {
   findTypesXmlImplementedByReference
 } from '../src/definitionWorkspace';
 import { KBEngineDefinitionProvider, KBEngineHoverProvider, PythonDefinitionProvider } from '../src/languageProviders';
+import { EntityMappingManager } from '../src/entityMapping';
 import {
   Position,
   Uri,
@@ -68,6 +69,19 @@ const TYPES_XML = [
   '    FIXED_DICT',
   '    <implementedBy>.ghost</implementedBy>',
   '  </GHOST>',
+  '  <ITEM_INFO>',
+  '    FIXED_DICT',
+  '    <Properties>',
+  '      <uuid><Type>UINT64</Type></uuid>',
+  '    </Properties>',
+  '  </ITEM_INFO>',
+  '  <ITEMINFO_LIST>',
+  '    FIXED_DICT',
+  '    <Properties>',
+  '      <values><Type>ARRAY<of>ITEM_INFO</of></Type></values>',
+  '    </Properties>',
+  '    <implementedBy>ITEM_INFO_LIST.item_info_list_inst</implementedBy>',
+  '  </ITEMINFO_LIST>',
   '  <impl>',
   '    FIXED_DICT',
   '  </impl>',
@@ -95,6 +109,40 @@ const SKILL_MODULE_PY = [
 // 反向按符号比对不命中
 const IMPL_PY = ['# helper module', 'HELPER = 1', 'def touch():', '    return HELPER'].join('\n');
 
+const ITEM_INFO_LIST_PY = [
+  'class ITEM_INFO_LIST_PICKLER:',
+  '    def createObjFromDict(self, dictData):',
+  '        inst = TItemInfoList()',
+  '        inst.createFromDict(dictData)',
+  '        return inst',
+  '    def getDictFromObj(self, obj):',
+  '        return obj.asDict()',
+  '    def isSameType(self, obj):',
+  '        return isinstance(obj, TItemInfoList)',
+  '',
+  'class TItemInfoList(dict):',
+  '    def asDict(self):',
+  '        return {"values": list(self.values())}',
+  '    def createFromDict(self, dictData):',
+  '        for data in dictData["values"]:',
+  '            self[data["uuid"]] = data',
+  '        return self',
+  '',
+  'item_info_list_inst = ITEM_INFO_LIST_PICKLER()'
+].join('\n');
+
+const AVATAR_PY = [
+  'class Avatar:',
+  '    def probe(self):',
+  '        return self.equipPlusList.asDict()'
+].join('\n');
+
+const itemInfoListLine = (needle: string): number => {
+  const line = ITEM_INFO_LIST_PY.split('\n').findIndex(entry => entry.includes(needle));
+  expect(line).toBeGreaterThanOrEqual(0);
+  return line;
+};
+
 beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-batch129-'));
   const write = (relative: string, content: string) => {
@@ -103,9 +151,18 @@ beforeAll(() => {
     fs.writeFileSync(target, content, 'utf8');
   };
 
-  write('scripts/entities.xml', '<root>\n  <Hero hasBase="true"/>\n</root>');
+  write('scripts/entities.xml', '<root>\n  <Hero hasBase="true"/>\n  <Avatar hasBase="true"/>\n</root>');
   write('scripts/entity_defs/types.xml', TYPES_XML);
+  write('scripts/entity_defs/Avatar.def', [
+    '<root>',
+    '  <Properties>',
+    '    <equipPlusList><Type>ITEMINFO_LIST</Type></equipPlusList>',
+    '  </Properties>',
+    '</root>'
+  ].join('\n'));
+  write('scripts/base/Avatar.py', AVATAR_PY);
   write('scripts/user_type/SKILL_SLOT_DATA.py', SKILL_MODULE_PY);
+  write('scripts/user_type/ITEM_INFO_LIST.py', ITEM_INFO_LIST_PY);
   write('scripts/user_type/impl.py', IMPL_PY);
   // .ghost 的 implementedBy 解析到本文件(前导点布局)
   write('scripts/user_type/ghost.py', '# ghost module\n');
@@ -367,6 +424,67 @@ describe('批129 反向:python 符号跳回 implementedBy 行', () => {
     ), 'scripts/user_type/SKILL_SLOT_DATA.py', 'python');
 
     expect(await provider.provideDefinition(document, position)).toBeNull();
+  });
+});
+
+describe('XML wire 类型与 Python 内存类型双向跳转', () => {
+  it('types.xml 类型名跳到 createObjFromDict 产出的运行时类', () => {
+    const provider = new KBEngineDefinitionProvider();
+    const { document, position } = docAt([
+      '<root>',
+      '  <ITEMINFO_L|IST>',
+      '    FIXED_DICT',
+      '    <implementedBy>ITEM_INFO_LIST.item_info_list_inst</implementedBy>',
+      '  </ITEMINFO_LIST>',
+      '</root>'
+    ].join('\n'), 'scripts/entity_defs/types.xml');
+
+    const result = provider.provideDefinition(document, position) as unknown as LocationLike[];
+    expect(Array.isArray(result)).toBe(true);
+    expect(result[0]?.uri.fsPath.endsWith('ITEM_INFO_LIST.py')).toBe(true);
+    expect(result[0]?.range.start.line).toBe(itemInfoListLine('class TItemInfoList'));
+    expect(result.some(location => location.uri.fsPath.endsWith('types.xml'))).toBe(true);
+  });
+
+  it('运行时类名跳回 types.xml 的类型声明行', async () => {
+    const provider = new PythonDefinitionProvider();
+    const { document, position } = docAt(ITEM_INFO_LIST_PY.replace(
+      'class TItemInfoList(dict):',
+      'class TItemInfo|List(dict):'
+    ), 'scripts/user_type/ITEM_INFO_LIST.py', 'python');
+
+    const location = await provider.provideDefinition(document, position) as unknown as LocationLike;
+    expect(location).toBeTruthy();
+    expect(location.uri.fsPath.endsWith('types.xml')).toBe(true);
+    expect(location.range.start.line).toBe(typesXmlLine('<ITEMINFO_LIST>'));
+  });
+
+  it('self.equipPlusList.asDict 跳到运行时类方法而不是 def 属性声明', async () => {
+    const manager = {
+      resolvePropertyDefinitionInfo: async () => ({
+        typeName: 'ITEMINFO_LIST',
+        rawTypeName: 'ITEMINFO_LIST',
+        line: 3,
+        defFile: p(root, 'scripts', 'entity_defs', 'Avatar.def')
+      }),
+      resolvePropertyDefinition: async () => null,
+      resolveMethodDefinitionForClass: async () => null,
+      resolveMethodDefinition: async () => null
+    } as unknown as EntityMappingManager;
+    const provider = new PythonDefinitionProvider(manager);
+    const file = p(root, 'scripts', 'base', 'Avatar.py');
+    const text = fs.readFileSync(file, 'utf8');
+    const document = makeTextDocument(text, { fileName: file, languageId: 'python' });
+    const lines = text.split('\n');
+    const line = lines.findIndex(entry => entry.includes('self.equipPlusList.asDict'));
+    const character = lines[line].indexOf('asDict') + 'asDict'.length;
+
+    const traced = await provider.provideDefinitionTraced(document, new Position(line, character));
+    expect(traced.location).toBeTruthy();
+    const location = Array.isArray(traced.location) ? traced.location[0]! : traced.location!;
+    expect(location.uri.fsPath.endsWith('ITEM_INFO_LIST.py')).toBe(true);
+    expect(location.range.start.line).toBe(itemInfoListLine('    def asDict'));
+    expect(traced.layers.some(layer => layer.layer === 'user-type-runtime' && layer.status === 'hit')).toBe(true);
   });
 });
 

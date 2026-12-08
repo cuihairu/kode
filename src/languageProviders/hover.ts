@@ -6,7 +6,7 @@ import { documentEventCacheKey, findEventCallsCached } from '../eventApi';
 import { EntityMappingManager } from '../entityMapping';
 import { getDocumentLines } from '../backend/documentStore';
 import { getTypeStorageShape } from '../databaseSchema';
-import { getWorkspaceRootForDocument, getDefinitionWorkspaceLayout, findDefinitionTextByCategory, defBufferStampForRoot, resolveEntityAnnotationType, resolveEntityAnnotationTypeWithReason, resolveEntityFixedDictMember, getEntityCustomTypesSnapshot } from '../definitionWorkspace';
+import { getWorkspaceRootForDocument, getDefinitionWorkspaceLayout, findDefinitionTextByCategory, defBufferStampForRoot, resolveEntityAnnotationType, resolveEntityAnnotationTypeWithReason, resolveEntityFixedDictMember, runtimeClassDisplayAnnotationForTypeName, findRuntimeClassDefinitionForCustomType, getEntityCustomTypesSnapshot } from '../definitionWorkspace';
 import { getHookByName } from '../hooks';
 import { getEntryHookByName, isComponentEntryScriptFile } from '../backend/entryHooks';
 import { renderDefPropertyTimingNote } from '../backend/hookSequencing';
@@ -1238,9 +1238,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     timer?: HoverPhaseTimer
   ): Promise<vscode.Hover | null> {
     const stopMapping = timer?.start('def-mapping');
+    const workspaceRoot = getWorkspaceRootForDocument(document);
     let resolved: Awaited<ReturnType<typeof resolveSelfPropertyAnnotation>>;
     try {
-      const workspaceRoot = getWorkspaceRootForDocument(document);
       const locator: DefPropertyLocator = (fullPath, rootSymbol) =>
         // No directory-domain path (no workspace root)/manager face decision not injected (the test double
         // lacks the method) -> treat as no def property position and fall back to the plain hover chain (show only what can be inferred, no crash)
@@ -1286,6 +1286,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     if (!resolved) {
       return null;
     }
+    // The XML `<Type>` is the wire/storage type. Once a runtime class is proven, show that class on
+    // the Python object instead of an XML alias or its structural Dict approximation.
+    if (resolved.kind === 'def-property' && resolved.typeName) {
+      const runtimeDisplay = resolved.runtimeTypeName ??
+        runtimeClassDisplayAnnotationForTypeName(workspaceRoot ?? '', resolved.typeName);
+      if (runtimeDisplay) {
+        resolved = { ...resolved, annotation: runtimeDisplay };
+      }
+    }
     const stopRender = timer?.start('render');
     try {
       const markdown = new vscode.MarkdownString();
@@ -1306,6 +1315,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         const shape = getTypeStorageShape(typesXmlPathForDocument(document), shapeTypeName);
         if (shape.kind === 'fixedDict' || isFixedDictTypeName(shapeTypeName, [])) {
           markdown.appendMarkdown(fixedDictBehaviorNoteMarkdown());
+        }
+        // XML is the wire/storage schema, not the Python object's class. Keep the boundary explicit
+        // while showing the runtime class as the object's type above.
+        const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot ?? '', resolved.typeName);
+        if (runtime) {
+          markdown.appendMarkdown(
+            `\n\n序列化/存储类型 \`${runtime.typeName}\` 经 \`${runtime.pickerClass}.createObjFromDict\` ` +
+            `转换为内存类型 \`${runtime.runtimeClass}\`(${runtime.shape})。`
+          );
         }
         // HOOK-TIMING-001: def property injection timing note (.def defaults/params keys come before script
         // logic; the cell part is staged through cellData and takes effect when the cell is created).

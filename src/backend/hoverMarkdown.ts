@@ -57,7 +57,7 @@ export function formatSelfPropertyTypeHover(resolved: SelfPropertyResolved): str
   const headline = `**${resolved.expr}: ${resolved.annotation}**`;
   const source = resolved.kind === 'element'
     ? `元素类型推导自 \`self.${resolved.propertyName}\`(\`${basename(resolved.defFile)}:${resolved.defLine}\`)`
-    : `def 属性声明: \`${basename(resolved.defFile)}:${resolved.defLine}\``;
+    : `def Property declaration: \`${basename(resolved.defFile)}:${resolved.defLine}\``;
   // The reason is two-meaning (TYP-DICTGET): when the annotation is Any it
   // carries the honest reason with an "unresolved" tail note; otherwise it is
   // an informational note (a dict.get key may not exist), quoted verbatim

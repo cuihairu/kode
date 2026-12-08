@@ -4,6 +4,7 @@ import { resolve } from 'path';
 import {
   extractCreateObjFromDictReturn,
   extractRealFaceFields,
+  extractRuntimeClassBinding,
   extractRuntimeDictValueBinding,
   extractUserTypeSerializationLensSpecs,
   extractIsSameTypeTarget
@@ -140,6 +141,25 @@ describe('user_type serialization CodeLens specs', () => {
     const source = `class Picker:\n    def createObjFromDict(self, data):\n        return RuntimeList()\n    def getDictFromObj(self, obj):\n        return obj.asDict()\n    def isSameType(self, obj):\n        return isinstance(obj, RuntimeList)\nclass RuntimeList(list):\n    def asDict(self):\n        return {}\n    def createFromDict(self, data):\n        return self\npicker = Picker()\n`;
     const specs = extractUserTypeSerializationLensSpecs(source, 'WIRE_LIST', 'module.picker');
     expect(specs.some(spec => spec.title.includes('RuntimeList (list)'))).toBe(true);
+  });
+});
+
+describe('extractRuntimeClassBinding — XML wire 类型到内存类型', () => {
+  it('ITEM_INFO_LIST picker 指向 TItemInfoList(dict)', () => {
+    const binding = extractRuntimeClassBinding(
+      loadFixture('ITEM_INFO_LIST'),
+      'ITEM_INFO_LIST.item_info_list_inst'
+    );
+    expect(binding).toMatchObject({
+      pickerClass: 'ITEM_INFO_LIST_PICKLER',
+      runtimeClass: 'TItemInfoList',
+      shape: 'dict'
+    });
+  });
+
+  it('createObjFromDict 无法静态判定时不伪造内存类型', () => {
+    const source = 'class P:\n    def createObjFromDict(self, d):\n        return d.get("x")\ninst = P()\n';
+    expect(extractRuntimeClassBinding(source, 'module.inst')).toBeNull();
   });
 });
 

@@ -51,6 +51,8 @@ import {
 import {
   findEntityDefsDirForDefFile,
   getDefinitionWorkspaceLayout,
+  getWorkspaceRootForDocument,
+  findRuntimeClassDefinitionForCustomType,
   scriptFoldersForRole
 } from './definitionWorkspace';
 import { joinWorkspacePath } from './backend/workspacePath';
@@ -128,6 +130,8 @@ export interface PropertyDefinitionInfo extends EntityPropertyDefinitionLocation
    * member drilldown hits the synthesized entry by name);literal text in the def file is in rawTypeName.
    */
   typeName?: string;
+  /** Proven Python in-memory class for this declared wire type; populated when the indexed Property is built. */
+  runtimeTypeName?: string;
   /** IDX-REL-004:def <Type> literal text of inline FIXED_DICT properties ('FIXED_DICT') */
   rawTypeName?: string;
   /** <Default> raw text (GEN-DEF-1c):PYTHON family properties refine literal types from it */
@@ -1241,7 +1245,22 @@ export class EntityMappingManager {
 
   private collectPropertyDefinitions(semantics: ResolvedDefinitionSemantics): IndexedPropertyDefinition[] {
     const results: IndexedPropertyDefinition[] = [];
+    const runtimeTypeCache = new Map<string, string | undefined>();
     const pushProperty = (property: DefinitionProperty, componentSlotName?: string) => {
+      const declaredTypeName = property.inlineFixedDict
+        ? inlineFixedDictSyntheticName(property.owner.name, property.name)
+        : property.typeName;
+      let runtimeTypeName: string | undefined;
+      if (declaredTypeName && !property.inlineFixedDict) {
+        if (!runtimeTypeCache.has(declaredTypeName)) {
+          const workspaceRoot = getWorkspaceRootForDocument({ fileName: property.owner.filePath });
+          const runtime = workspaceRoot
+            ? findRuntimeClassDefinitionForCustomType(workspaceRoot, declaredTypeName)
+            : null;
+          runtimeTypeCache.set(declaredTypeName, runtime?.runtimeClass);
+        }
+        runtimeTypeName = runtimeTypeCache.get(declaredTypeName);
+      }
       results.push({
         defFile: property.owner.filePath,
         line: property.line,
@@ -1256,9 +1275,8 @@ export class EntityMappingManager {
         },
         // IDX-REL-004: an inline FIXED_DICT's registry key is the synthetic name `<entity>.<property>`; the
         // annotation chain/member drill-down/completion hit the synthetic entry by name; the literal text stays backed by rawTypeName
-        typeName: property.inlineFixedDict
-          ? inlineFixedDictSyntheticName(property.owner.name, property.name)
-          : property.typeName,
+        typeName: declaredTypeName,
+        runtimeTypeName,
         rawTypeName: property.inlineFixedDict ? property.typeName : undefined,
         defaultValue: property.defaultValue,
         domains: propertyFlagDomainList(property.flags),

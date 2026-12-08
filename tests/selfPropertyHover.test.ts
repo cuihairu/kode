@@ -161,7 +161,7 @@ describe('TYP-ARRAY hover: def 属性容器注解(①)', () => {
     expect(result).not.toBeNull();
     const text = JSON.stringify(result);
     expect(text).toContain('self.equip_track_list: FixedArray[EQUIP_INFO]');
-    expect(text).toContain('def 属性声明');
+    expect(text).toContain('def Property declaration');
   });
 });
 
@@ -256,6 +256,102 @@ describe('TYP-DICTGET hover: dict.get() 赋值类型推导(2026-11-24 用户令)
       const text = JSON.stringify(result);
       expect(text).not.toContain('元素类型推导自');
     }
+  });
+});
+
+describe('wire 类型与内存类型分离:Python 侧显示运行时类', () => {
+  const RUNTIME_PY = [
+    'class ITEM_INFO_LIST_PICKLER:',
+    '    def createObjFromDict(self, dictData):',
+    '        inst = TItemInfoList()',
+    '        inst.createFromDict(dictData)',
+    '        return inst',
+    '    def getDictFromObj(self, obj):',
+    '        return obj.asDict()',
+    '    def isSameType(self, obj):',
+    '        return isinstance(obj, TItemInfoList)',
+    '',
+    'class TItemInfoList(dict):',
+    '    def asDict(self):',
+    '        return {"values": list(self.values())}',
+    '    def createFromDict(self, dictData):',
+    '        for data in dictData["values"]:',
+    '            self[data["uuid"]] = data',
+    '        return self',
+    '',
+    'item_info_list_inst = ITEM_INFO_LIST_PICKLER()'
+  ].join('\n');
+
+  const RUNTIME_TYPES_XML = TYPES_XML.replace('</root>', [
+    '  <ITEM_INFO>',
+    '    FIXED_DICT',
+    '    <Properties>',
+    '      <uuid><Type>UINT64</Type></uuid>',
+    '    </Properties>',
+    '  </ITEM_INFO>',
+    '  <ITEMINFO_LIST>',
+    '    FIXED_DICT',
+    '    <Properties>',
+    '      <values><Type>ARRAY<of>ITEM_INFO</of></Type></values>',
+    '    </Properties>',
+    '    <implementedBy>ITEM_INFO_LIST.item_info_list_inst</implementedBy>',
+    '  </ITEMINFO_LIST>',
+    '</root>'
+  ].join('\n'));
+
+  const RUNTIME_HERO_DEF = HERO_DEF.replace('</Properties>', [
+    '    <equipPlusList>',
+    '      <Type>ITEMINFO_LIST</Type>',
+    '    </equipPlusList>',
+    '  </Properties>'
+  ].join('\n'));
+
+  const RUNTIME_HERO_PY = [
+    'class Hero:',
+    '    def probe(self):',
+    '        self.equipPlusList.asDict()'
+  ].join('\n');
+
+  const setupRuntimeWorkspace = (): void => {
+    setupWorkspace();
+    fs.mkdirSync(path.join(root, 'scripts', 'user_type'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'scripts', 'entity_defs', 'types.xml'), RUNTIME_TYPES_XML);
+    fs.writeFileSync(path.join(root, 'scripts', 'entity_defs', 'Hero.def'), RUNTIME_HERO_DEF);
+    fs.writeFileSync(path.join(root, 'scripts', 'user_type', 'ITEM_INFO_LIST.py'), RUNTIME_PY);
+    fs.writeFileSync(pyPath, RUNTIME_HERO_PY);
+  };
+
+  it('hover 显示 TItemInfoList,而不是 XML 的 ITEMINFO_LIST', async () => {
+    setupRuntimeWorkspace();
+    const { provider, manager: propertyManager } = makeProvider();
+    const indexedProperty = await propertyManager.resolvePropertyDefinitionInfo(pyPath, 'equipPlusList');
+    expect(indexedProperty?.typeName).toBe('ITEMINFO_LIST');
+    expect(indexedProperty?.runtimeTypeName).toBe('TItemInfoList');
+    const lines = RUNTIME_HERO_PY.split('\n');
+    const line = lines.findIndex(entry => entry.includes('self.equipPlusList'));
+    const character = lines[line].indexOf('equipPlusList') + 'equipPlusList'.length;
+    const result = await provider.provideHover(
+      makeTextDocument(RUNTIME_HERO_PY, { fileName: pyPath, languageId: 'python' }),
+      new Position(line, character)
+    );
+    expect(result).not.toBeNull();
+    const text = JSON.stringify(result);
+    expect(text).toContain(': TItemInfoList');
+    expect(text).not.toContain(': ITEMINFO_LIST');
+    // XML 类型仍作为序列化来源保留,但不冒充内存对象类型
+    expect(text).toContain('ITEMINFO_LIST');
+  });
+
+  it('inlay 显示 TItemInfoList,.get() 值仍按内存 dict 解析', async () => {
+    setupRuntimeWorkspace();
+    manager = new EntityMappingManager({ subscriptions: [] } as never);
+    const provider = new PythonTypeInlayHintsProvider(manager);
+    const hints = await provider.provideInlayHints(
+      makeTextDocument(RUNTIME_HERO_PY, { fileName: pyPath, languageId: 'python' }),
+      new Range(new Position(0, 0), new Position(2, 80))
+    );
+    expect(hints.some(hint => hint.label === ': TItemInfoList')).toBe(true);
+    expect(hints.some(hint => hint.label === ': ITEMINFO_LIST')).toBe(false);
   });
 });
 

@@ -13,7 +13,7 @@ import {
 } from '../backend/kodeCoreShadowFaces';
 import { findDatabaseSchemaFieldAtPosition, findDatabaseSchemaSourceLocation, findDatabaseSchemaTargetsForSource, getDatabaseSchemaSnapshot, locateDatabaseSchemaLine } from '../databaseSchema';
 import { createDatabaseSchemaUri, isDatabaseSchemaDocument } from '../databaseSchemaPresentation';
-import { findCustomTypeDeclarationInfo, findCustomTypeInfo, findCustomTypePythonImplementationFile, findImplementedBySymbolLine, findDefinitionEntryByCategory, findDefinitionFileByCategory, findEntityDefsDirForDefFile, findComponentScriptFile, findEntityDefinitionFile, findEntitiesXmlFile, findEntityScriptFile, findInterfaceScriptFile, getDefinitionWorkspaceLayout, getRegisteredCustomTypes, getScriptsRootForDefFile, getWorkspaceRootForDocument, scriptFoldersForRole, notifyEntitiesXmlMissingOnce, readWorkspaceTextFile, readWorkspaceTextLines } from '../definitionWorkspace';
+import { findCustomTypeDeclarationInfo, findCustomTypeInfo, findCustomTypePythonImplementationFile, findImplementedBySymbolLine, findRuntimeClassDefinitionForCustomType, findDefinitionEntryByCategory, findDefinitionFileByCategory, findEntityDefsDirForDefFile, findComponentScriptFile, findEntityDefinitionFile, findEntitiesXmlFile, findEntityScriptFile, findInterfaceScriptFile, getDefinitionWorkspaceLayout, getRegisteredCustomTypes, getScriptsRootForDefFile, getWorkspaceRootForDocument, scriptFoldersForRole, notifyEntitiesXmlMissingOnce, readWorkspaceTextFile, readWorkspaceTextLines } from '../definitionWorkspace';
 import { parseDefFileSemantics } from '../backend/defRenamer';
 import { KBENGINE_TYPES } from '../backend/kbengineMetadata';
 import { jumpLog, logNavigation } from '../navigationLog';
@@ -37,7 +37,7 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
   provideDefinition(
     document: vscode.TextDocument,
     position: vscode.Position
-  ): vscode.ProviderResult<vscode.Location> {
+  ): vscode.ProviderResult<vscode.Location | vscode.Location[]> {
     // 2026-11-08 user directive "switch straight to rust": on the service track the definition face goes to Rust, TS only serves as
     // fallback on failure / no landing (Rust face = corpus-declared landing, Python/schema always null → TS).
     const gate = getKodeCoreShadowGate();
@@ -58,6 +58,11 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
     position: vscode.Position
   ): Promise<vscode.Location | null> {
     const version = document.version;
+    // A wire type's declaration and its in-memory class are two distinct symbols. The Rust corpus
+    // face only knows the XML declaration; the runtime class link is a Python-source fact, so resolve
+    // it before the Rust hit to keep type → runtime class → type navigation bidirectional.
+    const runtimeForward = runtimeClassLocationForCustomType(document, position);
+    if (runtimeForward) { return runtimeForward; }
     try {
       const rustLocation = await serveDefinitionFromRust(document, position);
       if (document.version !== version) { return null; }
@@ -85,7 +90,7 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
   private provideDefinitionImpl(
     document: vscode.TextDocument,
     position: vscode.Position
-  ): vscode.ProviderResult<vscode.Location> {
+  ): vscode.ProviderResult<vscode.Location | vscode.Location[]> {
     if (isDatabaseSchemaDocument(document)) {
       return findDatabaseSchemaDefinition(document, position);
     }
@@ -514,11 +519,33 @@ export function findTypeValueDefinitionInTypesXml(
   return createDefinitionLocation(document, findTypeValueDefinitionReference(document, word));
 }
 
+/** XML type declaration → the Python class actually created for it (wire type ≠ memory type). */
+function runtimeClassLocationForCustomType(
+  document: vscode.TextDocument,
+  position: vscode.Position
+): vscode.Location | null {
+  if (!document.fileName.endsWith('types.xml')) { return null; }
+  if (isPositionInsideTagValue(document, position, 'Type') ||
+      isPositionInsideImplementedByValue(document, position)) { return null; }
+  const workspaceRoot = getWorkspaceRootForDocument(document);
+  if (!workspaceRoot) { return null; }
+  const range = document.getWordRangeAtPosition(position, /\w+/);
+  if (!range) { return null; }
+  const info = findCustomTypeInfo(document.getText(range), document);
+  if (!info) { return null; }
+  const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot, info.name);
+  if (!runtime) { return null; }
+  return new vscode.Location(
+    vscode.Uri.file(runtime.pythonFilePath),
+    new vscode.Position(runtime.runtimeClassLine, 0)
+  );
+}
+
 export function findCustomTypeDefinition(
   document: vscode.TextDocument,
   position: vscode.Position,
   word: string
-): vscode.Location | null {
+): vscode.Location | vscode.Location[] | null {
   if (isPositionInsideTagValue(document, position, 'Type')) {
     return null;
   }
@@ -527,6 +554,17 @@ export function findCustomTypeDefinition(
   if (!customTypeTarget) {
     return null;
   }
+
+  const workspaceRoot = getWorkspaceRootForDocument(document);
+  const runtime = customTypeTarget.info.pythonFilePath
+    ? findRuntimeClassDefinitionForCustomType(workspaceRoot ?? '', customTypeTarget.info.name)
+    : null;
+  const runtimeLocation = runtime
+    ? new vscode.Location(
+        vscode.Uri.file(runtime.pythonFilePath),
+        new vscode.Position(runtime.runtimeClassLine, 0)
+      )
+    : null;
 
   if (customTypeTarget.isImplementedByValue) {
     if (customTypeTarget.info.pythonFilePath) {
@@ -537,18 +575,20 @@ export function findCustomTypeDefinition(
         customTypeTarget.info.pythonFilePath,
         customTypeTarget.info.implementedBy
       );
-      return new vscode.Location(
+      const pickerLocation = new vscode.Location(
         vscode.Uri.file(customTypeTarget.info.pythonFilePath),
         new vscode.Position(symbolLine ? symbolLine - 1 : 0, 0)
       );
+      return runtimeLocation ? [pickerLocation, runtimeLocation] : pickerLocation;
     }
     return null;
   }
 
-  return new vscode.Location(
+  const declarationLocation = new vscode.Location(
     vscode.Uri.file(document.fileName),
     new vscode.Position(customTypeTarget.line - 1, 0)
   );
+  return runtimeLocation ? [runtimeLocation, declarationLocation] : declarationLocation;
 }
 
 export function findCustomTypeAtPosition(

@@ -107,8 +107,8 @@ export function buildDefPropsInlayItems(
   }
   const parts: DefPropsHintPart[] = [
     {
-      text: `def 属性(${rootProperties.length}) `,
-      tooltip: 'def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行'
+      text: `def Properties (${rootProperties.length}) `,
+      tooltip: 'def-declared Properties read-only view (rendered only, not code). Source: .def; press F12 on a Property to jump to its declaration.'
     }
   ];
   for (const property of rootProperties) {
@@ -116,9 +116,9 @@ export function buildDefPropsInlayItems(
       parts.push({ text: ' · ' });
     }
     const name = property.identity.propertyPath || property.identity.symbolName;
-    const annotation = property.typeName
+    const annotation = property.runtimeTypeName ?? (property.typeName
       ? resolveEntityAnnotationType(workspaceRoot, property.typeName)
-      : PYTHON_TYPE_STUB_FALLBACK;
+      : PYTHON_TYPE_STUB_FALLBACK);
     parts.push({
       text: annotation === PYTHON_TYPE_STUB_FALLBACK ? name : `${name}: ${annotation}`,
       tooltip: partTooltipOf(property)

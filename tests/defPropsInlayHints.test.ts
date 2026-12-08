@@ -88,18 +88,32 @@ describe('buildDefPropsInlayItems(单锚点 inlay 组装)', () => {
     expect(item!.position).toEqual({ line: 7, character: 30 });
     expect(item!.kind).toBe('Type');
     const texts = item!.parts.map(part => part.text);
-    expect(texts[0]).toBe('def 属性(2) ');
+    expect(texts[0]).toBe('def Properties (2) ');
     expect(texts[1]).toBe('hp: int');
     expect(texts[2]).toBe(' · ');
     // 未知类型落 Any → 只显名,不带 ': any' 伪造
     expect(texts[3]).toBe('mood');
     // 头部段悬停:只读视图说明;属性段悬停:声明出处 def 文件名:行 + 域 + 持久化
-    expect(item!.parts[0].tooltip).toContain('只读');
+    expect(item!.parts[0].tooltip).toContain('read-only');
     expect(item!.parts[1].tooltip).toContain('Avatar.def:3');
     expect(item!.parts[1].tooltip).toContain('base/cell');
     expect(item!.parts[1].tooltip).toContain('持久化');
     // 无域无持久化的属性段悬停只有出处
     expect(item!.parts[3].tooltip).toBe('Avatar.def:5');
+  });
+
+  it('runtimeTypeName wins over the wire annotation in the Property overview', () => {
+    const properties = [
+      prop({
+        defFile,
+        line: 3,
+        identity: identity('equipPlusList'),
+        typeName: 'ITEMINFO_LIST',
+        runtimeTypeName: 'TItemInfoList'
+      })
+    ];
+    const item = buildDefPropsInlayItems({ line: 0, character: 0 }, properties, '');
+    expect(item!.parts.map(part => part.text)).toEqual(['def Properties (1) ', 'equipPlusList: TItemInfoList']);
   });
 
   it('根级过滤器:FIXED_DICT 子键(路径带 .)与组件槽成员不进总览', () => {
@@ -109,7 +123,7 @@ describe('buildDefPropsInlayItems(单锚点 inlay 组装)', () => {
       prop({ defFile, line: 6, identity: identity('move', { componentSlotName: 'movement' }), typeName: 'UINT8' })
     ];
     const item = buildDefPropsInlayItems({ line: 0, character: 0 }, properties, '');
-    expect(item!.parts.map(part => part.text)).toEqual(['def 属性(1) ', 'hp: int']);
+    expect(item!.parts.map(part => part.text)).toEqual(['def Properties (1) ', 'hp: int']);
   });
 
   it('根级属性为零 → null(锚行零 inlay)', () => {
@@ -226,7 +240,7 @@ describe('DefPropsInlayHintsProvider(真实索引装配)', () => {
       [6, fs.readFileSync(cellPy, 'utf8').split('\n')[6].length]
     ]);
     const texts = hints[0].texts;
-    expect(texts[0]).toBe('def 属性(2) ');
+    expect(texts[0]).toBe('def Properties (2) ');
     expect(texts.slice(1)).toEqual(['hp: int', ' · ', 'level: int']);
     // hp 段悬停:出处 + 持久化标记(ALL_CLIENTS → cell/client 域面由解析链给)
     expect(hints[0].tooltips.some(tooltip => tooltip.includes('Avatar.def:'))).toBe(true);

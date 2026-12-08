@@ -6,6 +6,7 @@ import {
   resolveEntityAnnotationType,
   resolveEntityAnnotationTypeWithReason,
   resolveEntityFixedDictMember,
+  runtimeClassDisplayAnnotationForTypeName,
   findDefinitionTextByCategory,
   defBufferStampForRoot
 } from './definitionWorkspace';
@@ -159,9 +160,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
             : {
                 // user-set criteria 2026-10-29: resolve to the end (same chain as RPC argument inlay) —
                 // aliases/builtins both reach the final annotation; PYTHON/unknown land on Any, not shown (show only if inferable)
-                annotation: location?.typeName
-                  ? resolveEntityAnnotationType(propertyWorkspaceRoot ?? '', location.typeName)
-                  : null,
+                annotation: location?.runtimeTypeName ?? (location?.typeName
+                  ? runtimeClassDisplayAnnotationForTypeName(propertyWorkspaceRoot ?? '', location.typeName) ??
+                    resolveEntityAnnotationType(propertyWorkspaceRoot ?? '', location.typeName)
+                  : null),
                 member: false
               }
         );

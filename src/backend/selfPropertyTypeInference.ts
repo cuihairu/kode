@@ -40,6 +40,8 @@ export interface DefPropertyLocation {
   typeName?: string | null;
   /** def <Type> literal text (inline FIXED_DICT is 'FIXED_DICT'; used for shape detection) */
   rawTypeName?: string | null;
+  /** Proven Python in-memory class for this Property's wire type. */
+  runtimeTypeName?: string | null;
   line: number;
   defFile: string;
 }
@@ -82,6 +84,8 @@ export interface SelfPropertyResolved {
   typeName?: string | null;
   /** def <Type> literal text (inline FIXED_DICT is 'FIXED_DICT'; preferred for shape detection) */
   rawTypeName?: string | null;
+  /** Proven Python in-memory class for this Property's wire type. */
+  runtimeTypeName?: string | null;
 }
 
 /** max variable-indirection depth (assignment/iteration target → chase its source one more level; cycle/long-chain guard) */
@@ -161,8 +165,8 @@ async function resolveSelfAccess(
   }
   const resolved = annotate(location.typeName);
   return {
-    annotation: resolved.annotation,
-    reason: resolved.reason,
+    annotation: location.runtimeTypeName ?? resolved.annotation,
+    reason: location.runtimeTypeName ? null : resolved.reason,
     kind: 'def-property',
     propertyName: fullPath.split('.').pop()!,
     defFile: location.defFile,
@@ -171,7 +175,8 @@ async function resolveSelfAccess(
     // C-23 hover behavior note: the <Type> literal text (the caller checks the FIXED_DICT shape with it;
     // an inline FD's literal text lives in rawTypeName, the synthetic name in typeName)
     typeName: location.typeName,
-    rawTypeName: location.rawTypeName
+    rawTypeName: location.rawTypeName,
+    runtimeTypeName: location.runtimeTypeName
   };
 }
 

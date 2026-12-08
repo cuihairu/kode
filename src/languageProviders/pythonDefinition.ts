@@ -5,7 +5,7 @@ import { eventDefinitionAt } from '../eventApi';
 import { getScanRootForFile } from '../scanRoots';
 import { parsePythonFile, linearizeC3, isPythonCodePosition, getPythonBaseExpressionAtPosition, PythonClassIndex, PythonClassDef, PythonMethodLocation } from '../backend/pythonClassIndex';
 import { EntityMappingManager } from '../entityMapping';
-import { findTypesXmlImplementedByReference, findEntityDefinitionFile, getEntityRuntimeProfile, getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot } from '../definitionWorkspace';
+import { findRuntimeClassDefinitionForCustomType, findTypesXmlImplementedByReference, findTypesXmlRuntimeClassReference, findEntityDefinitionFile, getEntityRuntimeProfile, getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot, readWorkspaceTextFile } from '../definitionWorkspace';
 import { cellScriptRoleAndEntity, collectCellDataDefUniverseWithCategory, fetchCellDataKeys } from '../backend/cellDataCompletion';
 import { cellDataKeyAccessAtPosition, isCellDataKeyInsideLineComment } from '../backend/cellDataKeyAccess';
 import { fixedDictChainRootType, fixedDictSubscriptContextAt, resolveFixedDictSubscriptKey, resolveWireDictSubscriptKeyFromContainer } from '../backend/fixedDictSubscript';
@@ -229,8 +229,9 @@ export interface JumpLayerTrace {
    * entity-def = .def-derived index (object-level class granularity → file-level owner attribution, two sub-probes);
    * python-mro = PythonClassIndex cross-file C3-MRO + composition root;
    * file-scope = current file's class scope / this file's MRO;
-   * kbe-stub / class-base / types-reverse / globaldata-key / cellData-key /
-   * fixeddict-key / spacedata-key = prerequisite contract branches (a hit is the terminus); globaldata-key = data-dict key
+   * kbe-stub / class-base / types-reverse / user-type-runtime / globaldata-key / cellData-key /
+   * fixeddict-key / spacedata-key = prerequisite contract branches (a hit is the terminus); user-type-runtime =
+   * a wire type's implementedBy runtime class member; globaldata-key = data-dict key
    * cross-process interlinking (GLOBDATA-001); cellData-key = cellData string key origin def jump
    * (KSEM-CELL-05); spacedata-key = spaceData key-family interlinking (KSEM-DATA-06);
    * fixeddict-key = FIXED_DICT subscript-chain key → types.xml field declaration
@@ -242,6 +243,7 @@ export interface JumpLayerTrace {
     | 'kbe-stub'
     | 'class-base'
     | 'types-reverse'
+    | 'user-type-runtime'
     | 'globaldata-key'
     | 'cellData-key'
     | 'fixeddict-key'
@@ -723,13 +725,12 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     if (reverseWorkspaceRoot) {
       const reverseWordRange = document.getWordRangeAtPosition(position, /\w+/);
       if (reverseWordRange) {
-        const reference = findTypesXmlImplementedByReference(
-          reverseWorkspaceRoot,
-          document.fileName,
-          document.getText(reverseWordRange)
-        );
+        const reverseWord = document.getText(reverseWordRange);
+        const reference =
+          findTypesXmlImplementedByReference(reverseWorkspaceRoot, document.fileName, reverseWord) ??
+          findTypesXmlRuntimeClassReference(reverseWorkspaceRoot, document.fileName, reverseWord);
         if (reference) {
-          jumpLog('info', () => `前置命中 types-reverse:${document.getText(reverseWordRange)} → ${reference.filePath}:${reference.line}`);
+          jumpLog('info', () => `前置命中 types-reverse:${reverseWord} → ${reference.filePath}:${reference.line}`);
           return {
             location: new vscode.Location(
               vscode.Uri.file(reference.filePath),
@@ -737,7 +738,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
             ),
             layers: [{
               layer: 'types-reverse',
-              query: document.getText(reverseWordRange),
+              query: reverseWord,
               status: 'hit',
               detail: `${path.basename(reference.filePath)}:${reference.line}`
             }]
@@ -910,6 +911,50 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
           detail: `receiver=${access.receiverName} has no matching entity def or class method`
         }
       ]
+    };
+  }
+
+  /**
+   * A def property's `<Type>` is the wire/storage type, not necessarily the Python object's class. When the
+   * implementedBy picker's createObjFromDict return is known, `self.<property>.<member>` resolves against that
+   * runtime class (e.g. ITEMINFO_LIST → TItemInfoList.asDict), never against XML wire fields or the .def property
+   * declaration. Only nested self access is considered, so `self.equipPlusList` itself keeps the existing def jump.
+   */
+  private async resolveRuntimeClassMember(
+    document: vscode.TextDocument,
+    access: { rootSymbol: string; currentSymbol: string; fullPath: string },
+    symbol: string,
+    token?: vscode.CancellationToken
+  ): Promise<TracedDefinitionResult | null> {
+    if (access.currentSymbol === access.rootSymbol || token?.isCancellationRequested) { return null; }
+    const workspaceRoot = getWorkspaceRootForDocument(document) || getScanRootForFile(document.fileName);
+    if (!workspaceRoot) { return null; }
+    const property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
+      document.fileName,
+      access.fullPath,
+      access.rootSymbol
+    );
+    if (token?.isCancellationRequested || !property?.typeName) { return null; }
+    const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot, property.typeName);
+    if (!runtime) { return null; }
+    const source = readWorkspaceTextFile(runtime.pythonFilePath);
+    if (!source) { return null; }
+    const parsed = parsePythonFile(source, runtime.pythonFilePath);
+    const cls = parsed.classes.find(item => item.name === runtime.runtimeClass);
+    const method = cls?.methods.get(symbol);
+    if (!method) { return null; }
+    return {
+      location: new vscode.Location(
+        vscode.Uri.file(runtime.pythonFilePath),
+        new vscode.Position(method.line, method.character)
+      ),
+      layers: [{
+        layer: 'user-type-runtime',
+        query: `${runtime.runtimeClass}.${symbol}`,
+        status: 'hit',
+        detail: `wire ${runtime.typeName} → runtime ${runtime.runtimeClass} (${runtime.shape}); ` +
+          `${path.basename(runtime.pythonFilePath)}:${method.line + 1}`
+      }]
     };
   }
 
@@ -1091,6 +1136,16 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         }
       }
       if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
+    }
+
+    // The `<Type>` in a .def is the wire/storage type. Before handing a nested self access to the
+    // .def property declaration (or giving up as an unknown receiver), check whether the
+    // implementedBy picker proves a concrete runtime class with this member.
+    if (access) {
+      const runtimeHit = await this.resolveRuntimeClassMember(document, access, symbol, token);
+      if (runtimeHit) {
+        return { location: runtimeHit.location, layers: [...layers, ...runtimeHit.layers] };
+      }
     }
 
     // A member of self.component is not a method on self. Until its receiver

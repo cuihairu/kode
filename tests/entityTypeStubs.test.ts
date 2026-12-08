@@ -4,6 +4,7 @@ import { buildPythonTypeStubPlan } from '../src/pythonTypeStubs';
 import {
   resolveEntityAnnotationTypeWithReason,
   resolveEntityFixedDictMember,
+  runtimeClassDisplayAnnotationForTypeName,
   type CustomTypeInfo
 } from '../src/definitionWorkspace';
 import { resolveSelfPropertyAnnotation } from '../src/backend/selfPropertyTypeInference';
@@ -131,6 +132,8 @@ describe('buildEntityTypeStubPlan', () => {
     const workspaceRoot = resolve(__dirname, '../templates/assets');
     expect(resolveEntityAnnotationTypeWithReason(workspaceRoot, 'ITEMINFO_LIST').annotation)
       .toBe('Dict[int, ITEM_INFO]');
+    expect(runtimeClassDisplayAnnotationForTypeName(workspaceRoot, 'ITEMINFO_LIST'))
+      .toBe('TItemInfoList');
     expect(resolveEntityFixedDictMember(workspaceRoot, 'ITEMINFO_LIST', 'get', true))
       .toBe('ITEM_INFO | None');
     expect(resolveEntityFixedDictMember(workspaceRoot, 'ITEMINFO_LIST', 'items', true))

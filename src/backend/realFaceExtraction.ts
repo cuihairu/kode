@@ -87,31 +87,85 @@ export interface UserTypeSerializationLensSpec {
   title: string;
 }
 
+/**
+ * The in-memory class actually produced by an implementedBy object.
+ *
+ * `types.xml` declares the wire type; `implementedBy` points at a picker, and
+ * `createObjFromDict` returns a different Python class. Navigation needs the
+ * concrete runtime class so a value typed as the wire type can resolve its
+ * methods (`asDict`, etc.) in the user_type implementation.
+ */
+export interface RuntimeClassBinding {
+  /** Picker class that owns createObjFromDict (possibly reached through a module-level instance). */
+  pickerClass: string;
+  /** Runtime class returned by createObjFromDict. */
+  runtimeClass: string;
+  /** 0-based line of the runtime class declaration. */
+  runtimeClassLine: number;
+  /** Runtime container shape, derived from the class bases. */
+  shape: RuntimeClassShape;
+  /** Source evidence for the returned class. */
+  evidence: string;
+}
+
+/** Resolve the runtime class behind an implementedBy value (assignment instance or class/function object). */
+export function extractRuntimeClassBinding(
+  implSource: string,
+  implementedBy: string
+): RuntimeClassBinding | null {
+  const symbol = implementedBy.trim().split('.').at(-1);
+  if (!symbol) { return null; }
+  const ast = parsePythonAst(implSource);
+  const symbolClasses = collectClasses(ast).filter(cls => cls.name === symbol);
+  let pickerClass = symbol;
+  if (symbolClasses.length !== 1) {
+    const assignments = descendantsNamed(ast.root, 'AssignStatement').filter(assign => {
+      const target = childNamed(assign, 'VariableName');
+      if (!target || nodeText(ast.source, target) !== symbol) { return false; }
+      let parent = assign.parent;
+      while (parent && parent.name !== 'ClassDefinition' && parent.name !== 'Script') {
+        parent = parent.parent;
+      }
+      return parent?.name === 'Script' || parent === ast.root;
+    });
+    if (assignments.length !== 1) { return null; }
+    const pickerCall = childNamed(assignments[0]!, 'CallExpression');
+    const pickerNameNode = pickerCall && childNamed(pickerCall, 'VariableName');
+    if (!pickerNameNode) { return null; }
+    pickerClass = nodeText(ast.source, pickerNameNode);
+  }
+  const pickerReturn = extractCreateObjFromDictReturn(implSource, pickerClass);
+  if (!pickerReturn.className || pickerReturn.form === 'unknown') { return null; }
+  const runtimeClassInfo = collectClasses(ast).find(cls => cls.name === pickerReturn.className);
+  if (!runtimeClassInfo) { return null; }
+  const isSameType = extractIsSameTypeTarget(implSource, pickerClass);
+  if (isSameType.className && isSameType.className !== pickerReturn.className) { return null; }
+  const shape = runtimeClassShape(ast.source, runtimeClassInfo.node);
+  return {
+    pickerClass,
+    runtimeClass: pickerReturn.className,
+    runtimeClassLine: runtimeClassInfo.startLine,
+    shape,
+    evidence: pickerReturn.evidence
+  };
+}
+
+function runtimeClassShape(source: string, classNode: SyntaxNode): RuntimeClassShape {
+  const bases = childNamed(classNode, 'ArgList');
+  const baseNames = bases ? childrenNamed(bases, 'VariableName').map(node => nodeText(source, node)) : [];
+  return baseNames.includes('dict') ? 'dict' : baseNames.includes('list') ? 'list' : 'object';
+}
+
 /** Build explanatory method lenses from an implementedBy picker and its runtime class. */
 export function extractUserTypeSerializationLensSpecs(
   source: string,
   wireTypeName: string,
   implementedBy: string
 ): UserTypeSerializationLensSpec[] {
+  const binding = extractRuntimeClassBinding(source, implementedBy);
+  if (!binding) { return []; }
   const ast = parsePythonAst(source);
-  const symbol = implementedBy.trim().split('.').at(-1);
-  if (!symbol) { return []; }
-  const assignments = descendantsNamed(ast.root, 'AssignStatement').filter(assign => {
-    const target = childNamed(assign, 'VariableName');
-    return !!target && nodeText(ast.source, target) === symbol && assign.parent?.name === 'Script';
-  });
-  if (assignments.length !== 1) { return []; }
-  const pickerCall = childNamed(assignments[0]!, 'CallExpression');
-  const pickerNameNode = pickerCall && childNamed(pickerCall, 'VariableName');
-  if (!pickerNameNode) { return []; }
-  const pickerClass = nodeText(ast.source, pickerNameNode);
-  const runtimeClass = extractCreateObjFromDictReturn(source, pickerClass).className;
-  if (!runtimeClass) { return []; }
-  const runtimeClassNode = collectClasses(ast).find(cls => cls.name === runtimeClass)?.node;
-  if (!runtimeClassNode) { return []; }
-  const bases = childNamed(runtimeClassNode, 'ArgList');
-  const baseNames = bases ? childrenNamed(bases, 'VariableName').map(node => nodeText(ast.source, node)) : [];
-  const shape: RuntimeClassShape = baseNames.includes('dict') ? 'dict' : baseNames.includes('list') ? 'list' : 'object';
+  const { pickerClass, runtimeClass, shape } = binding;
   const memoryLabel = `${runtimeClass} (${shape})`;
   const specs: UserTypeSerializationLensSpec[] = [];
   const addMethods = (owner: AstClass, methods: readonly string[], titleFor: (method: string) => string): void => {

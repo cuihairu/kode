@@ -40,8 +40,10 @@ import {
   type ResolvedAnnotationWithReason
 } from './pythonTypeStubs';
 import {
+  extractRuntimeClassBinding,
   extractRuntimeDictValueBinding,
-  type DictSubclassValueBinding
+  type DictSubclassValueBinding,
+  type RuntimeClassBinding
 } from './backend/realFaceExtraction';
 import { startLanguageServiceOperation } from './languageServiceMetrics';
 import { readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
@@ -623,6 +625,18 @@ export function runtimeDictAnnotationForTypeName(
   entries: readonly CustomTypeInfo[]
 ): string | null {
   return typeName ? runtimeDictTypeOf(typeName, entries)?.annotation ?? null : null;
+}
+
+/**
+ * Python-facing display annotation. XML `<Type>` names describe the wire/storage form; when an
+ * implementedBy chain proves a concrete runtime class, code hover/inlay must show that class instead.
+ */
+export function runtimeClassDisplayAnnotationForTypeName(
+  workspaceRoot: string,
+  typeName: string | undefined
+): string | null {
+  if (!workspaceRoot || !typeName) { return null; }
+  return findRuntimeClassDefinitionForCustomType(workspaceRoot, typeName)?.runtimeClass ?? null;
 }
 
 /** Runtime dict member face: dict methods and element fields come from the memory shape, not XML wire fields. */
@@ -1915,6 +1929,64 @@ export function findTypesXmlImplementedByReference(
     }
   }
 
+  return null;
+}
+
+/**
+ * A wire type declared in types.xml is not the class held in memory. The
+ * implementedBy picker's createObjFromDict return value is the real runtime
+ * class; this reference links the two so navigation and hover can cross the
+ * serialization boundary without treating them as one type.
+ */
+export interface TypesXmlRuntimeClassReference extends RuntimeClassBinding {
+  typeName: string;
+  /** types.xml (or alias.xml) declaration file. */
+  filePath: string;
+  /** 1-based declaration line of the wire type. */
+  line: number;
+  /** Python implementation file that owns the runtime class. */
+  pythonFilePath: string;
+}
+
+function runtimeClassReferenceOf(info: CustomTypeInfo): TypesXmlRuntimeClassReference | null {
+  if (!info.pythonFilePath || !info.implementedBy) { return null; }
+  const source = readWorkspaceTextFile(info.pythonFilePath);
+  if (!source) { return null; }
+  const binding = extractRuntimeClassBinding(source, info.implementedBy);
+  if (!binding) { return null; }
+  return {
+    ...binding,
+    typeName: info.name,
+    filePath: info.filePath,
+    line: info.line,
+    pythonFilePath: info.pythonFilePath
+  };
+}
+
+/** Runtime class binding for a named XML wire type (the forward type → memory link). */
+export function findRuntimeClassDefinitionForCustomType(
+  workspaceRoot: string,
+  typeName: string
+): TypesXmlRuntimeClassReference | null {
+  const info = getCustomTypeInfos(workspaceRoot).find(item => item.name === typeName.trim());
+  return info ? runtimeClassReferenceOf(info) : null;
+}
+
+/** Reverse link: a runtime class (or its picker class) in a Python file → the XML wire type declaration. */
+export function findTypesXmlRuntimeClassReference(
+  workspaceRoot: string,
+  pythonFilePath: string,
+  symbolName: string
+): TypesXmlRuntimeClassReference | null {
+  for (const info of getCustomTypeInfos(workspaceRoot)) {
+    if (!info.pythonFilePath || path.resolve(info.pythonFilePath) !== path.resolve(pythonFilePath)) {
+      continue;
+    }
+    const reference = runtimeClassReferenceOf(info);
+    if (reference && (reference.runtimeClass === symbolName || reference.pickerClass === symbolName)) {
+      return reference;
+    }
+  }
   return null;
 }
 
