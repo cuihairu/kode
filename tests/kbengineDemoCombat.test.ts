@@ -1,12 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import { demoAsset } from './helpers/demoAssets';
 
 // DEMO-GAME-003:战斗与成长(夹具内容契约)。
 // 攻击面 reqAttack(Exposed)→ receiveDamage;死亡重生 cell 销毁→基座计时→回出生点满血;
 // 击杀奖励金币(Inventory 组件)+ 经验(基座持有,死亡不丢)→ 升级 onLevelUp 通知客户端。
 // 真机验收(无头一局日志断言)见 docs/acceptance-evidence/DEMO-GAME-003.md。
-const ASSETS = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const ASSETS = demoAsset();
 const p = (...parts: string[]) => path.join(ASSETS, ...parts);
 const read = (...parts: string[]) => fs.readFileSync(p(...parts), 'utf8');
 

@@ -2,12 +2,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { describe, expect, it } from 'vitest';
+import { demoAsset } from './helpers/demoAssets';
 
 // DEMO-GAME-002:怪物 AI 状态机。决策面是纯函数(scripts/cell/monster_ai.py,
 // 零 KBEngine import),执行面在 scripts/cell/Monster.py(态势采集 + 动作落地)。
 // 本文件两层锁:①夹具内容契约(正则);②python3 直跑纯函数迁移表(spawn 真执行,
 // 前例见 buildProblemMatcher.test.ts 的 python3 spawnSync)。
-const ASSETS = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const ASSETS = demoAsset();
 const CELL_DIR = path.join(ASSETS, 'scripts', 'cell');
 const p = (...parts: string[]) => path.join(ASSETS, ...parts);
 const read = (...parts: string[]) => fs.readFileSync(p(...parts), 'utf8');
