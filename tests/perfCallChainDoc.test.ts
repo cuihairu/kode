@@ -439,9 +439,9 @@ const ANCHORS: Array<[string, number, string]> = [
   // 出处随 baseline 锁步。
   // 2026-11-24(Navigation 刷屏修复批):diagnostics.ts 顶部 import +1
   // (configDataScanSource)→ 两处打点锚点 +1(236/249 → 237/250,真位重探)。
-  // 2026-12-08(config TypedDict 落盘批):diagnostics.ts 顶部 import +1
-  // (exportConfigTypedDictStubs)→ 两处打点锚点 +1(239/252 → 240/253,真位重探);
-  // 出处随 baseline 锁步。
+  // 2026-12-08 (config TypedDict stub export batch): diagnostics.ts gains
+  // one top import (exportConfigTypedDictStubs), so both anchors shift +1
+  // (239/252 -> 240/253, re-probed in place); baseline cites follow.
   ['src/activate/diagnostics.ts', 240, "startLanguageServiceOperation('diagnostics'"],
   ['src/activate/diagnostics.ts', 253, "startLanguageServiceOperation('diagnostics'"],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
