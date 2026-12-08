@@ -29,7 +29,7 @@ import {
 //   R5: treat `entity.id` as an entity RHS -> negative test + corpus fail
 
 const REPO_ROOT = join(__dirname, '..');
-const FIXTURE_ROOT = join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets');
+const FIXTURE_ROOT = join(REPO_ROOT, 'templates', 'assets');
 
 function collectPythonFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -213,9 +213,10 @@ describe('analyzeEntityReferenceHolders(KBE-PY-031)', () => {
     expect(analyzeEntityReferenceHolders(text)).toEqual([]);
   });
 
-  it('demo corpus: zero false positives across all 52 python files', () => {
+  it('demo corpus: zero false positives across all python files (templates/assets)', () => {
     const files = collectPythonFiles(FIXTURE_ROOT);
-    expect(files.length).toBeGreaterThanOrEqual(52);
+    // corpus floor: keep a meaningful Python surface after source swap (mirror 98 -> templates 75)
+    expect(files.length, `corpus too small: ${files.length}`).toBeGreaterThanOrEqual(52);
     const offenders: string[] = [];
     for (const file of files) {
       const findings = analyzeEntityReferenceHolders(readFileSync(file, 'utf8'));

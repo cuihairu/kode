@@ -32,7 +32,7 @@ const def = (body: string): string => ['<root>', body, '</root>'].join('\n');
 const property = (name: string, inner: string): string =>
   `\t<Properties>\n\t\t<${name}>\n${inner}\n\t\t</${name}>\n\t</Properties>`;
 
-const FIXTURE_DEF_DIR = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs');
+const FIXTURE_DEF_DIR = join(repoRoot, 'templates', 'assets', 'scripts', 'entity_defs');
 
 /** def 样本:合成(确定性覆盖各规则)+ 真实 fixture def(现实覆盖)。 */
 function loadSamples(): Array<{ label: string; text: string }> {
@@ -140,4 +140,13 @@ suite('def.analyze Rust↔TS 行为对拍(真实 kode-server)', () => {
       await client.dispose().catch(() => undefined);
     }
   }, 30000);
+});
+
+// corpus guard: keep the real-fixture arm non-empty after a source swap
+// (templates/assets/scripts/entity_defs now feeds the sample set).
+describe('defAnalyzerRustParity corpus guard', () => {
+  it('real fixture def samples present', () => {
+    const fixtureCount = loadSamples().filter(sample => sample.label.startsWith('fixture:')).length;
+    expect(fixtureCount, 'fixture def samples must not be empty after source swap').toBeGreaterThan(0);
+  });
 });
