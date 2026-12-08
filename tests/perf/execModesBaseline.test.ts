@@ -33,15 +33,7 @@ import { repeatStats } from './repeatStats';
 // 的结构性区分,RUST-200「准确分辨」的可测兑现);①中位数 < 50ms(热态
 // 管道往返+compile 的宽松上界,超出即「重用」名存实亡)。
 const repoRoot = join(__dirname, '..', '..');
-const TASK_SCRIPT = join(
-  repoRoot,
-  'tests',
-  'fixtures',
-  'kbengine-demo-assets',
-  'scripts',
-  'cell',
-  'Avatar.py'
-);
+const TASK_SCRIPT = join(repoRoot, 'templates', 'assets', 'scripts', 'cell', 'Avatar.py');
 const N = 20;
 
 const manager = new ProcessManager();
