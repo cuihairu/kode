@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { buildScenarioPath } from '../src/backend/flowScenarioPath';
 import { resolveFlowCallSites } from '../src/backend/flowCallResolver';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import type { FlowCallResolverResult } from '../src/backend/flowCallResolver';
 
 // FLOW-021(旧 KFLOW-UI-08)真实业务流转验收:登录 / 创建角色入场 / 一次
@@ -30,7 +31,7 @@ import type { FlowCallResolverResult } from '../src/backend/flowCallResolver';
 //     interfaces/Combat.def,Avatar.def 本体仅存 name/Components/DetailLevels/
 //     Volatile)。
 
-const ASSETS = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const ASSETS = DEMO_ASSETS_ROOT;
 const SCRIPTS = path.join(ASSETS, 'scripts');
 
 type Section = 'BaseMethods' | 'CellMethods' | 'ClientMethods';

@@ -8,6 +8,7 @@ import { writeFileAtomic } from '../src/backend/atomicFileWrite';
 import { MINIMAL_PROJECT_TEMPLATE } from '../src/backend/projectTemplate';
 import { ProjectProfileStore } from '../src/projectProfiles';
 import { Uri, window as stubWindow } from './helpers/vscodeStub';
+import { demoAsset } from './helpers/demoAssets';
 
 // IDE-PRJ-008:最小项目创建命令。IDE-PRJ-007 的清单接到命令面:
 // 选目标根→预检冲突(已有目标直接拒绝不出预览)→确认面预览(生成器同一
@@ -339,7 +340,7 @@ describe('demo game create flow (DEMO-GAME-006)', () => {
     expect(entitiesXml).toMatch(/<Avatar hasBase="true" hasCell="true" hasClient="true">/);
     expect(entitiesXml).not.toMatch(/Training|Elite/);
     const fixtureAvatar = fs.readFileSync(
-      path.join(__dirname, 'fixtures', 'kbengine-demo-assets', 'scripts', 'cell', 'Avatar.py'),
+      demoAsset('scripts', 'cell', 'Avatar.py'),
       'utf8'
     );
     expect(fs.readFileSync(path.join(targetRoot, 'scripts', 'cell', 'Avatar.py'), 'utf8')).toBe(fixtureAvatar);
