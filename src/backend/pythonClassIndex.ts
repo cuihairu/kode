@@ -849,6 +849,7 @@ export class PythonClassIndex {
     // (ensureScanned) wait for it to settle first, keeping instant queries from
     // seeing an empty window or a stale buffer.
     if (this.fileCache.has(document.fileName)) {
+      jumpLog('debug', () => `py 关闭未保存文档, 撤下并重载: ${path.basename(document.fileName)}`);
       this.unindexFile(document.fileName, { invalidateNames: true });
       this.fileCache.delete(document.fileName);
       this.fileOrder.delete(document.fileName);
@@ -1657,6 +1658,17 @@ export class PythonClassIndex {
    */
   private async stageRequestFiles(filePath: string, token?: vscode.CancellationToken): Promise<void> {
     if (token?.isCancellationRequested) { return; }
+    // Alt+<- may close a document while a follow-up F12 is already in flight.
+    // A dirty close books a disk reload that first strips this file from the
+    // class index; loading it on demand in parallel would race that reload and
+    // can leave the runtime class missing for the second jump. Wait for the
+    // booked reload before deciding the file is cacheable.
+    const closeReload = this.closeReloads.get(filePath);
+    if (closeReload) {
+      jumpLog('debug', () => `按需解析等待关闭重载: ${path.basename(filePath)}`);
+      await closeReload;
+      if (token?.isCancellationRequested) { return; }
+    }
     if (!this.fileCache.has(filePath)) {
       await this.loadFileOnDemand(filePath);
     }
@@ -1979,10 +1991,26 @@ export class PythonClassIndex {
     }
     if (token?.isCancellationRequested) { return null; }
     const candidates = this.byName.get(className) ?? [];
-    if (candidates.length === 0) { return null; }
-    const preferred = preferredFilePath
+    jumpLog('debug', () => `按类层级查询 ${className}.${methodName}: byName=${candidates.length}, preferred=${preferredFilePath ? path.basename(preferredFilePath) : 'none'}`);
+    const preferredFromPath = preferredFilePath
+      ? (this.fileCache.get(preferredFilePath)?.parsed.classes ?? [])
+        .find(cls => (cls.qualifiedName ?? cls.name) === className &&
+          (path.resolve(cls.filePath) === path.resolve(preferredFilePath)))
+      : undefined;
+    // A clean close only drops the live TextDocument identity; a dirty close
+    // strips and reloads the file. In both cases the preferred runtime file is
+    // now cached, but byName can still be mid-reconciliation. Resolve from the
+    // exact file first instead of declaring a miss solely from byName.
+    const byNamePreferred = preferredFilePath
       ? candidates.find(cls => path.resolve(cls.filePath) === path.resolve(preferredFilePath))
       : undefined;
+    if (!byNamePreferred && preferredFromPath) {
+      jumpLog('debug', () => `按类层级查询回退到已缓存首选文件: ${path.basename(preferredFilePath!)}`);
+    }
+    const preferred = preferredFilePath
+      ? byNamePreferred ?? preferredFromPath
+      : undefined;
+    if (!preferred && candidates.length === 0) { return null; }
     return this.lookupClass(preferred ?? candidates[0]!, methodName);
   }
 

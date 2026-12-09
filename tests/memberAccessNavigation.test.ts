@@ -236,6 +236,41 @@ describe('批158 member-access 层', () => {
       .toMatchObject({ status: 'hit' });
   });
 
+  it.each([false, true])('Alt+← 返回后再次点击 equipInfo.getItemID() 仍可跳转 (dirty=%s)', async (dirty) => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'workspace', index: 0 }];
+    resetScanRootCache();
+    const manager = new EntityMappingManager({ subscriptions: [] } as never);
+    const index = new PythonClassIndex();
+    const provider = new PythonDefinitionProvider(manager, index);
+    const file = p(root, 'scripts/base/Avatar.py');
+    const text = fs.readFileSync(file, 'utf8');
+    const line = text.split('\n').findIndex(l => l.includes('equipInfo.getItemID()'));
+    const character = charOf(text.split('\n')[line], 'getItemID');
+    const position = new Position(line, character);
+
+    const firstDoc = makeTextDocument(text, { fileName: file, languageId: 'python', version: 1 });
+    const first = await provider.provideDefinitionTraced(firstDoc, position);
+    expect(first.location, JSON.stringify(first.layers)).not.toBeNull();
+    const firstLocation = Array.isArray(first.location) ? first.location[0]! : first.location;
+
+    // Alt+← from the Python definition preview: the target preview document closes,
+    // then the source document is reopened with the same path/version.
+    const targetPath = firstLocation.uri.fsPath;
+    const targetDoc = makeTextDocument(fs.readFileSync(targetPath, 'utf8'), {
+      fileName: targetPath, languageId: 'python', version: 1
+    });
+    (targetDoc as unknown as { isDirty: boolean }).isDirty = dirty;
+    index.onDocumentClosed(targetDoc);
+    (firstDoc as unknown as { isDirty: boolean }).isDirty = dirty;
+    index.onDocumentClosed(firstDoc);
+    const reopenedDoc = makeTextDocument(text, { fileName: file, languageId: 'python', version: 1 });
+
+    const second = await provider.provideDefinitionTraced(reopenedDoc, position);
+    expect(second.location, JSON.stringify(second.layers)).not.toBeNull();
+    expect(second.layers.find(layer => layer.layer === 'local-runtime-dict-value'))
+      .toMatchObject({ status: 'hit' });
+  });
+
   it('无同名实体/类时不误跳(member-access miss,location null)', async () => {
     const manager = new EntityMappingManager({ subscriptions: [] } as never);
     const provider = new PythonDefinitionProvider(manager);
