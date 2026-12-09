@@ -164,6 +164,7 @@ VS Code 设置界每个键的提示都以 `markdownDescription` 写成:一句话
 | `kbengine.codeLens.property` | boolean | `true` | Python 脚本 `self.<属性>` 访问处的属性标记(批135) |
 | `kbengine.codeLens.propertyInitOrder` | boolean | `true` | 实体类 `__init__` 声明处标「属性先于 __init__ 装载 · 来自 <实体>.def」(IDE-PROP-001;引擎在 __init__ 前装载 Entity.def 属性,脚本未必有同名赋值;点击回 def) |
 | `kbengine.codeLens.typesXml` | boolean | `true` | types.xml 类型声明行的落库镜链(批134) |
+| `kbengine.codeLens.userTypeSerialization` | boolean | `true` | user_type 的 picker 类（`.py` 中继承 `Implements` 的类）及其运行时方法（`decode`/`asDict`/`createFromDict`）上的双向序列化 CodeLens：一行同时标明 XML wire 类型与 dict/list/对象内存类型，转换方向一眼可读（TYP-SERIAL-001） |
 | `kbengine.codeLens.engineSpi` | boolean | `true` | 引擎经 `getEntryScript()` 以 SPI 模式调用的入口模块级函数标引擎 SPI 镜(KODE-CFG-012 36 方法表,标题带触发时机;组件角色由配置派生定,普通函数与表外方法不出镜) |
 | ~~`kbengine.codeLens.fileModifiedTime`~~ | boolean | 2026-11-25 退役 | 已退役:独立文件修改时间镜并入热更状态镜(mtime 段现挂首行状态点尾部);键不再出现在设置面板(残留工作区值被静默忽略) |
 | `kbengine.codeLens.mroChain` | boolean | `true` | mixin 链执行序镜：Python 方法 `def` 声明行显示「链 N: A → B → C」——所在类与各组合根 MRO 上定义了该方法的全部类按序排列，即 `for cls in type(self).__mro__` 遍历与 `super()` 接力在运行时的真实执行顺序（C3 完全由基类声明序决定，静态可推导；≥2 定义者才出镜，单定义者无顺序可言；点击按执行位次列出全部链落点，含多根视角）

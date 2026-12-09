@@ -482,6 +482,7 @@
 | `kbengine.codeLens.property` | `true` | `self.<属性>` 访问处属性 CodeLens（回跳 def） |
 | `kbengine.codeLens.propertyInitOrder` | `true` | 实体类 `__init__` 声明处「属性先于 __init__ 装载 · 来自 <实体>.def」CodeLens（点击回 def） |
 | `kbengine.codeLens.typesXml` | `true` | types.xml 类型声明行落库镜链 CodeLens（引用反扫） |
+| `kbengine.codeLens.userTypeSerialization` | `true` | user_type 声明处（对象内存类型如 dict/list）及其运行时方法上的双向序列化 CodeLens：一行同时标明 XML wire 类型与内存类型，转换方向一眼可读（证据：src/languageProviders/codeLens.ts、src/backend/realFaceExtraction.ts） |
 | `kbengine.codeLens.engineSpi` | `true` | 引擎经 `getEntryScript()` 以 SPI 模式调用的入口模块级函数标引擎 SPI 镜（KODE-CFG-012 36 方法表,标题带触发时机;组件角色由配置派生定,普通函数与表外方法不出镜） |
 | ~~`kbengine.codeLens.fileModifiedTime`~~ | 退役 | 2026-11-25 并入热更状态镜(mtime 段挂首行状态点尾部) |
 | `kbengine.codeLens.mroChain` | `true` | mixin 链执行序镜：Python 方法 `def` 声明行显示「链 N: A → B → C」（所在类/组合根 MRO 上定义该方法的全部类按序排列=遍历与 super() 接力的运行时执行序；≥2 定义者才出镜；点击按位次跳全部落点） |
