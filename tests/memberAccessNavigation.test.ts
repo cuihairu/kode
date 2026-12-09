@@ -421,8 +421,8 @@ describe('Alt+<- 关闭重载不得堵住交互查询', () => {
   });
 });
 
-describe('F12 按需解析静默窗口不得卡住(Alt+<- 二次跳转)', () => {
-  it('目标文件/import/兄弟文件加载全挂起时,按类层级查询仍在分段预算内返回且日志连续', async () => {
+describe('F12 on-demand staging must not wedge (Alt+<- second jump)', () => {
+  it('target/import/sibling loads all pending: class-hierarchy query still returns within the slice budget with continuous logs', async () => {
     const index = new PythonClassIndex();
     const relative = 'scripts/cell/Staged.py';
     const file = p(root, relative);
@@ -432,12 +432,12 @@ describe('F12 按需解析静默窗口不得卡住(Alt+<- 二次跳转)', () => 
       '        pass'
     ].join('\n'));
     await index.findClassesByName('Staged'); // 首扫收敛,文件已在缓存
-    // 逐段挂起:目标文件不存在于缓存 -> on-demand 永不结束;import/sibling 同样挂起
+    // Every stage pending: target not in cache -> on-demand never ends; import/sibling hang likewise
     const anyIndex = index as unknown as {
       loadFileOnDemand: (filePath: string) => Promise<void>;
     };
     anyIndex.loadFileOnDemand = () => new Promise<void>(() => undefined);
-    // 移除缓存,强制走 on-demand 阶段
+    // Drop the cache to force the on-demand stage
     (index as unknown as { fileCache: Map<string, unknown> }).fileCache.delete(file);
 
     setJumpLogEnabled(true);
@@ -447,7 +447,7 @@ describe('F12 按需解析静默窗口不得卡住(Alt+<- 二次跳转)', () => 
     const elapsed = Date.now() - started;
     setJumpLogEnabled(false);
 
-    // 缓存被撤+加载挂起:要么靠 byName 回退命中,要么及时降级 miss;关键是绝不能被静默队列无限卡住
+    // Cache dropped + loads pending: either byName fallback hits or we degrade to miss in time; never wedge on the silent queue
     expect(result === null || result?.className === 'Staged').toBe(true);
     expect(elapsed, '三段预算合计 < 1.5s,不得无限等待静默队列').toBeLessThan(1500);
     const logs = getRecentJumpLogs().join('\n');
