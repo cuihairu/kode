@@ -166,7 +166,7 @@ describe('PropertyCodeLensProvider 装载镜装配与独立开关(真实 fixture
     expect(initLens!.range.start).toEqual({ line: 1, character: 4 });
     expect(initLens!.command.command).toBe('kbengine.source.reveal');
     expect((initLens!.command.arguments[0] as { fsPath: string }).fsPath).toBe(join(root, 'entity_defs', 'Avatar.def'));
-    expect(lenses.some(lens => lens.command.title.startsWith('属性 ·'))).toBe(true);
+    expect(lenses.some(lens => lens.command.title.startsWith('Property ·'))).toBe(true);
   });
 
   it('独立开关:关访问镜不影响装载镜;关装载镜不影响访问镜;全关即空', async () => {
@@ -187,7 +187,7 @@ describe('PropertyCodeLensProvider 装载镜装配与独立开关(真实 fixture
     } finally {
       configurationOverrides.delete('kbengine');
     }
-    expect(lenses.map(lens => lens.command.title)).toEqual(['属性 · hp · UINT32 · base']);
+    expect(lenses.map(lens => lens.command.title)).toEqual(['Property · hp · UINT32 · base']);
 
     configurationOverrides.set('kbengine', { 'codeLens.property': false, 'codeLens.propertyInitOrder': false });
     try {
@@ -200,7 +200,7 @@ describe('PropertyCodeLensProvider 装载镜装配与独立开关(真实 fixture
   it('工作区没有该实体 def 时装载镜如实不出(访问镜不受影响)', async () => {
     rmSync(join(root, 'entity_defs', 'Avatar.def'), { force: true });
     const lenses = (await providerWithHit().provideCodeLenses(scriptDoc())) as unknown as CodeLensLike[];
-    expect(lenses.map(lens => lens.command.title)).toEqual(['属性 · hp · UINT32 · base']);
+    expect(lenses.map(lens => lens.command.title)).toEqual(['Property · hp · UINT32 · base']);
   });
 });
 
