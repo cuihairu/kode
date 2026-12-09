@@ -298,7 +298,7 @@ describe('MRO-CHAIN provider 面与开关', () => {
     const doc = makeTextDocument(text, { fileName: avatar, languageId: 'python' });
     workspace.textDocuments = [doc as never];
 
-    // 统计文档级预热入口的调用次数:staging 是 scheduler 风暴的源头
+    // Count calls to the document-level warm-up entry: staging is the source of scheduler storms
     const anyIndex = index as unknown as {
       stageRequestFiles: (filePath: string, token?: unknown) => Promise<void>;
     };
