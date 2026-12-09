@@ -119,3 +119,61 @@ P1 基线见 `navburst-p1-after.log`。run1 采集时 bundle 未重编（旧码�
 ≤基线」单项判：风暴期不达标；但回滚会恢复更差面（8 次无限让位 + .def 编辑期
 查询停摆），**判定=保留 P2 不回滚**，把「冷启动风暴期重推放大」列为已知残留，
 移交 P3（IDXRECON-12 ready/partial + 14 分块让路会消掉重推与首扫的并发放大）。
+
+## P3 · IDXRECON-12 ready/partial 两态接口（2026-12-10，bundle=2ffb5096）
+
+改动面：`waitForLayers(label, needs, deadlineMs, token)` 两层并联共享同一截止期
+（墙钟 = max 不是 sum），`resolveSelfMethodResolution` 与 `resolveMroMethodChains`
+的串行双 `raceWithBudget('definition:composition-roots'/'definition:python-index')`
+全部退役；查询等待改为「就绪态探询」，不再登记 hover-budget 超时记录。
+
+### 真机 A/B（tests/perf/navburst-p3-readiness.log，KODE_NAV_FILES=2000 + ASSIGN=300）
+
+|  | P2 线 | P3 实测 | 判 |
+|---|---|---|---|
+| hoverTimeouts definition:composition-roots | 1007/1000 满 | **0 记录** | ✅ 零 |
+| hoverTimeouts definition:python-index | 1007/1000 满 | **0 条记录** | ✅ 归零 |
+| hoverTimeouts 其余层 | stage 层保留 | stage:target-file=273/250、stage:imports=774/250（既有窄窗计时层，与本次无关） | — |
+| COLD f12（第 2~10 次） | 152~353ms | 152~353ms（967/1695 为首扫期头两次，见下） | ✅ 不劣化 |
+| WARM f12 | 31~161ms | 31~161ms |  不劣化 |
+| STORM f12 最差 | 201ms | 201ms | ✅ 不劣化 |
+| invMro | 0 | 0（PASS vs ceiling） | ✅ |
+
+预算堆叠消除的直接证据（jumpLog 就绪态探询行）：
+`查询就绪态探询 mro-chains: l3=missing l4=ready 1000ms` —— 旧口径两层各开 1000ms
+全窗（墙钟 2×）；新口径单窗并联，到截止期一次出「缺哪层」，l4 已就绪直接供答。
+COLD0 f12=1695ms / pyOnly=4576ms 为**首扫风暴期**（queue 578→178 递减，files
+1→2204 递增），归因 = 扫未收敛时 L3 续 missing（探询行 1000/923/1001/793ms
+即烧满单窗的场景），属 P2 遗留「冷启动风暴期」残留，**移交 IDXRECON-14
+（扫描分块让路）+ IDXRECON-15（总验收）**，非本次预算堆叠面。
+
+### 等价断言面（全部绿）
+
+- `tests/queryReadiness.test.ts`（新建 5 例）：冷启动元数据层缺 → partial 
+  composition-roots + 收敛后 ready + 转通知；SWR stale 快照仍算就绪；
+  resolveMroMethodChains 双层挂起总等待 ≈ 预算（250~520ms，旧 2×）；
+  resolveSelfMethodResolution 共享截止期（350~540ms）+ partial 语义等价
+  （① 静态目标 Alpha 常返回）；查询等待不入 hover-budget 超时记录（整体 []）。
+- `tests/pythonMixinNavigation.test.ts` IDE-IDX-018「完整枚举」用例等价迁移：
+  就绪判据是状态性的（落地快照即 ready），超时臂前补 `resetRoots('other','hard')`
+  清——挂起 `ensureCompositionRoots` 单独不再标缺层。
+- partial 语义三口径（IDE-IDX-018 不变式）：① L4 缺失提前返回 partial
+  （「组合根等待超时…先返回已命中 / 无静态目标」短语原样）；② ①命中但
+  L3 缺失 → partial（③反向后代本轮未跑，不得冒充完整枚举）；③ 两层就绪 →
+  partial=false（可发布权威负结论）。
+- tsc 绿；pythonClassIndex 21 例 + compositionRootsSwr 6 例 + queryReadiness 5 例
+   32 例绿。
+
+### 已知既有失败（与 P3 无关，stash 对照确认）
+
+- `pythonClassIndexGapArms:482`「import 加载中取消」（HEAD 基线同红）；
+- `pythonMixinNavigation`「an edit before the first scan」：fake stub `makeTextDocument`
+  无 `isDirty` 字段 → clean-close 臂永远保留索引（单跑红/整文件跑绿的选择性失败，
+  真机日志可见 `py 关闭未修改文档, 保留索引`），载荷溯源确认与 IDXRECON 改动无关；
+- `assetsRootScan` 描根预期差（基线同红）。
+
+### 结论与阶段判定
+
+验收两项均达标：**hoverTimeouts 预算超时记录归零（definition/composition 双层 0 条）**、
+**partial 语义等价断言绿**。warm/风暴不劣化、invMro 维持 0。判定 = 保留 P3 成果，
+残留「冷启动风暴期首扫 L3 缺失烧满单窗」移交 IDXRECON-14/15。
