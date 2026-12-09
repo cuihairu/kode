@@ -52,7 +52,9 @@ if not defined RUN_DIR set "RUN_DIR=%USERPROFILE%\.cache\kode-demo-engine-run"
 if "%GROUP%"=="2" set "RUN_DIR=%RUN_DIR%-arena"
 set "DB_HOST_PORT=%KBE_DEMO_DB%"
 if not defined DB_HOST_PORT set "DB_HOST_PORT=127.0.0.1:3306"
-set "DB_NAME=kode_demo"
+if not defined KBE_DEMO_DB_NAME set "KBE_DEMO_DB_NAME=kode_demo"
+rem DEMO-GAME-042: boot a merged copy with KBE_DEMO_DB_NAME + KBE_DEMO_DB_RESET=0.
+set "DB_NAME=%KBE_DEMO_DB_NAME%"
 set "DB_USER=%KBE_DEMO_DB_USER%"
 if not defined DB_USER set "DB_USER=root"
 set "DB_PASS=%KBE_DEMO_DB_PASS%"
@@ -82,7 +84,8 @@ echo   stop               kill this group's engine processes (cid-scoped)
 echo   clean              stop + delete the run dir
 echo.
 echo Env: KBE_ROOT KBE_DEMO_ASSETS KBE_DEMO_RUN KBE_DEMO_DB KBE_DEMO_NIC
-echo      KBE_DEMO_DB_RESET KBE_DEMO_MYSQL_BIN KBE_DEMO_DB_USER KBE_DEMO_DB_PASS
+echo      KBE_DEMO_DB_NAME KBE_DEMO_DB_RESET KBE_DEMO_MYSQL_BIN KBE_DEMO_DB_USER
+echo      KBE_DEMO_DB_PASS
 echo      KBE_DEMO_GROUP (2 = cross-server arena, shared DB, ports +100)
 echo Full contract: scripts\run-demo-engine.sh (POSIX twin, same knobs/anchors).
 endlocal & exit /b 2
