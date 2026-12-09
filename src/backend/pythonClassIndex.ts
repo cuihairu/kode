@@ -345,6 +345,45 @@ export class PythonClassIndex {
   private scanGeneration = 0;
   private documents = new Map<string, Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'>>();
   private mroCache = new Map<string, PythonClassDef[]>();
+  /** MRO 反向依赖: file → 用到该文件中类的 MRO 条目 classKey */
+  private mroDeps = new Map<string, Set<string>>();
+  /** 有 base 未能解析的 MRO 条目: 任何文件提交都可能补上缺失 base, 一律失效 */
+  private mroIncomplete = new Set<string>();
+  /** 按名回退依赖: 类名 → 经 byName 唯一候选解析出 base 的 MRO 条目 classKey */
+  private mroNameDeps = new Map<string, Set<string>>();
+
+  private clearMro(): void {
+    this.mroCache.clear(); this.mroDeps.clear(); this.mroIncomplete.clear(); this.mroNameDeps.clear();
+  }
+
+  /** 类名多重集变化 (增/删/同名计数变) 会改变 byName 唯一候选判定: 只删依赖这些名字的条目 */
+  private invalidateMroForNames(names: Iterable<string>): void {
+    let dropped = 0;
+    const touched: string[] = [];
+    for (const name of names) {
+      const keys = this.mroNameDeps.get(name);
+      if (!keys) { continue; }
+      touched.push(name);
+      for (const key of keys) { if (this.mroCache.delete(key)) { dropped += 1; } }
+      this.mroNameDeps.delete(name);
+    }
+    if (touched.length) {
+      jumpLog('debug', () => `MRO 按名失效 [${touched.join(', ')}]: 删 ${dropped}, 留 ${this.mroCache.size}`);
+    }
+  }
+
+  /** 定向失效: 只删 MRO 链经过该文件的条目 + 不完整条目 */
+  private invalidateMroForFile(filePath: string): void {
+    const keys = this.mroDeps.get(filePath);
+    let dropped = 0;
+    if (keys) {
+      for (const key of keys) { if (this.mroCache.delete(key)) { dropped += 1; } }
+      this.mroDeps.delete(filePath);
+    }
+    for (const key of this.mroIncomplete) { if (this.mroCache.delete(key)) { dropped += 1; } }
+    this.mroIncomplete.clear();
+    jumpLog('debug', () => `MRO 定向失效 ${path.basename(filePath)}: 删 ${dropped}, 留 ${this.mroCache.size}`);
+  }
   /** De-duplication of in-progress on-demand single-file parses (RequestLocal): concurrent requests for the same file merge into one queue entry */
   private stagedRequests = new Map<string, Promise<void>>();
   /** Composition root derivation epoch: increments on each resetRoots (used to judge stability under concurrent derivation) */
@@ -488,10 +527,13 @@ export class PythonClassIndex {
   }
 
   /** Resolve an import against module paths, never against unrelated class names. */
-  private resolveSymbol(filePath: string, expression: string, seen = new Set<string>(), owner?: PythonClassDef): PythonClassDef | null {
+  private resolveSymbol(filePath: string, expression: string, seen = new Set<string>(), owner?: PythonClassDef,
+    trace?: { files: Set<string>; names: Set<string> }): PythonClassDef | null {
     const key = `${filePath}::${expression}`;
     if (seen.has(key)) { return null; }
     seen.add(key);
+    // MRO 依赖追踪: 解析途经的每个文件 (含 re-export 中间文件) 都是依赖
+    trace?.files.add(filePath);
     const importedLookup = seen.size > 1;
     const parsed = this.fileCache.get(filePath)?.parsed;
     if (!parsed) { return null; }
@@ -527,8 +569,10 @@ export class PythonClassIndex {
       // Python imports the first matching module; an absent symbol must not
       // fall through to another role's module with the same basename.
       for (const target of this.importModuleCandidates(filePath, binding.module)) {
+        // 命中项之前未加载的候选也登记: 它日后首次提交会抢先命中, 结果随之改变
+        trace?.files.add(target);
         if (!this.fileCache.has(target)) { continue; }
-        const resolved = this.resolveSymbol(target, symbol, seen);
+        const resolved = this.resolveSymbol(target, symbol, seen, undefined, trace);
         return resolved ?? null;
       }
       return null;
@@ -538,12 +582,15 @@ export class PythonClassIndex {
     if (path.basename(filePath) === '__init__.py' && tail.length) {
       const child = path.join(path.dirname(filePath), head);
       for (const target of [child + '.py', path.join(child, '__init__.py')]) {
-        if (this.fileCache.has(target)) { return this.resolveSymbol(target, tail.join('.'), seen); }
+        trace?.files.add(target);
+        if (this.fileCache.has(target)) { return this.resolveSymbol(target, tail.join('.'), seen, undefined, trace); }
       }
     }
     // Compatibility for implicit KBEngine script bindings: only an unambiguous
     // definition in this runtime context is eligible.
     if (importedLookup) { return null; }
+    // 按名回退: 结果取决于全局 byName 中同名候选的个数, 登记名字依赖
+    trace?.names.add(expression);
     const context = parsed.classes[0];
     const candidates = (this.byName.get(expression) ?? []).filter(cls => cls !== owner &&
       (!context || this.compatibleContext(cls, context)));
@@ -570,17 +617,35 @@ export class PythonClassIndex {
     const cached = this.mroCache.get(this.classKey(cls));
     if (cached) { return finish(cached); }
     const graph = new Map<string, PythonClassDef>();
+    let incomplete = false;
+    const trace = { files: new Set<string>(), names: new Set<string>() };
     const visit = (current: PythonClassDef): void => {
       const key = this.classKey(current);
       if (graph.has(key)) { return; }
-      const bases = current.bases.map(base => this.resolveSymbol(current.filePath, base, new Set(), current)).filter((base): base is PythonClassDef => !!base);
+      const resolved = current.bases.map(base => this.resolveSymbol(current.filePath, base, new Set(), current, trace));
+      if (resolved.some(base => !base)) { incomplete = true; }
+      const bases = resolved.filter((base): base is PythonClassDef => !!base);
       graph.set(key, { ...current, bases: bases.map(base => this.classKey(base)) });
       bases.forEach(visit);
     };
     visit(cls);
     const result = linearizeC3(this.classKey(cls), key => graph.has(key) ? [graph.get(key)!] : [])
       .map(key => graph.get(key)!).filter(Boolean);
-    this.mroCache.set(this.classKey(cls), result);
+    const selfKey = this.classKey(cls);
+    this.mroCache.set(selfKey, result);
+    const depFiles = new Set<string>(trace.files);
+    for (const node of graph.values()) { depFiles.add(node.filePath); }
+    for (const file of depFiles) {
+      let set = this.mroDeps.get(file);
+      if (!set) { set = new Set(); this.mroDeps.set(file, set); }
+      set.add(selfKey);
+    }
+    for (const name of trace.names) {
+      let set = this.mroNameDeps.get(name);
+      if (!set) { set = new Set(); this.mroNameDeps.set(name, set); }
+      set.add(selfKey);
+    }
+    if (incomplete) { this.mroIncomplete.add(selfKey); }
     return finish(result);
   }
 
@@ -621,12 +686,12 @@ export class PythonClassIndex {
       return;
     }
     this.scanGeneration += 1;
-    this.mroCache.clear();
+    if (filePath) { this.invalidateMroForFile(filePath); } else { this.clearMro(); }
     this.stagedRequests.clear();
     this.indexVersions.mro += 1;
     if (filePath) {
       this.revisions.set(filePath, (this.revisions.get(filePath) ?? 0) + 1);
-      this.unindexFile(filePath);
+      this.unindexFile(filePath, { invalidateNames: true });
       this.fileCache.delete(filePath);
       this.fileOrder.delete(filePath);
       this.indexVersions.classes += 1;
@@ -666,7 +731,7 @@ export class PythonClassIndex {
       return 0;
     }
     for (const filePath of removedFiles) {
-      this.unindexFile(filePath);
+      this.unindexFile(filePath, { invalidateNames: true });
       this.fileCache.delete(filePath);
       this.fileOrder.delete(filePath);
       this.revisions.delete(filePath);
@@ -688,7 +753,7 @@ export class PythonClassIndex {
     // criterion)
     this.generation += 1;
     this.scanGeneration += 1;
-    this.mroCache.clear();
+    for (const filePath of removedFiles) { this.invalidateMroForFile(filePath); }
     this.indexVersions.classes += 1;
     this.indexVersions.bases += 1;
     this.indexVersions.methods += 1;
@@ -762,6 +827,17 @@ export class PythonClassIndex {
 
   onDocumentClosed(document: vscode.TextDocument): void {
     this.documents.delete(document.fileName);
+    // F (Alt+<- back-navigation stall): closing a preview tab / clean document
+    // means buffer === disk. The indexed parse is already the disk truth, so
+    // clearing the file cache + the whole mroCache and booking a blocking
+    // closeReload (which every later ensureScanned awaits, followed by a full
+    // re-staging of imports/siblings) was pure redundant rebuild. External
+    // disk writes still arrive through onFileChanged, so nothing is lost.
+    // Only a dirty (unsaved) buffer diverges from disk and needs the reload.
+    if (!document.isDirty && this.fileCache.has(document.fileName)) {
+      jumpLog('debug', () => `py 关闭未修改文档, 保留索引: ${path.basename(document.fileName)}`);
+      return;
+    }
     // KR-AUD-28: what closed is the editor document while the file is still on
     // disk -- reload only that file from disk and do not advance the scan
     // generation (the old invalidate implementation invalidated the entire scan
@@ -773,10 +849,10 @@ export class PythonClassIndex {
     // (ensureScanned) wait for it to settle first, keeping instant queries from
     // seeing an empty window or a stale buffer.
     if (this.fileCache.has(document.fileName)) {
-      this.unindexFile(document.fileName);
+      this.unindexFile(document.fileName, { invalidateNames: true });
       this.fileCache.delete(document.fileName);
       this.fileOrder.delete(document.fileName);
-      this.mroCache.clear();
+      this.invalidateMroForFile(document.fileName);
       this.indexVersions.classes += 1;
     }
     const pending = (this.closeReloads.get(document.fileName) ?? Promise.resolve())
@@ -808,7 +884,7 @@ export class PythonClassIndex {
     const commitStartedAt = performance.now();
     const previous = this.fileCache.get(filePath)?.parsed;
     this.generation += 1;
-    this.mroCache.clear();
+    // MRO 失效推迟到签名比较之后 (签名闸门): 只有结构签名变了才传播
     this.unindexFile(filePath);
     // PR1 instrumentation: per-file parse timing (document-parse), with the
     // document version recorded alongside each sample; parse results and order
@@ -820,6 +896,18 @@ export class PythonClassIndex {
     });
     this.fileCache.set(filePath, { version, parsed });
     for (const cls of parsed.classes) { this.indexClass(cls); }
+    // 按名回退依赖: 类名多重集差异 (首次解析 = 全部新名字) 定向失效, 与签名闸门无关
+    const nameCounts = (classes: PythonClassDef[]): Map<string, number> => {
+      const counts = new Map<string, number>();
+      for (const cls of classes) { counts.set(cls.name, (counts.get(cls.name) ?? 0) + 1); }
+      return counts;
+    };
+    const namesBefore = nameCounts(previous?.classes ?? []);
+    const namesAfter = nameCounts(parsed.classes);
+    const changedNames = new Set<string>();
+    for (const [name, count] of namesAfter) { if (namesBefore.get(name) !== count) { changedNames.add(name); } }
+    for (const name of namesBefore.keys()) { if (!namesAfter.has(name)) { changedNames.add(name); } }
+    if (changedNames.size) { this.invalidateMroForNames(changedNames); }
     // ④ Explicit version axes: a single traversal builds the class / bases /
     // methods three-layer signatures (on the 30k-file scan path JSON
     // serialization is an observable cost, so they are fused into one loop),
@@ -857,8 +945,22 @@ export class PythonClassIndex {
       if (methodsChanged) {
         this.indexVersions.methods += 1;
       }
-      this.indexVersions.mro += 1;
+      // 签名闸门: imports 决定 base 解析落到哪个模块 (bases 文本不变也可能换了目标),
+      // 所以和 classes/bases/methods 一起构成 MRO 结构签名。四者都不变 (例如只改方法体)
+      // 时, MRO 缓存里的浅拷贝节点 (name/filePath/startLine/methods 行列) 仍然准确, 不传播。
+      const importSignature = (file: ParsedPythonFile): string =>
+        JSON.stringify([...(file.imports ?? new Map<string, { module: string; symbol?: string }>()).entries()]
+          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
+      const importsChanged = importSignature(previous) !== importSignature(parsed);
+      if (classesChanged || basesChanged || methodsChanged || importsChanged) {
+        this.invalidateMroForFile(filePath);
+        this.indexVersions.mro += 1;
+      } else {
+        jumpLog('debug', () => `MRO 签名未变, 跳过失效: ${path.basename(filePath)}`);
+      }
     } else {
+      // 首次解析: 新文件可能补上不完整条目缺失的 base, 照旧定向失效
+      this.invalidateMroForFile(filePath);
       this.indexVersions.classes += 1;
       this.indexVersions.bases += 1;
       this.indexVersions.methods += 1;
@@ -900,9 +1002,15 @@ export class PythonClassIndex {
     this.byName.set(cls.name, list);
   }
 
-  private unindexFile(filePath: string): void {
+  private unindexFile(filePath: string, options: { invalidateNames?: boolean } = {}): void {
     const previous = this.fileCache.get(filePath)?.parsed;
     if (!previous) { return; }
+    // 删除路径 (文件删除 / removeRoot / dirty 关闭 / 读失败): 这些名字从 byName 消失,
+    // 依赖它们按名回退的 MRO 条目失效并清理 mroNameDeps 键。commitParsedFile 不传,
+    // 它用新旧多重集差集只删真正变化的名字。
+    if (options.invalidateNames) {
+      this.invalidateMroForNames(new Set(previous.classes.map(cls => cls.name)));
+    }
     for (const name of new Set(previous.classes.map(cls => cls.name))) {
       const list = this.byName.get(name);
       if (!list) { continue; }
@@ -1664,9 +1772,9 @@ export class PythonClassIndex {
         const wasIndexed = this.fileCache.has(filePath);
         this.stagedRequests.delete(filePath);
         if (wasIndexed) {
-          this.unindexFile(filePath); this.fileCache.delete(filePath);
+          this.unindexFile(filePath, { invalidateNames: true }); this.fileCache.delete(filePath);
           this.fileOrder.delete(filePath);
-          this.mroCache.clear();
+          this.invalidateMroForFile(filePath);
           this.generation += 1;
           this.indexVersions.classes += 1;
           this.indexVersions.mro += 1;

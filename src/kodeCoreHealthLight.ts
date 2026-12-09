@@ -25,6 +25,11 @@ import { l10nText } from './nlsRuntime';
 export const CORE_HEALTH_PANEL_COMMAND = 'kbengine.core.healthPanel';
 export const CORE_HEALTH_PROBE_INTERVAL_MS = 10_000;
 export const CORE_HEALTH_PROBE_TIMEOUT_MS = 2_000;
+/** Consecutive failed rounds before the light turns red (hysteresis: one slow round,
+ * e.g. a respawn handshake, must not flash 'no response'). */
+export const CORE_HEALTH_FAIL_THRESHOLD = 2;
+/** Handshake-phase timeouts get a longer leash: a respawn is ~10s worst case = several rounds. */
+export const CORE_HEALTH_HANDSHAKE_FAIL_THRESHOLD = 3;
 
 /** Shown only in the bypassed face (tooltip and panel): a late install still
  * needs a reload if bin/ events were missed during activation. */
@@ -57,6 +62,8 @@ export interface CoreHealthGateSnapshot {
 
 export interface CoreHealthLightInputs extends CoreHealthGateSnapshot {
   probe: CoreHealthProbeResult | null;
+  /** Consecutive failed rounds including the latest; undefined = treat as already past threshold (pure-function callers keep old semantics). */
+  probeFailStreak?: number;
 }
 
 export interface CoreHealthLightFace {
@@ -129,6 +136,13 @@ export function resolveCoreHealthLight(inputs: CoreHealthLightInputs): CoreHealt
     return 'idle';
   }
   if (!inputs.probe.ok) {
+    const threshold =
+      inputs.probe.reason === 'HANDSHAKE_TIMEOUT'
+        ? CORE_HEALTH_HANDSHAKE_FAIL_THRESHOLD
+        : CORE_HEALTH_FAIL_THRESHOLD;
+    if ((inputs.probeFailStreak ?? threshold) < threshold) {
+      return 'idle';
+    }
     return 'unresponsive';
   }
   if (inputs.commandCircuit.open || inputs.commandCircuit.timeoutStreak > 0) {
@@ -241,6 +255,7 @@ export class KodeCoreHealthLightController {
   private readonly deps: KodeCoreHealthLightDeps;
   private readonly bar: CoreHealthStatusBarItemLike;
   private lastProbe: CoreHealthProbeResult | null = null;
+  private probeFailStreak = 0;
   private lastKind: CoreHealthLightKind = 'idle';
   private timerHandle: unknown;
   private disposed = false;
@@ -278,6 +293,7 @@ export class KodeCoreHealthLightController {
       return;
     }
     this.lastProbe = probe;
+    this.probeFailStreak = probe.ok ? 0 : this.probeFailStreak + 1;
     this.render();
     this.scheduleNext();
   }
@@ -296,7 +312,11 @@ export class KodeCoreHealthLightController {
   /** Renders from the latest snapshot; in the off state the whole light hides (pure TS track, zero noise) */
   render(): void {
     const snapshot = this.deps.snapshot();
-    const kind = resolveCoreHealthLight({ ...snapshot, probe: this.lastProbe });
+    const kind = resolveCoreHealthLight({
+      ...snapshot,
+      probe: this.lastProbe,
+      probeFailStreak: this.probeFailStreak
+    });
     this.lastKind = kind;
     const face = coreHealthLightFaces()[kind];
     this.bar.text = face.text;
@@ -325,7 +345,11 @@ export class KodeCoreHealthLightController {
     }
     this.render();
     const snapshot = this.deps.snapshot();
-    const kind = resolveCoreHealthLight({ ...snapshot, probe: this.lastProbe });
+    const kind = resolveCoreHealthLight({
+      ...snapshot,
+      probe: this.lastProbe,
+      probeFailStreak: this.probeFailStreak
+    });
     const probeLine = this.lastProbe
       ? l10nText(
           this.lastProbe.ok

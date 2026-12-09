@@ -379,19 +379,28 @@ export class UserTypeSerializationCodeLensProvider implements vscode.CodeLensPro
     const workspaceRoot = getWorkspaceRootForDocument(document);
     if (!workspaceRoot) { return []; }
     const source = document.getText();
-    const specs = new Map<string, { line: number; title: string }>();
+    // Each lens carries the types.xml declaration (CustomTypeInfo.filePath/line) so a click
+    // navigates to the wire FIXED_DICT definition instead of only echoing the title.
+    const specs = new Map<string, { line: number; title: string; xmlFile: string; xmlLine: number; typeName: string }>();
     for (const type of getCustomTypeInfos(workspaceRoot)) {
       if (!type.implementedBy || !type.pythonFilePath || type.pythonFilePath.toLowerCase() !== document.fileName.toLowerCase()) { continue; }
       for (const spec of extractUserTypeSerializationLensSpecs(source, type.name, type.implementedBy)) {
-        specs.set(`${spec.line}:${spec.title}`, { line: spec.line, title: spec.title });
+        specs.set(`${spec.line}:${spec.title}`, {
+          line: spec.line,
+          title: spec.title,
+          xmlFile: type.filePath,
+          xmlLine: type.line,
+          typeName: type.name
+        });
       }
     }
     return [...specs.values()].map(spec => new vscode.CodeLens(
       new vscode.Range(spec.line, 0, spec.line, 0),
       {
         title: spec.title,
+        tooltip: `跳转到 types.xml 中 ${spec.typeName} 的声明`,
         command: 'kbengine.userTypeSerialization.show',
-        arguments: [spec.title]
+        arguments: [spec.title, spec.xmlFile, spec.xmlLine]
       }
     ));
   }

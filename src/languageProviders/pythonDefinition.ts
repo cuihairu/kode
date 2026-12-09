@@ -905,9 +905,11 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     let methodLocation: PythonMethodLocation | null = null;
     if (this.pythonClassIndex) {
       try {
+        const mroStartedAt = Date.now();
         methodLocation = await this.pythonClassIndex.resolveMethodOnClassHierarchy(
           runtime.runtimeClass, memberName, runtime.pythonFilePath, token
         );
+        jumpLog('info', () => `runtime dict value MRO ${runtime.runtimeClass}.${memberName} ${Date.now() - mroStartedAt}ms hit=${!!methodLocation}`);
       } catch (error) {
         jumpLog('debug', () => `local runtime dict value MRO lookup failed: ${layerErrorMessage(error)}`);
       }

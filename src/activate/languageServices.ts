@@ -749,7 +749,21 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   context.subscriptions.push(userTypeSerializationCodeLensProvider, userTypeSerializationCodeLensProviderImpl);
   context.subscriptions.push(vscode.commands.registerCommand(
     'kbengine.userTypeSerialization.show',
-    (title?: string) => { void vscode.window.showInformationMessage(title ?? 'user_type 序列化契约'); }
+    async (title?: string, xmlFile?: string, xmlLine?: number) => {
+      if (!xmlFile) {
+        void vscode.window.showInformationMessage(title ?? 'user_type 序列化契约');
+        return;
+      }
+      // CustomTypeInfo.line is 1-based (same as TypesXmlRuntimeClassReference.line;
+      // pythonDefinition navigates with `reference.line - 1`) → convert to 0-based Position.
+      const line = Math.max(0, (xmlLine ?? 1) - 1);
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(xmlFile));
+      const pos = new vscode.Position(Math.min(line, doc.lineCount - 1), 0);
+      await vscode.window.showTextDocument(doc, {
+        selection: new vscode.Range(pos, pos),
+        preview: true
+      });
+    }
   ));
 
   // Source mirror for generated stubs (T-05): the original types.xml line is kept above declaration/field lines; clicking

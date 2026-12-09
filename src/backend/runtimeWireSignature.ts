@@ -55,6 +55,19 @@ export interface RuntimeWireBinding {
   wireTypeName: string;
   /** Dotted module path of the emitted wire TypedDict (e.g. kbe_types). */
   wireModule: string;
+  /** Picker class owning createObjFromDict/getDictFromObj (implementedBy target). */
+  pickerClass?: string;
+}
+
+/** Methods whose wire boundary this module types. */
+export type WireMethodName = 'asDict' | 'createFromDict' | 'createObjFromDict' | 'getDictFromObj';
+
+export const RUNTIME_WIRE_METHODS: readonly WireMethodName[] = ['asDict', 'createFromDict'];
+export const PICKER_WIRE_METHODS: readonly WireMethodName[] = ['createObjFromDict', 'getDictFromObj'];
+
+export function isWireMethodName(name: string): name is WireMethodName {
+  return (RUNTIME_WIRE_METHODS as readonly string[]).includes(name)
+    || (PICKER_WIRE_METHODS as readonly string[]).includes(name);
 }
 
 /** Result of a signature injection pass. */
@@ -99,7 +112,8 @@ export function collectRuntimeWireBindings(workspaceRoot: string): RuntimeWireBi
       pythonFilePath: info.pythonFilePath,
       runtimeClass: reference.runtimeClass,
       wireTypeName: info.name,
-      wireModule: moduleByName.get(info.name) ?? 'kbe_types'
+      wireModule: moduleByName.get(info.name) ?? 'kbe_types',
+      pickerClass: reference.pickerClass || undefined
     });
   }
   return out;
@@ -136,6 +150,34 @@ function rewriteCreateFromDict(line: string, wireTypeName: string): string | nul
   }
   const returnPart = returnAnnotation ? ` ${returnAnnotation.trim()}` : '';
   return `${indent}def createFromDict(${selfParam}, ${newParam})${returnPart}: ${body}`;
+}
+
+/**
+ * Rewrite a picker `def <method>(self, <arg>) [-> R]:` line, annotating the
+ * single non-self parameter and the return. `paramType`/`returnType` may be
+ * null to leave that side untouched. Single-line signatures only; idempotent.
+ */
+function rewritePickerMethod(
+  line: string,
+  methodName: 'createObjFromDict' | 'getDictFromObj',
+  paramType: string | null,
+  returnType: string | null
+): string | null {
+  const re = new RegExp(`^(\\s*)def\\s+${methodName}\\s*\\(([^)]*)\\)\\s*(->\\s*[^:]+?)?\\s*:\\s*(.*)$`);
+  const match = re.exec(line);
+  if (!match) {
+    return null;
+  }
+  const [, indent, paramsRaw, returnAnnotation, body] = match;
+  const params = paramsRaw.split(',').map(part => part.trim()).filter(Boolean);
+  const selfParam = params.find(part => part === 'self' || part.startsWith('self:')) ?? 'self';
+  const fallbackName = methodName === 'createObjFromDict' ? 'dict' : 'obj';
+  const argParam = params.find(part => !part.startsWith('self')) ?? fallbackName;
+  const argName = argParam.split(':')[0].trim() || fallbackName;
+  const newArg = paramType ? `${argName}: ${paramType}` : argParam;
+  const newReturn = returnType ? ` -> ${returnType}` : (returnAnnotation ? ` ${returnAnnotation.trim()}` : '');
+  const next = `${indent}def ${methodName}(${selfParam}, ${newArg})${newReturn}: ${body}`;
+  return next === line ? null : next;
 }
 
 /** Ensure `from <module> import <Wire>` is present; mutates lines in place. */
@@ -180,8 +222,20 @@ export function injectWireMethodSignatures(
   const newline = stubText.includes('\r\n') ? '\r\n' : '\n';
   const lines = stubText.split(/\r?\n/);
   const byClass = new Map<string, RuntimeWireBinding>();
+  const byPicker = new Map<string, RuntimeWireBinding>();
   for (const binding of bindings) {
     byClass.set(binding.runtimeClass, binding);
+    if (binding.pickerClass) {
+      byPicker.set(binding.pickerClass, binding);
+    }
+  }
+  // Runtime class names are only usable as annotations when defined in this stub.
+  const definedClasses = new Set<string>();
+  for (const line of lines) {
+    const m = /^class\s+(\w+)\b/.exec(line);
+    if (m) {
+      definedClasses.add(m[1]);
+    }
   }
 
   let currentClass = '';
@@ -192,20 +246,32 @@ export function injectWireMethodSignatures(
       currentClass = classMatch[1];
       continue;
     }
-    const binding = byClass.get(currentClass);
-    if (!binding || !/^\s*def\s+/.test(lines[i])) {
+    if (!/^\s*def\s+/.test(lines[i])) {
       continue;
     }
     let rewritten: string | null = null;
-    if (/^\s*def\s+asDict\s*\(/.test(lines[i])) {
-      rewritten = rewriteAsDict(lines[i], binding.wireTypeName);
-    } else if (/^\s*def\s+createFromDict\s*\(/.test(lines[i])) {
-      rewritten = rewriteCreateFromDict(lines[i], binding.wireTypeName);
+    let owner: RuntimeWireBinding | undefined;
+    const runtimeBinding = byClass.get(currentClass);
+    const pickerBinding = byPicker.get(currentClass);
+    if (runtimeBinding && /^\s*def\s+asDict\s*\(/.test(lines[i])) {
+      rewritten = rewriteAsDict(lines[i], runtimeBinding.wireTypeName);
+      owner = runtimeBinding;
+    } else if (runtimeBinding && /^\s*def\s+createFromDict\s*\(/.test(lines[i])) {
+      rewritten = rewriteCreateFromDict(lines[i], runtimeBinding.wireTypeName);
+      owner = runtimeBinding;
+    } else if (pickerBinding) {
+      const runtimeType = definedClasses.has(pickerBinding.runtimeClass) ? pickerBinding.runtimeClass : null;
+      if (/^\s*def\s+createObjFromDict\s*\(/.test(lines[i])) {
+        rewritten = rewritePickerMethod(lines[i], 'createObjFromDict', pickerBinding.wireTypeName, runtimeType);
+      } else if (/^\s*def\s+getDictFromObj\s*\(/.test(lines[i])) {
+        rewritten = rewritePickerMethod(lines[i], 'getDictFromObj', runtimeType, pickerBinding.wireTypeName);
+      }
+      owner = pickerBinding;
     }
-    if (rewritten && rewritten !== lines[i]) {
+    if (owner && rewritten && rewritten !== lines[i]) {
       lines[i] = rewritten;
       changed = true;
-      reasons.push(`${binding.runtimeClass}: ${binding.wireTypeName}`);
+      reasons.push(`${currentClass}: ${owner.wireTypeName}`);
     }
   }
 
@@ -296,18 +362,54 @@ export function wireMethodSignatureHoverNote(
   pythonFilePath: string,
   methodName: string
 ): string | null {
-  if (methodName !== 'asDict' && methodName !== 'createFromDict') {
+  if (!isWireMethodName(methodName)) {
     return null;
   }
   const binding = findWireBindingForPythonFile(workspaceRoot, pythonFilePath);
   if (!binding) {
     return null;
   }
+  const wire = binding.wireTypeName;
+  const rt = binding.runtimeClass;
   const signature = methodName === 'asDict'
-    ? `def asDict(self) -> ${binding.wireTypeName}:`
-    : `def createFromDict(self, dictData: ${binding.wireTypeName}):`;
-  const direction = methodName === 'asDict' ? 'memory → wire' : 'wire → memory';
+    ? `def asDict(self) -> ${wire}:`
+    : methodName === 'createFromDict'
+      ? `def createFromDict(self, dictData: ${wire}):`
+      : methodName === 'createObjFromDict'
+        ? `def createObjFromDict(self, dict: ${wire}) -> ${rt}:`
+        : `def getDictFromObj(self, obj: ${rt}) -> ${wire}:`;
+  const direction = methodName === 'asDict' || methodName === 'getDictFromObj' ? 'memory → wire' : 'wire → memory';
   return `Serialized boundary (${direction}): wire \`${binding.wireTypeName}\` (TypedDict in \`${binding.wireModule}\`), runtime class \`${binding.runtimeClass}\`.\n\n\`\`\`python\n${signature}\n\`\`\``;
+}
+
+/** Inlay slots for a picker method: arg annotation and return annotation (both optional). */
+function pickerInlayAnnotations(
+  line: string,
+  methodName: string,
+  paramType: string,
+  returnType: string
+): { returnLabel?: string; returnOffset?: number; paramLabel?: string; paramOffset?: number } | null {
+  const openParen = line.indexOf('(', line.indexOf(methodName));
+  const closeParen = openParen < 0 ? -1 : line.indexOf(')', openParen);
+  if (openParen < 0 || closeParen < 0) {
+    return null;
+  }
+  const out: { returnLabel?: string; returnOffset?: number; paramLabel?: string; paramOffset?: number } = {};
+  const params = line.slice(openParen + 1, closeParen).split(',');
+  const argParam = params.length > 1 ? params[1]! : '';
+  if (argParam && !argParam.includes(':') && !argParam.includes('=')) {
+    const name = argParam.trim();
+    const idx = name ? line.indexOf(name, line.indexOf(',', openParen) + 1) : -1;
+    if (idx >= 0) {
+      out.paramLabel = `: ${paramType}`;
+      out.paramOffset = idx + name.length;
+    }
+  }
+  if (!/^\s*->/.test(line.slice(closeParen + 1))) {
+    out.returnLabel = ` -> ${returnType}`;
+    out.returnOffset = closeParen + 1;
+  }
+  return out.paramLabel || out.returnLabel ? out : null;
 }
 
 /**
@@ -322,15 +424,28 @@ export function wireMethodInlayAnnotations(
   workspaceRoot: string,
   pythonFilePath: string,
   line: string,
-  methodName: 'asDict' | 'createFromDict'
+  methodName: WireMethodName
 ): { returnLabel?: string; returnOffset?: number; paramLabel?: string; paramOffset?: number } | null {
   const binding = findWireBindingForPythonFile(workspaceRoot, pythonFilePath);
   if (!binding) {
     return null;
   }
+  if (methodName === 'createObjFromDict' || methodName === 'getDictFromObj') {
+    const isCreate = methodName === 'createObjFromDict';
+    return pickerInlayAnnotations(
+      line,
+      methodName,
+      isCreate ? binding.wireTypeName : binding.runtimeClass,
+      isCreate ? binding.runtimeClass : binding.wireTypeName
+    );
+  }
   if (methodName === 'asDict') {
     const closeParen = line.indexOf(')', line.indexOf('asDict'));
     if (closeParen < 0) {
+      return null;
+    }
+    // Skip when the source already declares a return annotation (`) -> X:`).
+    if (/^\s*->/.test(line.slice(closeParen + 1))) {
       return null;
     }
     return { returnLabel: ` -> ${binding.wireTypeName}`, returnOffset: closeParen + 1 };
@@ -343,6 +458,10 @@ export function wireMethodInlayAnnotations(
   }
   const params = line.slice(openParen + 1, closeParen).split(',');
   const dictParam = params.length > 1 ? params[1]! : params[0]!;
+  // Skip when the parameter already carries a type annotation (`dictData: X`).
+  if (dictParam.includes(':')) {
+    return null;
+  }
   const nameOnly = dictParam.split(':')[0]!.trim();
   if (!nameOnly) {
     return null;

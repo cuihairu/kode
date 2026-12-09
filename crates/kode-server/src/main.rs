@@ -319,6 +319,15 @@ fn spawn_pool_drainer(
         .expect("spawn pool drainer thread")
 }
 
+/// Method label for loop activity tracking (responses have no method).
+fn message_method(message: &Message) -> &str {
+    match message {
+        Message::Request(req) => req.method.as_str(),
+        Message::Notification(note) => note.method.as_str(),
+        Message::Response(_) => "<response>",
+    }
+}
+
 /// Process a decoded message sequence; the poll closure queues messages arriving
 /// during a wait into `deferred`, and `$/cancelRequest` is immediately
 /// registered into the cancel table and notified to the executor (the only
@@ -406,6 +415,10 @@ fn main() {
 
     loop {
         if let Some(message) = deferred.pop_front() {
+            let _activity = kode_server::loop_activity::begin(
+                kode_server::loop_activity::Phase::Message,
+                message_method(&message),
+            );
             process_outcomes(
                 &mut state,
                 &executor,
@@ -417,6 +430,10 @@ fn main() {
         } else if !eof {
             match receiver.recv_timeout(PUMP_TICK) {
                 Ok(message) => {
+                    let _activity = kode_server::loop_activity::begin(
+                        kode_server::loop_activity::Phase::Message,
+                        message_method(&message),
+                    );
                     process_outcomes(
                         &mut state,
                         &executor,
@@ -449,7 +466,17 @@ fn main() {
                     // DEPENDENCY_UPDATE priority is always interactive-level, cooling
                     // does not apply). RESP-001: also layers the wall-clock bound.
                     state.index.flush_due(std::time::Instant::now());
-                    flush_diagnostics(&mut state, &sender);
+                    {
+                        let _activity = kode_server::loop_activity::begin(
+                            kode_server::loop_activity::Phase::Diagnostics,
+                            "flushDiagnostics",
+                        );
+                        flush_diagnostics(&mut state, &sender);
+                    }
+                    let _activity = kode_server::loop_activity::begin(
+                        kode_server::loop_activity::Phase::Ingest,
+                        "pumpIngest",
+                    );
                     state.index.pump_budgeted_until(
                         64,
                         std::time::Instant::now()

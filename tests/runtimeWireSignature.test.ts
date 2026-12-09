@@ -114,6 +114,47 @@ describe('runtimeWireSignature - injectWireMethodSignatures', () => {
   });
 });
 
+describe('runtimeWireSignature - pickler 改写', () => {
+  const binding: RuntimeWireBinding = {
+    pythonFilePath: '/p/scripts/user_type/ITEM_INFO_LIST.py',
+    runtimeClass: 'TItemInfoList',
+    wireTypeName: 'ITEMINFO_LIST',
+    wireModule: 'kbe_types',
+    pickerClass: 'ITEM_INFO_LIST_PICKLER'
+  };
+
+  it('同 stub 内有 runtime 类：两侧都补注解，且幂等', () => {
+    const stub = [
+      'class ITEM_INFO_LIST_PICKLER:',
+      '    def createObjFromDict(self, dict): ...',
+      '    def getDictFromObj(self, obj): ...',
+      '',
+      'class TItemInfoList(dict):',
+      '    def asDict(self): ...',
+      ''
+    ].join('\n');
+    const first = injectWireMethodSignatures(stub, [binding]);
+    expect(first.content).toContain('def createObjFromDict(self, dict: ITEMINFO_LIST) -> TItemInfoList: ...');
+    expect(first.content).toContain('def getDictFromObj(self, obj: TItemInfoList) -> ITEMINFO_LIST: ...');
+    expect(first.content).toContain('from kbe_types import ITEMINFO_LIST');
+    const second = injectWireMethodSignatures(first.content, [binding]);
+    expect(second.changed).toBe(false);
+  });
+
+  it('runtime 类不在本 stub：只补 wire 一侧，保留原有另一侧', () => {
+    const stub = [
+      'class ITEM_INFO_LIST_PICKLER:',
+      '    def createObjFromDict(self, dict) -> Any: ...',
+      '    def getDictFromObj(self, obj): ...',
+      ''
+    ].join('\n');
+    const result = injectWireMethodSignatures(stub, [binding]);
+    expect(result.content).toContain('def createObjFromDict(self, dict: ITEMINFO_LIST) -> Any: ...');
+    expect(result.content).toContain('def getDictFromObj(self, obj) -> ITEMINFO_LIST: ...');
+    expect(result.content).not.toContain('TItemInfoList');
+  });
+});
+
 describe('runtimeWireSignature - workspace index', () => {
   it('从 demo fixture 的 implementedBy 链推出 ITEMINFO_LIST → TItemInfoList 绑定', () => {
     const bindings = collectRuntimeWireBindings(demoRoot);
@@ -131,7 +172,29 @@ describe('runtimeWireSignature - workspace index', () => {
     const py = bindings.find(item => item.wireTypeName === 'ITEMINFO_LIST')!.pythonFilePath;
     expect(wireMethodSignatureHoverNote(demoRoot, py, 'asDict')).toContain('def asDict(self) -> ITEMINFO_LIST:');
     expect(wireMethodSignatureHoverNote(demoRoot, py, 'createFromDict')).toContain('def createFromDict(self, dictData: ITEMINFO_LIST):');
-    expect(wireMethodSignatureHoverNote(demoRoot, py, 'createObjFromDict')).toBeNull();
+    expect(wireMethodSignatureHoverNote(demoRoot, py, 'createObjFromDict')).toContain('def createObjFromDict(self, dict: ITEMINFO_LIST) -> TItemInfoList:');
+    expect(wireMethodSignatureHoverNote(demoRoot, py, 'getDictFromObj')).toContain('def getDictFromObj(self, obj: TItemInfoList) -> ITEMINFO_LIST:');
+    expect(wireMethodSignatureHoverNote(demoRoot, py, 'other')).toBeNull();
+  });
+
+  it('inlay 注解：pickler 两个方法同时给出形参与返回', () => {
+    const bindings = collectRuntimeWireBindings(demoRoot);
+    const py = bindings.find(item => item.wireTypeName === 'ITEMINFO_LIST')!.pythonFilePath;
+    const c = wireMethodInlayAnnotations(demoRoot, py, '    def createObjFromDict(self, dict):', 'createObjFromDict');
+    expect(c?.paramLabel).toBe(': ITEMINFO_LIST');
+    expect(c?.paramOffset).toBe('    def createObjFromDict(self, dict'.length);
+    expect(c?.returnLabel).toBe(' -> TItemInfoList');
+    const g = wireMethodInlayAnnotations(demoRoot, py, '    def getDictFromObj(self, obj):', 'getDictFromObj');
+    expect(g?.paramLabel).toBe(': TItemInfoList');
+    expect(g?.returnLabel).toBe(' -> ITEMINFO_LIST');
+    // 已有注解的一侧不再提示
+    const done = wireMethodInlayAnnotations(demoRoot, py, '    def getDictFromObj(self, obj: X) -> Y:', 'getDictFromObj');
+    expect(done).toBeNull();
+  });
+
+  it('collectRuntimeWireBindings 带出 pickerClass', () => {
+    const hit = collectRuntimeWireBindings(demoRoot).find(item => item.wireTypeName === 'ITEMINFO_LIST');
+    expect(hit?.pickerClass).toBeTruthy();
   });
 
   it('inlay 注解:asDict 返回 wire 类型、createFromDict 形参 wire 类型', () => {

@@ -1883,6 +1883,9 @@ fn health_report(state: &ServerState) -> serde_json::Value {
     // RUST-133: index gap observation (three-family aggregate unindexed/partial/stale; same source
     // as the $/kode/indexGaps no-uri form).
     value["indexGaps"] = index_gaps_report(state);
+    // Main-loop activity: last / slowest / last stalled op, so the client sees why
+    // a probe waited instead of guessing.
+    value["loop"] = crate::loop_activity::snapshot_json();
     value
 }
 

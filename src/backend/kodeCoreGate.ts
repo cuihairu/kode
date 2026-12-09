@@ -613,8 +613,20 @@ export class KodeCoreGate {
     const now = this.options.now ?? (() => Date.now());
     const started = now();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Phase marker: which leg the budget was spent in when it ran out. A budget
+    // exhausted during start() means a (re)spawn + initialize handshake was in
+    // flight (restart window / setConfig stopClient), NOT a wedged server.
+    let phase: 'handshake' | 'request' = 'handshake';
     const budget = new Promise<CoreHealthProbeOutcome>(resolve => {
-      timer = setTimeout(() => resolve({ ok: false, latencyMs: now() - started }), timeoutMs);
+      timer = setTimeout(
+        () =>
+          resolve({
+            ok: false,
+            latencyMs: now() - started,
+            reason: phase === 'handshake' ? 'HANDSHAKE_TIMEOUT' : 'REQUEST_TIMEOUT',
+          }),
+        timeoutMs
+      );
     });
     const outcome = (async () => {
       const client = this.ensureClient();
@@ -622,7 +634,10 @@ export class KodeCoreGate {
         throw new Error('client unavailable');
       }
       await client.start();
-      await client.request('$/kode/health', undefined, { timeoutMs });
+      phase = 'request';
+      // inner timeout = remaining budget (the full timeoutMs never fired before the race did)
+      const remaining = Math.max(1, timeoutMs - (now() - started));
+      await client.request('$/kode/health', undefined, { timeoutMs: remaining });
     })();
     try {
       return await Promise.race([

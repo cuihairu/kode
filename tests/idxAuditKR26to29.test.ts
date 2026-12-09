@@ -197,6 +197,8 @@ describe('KR-AUD-28 关闭单个文档不触发全仓重发现/重解析', () =>
         'class Alpha0:\n\tdef meth(self):\n\t\tpass\n',
         { fileName: files[0], languageId: 'python' }
       );
+      // 关闭的是未保存(dirty)缓冲,与盘分叉 → 需按盘重载;干净文档走 F 快速返回(见下一用例)
+      (doc as unknown as { isDirty: boolean }).isDirty = true;
       index.onDocumentClosed(doc);
       await index.findClassesByName('Alpha0');
       expect(discovered, '关闭单文件不得重跑全仓发现').toBe(0);
@@ -205,6 +207,45 @@ describe('KR-AUD-28 关闭单个文档不触发全仓重发现/重解析', () =>
       expect(loads, '关闭文件本身应按盘重载一次(盘为真相源)').toEqual([files[0]]);
       expect((await index.findClassesByName('Alpha0')).map(cls => cls.filePath))
         .toEqual([files[0]]);
+    } finally {
+      vscode.workspace.findFiles = originalFind;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('F: 关闭未修改(非 dirty)文档不重载、不登记 closeReloads、保留 mroCache', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'krF-'));
+    const files = ['a.py', 'b.py'].map(name => path.join(root, name));
+    fs.writeFileSync(files[0], 'class Base:\n\tdef meth(self):\n\t\tpass\n');
+    fs.writeFileSync(files[1], 'from a import Base\nclass Child(Base):\n\tpass\n');
+    const originalFind = vscode.workspace.findFiles;
+    vscode.workspace.findFiles = (async (): Promise<Uri[]> =>
+      files.map(file => vscode.Uri.file(file))) as unknown as typeof vscode.workspace.findFiles;
+    try {
+      const index = new PythonClassIndex();
+      const [child] = await index.findClassesByName('Child');
+      const anyIndex = index as unknown as {
+        mroCache: Map<string, unknown>;
+        closeReloads: Map<string, Promise<void>>;
+        fileCache: Map<string, unknown>;
+        mroClasses: (cls: unknown) => unknown[];
+        loadFile: (filePath: string, version: number) => Promise<boolean>;
+      };
+      anyIndex.mroClasses(child);
+      const mroBefore = anyIndex.mroCache.size;
+      expect(mroBefore).toBeGreaterThan(0);
+      const loads: string[] = [];
+      const originalLoad = anyIndex.loadFile.bind(index);
+      anyIndex.loadFile = async (filePath, version) => { loads.push(filePath); return originalLoad(filePath, version); };
+      const doc = vscode.makeTextDocument(fs.readFileSync(files[0], 'utf8'),
+        { fileName: files[0], languageId: 'python' });
+      (doc as unknown as { isDirty: boolean }).isDirty = false;
+      index.onDocumentClosed(doc);
+      expect(anyIndex.closeReloads.size, '干净文档关闭不得登记阻塞重载').toBe(0);
+      expect(anyIndex.fileCache.has(files[0])).toBe(true);
+      expect(anyIndex.mroCache.size, '干净文档关闭不得清 mroCache').toBe(mroBefore);
+      await index.findClassesByName('Child');
+      expect(loads).toEqual([]);
     } finally {
       vscode.workspace.findFiles = originalFind;
       fs.rmSync(root, { recursive: true, force: true });

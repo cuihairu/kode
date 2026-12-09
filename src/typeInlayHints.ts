@@ -47,7 +47,9 @@ import {
 import { flowVersionKeyForDocument } from './flowVersionKey';
 import { DictValueTypeStore } from './dictValueTypes';
 import { findDictValueAccessesOnLine } from './backend/dictValueTypeCore';
-import { wireMethodInlayAnnotations } from './backend/runtimeWireSignature';
+import { wireMethodInlayAnnotations, type WireMethodName } from './backend/runtimeWireSignature';
+import { diffGeneratedStubAnnotations } from './backend/inferredEnrichment';
+import { readGeneratedStub } from './inferredMirrorLookup';
 
 /**
  * KSEM-CELL-06 cellData key universe cache: keyed by document version (flowVersionKey) it remembers
@@ -227,13 +229,33 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     if (!workspaceRoot) {
       return;
     }
+    // Dedup against InferredMirrorTypeInlayHintsProvider: it fills the same
+    // missing `-> X` / `: X` slots from the pyrefly stub. Positions already
+    // covered there are skipped here so one slot never renders twice.
+    let inferredReturnLines: Set<number> | null = null;
+    let inferredParamSlots: Set<string> | null = null;
+    const loadInferred = (): void => {
+      if (inferredReturnLines) { return; }
+      inferredReturnLines = new Set();
+      inferredParamSlots = new Set();
+      try {
+        const stub = readGeneratedStub(document);
+        if (!stub) { return; }
+        for (const h of diffGeneratedStubAnnotations(document.getText(), stub)) {
+          if (h.label.startsWith('->')) {
+            inferredReturnLines.add(h.line);
+          } else {
+            inferredParamSlots.add(`${h.line}:${h.character}`);
+          }
+        }
+      } catch {
+        // stub unreadable → no dedup source, wire hints render as before
+      }
+    };
     for (let line = range.start.line; line <= range.end.line && line < documentLines.length; line += 1) {
       const text = documentLines[line];
-      const methodName = /\bdef\s+asDict\s*\(/.test(text)
-        ? 'asDict'
-        : /\bdef\s+createFromDict\s*\(/.test(text)
-          ? 'createFromDict'
-          : null;
+      const methodMatch = /\bdef\s+(asDict|createFromDict|createObjFromDict|getDictFromObj)\s*\(/.exec(text);
+      const methodName = methodMatch ? (methodMatch[1] as WireMethodName) : null;
       if (!methodName) {
         continue;
       }
@@ -246,13 +268,16 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       if (!ann) {
         continue;
       }
-      if (ann.returnLabel !== undefined && ann.returnOffset !== undefined) {
+      loadInferred();
+      if (ann.returnLabel !== undefined && ann.returnOffset !== undefined && !inferredReturnLines!.has(line)) {
         hints.push(new vscode.InlayHint(
           new vscode.Position(line, ann.returnOffset),
           ann.returnLabel,
           vscode.InlayHintKind.Type
         ));
-      } else if (ann.paramLabel !== undefined && ann.paramOffset !== undefined) {
+      }
+      if (ann.paramLabel !== undefined && ann.paramOffset !== undefined
+        && !inferredParamSlots!.has(`${line}:${ann.paramOffset}`)) {
         hints.push(new vscode.InlayHint(
           new vscode.Position(line, ann.paramOffset),
           ann.paramLabel,

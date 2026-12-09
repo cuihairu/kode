@@ -29,6 +29,7 @@ pub mod hover;
 pub mod index_queue;
 pub mod lint;
 pub mod local_return;
+pub mod loop_activity;
 pub mod message_table;
 pub mod post_destroy;
 pub mod process_topology;
