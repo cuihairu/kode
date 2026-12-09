@@ -108,14 +108,15 @@
 > 2026-11-23(SCAN-ROOT 锚点放开腿批):pythonClassIndex.ts 顶部 import 块展开 +5(全部锚点前)、扫描根入行块 +5(1121 区)与锚点 await 块 +3(1268 区)落在二三锚点前 → WAITC :811→816(+5,打点 :817→822)、CB2 :1551→1564(+13)、MRO :1564 前的软指针 :1629 一并校准到 ①② 两段查询 注释行 1688(+13),真位重探(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-11-25(PROC-BREADCRUMB-002 + FILE-TIME-001 并入收口):languageServices.ts 标题栏上下文键装配块 +4 与行首切换镜装配块 +4(589 区,在前四打点后)→ completion python 语境打点 :944→948;extension.ts 退役 fileModifiedTime 解构与 fire 两行(260/795)→ WATCH :503→502、FL 源锚 :615→614(其余锚不动),真位重探(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-11-26(KODE-CIFIX-DICTTYPE-001 锚点锁步追补):3531ea51 consumer wiring + a935f450 注释追补已把 tests/perfCallChainDoc.test.ts ANCHORS 校到真位(languageServices 五打点 241/314/413/156/964;hover.ts provideHover 320;completion.ts provideCompletionItems 1187);§7 四图出处逐一对拍真位同步,并把早批遗留未校的 pythonDefinition.ts:261→322 与 diagnostics 打点 236/249→239/252 一并校准(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
+> 2026-12-09(runtime serialization 车道锚点追补):pythonDefinition.ts 层0 接收者段闸 962→**1193**、等待点 B withInteractiveScanBudget 1088→**857**(文件顶部 import 块净增长 + pythonClassIndex.ts 附近插入使两锚此前后倒挂,按注释文本身份重探而非行数算术)、pythonClassIndex.ts ①② 两段查询 1964→**1991**(三锚真位重探);另 §7.1~7.4 图内出处逐一对拍真位:languageServices 五打点 242/315/409/157/1025→**244/317/411/159/1038**、extension.ts 582/694、hover.ts provideHover 320→**330**、pythonDefinition.ts provideDefinition 322→**380**(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 
 ### 7.1 Hover(Python → 实体标注 → 同步回退)
 
 ```mermaid
 flowchart TD
   VC1["VS Code: registerHoverProvider.provideHover(document, position, token)"]
-  M1["activate/languageServices.ts:242 打点<br/>startLanguageServiceOperation('hover', fileKind, documentVersion)"]
-  HP["KBEngineHoverProvider.provideHover<br/>languageProviders/hover.ts:320"]
+  M1["activate/languageServices.ts:244 打点<br/>startLanguageServiceOperation('hover', fileKind, documentVersion)"]
+  HP["KBEngineHoverProvider.provideHover<br/>languageProviders/hover.ts:330"]
   CFG["getLanguageFeatureConfig() 开关快照"]
   WORD["getWordRangeAtPosition + getText(range)<br/>读 VS Code 缓冲区,不读磁盘"]
   BR{"languageId==python 且<br/>注入 EntityMappingManager?"}
@@ -162,8 +163,8 @@ flowchart TD
 ```mermaid
 flowchart TD
   VC2["VS Code: provideDefinition(document, position)"]
-  M2["activate/languageServices.ts:315 打点 startLanguageServiceOperation('definition')<br/>(python 侧另有 :409 一路)"]
-  AD2["PythonDefinitionProvider.provideDefinition<br/>languageProviders/pythonDefinition.ts:322"]
+  M2["activate/languageServices.ts:317 打点 startLanguageServiceOperation('definition')<br/>(python 侧另有 :411 一路)"]
+  AD2["PythonDefinitionProvider.provideDefinition<br/>languageProviders/pythonDefinition.ts:380"]
   TR["provideDefinitionTraced → Impl<br/>semantic-query 打点 :4736 / Impl :4754"]
   CTX{"isPythonCodePosition<br/>注释/字符串内直接 skip"}
   KBE{"kbe/KBEngine 模块符号?"}
@@ -173,7 +174,7 @@ flowchart TD
   CB2["pythonClassIndex.resolveClassBase :1564<br/>(显式 import 绑定优先)"]
   CB3["findEntityDefinitionFile → .def<br/>getEntityRuntimeProfile → 实体脚本"]
   REV["types.xml implementedBy 反向跳转"]
-  L0["层0 接收者段闸(languageProviders/pythonDefinition.ts:962)<br/>self.段.方法:段不符即 miss"]
+  L0["层0 接收者段闸(languageProviders/pythonDefinition.ts:1193)<br/>self.段.方法:段不符即 miss"]
   L1["层1 entity-def 属性子探<br/>resolvePropertyDefinitionForClass / resolvePropertyDefinition"]
   SCAN["indexScheduler 队列(首扫在途时)"]
   TY["findCustomTypeDeclarationInfo 自定义类型声明"]
@@ -199,7 +200,7 @@ flowchart TD
   MRO -- "①② 落空" --> PASS2 --> END2
   AD2 -.->|对拍| SHD
 
-  WAITB("等待点 B:withInteractiveScanBudget 1s(首扫兜底最后一跳)<br/>languageProviders/pythonDefinition.ts:1088,属性探针增量索引未命中才等;命中直返不经过这里")
+  WAITB("等待点 B:withInteractiveScanBudget 1s(首扫兜底最后一跳)<br/>languageProviders/pythonDefinition.ts:857,属性探针增量索引未命中才等;命中直返不经过这里")
   WAITC("等待点 C:ensureCompositionRoots joinWait<br/>组合根未就绪时等待构建(backend/pythonClassIndex.ts:942,打点 :948)")
   WAITD("等待点 D:pass2 await ensureScanned<br/>①② 均落空才等全量收敛——PR5 主路径首查不等这里")
   L1 -.->|等待| WAITB
@@ -216,7 +217,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   VC3["VS Code: provideCompletionItems(document, position)"]
-  M3["activate/languageServices.ts:157 打点 startLanguageServiceOperation('completion')<br/>(python 补全语境另有 :1025 一路)"]
+  M3["activate/languageServices.ts:159 打点 startLanguageServiceOperation('completion')<br/>(python 补全语境另有 :1038 一路)"]
   CP["PythonCompletionProvider.provideCompletionItems<br/>languageProviders/completion.ts:1187"]
   KBEC{"kbe./KBEngine. 模块语境?<br/>(已引入/已用别名)"}
   FILTER["filterKbeSymbols 前缀过滤 :4921<br/>(engineApiMetadata 目录)"]
@@ -246,10 +247,10 @@ flowchart TD
 ```mermaid
 flowchart TD
   CHG["VS Code: onDidChangeTextDocument"]
-  WATCH["extension.ts:581 文档事件适配<br/>(onSave/onOpen 同通道)"]
+  WATCH["extension.ts:582 文档事件适配<br/>(onSave/onOpen 同通道)"]
   RQ["DiagnosticScheduler.requestQueued<br/>backend/diagnosticScheduler.ts:259"]
   CO["同 URI 只留最新版本任务<br/>旧版本记 coalescedStale 永不执行"]
-  FL["flushQueued(单轮 25ms 时间片,IDE-DIA-006)<br/>extension.ts:693 → backend/diagnosticScheduler.ts:296"]
+  FL["flushQueued(单轮 25ms 时间片,IDE-DIA-006)<br/>extension.ts:694 → backend/diagnosticScheduler.ts:296"]
   VG{"版本令牌守卫:<br/>任务版本 == 文档当前版本?"}
   DROP["staleDropped 丢弃,不发布"]
   GEN{"同版本+同诊断输入代<br/>已发布?(A6-2 零重算)"}
