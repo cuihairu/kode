@@ -489,6 +489,22 @@ export class PythonClassIndex {
     return { ...this.indexVersions };
   }
 
+  /**
+   * INDEX-READY-FASTPATH observability: a one-line snapshot of the index's
+   * live state, emitted at the definition entry so a slow jump can be
+   * attributed to one concrete axis (a scan that keeps restarting, a root
+   * derivation that keeps being reset, files being withdrawn, or a scheduler
+   * queue that never drains) instead of guessed from silence.
+   */
+  getHealthSnapshot(): string {
+    const sched = this.scheduler.getStatus();
+    return `files=${this.fileCache.size} mro=${this.mroCache.size} ` +
+      `scan=${this.scanGeneration}/${this.scanCompletedGeneration}${this.scanPromise ? '/running' : ''} ` +
+      `epoch=${this.rootsEpoch} roots=${this.rootsMap ? 'ready' : this.rootsPromise ? 'deriving' : 'none'} ` +
+      `reload=${this.closeReloads.size} staged=${this.stagedRequests.size} ` +
+      `queue=${sched.queued}${sched.running ? `+running:${sched.running.kind}` : ''}`;
+  }
+
   /** PR4 dependency graph access face (invalidation-plan forensics / tests) */
   getDependencyGraph(): SemanticDependencyGraph {
     return this.dependencyGraph;
@@ -850,10 +866,16 @@ export class PythonClassIndex {
     // re-staging of imports/siblings) was pure redundant rebuild. External
     // disk writes still arrive through onFileChanged, so nothing is lost.
     // Only a dirty (unsaved) buffer diverges from disk and needs the reload.
-    if (!document.isDirty && this.fileCache.has(document.fileName)) {
+    const wasIndexed = this.fileCache.has(document.fileName);
+    if (!document.isDirty && wasIndexed) {
       jumpLog('debug', () => `py 关闭未修改文档, 保留索引: ${path.basename(document.fileName)}`);
       return;
     }
+    // INDEX-READY-FASTPATH: a document that was never indexed has no buffered
+    // version to reconcile with disk. Booking a reload here only enqueues a
+    // redundant loadFile (and, if it carries instance assignments, resets the
+    // composition roots) for a file no query was using. Skip it.
+    if (!wasIndexed) { return; }
     // KR-AUD-28: what closed is the editor document while the file is still on
     // disk -- reload only that file from disk and do not advance the scan
     // generation (the old invalidate implementation invalidated the entire scan
@@ -1687,6 +1709,15 @@ export class PythonClassIndex {
     if (token?.isCancellationRequested) { return; }
     const stageStartedAt = Date.now();
     const base = path.basename(filePath);
+    // INDEX-READY-FASTPATH: when the scan has converged and the target file is
+    // already indexed, imports/siblings were filled by that very scan -- there
+    // is nothing to stage. Re-walking them on every F12 (and re-logging "进入")
+    // was pure churn that queued redundant work in front of the next query.
+    if (this.scanCompletedGeneration === this.scanGeneration &&
+        this.fileCache.has(filePath)) {
+      jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
+      return;
+    }
     jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${PythonClassIndex.REQUEST_STAGE_BUDGET_MS}ms)`);
     // Alt+<- may close a document while a follow-up F12 is already in flight.
     // A dirty close books a disk reload that first strips this file from the

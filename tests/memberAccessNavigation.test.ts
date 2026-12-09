@@ -394,11 +394,13 @@ describe('Alt+<- 关闭重载不得堵住交互查询', () => {
     expect(Date.now() - started, '查询不得无限等待关闭重载').toBeLessThan(1500);
   });
 
-  it('同一文件反复关闭只登记一次磁盘重载', () => {
+  it('同一文件反复关闭只登记一次磁盘重载', async () => {
     const index = new PythonClassIndex();
     const relative = 'scripts/cell/RepeatedClose.py';
     const file = p(root, relative);
     write(root, relative, 'class RepeatedClose:\n\tpass\n');
+    // 先让文件真正入索引:未入索引的文档关闭时按新语义跳过重载
+    await index.findClassesByName('RepeatedClose');
     const anyIndex = index as unknown as {
       loadFile: (filePath: string, version: number) => Promise<boolean>;
       closeReloads: Map<string, Promise<void>>;
@@ -454,5 +456,35 @@ describe('F12 on-demand staging must not wedge (Alt+<- second jump)', () => {
     expect(logs).toContain('按需解析进入');
     expect(logs).toContain('按类层级查询进入');
     expect(logs).toContain('按需解析目标文件');
+  }, 10000);
+
+  it('索引已收敛且目标已缓存:二次 F12 不再重复 staging(不刷屏、不排队)', async () => {
+    const index = new PythonClassIndex();
+    const relative = 'scripts/cell/Ready.py';
+    const file = p(root, relative);
+    write(root, relative, [
+      'class Ready:',
+      '    def helper(self):',
+      '        pass'
+    ].join('\n'));
+    await index.findClassesByName('Ready'); // 首扫收敛,fileCache 已就绪
+
+    const anyIndex = index as unknown as {
+      loadFileOnDemand: (filePath: string) => Promise<void>;
+      scheduler: { getStatus(): { queued: number } };
+    };
+    let loads = 0;
+    anyIndex.loadFileOnDemand = () => { loads += 1; return Promise.resolve(); };
+
+    setJumpLogEnabled(true);
+    clearRecentJumpLogs();
+    const result = await index.resolveMethodOnClassHierarchy('Ready', 'helper', file);
+    setJumpLogEnabled(false);
+
+    expect(result?.className).toBe('Ready');
+    expect(loads, '索引已就绪不得再触发任何按需加载').toBe(0);
+    const logs = getRecentJumpLogs().join('\n');
+    expect(logs).toContain('按需解析跳过(索引已收敛且目标已缓存)');
+    expect(logs).not.toContain('按需解析进入');
   }, 10000);
 });

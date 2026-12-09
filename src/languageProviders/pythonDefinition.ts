@@ -388,6 +388,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult> {
     jumpLog('info', () => `分层定义链开始 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1}`);
+    jumpLog('info', () => `索引健康快照 ${this.pythonClassIndex?.getHealthSnapshot() ?? 'disabled'}`);
     if (token?.isCancellationRequested) {
       return cancelledDefinitionResult();
     }
