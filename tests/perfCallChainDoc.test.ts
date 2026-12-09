@@ -651,12 +651,12 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-05(I18N-DRAIN anchor batch): line 962 comment translated to
   // English, expected text follows the translation (line numbers unchanged,
   // zero churn).
-  ['src/languageProviders/pythonDefinition.ts', 1201, 'Tier-0 receiver-section gate'],
+  ['src/languageProviders/pythonDefinition.ts', 1228, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
   // (374/962)在其前不位移。出处随 baseline 锁步。
-  ['src/languageProviders/pythonDefinition.ts', 863, 'withInteractiveScanBudget'],
+  ['src/languageProviders/pythonDefinition.ts', 872, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
