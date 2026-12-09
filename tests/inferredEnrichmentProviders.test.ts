@@ -37,7 +37,7 @@ const makeScene = (label: string, mirrorText: string | null) => {
   fs.mkdirSync(path.dirname(srcPath), { recursive: true });
   fs.writeFileSync(srcPath, SRC_TEXT);
   if (mirrorText !== null) {
-    const mirPath = path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', 'foo.pyi');
+    const mirPath = path.join(root, '.kbengine', 'stubs', 'generated', 'foo.pyi');
     fs.mkdirSync(path.dirname(mirPath), { recursive: true });
     fs.writeFileSync(mirPath, mirrorText);
   }
@@ -117,7 +117,7 @@ describe('createInferredMirrorHover 直接面', () => {
     const srcPath = path.join(root, 'scripts', 'a.py');
     fs.mkdirSync(path.dirname(srcPath), { recursive: true });
     fs.writeFileSync(srcPath, 'x = 1\n');
-    const mirPath = path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', 'a.pyi');
+    const mirPath = path.join(root, '.kbengine', 'stubs', 'generated', 'a.pyi');
     fs.mkdirSync(path.dirname(mirPath), { recursive: true });
     fs.writeFileSync(mirPath, 'x: int = 1\n');
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
@@ -155,7 +155,7 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     for (const [role, type] of [['base', 'int'], ['cell', 'str']]) {
       const file = path.join(root, 'scripts', role, 'Avatar.py');
-      const stub = path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', role, 'Avatar.pyi');
+      const stub = path.join(root, '.kbengine', 'stubs', 'generated', role, 'Avatar.pyi');
       const source = 'class Player:\n    def value(\n        self, arg\n    ):\n        pass\n';
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.mkdirSync(path.dirname(stub), { recursive: true });

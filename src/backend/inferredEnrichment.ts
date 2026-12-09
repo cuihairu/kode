@@ -21,11 +21,22 @@ import { maskPythonNonCode } from './pythonLexicalMask';
 import { pythonStatements } from './pythonParser';
 
 export function generatedStubPath(root: string, managedDir: string, source: string): string | null {
-  const relative = path.relative(root, source);
-  if (!relative.endsWith('.py') || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  if (!source.endsWith('.py')) {
     return null;
   }
-  return path.join(root, managedDir, 'stubs', 'generated', `${relative}i`);
+  // Pyrefly's --output-dir mirrors targets relative to the scripts root. Keep
+  // that contract independent of whether scripts live at scripts/,
+  // server_assets/scripts/, or a configured assetsRoot outside the workspace.
+  let scriptsRoot = path.dirname(source);
+  while (path.basename(scriptsRoot) !== 'scripts') {
+    const parent = path.dirname(scriptsRoot);
+    if (parent === scriptsRoot) {
+      return null;
+    }
+    scriptsRoot = parent;
+  }
+  const scriptsRelative = path.relative(scriptsRoot, source);
+  return path.join(root, managedDir, 'stubs', 'generated', `${scriptsRelative}i`);
 }
 
 /** The source .py's workspace-relative path (scripts-root prefix kept, so multiple roots never collide). */

@@ -19,6 +19,7 @@ import { KBENGINE_HOOKS } from '../src/hooks';
 interface PropertyStub {
   domains: string[];
   typeName?: string;
+  runtimeTypeName?: string;
   defFile: string;
   line: number;
 }
@@ -51,6 +52,7 @@ function makeResolvers(opts: {
         identity: { symbolName: fullPath.split('.').pop() ?? fullPath },
         domains: hit.domains,
         typeName: hit.typeName,
+        runtimeTypeName: hit.runtimeTypeName,
         defFile: hit.defFile,
         line: hit.line
       };
@@ -121,10 +123,26 @@ describe('KCODE-SYN-005 领域标记纯核', () => {
     expect(span.line).toBe(2);
     expect(span.length).toBe('hp'.length);
     expect(lineText(text, span.line).slice(span.character, span.character + span.length)).toBe('hp');
-    expect(span.tooltip).toContain('def 属性 · hp · 域位 base/cell · int · avatar.def:12');
+    expect(span.tooltip).toContain('def Property · hp · domains base/cell · int · avatar.def:12');
     // 未命中的属性也问过解析器(诚实查询,不猜),结果零标记
     expect(resolvers.calls).toContain('property:hp');
     expect(resolvers.calls).toContain('property:unknown');
+  });
+
+  it('def Property 标记优先展示运行时类并保留 wire 类型字段', async () => {
+    const resolvers = makeResolvers({
+      properties: {
+        equipPlusList: {
+          domains: ['base'],
+          typeName: 'ITEMINFO_LIST',
+          runtimeTypeName: 'TItemInfoList',
+          defFile: 'avatar.def',
+          line: 8
+        }
+      }
+    });
+    const spans = await computeDomainMarkerSpans('self.equipPlusList\n', ENTITY_PY, resolvers);
+    expect(spans[0].tooltip).toContain('def Property · equipPlusList · domains base · TItemInfoList · wire: ITEMINFO_LIST');
   });
 
   it('def 属性面:继承来的属性按索引侧裁定,标记给出声明出处(不在本核重推继承链)', async () => {
@@ -142,7 +160,7 @@ describe('KCODE-SYN-005 领域标记纯核', () => {
     const spans = await computeDomainMarkerSpans(text, ENTITY_PY, resolvers);
     expect(spans).toHaveLength(1);
     expect(spans[0].line).toBe(2);
-    expect(spans[0].tooltip).toContain('def 属性 · cooldown · 域位 cell · float · monster.def:88');
+    expect(spans[0].tooltip).toContain('def Property · cooldown · domains cell · float · monster.def:88');
     expect(resolvers.calls).toContain('property:held');
   });
 

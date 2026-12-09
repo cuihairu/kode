@@ -190,18 +190,27 @@ export interface EntityRuntimeProfile {
 export function getWorkspaceRootForDocument(
   document?: Pick<vscode.TextDocument, 'fileName'>
 ): string | null {
-  const folder = vscode.workspace.workspaceFolders?.find(item => {
-    const folderPath = item.uri.fsPath;
-    if (!document) {
-      return false;
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  const contains = (root: string, file: string): boolean => {
+    const relative = path.relative(root, file);
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  };
+  if (document) {
+    const folder = folders.find(item => contains(item.uri.fsPath, document.fileName));
+    if (folder) {
+      return folder.uri.fsPath;
     }
-
-    return document.fileName === folderPath
-      || document.fileName.startsWith(`${folderPath}${path.sep}`)
-      || document.fileName.startsWith(`${folderPath}/`);
-  });
-
-  return folder?.uri.fsPath || vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || null;
+    // An explicitly configured assetsRoot may live outside its workspace
+    // folder. Keep the owning workspace as the configuration/cache root.
+    const assetOwner = folders.find(item => {
+      const assetsRoot = resolveAssetsRootForWorkspace(item.uri.fsPath);
+      return assetsRoot !== '' && assetsRoot !== item.uri.fsPath && contains(assetsRoot, document.fileName);
+    });
+    if (assetOwner) {
+      return assetOwner.uri.fsPath;
+    }
+  }
+  return folders[0]?.uri.fsPath ?? null;
 }
 
 export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionWorkspaceLayout {

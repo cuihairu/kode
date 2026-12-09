@@ -42,6 +42,10 @@ export function buildProcessEnvironments(
   // puts the assets root at the head of its extraPaths so asset-side modules
   // resolve ahead of everything else.
   const lead = assetsRoot ? [portable(workspaceRoot, assetsRoot)] : [];
+  // Generated inference stubs are exposed to Pylance per process, never as a
+  // flat role directory that could let base/cell same-name modules win by order.
+  const generatedRoot = path.join(stubRoot, 'generated');
+  const hasGenerated = (candidate: string): boolean => exists(candidate) || exists(`${candidate}/__init__.pyi`);
   const environments = scriptsRoots.flatMap(scriptsRoot => PYTHON_PROCESSES.flatMap(role => {
     const roots = [path.join(scriptsRoot, role)];
     if (role === 'base' || role === 'cell') { roots.push(path.join(scriptsRoot, `${role}app`)); }
@@ -50,7 +54,9 @@ export function buildProcessEnvironments(
       extraPaths: [...new Set([
         ...lead,
         processStubRoot(stubRoot, role), path.join(stubRoot, 'shared'), root, path.join(scriptsRoot, 'common'),
-        stubRoot, ...userExtraPaths.map(p => p.replace('${workspaceFolder}', workspaceRoot))
+        stubRoot,
+        ...[path.join(generatedRoot, role), path.join(generatedRoot, 'common')].filter(hasGenerated),
+        ...userExtraPaths.map(p => p.replace('${workspaceFolder}', workspaceRoot))
       ].map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p))]
     }));
   }));

@@ -8,7 +8,7 @@
 
 ### 1. 推断产物(限 KODE-CFG-017 用途)
 
-kode **不建镜像树**(原 `.kbengine/inferred/` 镜像道已按用户红线删除,复制层 17570cb54 摘除、残留死代码 MIRROR-REDLINE-001 清除)。pyrefly 产物=`.kbengine/stubs/generated/` 下的 `.pyi` **生成存根**(工具产物,非用户代码副本;用户源码就地分析、永不复制永不改)。存根树**不进 extraPaths/导入解析**(T-04 遮蔽禁令)。**不是** typings 发布面——绝不作为 Pylance 的类型来源。
+kode **不建镜像树**(原 `.kbengine/inferred/` 镜像道已按用户红线删除,复制层 17570cb54 摘除、残留死代码 MIRROR-REDLINE-001 清除)。pyrefly 产物=`.kbengine/stubs/generated/` 下的 `.pyi` **生成存根**(工具产物,非用户代码副本;用户源码就地分析、永不复制永不改)。存根树默认不参与 Pyrefly 的源码输入，避免生成物回读循环；stubgen 完成后，Kode 会把实际存在的 generated 子目录接入 Pylance 的 `python.analysis.extraPaths` / `pyrightconfig.json`。进程项目按 `generated/<process>` 与 `generated/common` 分环境接入，普通脚本才接入 generated 根，避免 base/cell 同名模块互相遮蔽。
 
 ### 2. 类型增强(主车道)
 
@@ -29,5 +29,5 @@ kode **不建镜像树**(原 `.kbengine/inferred/` 镜像道已按用户红线�
 ## 边界(如实)
 
 - 用户 pyrightconfig 显式 pythonVersion 不接管(RUST-151 边界);
-- pyrefly 推断只产 `.kbengine/stubs/generated/` 生成存根,不并入 stub 发布;
+- pyrefly 推断只产 `.kbengine/stubs/generated/` 生成存根；该目录供 Pylance 消费，但不作为 Pyrefly 下一轮源码输入；
 - 本 spec 是策略收敛,不新增车道;后续 typings 类任务(RUST-158 覆盖率推断/RUST-159 引擎 pyi 版本化)按各自行执行,不得违反本裁定。

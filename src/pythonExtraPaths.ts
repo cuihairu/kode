@@ -93,6 +93,8 @@ export interface PythonScriptRootDeps {
   listSubdirs: (dir: string) => string[];
   /** List .py file names in the directory (for the IDE-PRJ-006 cross-role same-name announcement; absent = no announcement) */
   listPyFiles?: (dir: string) => string[];
+  /** Returns absolute file paths recursively under a directory. */
+  listFiles?: (dir: string) => string[];
 }
 
 export interface PythonExtraPathsPlanInput {
@@ -279,6 +281,22 @@ export const fileSystemScriptRootDeps: PythonScriptRootDeps = {
     } catch {
       return [];
     }
+  },
+  listFiles: (dir: string): string[] => {
+    const files: string[] = [];
+    const visit = (current: string): void => {
+      try {
+        for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+          const file = path.join(current, entry.name);
+          if (entry.isDirectory()) { visit(file); }
+          else if (entry.isFile()) { files.push(file); }
+        }
+      } catch {
+        // A partially removed generated tree is simply not ready yet.
+      }
+    };
+    visit(dir);
+    return files;
   }
 };
 
@@ -358,7 +376,7 @@ export async function syncPythonExtraPaths(
       folders: [{ fsPath: workspaceRoot, name: folder.name }]
     }).dir;
     const configDeps = options.processConfigDeps ?? processConfigFs;
-    const processMode = stubExportEnabled && configDeps.exists(
+    const processMode = configDeps.exists(
       `${processStubRoot(stubRoot, 'base')}/KBEngine/__init__.pyi`
     );
     const managedKey = `${PYTHON_EXTRA_PATHS_MANAGED_KEY}:${workspaceRoot}`;
@@ -378,13 +396,25 @@ export async function syncPythonExtraPaths(
     // On-disk stub test: from batch 3 the stub face is the KBEngine/ stub package (copy-if-absent copy);
     // the old single-file KBEngine.pyi is a migration-period residue; either one on disk wires up (the old test only accepted
     // the single file, so stub-package-only workspaces were missed)
-    const extraManaged =
-      stubExportEnabled &&
+    // The generated tree is published only after stubgen has produced a .pyi;
+    // an empty directory must not become a Pylance search root.
+    const generatedStubRoot = joinPath(stubRoot, 'generated');
+    const generatedReady = deps.listFiles
+      ? deps.listFiles(generatedStubRoot).some(file => file.endsWith('.pyi'))
+      : false;
+    const baseStubsReady = stubExportEnabled &&
       (processMode || deps.exists(kbeStubFilePath(workspaceRoot)) ||
         deps.exists(kbeStubPackageInitPath(workspaceRoot, managedDirName)) ||
-        typeStubArtifactExists(deps, workspaceRoot, managedDirName))
-        ? [stubRoot]
-        : [];
+        typeStubArtifactExists(deps, workspaceRoot, managedDirName));
+    // Pyrefly output is independently useful to Pylance. Do not couple its
+    // publication to the engine-stub switch: infer can be enabled while the
+    // copied KBEngine package is disabled.
+    const extraManaged = [
+      ...(baseStubsReady ? [stubRoot] : []),
+      // Generated output is published to Pylance only after at least one .pyi
+      // exists. Role projects wire it through execution environments.
+      ...(generatedReady && !processMode ? [generatedStubRoot] : [])
+    ];
     const plan = planPythonExtraPaths({
       workspaceRoot,
       currentPaths: currentPaths.map(String),

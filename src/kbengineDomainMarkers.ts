@@ -59,6 +59,7 @@ export interface DomainMarkerResolvers {
     identity: { symbolName: string };
     domains: readonly string[];
     typeName?: string;
+    runtimeTypeName?: string;
     defFile: string;
     line: number;
   } | null>;
@@ -124,8 +125,9 @@ export async function computeDomainMarkerSpans(
       character: access.character,
       length: access.fullPath.length,
       face: 'property',
-      tooltip: `def 属性 · ${hit.identity.symbolName} · 域位 ${hit.domains.join('/')}` +
-        `${hit.typeName ? ` · ${hit.typeName}` : ''} · ${hit.defFile}:${hit.line}`
+      tooltip: `def Property · ${hit.identity.symbolName} · domains ${hit.domains.join('/')}` +
+        `${hit.runtimeTypeName ?? hit.typeName ? ` · ${hit.runtimeTypeName ?? hit.typeName}` : ''}` +
+        `${hit.runtimeTypeName && hit.typeName ? ` · wire: ${hit.typeName}` : ''} · ${hit.defFile}:${hit.line}`
     });
   });
 

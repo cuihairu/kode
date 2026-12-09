@@ -15,7 +15,7 @@ import * as vscode from 'vscode';
 import { InferredDirEntry, listSourceFiles } from './backend/pythonSourceScan';
 import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
-import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates } from './pythonExtraPaths';
+import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates, syncPythonExtraPaths } from './pythonExtraPaths';
 import {
   SOURCE_WRITE_SCOPE_MANAGED,
   SpawnFn,
@@ -633,7 +633,7 @@ export async function runInfer(
             commonParent = paths.dirname(commonParent);
           }
         }
-        const output = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated', paths.relative(workspaceRoot, commonParent));
+        const output = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated', paths.relative(scriptsRoot, commonParent));
         const scope = assertWritable(output, SOURCE_WRITE_SCOPE_MANAGED, workspaceRoot, managedDir, scriptsRoot);
         if (!scope.allowed) {
           exitCodes.push(-1);
@@ -821,6 +821,10 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     vscode.languages.registerCodeLensProvider({ pattern: '**/*.py' }, stubStateProvider),
     stubStateProvider,
     onDidGenerateInferredStubs(() => stubStateProvider.refresh()),
+    // Generated .pyi files become a Pylance input after a successful stubgen
+    // round. Pyrefly remains isolated: its source enumeration still visits only
+    // user scripts roots and its type environment is passed explicitly.
+    onDidGenerateInferredStubs(() => { void syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: true }); }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.infer.enabled')) {
         stubStateProvider.refresh();

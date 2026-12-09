@@ -1062,13 +1062,13 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           continue;
         }
         seen.add(propName);
-        const typeText = def.typeName && def.typeName !== 'ANY' ? def.typeName : undefined;
+        const typeText = def.runtimeTypeName ?? (def.typeName && def.typeName !== 'ANY' ? def.typeName : undefined);
         const item = new vscode.CompletionItem(
           { label: propName, description: typeText },
           vscode.CompletionItemKind.Property
         );
         const domains = def.domains.length ? def.domains.join('/') : 'base';
-        item.detail = `def 属性 — ${domains}${def.persistent ? '' : ', 非持久化'}`;
+        item.detail = `def Property — ${domains}${def.persistent ? '' : ', Non-persistent'}`;
         item.documentation = new vscode.MarkdownString(
           `声明: \`${def.defFile}:${def.line}\`` +
             (def.defaultValue ? `\n\n默认值: \`${def.defaultValue}\`` : '')

@@ -74,7 +74,7 @@ describe('findPythonSelfPropertyAccesses(self.<属性> 访问收集)', () => {
 
 describe('describePropertyCodeLensTitle(lens 标题)', () => {
   it('shows the property, type and domains', () => {
-    expect(describePropertyCodeLensTitle(hit())).toBe('属性 · hp · UINT32 · base');
+    expect(describePropertyCodeLensTitle(hit())).toBe('Property · hp · UINT32 · base');
   });
 
   it('prefixes the component slot name and marks persistence', () => {
@@ -82,12 +82,12 @@ describe('describePropertyCodeLensTitle(lens 标题)', () => {
       describePropertyCodeLensTitle(
         hit({ propertyName: 'items', componentSlotName: 'Inventory', domains: ['cell', 'client'], persistent: true })
       )
-    ).toBe('属性 · Inventory.items · UINT32 · cell|client · Persistent');
+    ).toBe('Property · Inventory.items · UINT32 · cell|client · Persistent');
   });
 
   it('falls back to a placeholder for undeclared type and unconfigured flags', () => {
     expect(describePropertyCodeLensTitle(hit({ typeName: null, domains: [] }))).toBe(
-      '属性 · hp · Type 未声明 · Flags 未配置'
+      'Property · hp · Type 未声明 · Flags 未配置'
     );
   });
 });
@@ -110,8 +110,8 @@ describe('buildPropertyCodeLenses(只给命中属性出行)', () => {
     );
 
     expect(specs.map(spec => [spec.access.fullPath, spec.title])).toEqual([
-      ['hp', '属性 · hp · UINT32 · base'],
-      ['gold', '属性 · gold · UINT64 · base|client']
+      ['hp', 'Property · hp · UINT32 · base'],
+      ['gold', 'Property · gold · UINT64 · base|client']
     ]);
     expect(specs[0].hit.defLine).toBe(3);
   });
@@ -250,6 +250,22 @@ describe('PropertyCodeLensProvider(装配 vscode.CodeLens)', () => {
     expect(lenses[1].range.start.character).toBe(20);
   });
 
+  it('renders the Python runtime class instead of the XML wire alias', async () => {
+    const provider = new PropertyCodeLensProvider({
+      resolvePropertyDefinitionInfo: () => Promise.resolve({
+        defFile: '/tmp/ws/Avatar.def',
+        line: 9,
+        identity: { symbolName: 'equipPlusList', propertyPath: 'equipPlusList' },
+        typeName: 'ITEMINFO_LIST',
+        runtimeTypeName: 'TItemInfoList',
+        domains: ['base'],
+        persistent: false
+      })
+    } as unknown as EntityMappingManager);
+    const lenses = (await provider.provideCodeLenses(doc('self.equipPlusList.get(uuid)\n'))) as unknown as CodeLensLike[];
+    expect(lenses[0].command.title).toBe('Property · equipPlusList · TItemInfoList · base');
+  });
+
   it('treats a missing type as a placeholder and marks the component slot', async () => {
     const provider = new PropertyCodeLensProvider(
       managerOf({
@@ -271,7 +287,7 @@ describe('PropertyCodeLensProvider(装配 vscode.CodeLens)', () => {
     expect(lenses).toHaveLength(1);
     expect(lenses[0].range.start).toEqual({ line: 2, character: 13 });
     expect(lenses[0].range.end).toEqual({ line: 2, character: 18 });
-    expect(lenses[0].command.title).toBe('属性 · healthPack.regen · Type 未声明 · base');
+    expect(lenses[0].command.title).toBe('Property · healthPack.regen · Type 未声明 · base');
     expect((lenses[0].command.arguments[0] as { fsPath: string }).fsPath).toBe('/tmp/ws/HealthComp.def');
     expect(lenses[0].command.arguments[1]).toEqual({
       selection: { start: { line: 4, character: 0 }, end: { line: 4, character: 0 } }

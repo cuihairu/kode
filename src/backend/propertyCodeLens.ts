@@ -40,8 +40,10 @@ export interface PropertyCodeLensHit {
   propertyName: string;
   /** Slot name for component-slot property hits (e.g. Inventory.items); omitted when there is no slot */
   componentSlotName?: string;
-  /** <Type> verbatim text (alias not expanded); null when undeclared */
+  /** Python in-memory class when proven; otherwise the declared XML wire type. */
   typeName: string | null;
+  /** Original <Type> verbatim text (alias not expanded); null when undeclared. */
+  wireTypeName?: string | null;
   /** Visibility domains derived from the Flags bit set, ordered base → cell → client */
   domains: PropertyFlagDomain[];
   persistent: boolean;
@@ -96,7 +98,7 @@ export function describePropertyCodeLensTitle(hit: PropertyCodeLensHit): string 
     : hit.propertyName;
   const type = hit.typeName ?? 'Type 未声明';
   const domains = hit.domains.length > 0 ? hit.domains.join('|') : 'Flags 未配置';
-  const parts = ['属性', display, type, domains];
+  const parts = ['Property', display, type, domains];
 
   if (hit.persistent) {
     parts.push('Persistent');

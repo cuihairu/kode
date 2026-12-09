@@ -286,7 +286,7 @@ describe('同步 provider 入口闸(活令牌出内容 vs 已取消返空)', () 
     fs.mkdirSync(path.dirname(srcPath), { recursive: true });
     const sourceText = 'def foo(self):\n    return 1\n\n\ncount = 0\n';
     const stubText = 'def foo(self) -> int:\n    return 1\n\n\ncount: int = 0\n';
-    const stubPath = path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', 'foo.pyi');
+    const stubPath = path.join(root, '.kbengine', 'stubs', 'generated', 'foo.pyi');
     fs.mkdirSync(path.dirname(stubPath), { recursive: true });
     fs.writeFileSync(srcPath, sourceText, 'utf8');
     fs.writeFileSync(stubPath, stubText, 'utf8');

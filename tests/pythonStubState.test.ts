@@ -93,9 +93,22 @@ describe('pythonFileStubState(三态判定)', () => {
     expect(fs.existsSync(stub)).toBe(true);
   });
 
-  it('null: the file lives outside the workspace (no lens fact to state)', async () => {
-    const state = await pythonFileStubState('/elsewhere/Free.py', makeDeps());
-    expect(state).toBeNull();
+  it('maps an assetsRoot source outside the workspace through its scripts-relative path', async () => {
+    const externalScripts = path.join(path.dirname(root), `${path.basename(root)}-assets`, 'scripts');
+    const source = path.join(externalScripts, 'base', 'Avatar.py');
+    const stub = generatedStubPath(root, '.kbengine', source);
+    expect(stub).toBe(path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi'));
+  });
+
+  it('maps server_assets/scripts sources without duplicating server_assets in the generated tree', () => {
+    const source = path.join(root, 'server_assets', 'scripts', 'base', 'Avatar.py');
+    expect(generatedStubPath(root, '.kbengine', source)).toBe(
+      path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi')
+    );
+  });
+
+  it('returns null when a Python source is outside any scripts root', () => {
+    expect(generatedStubPath(root, '.kbengine', path.join(path.dirname(root), 'free', 'Free.py'))).toBeNull();
   });
 });
 

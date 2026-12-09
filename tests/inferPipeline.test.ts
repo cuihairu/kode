@@ -112,7 +112,7 @@ function makeDeps(input: MakeDepsInput): InferPipelineDeps {
       input.spawn ??
       (async (_command: string, args: readonly string[]) =>
         args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.1', stderr: '' }
+          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
           : { code: 0, stdout: '', stderr: '' })
   };
 }
@@ -121,7 +121,7 @@ function makeDeps(input: MakeDepsInput): InferPipelineDeps {
 const withVersionProbe = (spawn: InferPipelineDeps['spawn']): InferPipelineDeps['spawn'] =>
   async (command, args, options) =>
     args[0] === '--version'
-      ? { code: 0, stdout: 'pyrefly 1.5.1', stderr: '' }
+      ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
       : spawn(command, args, options);
 
 // ---- 临时工作区:真 scripts 根供 candidates 发现,内容走内存 ----
@@ -415,7 +415,7 @@ describe('runInfer(推断执行器)', () => {
       spawn: async (cmd, args) => {
         spawned.push({ cmd, args: [...args] });
         return args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.1', stderr: '' }
+          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
           : { code: 0, stdout: '', stderr: '' };
       }
     });
@@ -432,7 +432,7 @@ describe('runInfer(推断执行器)', () => {
     expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs').replace(/\\/g, '/'));
     expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs', 'base').replace(/\\/g, '/'));
     expect(spawned[1].args).not.toContain(path.join(root, 'scripts', 'common'));
-    expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', 'base'));
+    expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs', 'generated', 'base'));
     expect(spawned[1].args.at(-1)).toBe(path.join(root, 'scripts', 'base', 'Avatar.py'));
     expect(spawned[2].args.at(-1)).toBe(path.join(root, 'scripts', 'main.py'));
     expect([...files.keys()].some(file => file.endsWith('.py') && file.includes('.kbengine'))).toBe(false);
@@ -449,14 +449,14 @@ describe('runInfer(推断执行器)', () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly' });
     const files = new Map([[source, 'class Avatar: pass']]);
-    const outputDir = path.join(root, '.kbengine', 'stubs', 'generated', 'scripts', 'cell', 'nested');
+    const outputDir = path.join(root, '.kbengine', 'stubs', 'generated', 'cell', 'nested');
     const calls: string[][] = [];
     const deps = makeDeps({
       files,
       spawn: async (_cmd, args) => {
         calls.push([...args]);
         return args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.1', stderr: '' }
+          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
           : { code: 0, stdout: '', stderr: '' };
       }
     });
@@ -739,7 +739,7 @@ describe('infer 激活命令处理器(覆盖补测)', () => {
     // answer --version to reach stubgen; the stubgen arm exits 1 to replay
     // the original "binary fails" scenario.
     const bin = path.join(root, 'fake-pyrefly');
-    fs.writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly 1.5.1"; exit 0; fi\nexit 1\n');
+    fs.writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly 1.5.2"; exit 0; fi\nexit 1\n');
     fs.chmodSync(bin, 0o755);
     configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': bin });
     const context = makeContext();
@@ -823,7 +823,7 @@ describe('pyrefly 调用记录(OUTPUT 通道,2026-11-27 用户令)', () => {
     expect(result.status).toBe('ran');
     expect(result.exitCodes).toEqual([0]);
     const text = inferLines();
-    expect(text).toContain(scriptsRoot);
+    expect(text.replace(/\\/g, '/')).toContain(scriptsRoot.replace(/\\/g, '/'));
     expect(text).toMatch(/stubgen 1 files -> .*generated.*\(exit 0/);
   });
 
@@ -840,7 +840,7 @@ describe('pyrefly 调用记录(OUTPUT 通道,2026-11-27 用户令)', () => {
     expect(text).toContain('tried:');
     expect(text).toContain('kbengine.assetsRoot');
     const triedLine = text.split('\n').find(line => line.includes('no scripts root found under')) ?? '';
-    expect(triedLine).toContain(path.join(root, 'scripts'));
+    expect(triedLine.replace(/\\/g, '/')).toContain(path.join(root, 'scripts').replace(/\\/g, '/'));
   });
 
   it('非零退出:stderr 尾随入账(失败原因用户可见)', async () => {
@@ -1040,7 +1040,7 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
           return { code: 0, stdout: '', stderr: '' };
         }
         return args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.1', stderr: '' }
+          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
           : { code: 0, stdout: '', stderr: '' };
       }
     });
