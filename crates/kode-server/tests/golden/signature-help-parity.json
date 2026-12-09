@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 96,
-  "probeCount": 568833,
-  "hitCount": 32675,
+  "fileCount": 97,
+  "probeCount": 569590,
+  "hitCount": 32696,
   "resolvedCount": 5003,
   "files": [
     {
@@ -9678,7 +9678,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 114,
+              "line": 120,
               "section": "CellMethods",
               "exposed": false
             }
@@ -9888,7 +9888,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -10153,7 +10153,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 114,
+              "line": 120,
               "section": "CellMethods",
               "exposed": false
             }
@@ -10353,7 +10353,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -10563,7 +10563,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -11267,7 +11267,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -13166,7 +13166,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 129,
+              "line": 135,
               "section": "CellMethods",
               "exposed": false
             }
@@ -13299,7 +13299,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 129,
+              "line": 135,
               "section": "CellMethods",
               "exposed": false
             }
@@ -13479,7 +13479,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -13662,7 +13662,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 51,
+              "line": 57,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -13794,7 +13794,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 56,
+              "line": 62,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -13992,7 +13992,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 63,
+              "line": 69,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14090,7 +14090,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 68,
+              "line": 74,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14302,7 +14302,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 45,
+              "line": 51,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14454,7 +14454,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 45,
+              "line": 51,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14607,7 +14607,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 79,
+              "line": 85,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14780,7 +14780,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 79,
+              "line": 85,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -14953,7 +14953,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 79,
+              "line": 85,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -15126,7 +15126,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 84,
+              "line": 90,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -17735,7 +17735,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 114,
+              "line": 120,
               "section": "CellMethods",
               "exposed": false
             }
@@ -17928,7 +17928,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 35,
+              "line": 41,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -18023,7 +18023,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -18161,7 +18161,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 35,
+              "line": 41,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -18254,7 +18254,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 35,
+              "line": 41,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -18349,7 +18349,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 114,
+              "line": 120,
               "section": "CellMethods",
               "exposed": false
             }
@@ -18646,7 +18646,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -18806,7 +18806,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 120,
+              "line": 126,
               "section": "CellMethods",
               "exposed": false
             }
@@ -23556,7 +23556,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 93,
+              "line": 99,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -29280,7 +29280,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 101,
+              "line": 107,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -29441,7 +29441,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 101,
+              "line": 107,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -29504,7 +29504,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 101,
+              "line": 107,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -29567,7 +29567,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 101,
+              "line": 107,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -29630,7 +29630,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-              "line": 101,
+              "line": 107,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -31553,6 +31553,12 @@
       "file": "templates/assets/scripts/login/kbemain.py",
       "probeCount": 2603,
       "hitCount": 62,
+      "entries": []
+    },
+    {
+      "file": "templates/assets/scripts/user_type/ITEM_INFO_LIST.py",
+      "probeCount": 757,
+      "hitCount": 21,
       "entries": []
     },
     {

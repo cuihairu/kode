@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-python-call-at-golden",
-  "fileCount": 96,
-  "probeCount": 568833,
-  "hitCount": 32675,
+  "fileCount": 97,
+  "probeCount": 569590,
+  "hitCount": 32696,
   "files": [
     {
       "file": "templates/assets/scripts/base/Account.py",
@@ -252819,6 +252819,180 @@
           "methodName": "addTimer",
           "section": null,
           "activeArgument": 2
+        }
+      ]
+    },
+    {
+      "file": "templates/assets/scripts/user_type/ITEM_INFO_LIST.py",
+      "probeCount": 757,
+      "hits": [
+        {
+          "line": 7,
+          "character": 27,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 28,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 29,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 30,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 31,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 32,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 33,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 34,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 35,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 7,
+          "character": 36,
+          "receiverName": "inst",
+          "methodName": "createFromDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 11,
+          "character": 25,
+          "receiverName": "obj",
+          "methodName": "asDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 11,
+          "character": 26,
+          "receiverName": "obj",
+          "methodName": "asDict",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 20,
+          "character": 32,
+          "receiverName": "self",
+          "methodName": "values",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 20,
+          "character": 33,
+          "receiverName": "self",
+          "methodName": "values",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 24,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 25,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 26,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 27,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 28,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 29,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 21,
+          "character": 30,
+          "receiverName": "datas",
+          "methodName": "append",
+          "section": null,
+          "activeArgument": 0
         }
       ]
     },

@@ -1,5 +1,5 @@
 {
-  "corpusCount": 125,
+  "corpusCount": 126,
   "doclass": [
     {
       "class": "python-entity/base",
@@ -492,6 +492,10 @@
     {
       "class": "other",
       "path": "scripts/login/kbemain.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/user_type/ITEM_INFO_LIST.py"
     },
     {
       "class": "other",
@@ -1646,6 +1650,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/user_type/ITEM_INFO_LIST.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/user_type/POSITION_DATA.py",
       "reason": "not-script-layout"
     },
@@ -2031,6 +2039,11 @@
       "name": "kbemain",
       "owner": "unknown",
       "path": "scripts/login/kbemain.py"
+    },
+    {
+      "name": "ITEM_INFO_LIST",
+      "owner": "unknown",
+      "path": "scripts/user_type/ITEM_INFO_LIST.py"
     },
     {
       "name": "POSITION_DATA",

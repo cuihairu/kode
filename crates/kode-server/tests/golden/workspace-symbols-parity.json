@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 30,
-  "symbolCount": 378,
-  "probeCount": 445,
-  "hitCount": 2237,
-  "universeCount": 731,
+  "symbolCount": 379,
+  "probeCount": 446,
+  "hitCount": 2243,
+  "universeCount": 733,
   "probes": [
     {
       "prefix": "",
@@ -421,7 +421,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         },
         {
           "symbolName": "equipGrantCost",
@@ -430,19 +430,10 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
         },
         {
-          "symbolName": "equipSeedItems",
-          "kind": "method",
-          "section": "CellMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
-        },
-        {
-          "symbolName": "equipSlots",
+          "symbolName": "equipPlusList",
           "kind": "property",
           "section": null,
           "rootName": "Avatar",
@@ -451,13 +442,31 @@
           "line": 9
         },
         {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 135
+        },
+        {
+          "symbolName": "equipSlots",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
           "symbolName": "equipSpendCost",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         },
         {
           "symbolName": "experience",
@@ -907,7 +916,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         },
         {
           "symbolName": "onFormationPlaced",
@@ -1312,7 +1321,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         },
         {
           "symbolName": "onTalismanGained",
@@ -1834,7 +1843,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         },
         {
           "symbolName": "reqDepotWithdraw",
@@ -1843,7 +1852,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         },
         {
           "symbolName": "reqDismissMerc",
@@ -1861,7 +1870,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -1870,7 +1879,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         },
         {
           "symbolName": "reqEquipWear",
@@ -1879,7 +1888,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         },
         {
           "symbolName": "reqFashionDrill",
@@ -1897,7 +1906,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         },
         {
           "symbolName": "reqForgeTalisman",
@@ -2383,7 +2392,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -2392,7 +2401,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         },
         {
           "symbolName": "reqSummonMerc",
@@ -2518,7 +2527,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         },
         {
           "symbolName": "reqUseTalisman",
@@ -2706,15 +2715,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -2751,6 +2751,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -2760,8 +2769,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -2769,8 +2778,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
@@ -3337,7 +3346,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         },
         {
           "symbolName": "equipGrantCost",
@@ -3346,19 +3355,10 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
         },
         {
-          "symbolName": "equipSeedItems",
-          "kind": "method",
-          "section": "CellMethods",
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
-        },
-        {
-          "symbolName": "equipSlots",
+          "symbolName": "equipPlusList",
           "kind": "property",
           "section": null,
           "rootName": "Monster",
@@ -3367,13 +3367,31 @@
           "line": 9
         },
         {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 135
+        },
+        {
+          "symbolName": "equipSlots",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
           "symbolName": "equipSpendCost",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         },
         {
           "symbolName": "experience",
@@ -3850,7 +3868,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         },
         {
           "symbolName": "onFormationPlaced",
@@ -4264,7 +4282,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         },
         {
           "symbolName": "onTalismanGained",
@@ -4786,7 +4804,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         },
         {
           "symbolName": "reqDepotWithdraw",
@@ -4795,7 +4813,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         },
         {
           "symbolName": "reqDismissMerc",
@@ -4813,7 +4831,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -4822,7 +4840,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         },
         {
           "symbolName": "reqEquipWear",
@@ -4831,7 +4849,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         },
         {
           "symbolName": "reqFashionDrill",
@@ -4849,7 +4867,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         },
         {
           "symbolName": "reqForgeTalisman",
@@ -5335,7 +5353,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -5344,7 +5362,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         },
         {
           "symbolName": "reqSummonMerc",
@@ -5470,7 +5488,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         },
         {
           "symbolName": "reqUseTalisman",
@@ -5658,15 +5676,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -5703,6 +5712,15 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -5712,8 +5730,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -5721,8 +5739,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
@@ -8315,7 +8333,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         },
         {
           "symbolName": "equipGrantCost",
@@ -8324,19 +8342,10 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
         },
         {
-          "symbolName": "equipSeedItems",
-          "kind": "method",
-          "section": "CellMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
-        },
-        {
-          "symbolName": "equipSlots",
+          "symbolName": "equipPlusList",
           "kind": "property",
           "section": null,
           "rootName": "Avatar",
@@ -8345,13 +8354,31 @@
           "line": 9
         },
         {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 135
+        },
+        {
+          "symbolName": "equipSlots",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
           "symbolName": "equipSpendCost",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         },
         {
           "symbolName": "equipDepot",
@@ -8360,7 +8387,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         },
         {
           "symbolName": "equipGrantCost",
@@ -8369,19 +8396,10 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
         },
         {
-          "symbolName": "equipSeedItems",
-          "kind": "method",
-          "section": "CellMethods",
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
-        },
-        {
-          "symbolName": "equipSlots",
+          "symbolName": "equipPlusList",
           "kind": "property",
           "section": null,
           "rootName": "Monster",
@@ -8390,13 +8408,31 @@
           "line": 9
         },
         {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 135
+        },
+        {
+          "symbolName": "equipSlots",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
           "symbolName": "equipSpendCost",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         }
       ]
     },
@@ -8410,7 +8446,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         },
         {
           "symbolName": "equipDepot",
@@ -8419,7 +8455,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "line": 27
         }
       ]
     },
@@ -8433,7 +8469,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
         },
         {
           "symbolName": "equipGrantCost",
@@ -8442,7 +8478,30 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 120
+          "line": 126
+        }
+      ]
+    },
+    {
+      "prefix": "equipPlusList",
+      "hits": [
+        {
+          "symbolName": "equipPlusList",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 9
+        },
+        {
+          "symbolName": "equipPlusList",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 9
         }
       ]
     },
@@ -8456,7 +8515,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
+          "line": 135
         },
         {
           "symbolName": "equipSeedItems",
@@ -8465,7 +8524,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 129
+          "line": 135
         }
       ]
     },
@@ -8479,7 +8538,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
+          "line": 15
         },
         {
           "symbolName": "equipSlots",
@@ -8488,7 +8547,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
+          "line": 15
         }
       ]
     },
@@ -8502,7 +8561,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         },
         {
           "symbolName": "equipSpendCost",
@@ -8511,7 +8570,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 114
+          "line": 120
         }
       ]
     },
@@ -10513,7 +10572,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         },
         {
           "symbolName": "onFormationPlaced",
@@ -10918,7 +10977,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         },
         {
           "symbolName": "onTalismanGained",
@@ -11314,7 +11373,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         },
         {
           "symbolName": "onFormationPlaced",
@@ -11728,7 +11787,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         },
         {
           "symbolName": "onTalismanGained",
@@ -12744,7 +12803,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         },
         {
           "symbolName": "onEquipCostDone",
@@ -12753,7 +12812,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 101
+          "line": 107
         }
       ]
     },
@@ -13999,7 +14058,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         },
         {
           "symbolName": "onStrengthenResult",
@@ -14008,7 +14067,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 35
+          "line": 41
         }
       ]
     },
@@ -15634,7 +15693,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         },
         {
           "symbolName": "reqDepotWithdraw",
@@ -15643,7 +15702,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         },
         {
           "symbolName": "reqDismissMerc",
@@ -15661,7 +15720,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -15670,7 +15729,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         },
         {
           "symbolName": "reqEquipWear",
@@ -15679,7 +15738,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         },
         {
           "symbolName": "reqFashionDrill",
@@ -15697,7 +15756,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         },
         {
           "symbolName": "reqForgeTalisman",
@@ -16183,7 +16242,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -16192,7 +16251,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         },
         {
           "symbolName": "reqSummonMerc",
@@ -16318,7 +16377,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         },
         {
           "symbolName": "reqUseTalisman",
@@ -16750,7 +16809,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         },
         {
           "symbolName": "reqDepotWithdraw",
@@ -16759,7 +16818,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         },
         {
           "symbolName": "reqDismissMerc",
@@ -16777,7 +16836,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -16786,7 +16845,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         },
         {
           "symbolName": "reqEquipWear",
@@ -16795,7 +16854,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         },
         {
           "symbolName": "reqFashionDrill",
@@ -16813,7 +16872,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         },
         {
           "symbolName": "reqForgeTalisman",
@@ -17299,7 +17358,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -17308,7 +17367,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         },
         {
           "symbolName": "reqSummonMerc",
@@ -17434,7 +17493,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         },
         {
           "symbolName": "reqUseTalisman",
@@ -18613,7 +18672,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         },
         {
           "symbolName": "reqDepotDeposit",
@@ -18622,7 +18681,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 51
+          "line": 57
         }
       ]
     },
@@ -18636,7 +18695,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         },
         {
           "symbolName": "reqDepotWithdraw",
@@ -18645,7 +18704,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 56
+          "line": 62
         }
       ]
     },
@@ -18682,7 +18741,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         },
         {
           "symbolName": "reqEquipDrill",
@@ -18691,7 +18750,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 93
+          "line": 99
         }
       ]
     },
@@ -18705,7 +18764,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -18714,7 +18773,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 73
+          "line": 79
         }
       ]
     },
@@ -18728,7 +18787,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         },
         {
           "symbolName": "reqEquipWear",
@@ -18737,7 +18796,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 68
+          "line": 74
         }
       ]
     },
@@ -18774,7 +18833,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         },
         {
           "symbolName": "reqForgeEquip",
@@ -18783,7 +18842,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 63
+          "line": 69
         }
       ]
     },
@@ -20138,7 +20197,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         },
         {
           "symbolName": "reqSocketGem",
@@ -20147,7 +20206,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 79
+          "line": 85
         }
       ]
     },
@@ -20161,7 +20220,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -20170,7 +20229,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 45
+          "line": 51
         }
       ]
     },
@@ -20483,7 +20542,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         },
         {
           "symbolName": "reqUnsocketGem",
@@ -20492,7 +20551,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 84
+          "line": 90
         }
       ]
     },
@@ -21693,15 +21752,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -21738,6 +21788,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -21747,8 +21806,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -21756,8 +21815,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
@@ -21819,15 +21878,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -21864,6 +21914,15 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -21873,8 +21932,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -21882,8 +21941,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
@@ -21986,15 +22045,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -22031,6 +22081,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -22040,8 +22099,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -22049,8 +22108,8 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
@@ -22112,15 +22171,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 9
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 10
         },
@@ -22157,6 +22207,15 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 15
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -22166,8 +22225,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 21
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -22175,8 +22234,8 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 23
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 27
         },
         {
           "symbolName": "value",
