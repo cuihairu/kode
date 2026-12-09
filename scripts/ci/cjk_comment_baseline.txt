@@ -1103,7 +1103,7 @@
 30 tests/selfAttributeFlowTypes.test.ts
 7 tests/selfAttributeNoneDiagnostics.test.ts
 13 tests/selfAttributeNoneDiagnosticsPerf.test.ts
-18 tests/selfPropertyHover.test.ts
+19 tests/selfPropertyHover.test.ts
 16 tests/selfPropertyTypeInference.test.ts
 52 tests/semanticIndex.test.ts
 12 tests/semanticTokens.test.ts
