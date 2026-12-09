@@ -64,6 +64,8 @@ export type AnnotationResolver = (raw: string) => { annotation: string; reason: 
  * null (honest, no guessing). The `Dict[K, V]` text shape takes V directly in this module, without the injection.
  */
 export type DictValueResolver = (containerAnnotation: string, keyLiteral?: string | null) => string | null;
+/** Wire value type -> proven Python runtime class, when implementedBy establishes a conversion. */
+export type RuntimeValueTypeResolver = (wireTypeName: string) => string | null;
 
 /** resolution result (container or element) */
 export interface SelfPropertyResolved {
@@ -73,6 +75,8 @@ export interface SelfPropertyResolved {
   reason: string | null;
   /** def-property = the container annotation; element = the <of> element annotation */
   kind: 'def-property' | 'element';
+  /** Named record stored in a proven runtime dictionary. */
+  valueTypeName?: string;
   /** property name (.def declaration) */
   propertyName: string;
   /** .def file and declaration line (source annotation) */
@@ -105,7 +109,8 @@ export async function resolveSelfPropertyAnnotation(
   selfAccess: PythonSelfAccess | null,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
-  resolveDictValue?: DictValueResolver
+  resolveDictValue?: DictValueResolver,
+  resolveRuntimeValueType?: RuntimeValueTypeResolver
 ): Promise<SelfPropertyResolved | null> {
   // the hovered word is a self.<property> segment → container annotation (①; a subscript suffix belongs to the outer
   // expression — hovering the base name always yields the container type; the element type comes from the variable continuation face; the ambiguity is not guessed, the base name's own type is given).
@@ -136,7 +141,12 @@ export async function resolveSelfPropertyAnnotation(
   if (!resolved) {
     return null;
   }
-  return { ...resolved, expr: word };
+  const runtimeValue = resolved.valueTypeName && resolveRuntimeValueType?.(resolved.valueTypeName);
+  return {
+    ...resolved,
+    annotation: runtimeValue ? `${runtimeValue} | None` : resolved.annotation,
+    expr: word
+  };
 }
 
 /** self.<path> access → def property container annotation */
@@ -203,7 +213,7 @@ async function resolveExpr(
   const getContainer = peelGetCall(base);
   const baseResolved = getContainer !== null
     ? await resolveDictGet(getContainer.container, getContainer.keyLiteral, depth, lines, searchLine, locator, annotate, resolveDictValue)
-    : await resolveBase(base, depth, lines, searchLine, locator, annotate);
+    : await resolveBase(base, depth, lines, searchLine, locator, annotate, resolveDictValue);
   if (!baseResolved) {
     return null;
   }
@@ -348,16 +358,24 @@ async function resolveDictGet(
   if (!container) {
     return null;
   }
-  const value = dictValueAnnotation(container.annotation, keyLiteral, resolveDictValue);
+  // The class name is the display type. Resolve operations from the property's declared type.
+  const operationAnnotation = container.runtimeTypeName && container.typeName
+    ? annotate(container.typeName).annotation
+    : container.annotation;
+  const runtimeDict = Boolean(container.runtimeTypeName && /^Dict\[/.test(operationAnnotation));
+  const value = !container.runtimeTypeName || runtimeDict
+    ? dictValueAnnotation(operationAnnotation, keyLiteral, resolveDictValue)
+    : null;
   if (!value) {
     return null;
   }
   return {
-    annotation: value,
+    annotation: runtimeDict ? `${value} | None` : value,
     reason: value === PYTHON_TYPE_STUB_FALLBACK
       ? 'dict 值型解析为 Any,回退 Any(dict.get 键可能不存在,亦可能 None)'
-      : 'dict.get 键可能不存在,值可能为 None(此处按值型标注)',
+      : 'dict.get 键可能不存在，返回值可能为 None',
     kind: 'element',
+    ...(runtimeDict && /^[A-Za-z_]\w*$/.test(value) ? { valueTypeName: value } : {}),
     propertyName: container.propertyName,
     defFile: container.defFile,
     defLine: container.defLine,

@@ -47,6 +47,7 @@ import {
 import { flowVersionKeyForDocument } from './flowVersionKey';
 import { DictValueTypeStore } from './dictValueTypes';
 import { findDictValueAccessesOnLine } from './backend/dictValueTypeCore';
+import { wireMethodInlayAnnotations } from './backend/runtimeWireSignature';
 
 /**
  * KSEM-CELL-06 cellData key universe cache: keyed by document version (flowVersionKey) it remembers
@@ -205,7 +206,60 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     await this.collectDataDictHints(document, range, documentLines, hints, token);
     this.collectDictValueHints(document, range, documentLines, hints, token);
     await this.collectCellDataReadHints(document, range, documentLines, hints);
+    this.collectWireMethodSignatureHints(document, range, documentLines, propertyWorkspaceRoot, hints);
     return hints;
+  }
+
+  /**
+   * Wire↔memory signature inlay for implementedBy conversion methods.
+   * On a `def asDict(self):` line show `-> <wire>` after the closing paren;
+   * on `def createFromDict(self, dictData):` show `: <wire>` after the dict
+   * parameter. Same binding index as the generated .pyi and Kode hover, so the
+   * three faces agree. No binding (no implementedBy proof) → no hint.
+   */
+  private collectWireMethodSignatureHints(
+    document: vscode.TextDocument,
+    range: vscode.Range,
+    documentLines: string[],
+    workspaceRoot: string | null,
+    hints: vscode.InlayHint[]
+  ): void {
+    if (!workspaceRoot) {
+      return;
+    }
+    for (let line = range.start.line; line <= range.end.line && line < documentLines.length; line += 1) {
+      const text = documentLines[line];
+      const methodName = /\bdef\s+asDict\s*\(/.test(text)
+        ? 'asDict'
+        : /\bdef\s+createFromDict\s*\(/.test(text)
+          ? 'createFromDict'
+          : null;
+      if (!methodName) {
+        continue;
+      }
+      let ann: ReturnType<typeof wireMethodInlayAnnotations> = null;
+      try {
+        ann = wireMethodInlayAnnotations(workspaceRoot, document.fileName, text, methodName);
+      } catch {
+        ann = null;
+      }
+      if (!ann) {
+        continue;
+      }
+      if (ann.returnLabel !== undefined && ann.returnOffset !== undefined) {
+        hints.push(new vscode.InlayHint(
+          new vscode.Position(line, ann.returnOffset),
+          ann.returnLabel,
+          vscode.InlayHintKind.Type
+        ));
+      } else if (ann.paramLabel !== undefined && ann.paramOffset !== undefined) {
+        hints.push(new vscode.InlayHint(
+          new vscode.Position(line, ann.paramOffset),
+          ann.paramLabel,
+          vscode.InlayHintKind.Parameter
+        ));
+      }
+    }
   }
 
   /**
@@ -303,6 +357,9 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
             ? withNone.slice(0, -' | None'.length)
             : null;
         };
+    const runtimeValueType = (typeName: string) =>
+      runtimeClassDisplayAnnotationForTypeName(workspaceRoot ?? '', typeName);
+
     for (let line = startLine; line <= endLine; line += 1) {
       const lineText = documentLines[line];
       const forMatch = /^(\s*)for\s+([A-Za-z_]\w*)\s+in\s+(.+?)\s*:\s*(?:#.*)?$/.exec(lineText);
@@ -322,7 +379,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
         // only subscript or self source shapes are recognized (other assignments fall back, no wasted parse)
         if (/\]$/.test(rhs) || /^self\./.test(rhs)) {
           const resolved = await resolveSelfPropertyAnnotation(
-            documentLines, line, assign[2], null, locator, annotate, dictValue
+            documentLines, line, assign[2], null, locator, annotate, dictValue, runtimeValueType
           );
           if (resolved && resolved.kind === 'element') {
             hints.push(this.buildElementHint(line, assign[1].length, assign[2], resolved.annotation));

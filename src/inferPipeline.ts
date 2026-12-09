@@ -33,6 +33,7 @@ import {
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
 import { generatedStubPath } from './backend/inferredEnrichment';
+import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
 import { spawnProcess } from './backend/processManager';
 import { PythonStubStateCodeLensProvider } from './pythonStubStateLens';
 import { l10nText } from './nlsRuntime';
@@ -554,6 +555,19 @@ export async function runInfer(
   const folders = vscode.workspace.workspaceFolders ?? [];
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
+    const folderExitStart = exitCodes.length;
+    // Idempotent wire↔memory signature enrichment for generated user_type stubs.
+    // Called both after a real stubgen round and on a cache-hit skip so an
+    // upgraded extension backfills signatures into previously generated stubs.
+    const enrichWireSignatures = (): void => {
+      const enriched = enrichGeneratedWireSignatures(workspaceRoot, managedDir, deps);
+      if (enriched.stubsWritten > 0) {
+        logInferLine(l10nText('wire signatures injected into {count} stub(s): {detail}', {
+          count: enriched.stubsWritten,
+          detail: enriched.reasons.join('; ')
+        }));
+      }
+    };
     const stubDir = resolveStubDir(workspaceRoot, {
       managedDir, setting: readStubDirSetting(), folders: [{ fsPath: workspaceRoot, name: folder.name }]
     }).dir;
@@ -611,6 +625,7 @@ export async function runInfer(
             return stub && (outputTimes.get(paths.normalize(stub)) ?? -1) >= mtime;
           })) {
             logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
+            enrichWireSignatures();
             continue;
           }
         }
@@ -686,6 +701,13 @@ export async function runInfer(
       if (fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
         await cache?.update(cacheKey, fingerprint);
       }
+    }
+    // Wire↔memory signature enrichment: after stubgen produced generated .pyi,
+    // rewrite implementedBy-backed user_type methods (asDict/createFromDict)
+    // to carry the wire TypedDict. Idempotent and scoped to this workspace's
+    // managed dir; a no-op when no proven binding or stub exists.
+    if (exitCodes.slice(folderExitStart).some(code => code === 0)) {
+      enrichWireSignatures();
     }
   }
   if (exitCodes.some(code => code === 0)) { generatedStubsDidChange.fire(); }

@@ -29,7 +29,8 @@ import {
 import type { InferredDirEntry } from '../src/backend/pythonSourceScan';
 import {
   PLATFORM_ASSETS,
-  currentPlatformAssetKey
+  currentPlatformAssetKey,
+  minPyreflyVersion
 } from '../src/backend/pyreflyInfer';
 
 // KODE-CFG-017 装配层执行器测试:三个执行器(隔离面/副本/推断)在假 vscode
@@ -738,9 +739,17 @@ describe('infer 激活命令处理器(覆盖补测)', () => {
     // With the version gate (INFER-VERSION-GATE-001), the stub binary must
     // answer --version to reach stubgen; the stubgen arm exits 1 to replay
     // the original "binary fails" scenario.
-    const bin = path.join(root, 'fake-pyrefly');
-    fs.writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly 1.5.2"; exit 0; fi\nexit 1\n');
-    fs.chmodSync(bin, 0o755);
+    // Cross-platform fake: Windows cannot execute a shebang script via spawn,
+    // but spawnProcess routes .cmd through ComSpec; POSIX keeps #!/bin/sh.
+    const isWindows = process.platform === 'win32';
+    const bin = path.join(root, isWindows ? 'fake-pyrefly.cmd' : 'fake-pyrefly');
+    const version = minPyreflyVersion();
+    if (isWindows) {
+      fs.writeFileSync(bin, `@echo off\r\nif "%~1"=="--version" (echo pyrefly ${version} & exit /b 0)\r\nexit /b 1\r\n`);
+    } else {
+      fs.writeFileSync(bin, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly ${version}"; exit 0; fi\nexit 1\n`);
+      fs.chmodSync(bin, 0o755);
+    }
     configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': bin });
     const context = makeContext();
     let prepared = false;
@@ -924,8 +933,10 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
     const channel = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
     return (channel?.lines ?? []).join('');
   };
+  // The gate floor is platform-conditional (win32 >= 1.5.2): the manual
+  // download URL is pinned to the same floor by pyreflyManualUrls().
   const assetUrlForCurrentPlatform = (): string =>
-    `https://github.com/facebook/pyrefly/releases/download/1.2.0/${PLATFORM_ASSETS[currentPlatformAssetKey(process.platform, process.arch)!]}`;
+    `https://github.com/facebook/pyrefly/releases/download/${minPyreflyVersion()}/${PLATFORM_ASSETS[currentPlatformAssetKey(process.platform, process.arch)!]}`;
 
   beforeEach(() => {
     resetInferLogForTests();
@@ -954,7 +965,7 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
     expect(spawned).toEqual([['--version']]);
     expect(messages.warning.some(text => text.includes('pip install -U pyrefly'))).toBe(true);
     const text = inferLines();
-    expect(text).toContain('pyrefly version 0.14.0 is below the minimum 1.2.0');
+    expect(text).toContain(`pyrefly version 0.14.0 is below the minimum ${minPyreflyVersion()}`);
     // Three elements: command / offline download URL (platform asset + sha256) / placement hint
     expect(text).toContain('pip install -U pyrefly');
     expect(text).toContain(assetUrlForCurrentPlatform());
@@ -1121,8 +1132,10 @@ describe('INFER-VERSION-GATE-002 stderr 版本面/拒绝回显/unknown 文案', 
       files,
       spawn: async (_cmd, args) => {
         spawned.push([...args]);
+        // Banner comes from stderr only; the version must clear the platform
+        // floor (win32 is 1.5.2, not 1.2.0) to prove the gate parses stderr.
         return args[0] === '--version'
-          ? { code: 0, stdout: '', stderr: 'pyrefly 1.4.0' }
+          ? { code: 0, stdout: '', stderr: `pyrefly ${minPyreflyVersion()}` }
           : { code: 0, stdout: '', stderr: '' };
       }
     });
@@ -1149,7 +1162,7 @@ describe('INFER-VERSION-GATE-002 stderr 版本面/拒绝回显/unknown 文案', 
     const result = await runInfer(makeContext(), deps, { silent: true });
     expect(result.status).toBe('not-found');
     const text = inferLines();
-    expect(text).toContain('pyrefly version 0.14.0 is below the minimum 1.2.0');
+    expect(text).toContain(`pyrefly version 0.14.0 is below the minimum ${minPyreflyVersion()}`);
     // Exit code 0 must still echo: the user reads what their binary said.
     expect(text).toContain('pyrefly output:');
     expect(text).toContain('wrapper: using bundled python 3.11');

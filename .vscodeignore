@@ -1,6 +1,11 @@
 .github/
 .vscode/
 .vscode-test/
+.workbuddy/
+.kbengine/
+.pytest_cache/
+.cargo/
+_winrun/
 .spec-workflow/
 .vtmp/
 .gitignore

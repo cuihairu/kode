@@ -608,10 +608,15 @@ function runtimeDictTypeOf(
   if (!binding) { return null; }
   const wireProperty = info.properties.find(property => property.name === binding.wireField);
   const wireShape = wireProperty?.typeStructure;
-  if (!wireProperty || wireShape?.name !== 'ARRAY') { return null; }
-  const elementName = wireShape.children.find(child => child.tag === 'of')?.value.name.trim();
-  const elementType = elementName ? entries.find(item => item.name === elementName) : undefined;
-  if (!elementName || !elementType || elementType.aliasType !== 'FIXED_DICT') { return null; }
+  if (!wireProperty) { return null; }
+  const wireAnnotation = resolveCustomTypePropertyAnnotation(wireProperty, entries);
+  const rawElement = wireShape?.name === 'ARRAY'
+    ? wireShape.children.find(child => child.tag === 'of')?.value.name.trim()
+    : /^FixedArray\[([A-Za-z_]\w*)\]$/.exec(wireAnnotation)?.[1];
+  if (!rawElement) { return null; }
+  const elementName = resolveAnnotationTypeWithReason(rawElement, entries).annotation;
+  const elementType = entries.find(item => item.name === elementName);
+  if (!elementType || elementType.aliasType !== 'FIXED_DICT') { return null; }
   const keyProperty = elementType.properties.find(property => property.name === binding.keyField);
   if (!keyProperty?.typeName) { return null; }
   const keyAnnotation = resolveAnnotationTypeWithReason(keyProperty.typeName, entries).annotation;
@@ -657,17 +662,15 @@ export function resolveRuntimeDictMember(
 ): string | null {
   const runtime = runtimeDictTypeOf(typeName, entries);
   if (!runtime) { return null; }
-  if (isCall) {
-    switch (member) {
-      case 'get': return `${runtime.valueAnnotation} | None`;
-      case 'items': return `ItemsView[${runtime.keyAnnotation}, ${runtime.valueAnnotation}]`;
-      case 'keys': return `KeysView[${runtime.keyAnnotation}]`;
-      case 'values': return `ValuesView[${runtime.valueAnnotation}]`;
-      default: return null;
-    }
+  if (!isCall) { return null; }
+  const value = runtimeClassReferenceOf(runtime.elementType)?.runtimeClass ?? runtime.valueAnnotation;
+  switch (member) {
+    case 'get': return `${value} | None`;
+    case 'items': return `ItemsView[${runtime.keyAnnotation}, ${value}]`;
+    case 'keys': return `KeysView[${runtime.keyAnnotation}]`;
+    case 'values': return `ValuesView[${value}]`;
+    default: return null;
   }
-  const field = runtime.elementType.properties.find(property => property.name === member);
-  return field ? resolveCustomTypePropertyAnnotation(field, entries) : null;
 }
 
 /**
@@ -795,8 +798,10 @@ export function resolveEntityFixedDictMember(
     return null;
   }
   const entries = getEntityCustomTypesSnapshot(workspaceRoot);
-  const runtimeMember = resolveRuntimeDictMember(rootTypeName, member, isCall, entries);
-  if (runtimeMember !== null) { return runtimeMember; }
+  const type = entries.find(entry => entry.name === rootTypeName.trim());
+  if (type && runtimeClassReferenceOf(type)) {
+    return resolveRuntimeDictMember(rootTypeName, member, isCall, entries);
+  }
   const hit = resolveFixedDictMember(rootTypeName, member, isCall, entries);
   return hit ? hit.annotation : null;
 }
@@ -1979,6 +1984,21 @@ export function findRuntimeClassDefinitionForCustomType(
 ): TypesXmlRuntimeClassReference | null {
   const info = getCustomTypeInfos(workspaceRoot).find(item => item.name === typeName.trim());
   return info ? runtimeClassReferenceOf(info) : null;
+}
+
+/** Reverse link from a Python runtime class name back to its XML wire type and implementation file. */
+export function findRuntimeClassReferenceByRuntimeClass(
+  workspaceRoot: string,
+  runtimeClass: string
+): TypesXmlRuntimeClassReference | null {
+  const className = runtimeClass.trim();
+  if (!workspaceRoot || !className) { return null; }
+  for (const info of getCustomTypeInfos(workspaceRoot)) {
+    if (!info.pythonFilePath || !info.implementedBy) { continue; }
+    const reference = runtimeClassReferenceOf(info);
+    if (reference?.runtimeClass === className) { return reference; }
+  }
+  return null;
 }
 
 /** Reverse link: a runtime class (or its picker class) in a Python file → the XML wire type declaration. */

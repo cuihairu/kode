@@ -42,6 +42,8 @@ export interface PropertyCodeLensHit {
   componentSlotName?: string;
   /** Python in-memory class when proven; otherwise the declared XML wire type. */
   typeName: string | null;
+  /** Python runtime class for a proven serialization conversion. */
+  runtimeTypeName?: string | null;
   /** Original <Type> verbatim text (alias not expanded); null when undeclared. */
   wireTypeName?: string | null;
   /** Visibility domains derived from the Flags bit set, ordered base → cell → client */

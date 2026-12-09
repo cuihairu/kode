@@ -52,6 +52,7 @@ import { getKodeCoreShadowGate, serveHoverFromRust } from '../backend/kodeCoreSh
 import { formatDefMethodParameter, formatDefMethodSignature } from './completion';
 import { awaitDataDictIndexReady, getPythonDataDictIndexGeneration, isPythonDataDictIndexEnabled } from './pythonDefinition';
 import { getPythonMethodDeclarationAtPosition } from './callHierarchy';
+import { wireMethodSignatureHoverNote } from '../backend/runtimeWireSignature';
 import { createInferredMirrorHover } from '../inferredMirrorLookup';
 /**
  * Batch 159 (user order "hover still needs a long loading"): concurrent hovers at the same position each re-ran
@@ -444,8 +445,18 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           raceWithBudget(
             'hover:def-method',
             this.resolveDefMethodAnnotation(manager, document, position.line, methodName, sharedToken, timer, featureConfig.hoverApiDocs)
-              .then(annotation => {
+              .then(async annotation => {
                 if (annotation) { return annotation; }
+                // Wire↔memory signature note for implementedBy conversion methods
+                // (asDict/createFromDict): same index as the generated .pyi so
+                // Kode hover and Pylance agree. Only when the def-method layer missed.
+                const wireRoot = getWorkspaceRootForDocument(document);
+                const wireNote = wireRoot
+                  ? wireMethodSignatureHoverNote(wireRoot, document.fileName, methodName)
+                  : null;
+                if (wireNote) {
+                  return new vscode.Hover(new vscode.MarkdownString(wireNote));
+                }
                 const stop = timer?.start('annotation-query');
                 try {
                   return this.provideKnownHover(document, position, featureConfig, range, word);
@@ -1280,10 +1291,21 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         selfAccess,
         locator,
         annotate,
-        dictValue
+        dictValue,
+        typeName => runtimeClassDisplayAnnotationForTypeName(workspaceRoot ?? '', typeName)
       );
     } finally { stopMapping?.(); }
     if (!resolved) {
+      return null;
+    }
+    if (selfAccess && selfAccess.currentSymbol !== selfAccess.rootSymbol && resolved.typeName) {
+      const member = selfAccess.fullPath.slice(selfAccess.rootSymbol.length + 1);
+      const line = document.lineAt(position.line).text;
+      const isCall = /^\w*\s*\(/.test(line.slice(position.character));
+      const annotation = resolveEntityFixedDictMember(workspaceRoot ?? '', resolved.typeName, member, isCall);
+      if (annotation) {
+        return new vscode.Hover(new vscode.MarkdownString().appendCodeblock(`${member}: ${annotation}`, 'python'));
+      }
       return null;
     }
     // The XML `<Type>` is the wire/storage type. Once a runtime class is proven, show that class on
@@ -1320,9 +1342,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         // while showing the runtime class as the object's type above.
         const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot ?? '', resolved.typeName);
         if (runtime) {
+          const pythonUri = vscode.Uri.file(runtime.pythonFilePath).toString();
+          const xmlUri = vscode.Uri.file(runtime.filePath).toString();
           markdown.appendMarkdown(
-            `\n\n序列化/存储类型 \`${runtime.typeName}\` 经 \`${runtime.pickerClass}.createObjFromDict\` ` +
-            `转换为内存类型 \`${runtime.runtimeClass}\`(${runtime.shape})。`
+            `\n\n内存类型 [\`${runtime.runtimeClass}\`](<${pythonUri}#L${runtime.runtimeClassLine + 1}>)` +
+            ` · wire 类型 [\`${runtime.typeName}\`](<${xmlUri}#L${runtime.line}>)`
           );
         }
         // HOOK-TIMING-001: def property injection timing note (.def defaults/params keys come before script

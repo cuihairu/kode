@@ -5,7 +5,8 @@ import { eventDefinitionAt } from '../eventApi';
 import { getScanRootForFile } from '../scanRoots';
 import { parsePythonFile, linearizeC3, isPythonCodePosition, getPythonBaseExpressionAtPosition, PythonClassIndex, PythonClassDef, PythonMethodLocation } from '../backend/pythonClassIndex';
 import { EntityMappingManager } from '../entityMapping';
-import { findRuntimeClassDefinitionForCustomType, findTypesXmlImplementedByReference, findTypesXmlRuntimeClassReference, findEntityDefinitionFile, getEntityRuntimeProfile, getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot, readWorkspaceTextFile } from '../definitionWorkspace';
+import { findRuntimeClassDefinitionForCustomType, findRuntimeClassReferenceByRuntimeClass, findTypesXmlImplementedByReference, findTypesXmlRuntimeClassReference, findEntityDefinitionFile, getEntityRuntimeProfile, getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot, readWorkspaceTextFile, resolveEntityAnnotationTypeWithReason, resolveEntityFixedDictMember, runtimeClassDisplayAnnotationForTypeName, runtimeDictAnnotationForTypeName } from '../definitionWorkspace';
+import { resolveSelfPropertyAnnotation } from '../backend/selfPropertyTypeInference';
 import { cellScriptRoleAndEntity, collectCellDataDefUniverseWithCategory, fetchCellDataKeys } from '../backend/cellDataCompletion';
 import { cellDataKeyAccessAtPosition, isCellDataKeyInsideLineComment } from '../backend/cellDataKeyAccess';
 import { fixedDictChainRootType, fixedDictSubscriptContextAt, resolveFixedDictSubscriptKey, resolveWireDictSubscriptKeyFromContainer } from '../backend/fixedDictSubscript';
@@ -237,6 +238,8 @@ export interface JumpLayerTrace {
    * fixeddict-key = FIXED_DICT subscript-chain key → types.xml field declaration
    * jump (KSEM-STRUCT-02);
    * member-access = non-self receiver member calls (avatar.SendErrorInfo, batch 158);
+   * local-runtime-dict-value = a local written from a converted dict's .get(), resolved to the
+   * element runtime class (equipInfo.getItemID());
    * context = argument-form decision (neither a self access/member call nor a method declaration).
    */
   layer:
@@ -252,6 +255,7 @@ export interface JumpLayerTrace {
     | 'python-mro'
     | 'file-scope'
     | 'member-access'
+    | 'local-runtime-dict-value'
     | 'context';
   /** the symbol queried by this layer (for the method layer, the segment/declaration name at the cursor, not the root symbol) */
   query: string;
@@ -788,7 +792,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     // with no same-named entity it does not misjump, staying null (only the layer record differs).
     const memberAccess = getPythonMemberAccessAtPosition(line.text, position.character);
     if (memberAccess) {
-      return this.resolveMemberAccess(document, memberAccess);
+      return this.resolveMemberAccess(document, memberAccess, position, token);
     }
     jumpLog('info', () => '跳转放弃: 光标既非 self 访问/成员调用也非方法声明(context)');
     const wordRange = document.getWordRangeAtPosition(position, /\w+/);
@@ -806,6 +810,148 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   }
 
   /**
+   * Definition resolution for a call on a local variable written from a runtime dict value:
+   * `equipInfo = self.equipPlusList.get(uuid); equipInfo.getItemID()`.
+   * The receiver is neither an entity nor a class name, so the ordinary member-access layers
+   * cannot see it. This reuses the hover/inlay inference face and lands on the converted
+   * element's Python runtime class, not on the XML wire FIXED_DICT.
+   */
+  private async resolveLocalRuntimeDictValueMember(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+    receiverName: string,
+    memberName: string,
+    token?: vscode.CancellationToken
+  ): Promise<TracedDefinitionResult | null> {
+    if (token?.isCancellationRequested) { return null; }
+    const workspaceRoot = getWorkspaceRootForDocument(document) || getScanRootForFile(document.fileName);
+    if (!workspaceRoot) { return null; }
+
+    const lines = document.getText().split(/\r?\n/);
+    const escapedReceiver = receiverName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const assignmentPattern = new RegExp(
+      `^\\s*${escapedReceiver}\\s*(?::[^=]+)?=\\s*self\\.([A-Za-z_]\\w*)\\.get\\s*\\(`
+    );
+    let assignmentLine = -1;
+    let propertyName = '';
+    for (let line = Math.min(position.line, lines.length - 1); line >= 0; line -= 1) {
+      const match = assignmentPattern.exec(lines[line] ?? '');
+      if (match?.[1]) {
+        assignmentLine = line;
+        propertyName = match[1];
+        break;
+      }
+    }
+    if (assignmentLine < 0 || !propertyName) { return null; }
+
+    let property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
+      document.fileName,
+      propertyName,
+      propertyName
+    );
+    if (!property && !token?.isCancellationRequested) {
+      const managerWithScan = this.entityMappingManager as EntityMappingManager & {
+        waitForInitialScan?: () => Promise<void>;
+      };
+      if (managerWithScan.waitForInitialScan) {
+        const ready = await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token);
+        if (token?.isCancellationRequested) { return null; }
+        if (ready) {
+          property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
+            document.fileName,
+            propertyName,
+            propertyName
+          );
+        }
+      }
+    }
+    if (token?.isCancellationRequested || !property?.typeName) { return null; }
+
+    const annotate = (raw: string) => resolveEntityAnnotationTypeWithReason(workspaceRoot, raw);
+    const dictValue = (containerAnnotation: string, keyLiteral?: string | null): string | null => {
+      if (keyLiteral != null) {
+        const fieldType = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, keyLiteral, false);
+        if (fieldType !== null) { return fieldType; }
+      }
+      const withNone = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true);
+      return withNone !== null && withNone.endsWith(' | None')
+        ? withNone.slice(0, -' | None'.length)
+        : null;
+    };
+    const resolved = await resolveSelfPropertyAnnotation(
+      lines,
+      assignmentLine,
+      receiverName,
+      null,
+      () => Promise.resolve(property),
+      annotate,
+      dictValue,
+      typeName => runtimeClassDisplayAnnotationForTypeName(workspaceRoot, typeName)
+    );
+    if (token?.isCancellationRequested || !resolved) { return null; }
+
+    const candidate = resolved.valueTypeName
+      ?? (resolved.annotation?.endsWith(' | None')
+        ? resolved.annotation.slice(0, -' | None'.length)
+        : resolved.annotation);
+    if (!candidate || !/^[A-Za-z_]\w*$/.test(candidate)) { return null; }
+
+    const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot, candidate)
+      ?? findRuntimeClassReferenceByRuntimeClass(workspaceRoot, candidate);
+    if (!runtime) { return null; }
+
+    // The method may be inherited. Prefer the global MRO (cross-file bases);
+    // the file-local linearization is a dependency-free fallback.
+    let methodLocation: PythonMethodLocation | null = null;
+    if (this.pythonClassIndex) {
+      try {
+        methodLocation = await this.pythonClassIndex.resolveMethodOnClassHierarchy(
+          runtime.runtimeClass, memberName, runtime.pythonFilePath, token
+        );
+      } catch (error) {
+        jumpLog('debug', () => `local runtime dict value MRO lookup failed: ${layerErrorMessage(error)}`);
+      }
+    }
+    if (!methodLocation) {
+      const source = readWorkspaceTextFile(runtime.pythonFilePath);
+      if (!source) { return null; }
+      const parsed = parsePythonFile(source, runtime.pythonFilePath);
+      const mro = linearizeC3(runtime.runtimeClass, name =>
+        parsed.classes.filter(cls => (cls.qualifiedName ?? cls.name) === name));
+      for (const name of mro) {
+        const cls = parsed.classes.find(item => (item.qualifiedName ?? item.name) === name);
+        const method = cls?.methods.get(memberName);
+        if (!method || !cls) { continue; }
+        methodLocation = {
+          ...method,
+          filePath: runtime.pythonFilePath,
+          className: cls.name,
+          mro,
+          anchorClass: runtime.runtimeClass
+        };
+        break;
+      }
+    }
+    if (!methodLocation) { return null; }
+
+    const chain = methodLocation.mro?.length ? ` (MRO ${methodLocation.mro.join(' > ')})` : '';
+    return {
+      location: new vscode.Location(
+        vscode.Uri.file(methodLocation.filePath),
+        new vscode.Position(methodLocation.line, methodLocation.character)
+      ),
+      layers: [{
+        layer: 'local-runtime-dict-value',
+        query: `${receiverName} = self.${propertyName}.get(...); ${runtime.runtimeClass}.${memberName}`,
+        status: 'hit',
+        detail: `wire ${property.typeName} → value ${candidate} → runtime ${runtime.runtimeClass}${chain}; ` +
+          `${methodLocation.className}.${memberName} @ ` +
+          `${path.basename(methodLocation.filePath)}:${methodLocation.line + 1}`
+      }]
+    };
+  }
+
+  /**
    * batch 158 member-access layer: definition resolution for member calls on a non-self receiver
    * (avatar.SendErrorInfo). The receiver name is the entity name in KBEngine semantics (the entity-variable
    * naming convention shares the entity name, e.g. avatar: Avatar); the resolution chain:
@@ -817,10 +963,17 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
    */
   private async resolveMemberAccess(
     document: vscode.TextDocument,
-    access: PythonMemberAccess
+    access: PythonMemberAccess,
+    position: vscode.Position,
+    token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult> {
     const query = access.memberName;
     jumpLog('info', () => `member-access 层: ${access.fullPath}(接收者=${access.receiverName})`);
+
+    const runtimeValueHit = await this.resolveLocalRuntimeDictValueMember(
+      document, position, access.receiverName, query, token
+    );
+    if (runtimeValueHit) { return runtimeValueHit; }
 
     // ① receiver name -> same-named entity def method declaration (object-level, reuses the class-granularity API).
     // KBEngine variable naming convention: entity variable in lowerCamelCase (avatar) and the entity name in PascalCase (Avatar)
@@ -931,7 +1084,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     if (!workspaceRoot) { return null; }
     const property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
       document.fileName,
-      access.fullPath,
+      access.rootSymbol,
       access.rootSymbol
     );
     if (token?.isCancellationRequested || !property?.typeName) { return null; }
@@ -940,20 +1093,53 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     const source = readWorkspaceTextFile(runtime.pythonFilePath);
     if (!source) { return null; }
     const parsed = parsePythonFile(source, runtime.pythonFilePath);
-    const cls = parsed.classes.find(item => item.name === runtime.runtimeClass);
-    const method = cls?.methods.get(symbol);
-    if (!method) { return null; }
+    const targets: Array<{ className: string; file: string; line: number; character: number }> = [];
+    const addMember = (className: string, file: string, member: string): void => {
+      const cls = parsed.classes.find(item => item.name === className);
+      const method = cls?.methods.get(member);
+      if (method) {
+        targets.push({ className, file, line: method.line, character: method.character });
+      }
+    };
+    addMember(runtime.runtimeClass, runtime.pythonFilePath, symbol);
+    // The runtime dict's element can itself be a converted user type: `self.<dict>.get(k).<member>`
+    // must land on that element's runtime class, not on the wire FIXED_DICT.
+    const customTypes = getEntityCustomTypesSnapshot(workspaceRoot);
+    const dictValue = runtimeDictAnnotationForTypeName(property.typeName, customTypes);
+    const elementMatch = dictValue ? /^Dict\[[A-Za-z_][\w.]*, (?:[A-Za-z_][\w.]*\|)?([A-Za-z_]\w*)\]$/.exec(dictValue) : null;
+    const elementName = elementMatch?.[1];
+    if (elementName) {
+      const element = customTypes.find(type => type.name === elementName);
+      const ref = element ? findRuntimeClassDefinitionForCustomType(workspaceRoot, element.name) : null;
+      if (ref) {
+        const elementSource = readWorkspaceTextFile(ref.pythonFilePath);
+        if (elementSource) {
+          const elementParsed = parsePythonFile(elementSource, ref.pythonFilePath);
+          const cls = elementParsed.classes.find(item => item.name === ref.runtimeClass);
+          const method = cls?.methods.get(symbol);
+          if (method) {
+            targets.push({
+              className: ref.runtimeClass,
+              file: ref.pythonFilePath,
+              line: method.line,
+              character: method.character
+            });
+          }
+        }
+      }
+    }
+    if (targets.length === 0) { return null; }
     return {
-      location: new vscode.Location(
-        vscode.Uri.file(runtime.pythonFilePath),
-        new vscode.Position(method.line, method.character)
-      ),
+      location: targets.map(target => new vscode.Location(
+        vscode.Uri.file(target.file),
+        new vscode.Position(target.line, target.character)
+      )),
       layers: [{
         layer: 'user-type-runtime',
-        query: `${runtime.runtimeClass}.${symbol}`,
+        query: `${targets.map(target => `${target.className}.${symbol}`).join(' | ')}`,
         status: 'hit',
         detail: `wire ${runtime.typeName} → runtime ${runtime.runtimeClass} (${runtime.shape}); ` +
-          `${path.basename(runtime.pythonFilePath)}:${method.line + 1}`
+          targets.map(target => `${path.basename(target.file)}:${target.line + 1}`).join('; ')
       }]
     };
   }

@@ -256,6 +256,7 @@ export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
             propertyName: location.identity.symbolName,
             componentSlotName: location.identity.componentSlotName,
             typeName: location.runtimeTypeName ?? location.typeName ?? null,
+            runtimeTypeName: location.runtimeTypeName ?? null,
             wireTypeName: location.typeName ?? null,
             domains: location.domains,
             persistent: location.persistent,

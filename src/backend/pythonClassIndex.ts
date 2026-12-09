@@ -1851,6 +1851,33 @@ export class PythonClassIndex {
     return this.byName.get(name) ?? [];
   }
 
+  /**
+   * Resolve a member through the class's C3 MRO, with the file owning the class
+   * as the preferred candidate when several classes share a name. Used by
+   * callers that already know the concrete class (e.g. a runtime dict value's
+   * element type) but need inherited methods to resolve as well.
+   */
+  async resolveMethodOnClassHierarchy(
+    className: string,
+    methodName: string,
+    preferredFilePath?: string,
+    token?: vscode.CancellationToken
+  ): Promise<PythonMethodLocation | null> {
+    if (token?.isCancellationRequested) { return null; }
+    if (preferredFilePath) {
+      await this.stageRequestFiles(preferredFilePath, token);
+    } else {
+      await this.ensureScanned();
+    }
+    if (token?.isCancellationRequested) { return null; }
+    const candidates = this.byName.get(className) ?? [];
+    if (candidates.length === 0) { return null; }
+    const preferred = preferredFilePath
+      ? candidates.find(cls => path.resolve(cls.filePath) === path.resolve(preferredFilePath))
+      : undefined;
+    return this.lookupClass(preferred ?? candidates[0]!, methodName);
+  }
+
   /** Find the inner class definition for a file line (used to locate the class a call site sits in) */
   async findEnclosingClass(filePath: string, line: number): Promise<PythonClassDef | null> {
     // ② PR5: a file-local query -- an on-demand single-file parse suffices; it does not wait for the whole-repo scan

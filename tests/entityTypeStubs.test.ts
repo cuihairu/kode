@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { buildEntityTypeStubPlan } from '../src/entityTypeStubs';
 import { buildPythonTypeStubPlan } from '../src/pythonTypeStubs';
 import {
+  getEntityCustomTypesSnapshot,
   resolveEntityAnnotationTypeWithReason,
   resolveEntityFixedDictMember,
   runtimeClassDisplayAnnotationForTypeName,
+  runtimeDictAnnotationForTypeName,
   type CustomTypeInfo
 } from '../src/definitionWorkspace';
 import { resolveSelfPropertyAnnotation } from '../src/backend/selfPropertyTypeInference';
@@ -138,6 +140,45 @@ describe('buildEntityTypeStubPlan', () => {
       .toBe('ITEM_INFO | None');
     expect(resolveEntityFixedDictMember(workspaceRoot, 'ITEMINFO_LIST', 'items', true))
       .toBe('ItemsView[int, ITEM_INFO]');
+  });
+
+  it('resolves converted dict members from the runtime element class', () => {
+    const workspaceRoot = resolve(__dirname, '../templates/assets');
+    expect(runtimeDictAnnotationForTypeName('ITEMINFO_LIST', getEntityCustomTypesSnapshot(workspaceRoot)))
+      .toBe('Dict[int, ITEM_INFO]');
+  });
+
+  it('propagates the runtime class of a converted dict value into .get inference', async () => {
+    const workspaceRoot = resolve(__dirname, '../templates/assets');
+    const annotate = (raw: string) => resolveEntityAnnotationTypeWithReason(workspaceRoot, raw);
+    const dictValue = (containerAnnotation: string, keyLiteral?: string | null): string | null => {
+      if (keyLiteral != null) {
+        const fieldType = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, keyLiteral, false);
+        if (fieldType !== null) { return fieldType; }
+      }
+      const withNone = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true);
+      return withNone !== null && withNone.endsWith(' | None')
+        ? withNone.slice(0, -' | None'.length)
+        : null;
+    };
+    const resolved = await resolveSelfPropertyAnnotation(
+      ['class Avatar:', '    def use(self, uuid):', '        equipInfo = self.equipPlusList.get(uuid)'],
+      2,
+      'equipInfo',
+      null,
+      () => Promise.resolve({
+        typeName: 'ITEMINFO_LIST',
+        rawTypeName: 'ITEMINFO_LIST',
+        runtimeTypeName: 'TItemInfoList',
+        line: 1,
+        defFile: resolve(workspaceRoot, 'scripts/entity_defs/interfaces/Equip.def')
+      }),
+      annotate,
+      dictValue,
+      typeName => runtimeClassDisplayAnnotationForTypeName(workspaceRoot, typeName)
+    );
+    expect(resolved?.annotation).toBe('ITEM_INFO | None');
+    expect(resolved?.valueTypeName).toBe('ITEM_INFO');
   });
 
   it('resolves self.equipPlusList.get(uuid) to ITEM_INFO', async () => {

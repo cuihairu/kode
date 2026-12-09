@@ -70,6 +70,11 @@ beforeAll(() => {
   // 实体 Avatar:def 里声明 SendErrorInfo(BaseMethods)——用户报障的同形最小集
   write(root, 'scripts/entity_defs/Avatar.def', [
     '<root>',
+    '  <Properties>',
+    '    <equipPlusList>',
+    '      <Type> ITEMINFO_LIST </Type>',
+    '    </equipPlusList>',
+    '  </Properties>',
     '  <BaseMethods>',
     '    <SendErrorInfo>',
     '      <Arg> STRING </Arg>',
@@ -82,7 +87,91 @@ beforeAll(() => {
   write(root, 'scripts/base/Avatar.py', [
     'class Avatar:',
     '    def onClientEnabled(self, entityCall):',
-    '        pass'
+    '        pass',
+    '',
+    '    def useEquip(self, uuid):',
+    '        equipInfo = self.equipPlusList.get(uuid)',
+    '        equipInfo.getItemID()'
+  ].join('\n'));
+
+  write(root, 'scripts/entity_defs/types.xml', [
+    '<root>',
+    '  <ITEM_INFO>',
+    '    FIXED_DICT',
+    '    <Properties>',
+    '      <uuid><Type> UINT64 </Type></uuid>',
+    '      <itemId><Type> UINT32 </Type></itemId>',
+    '    </Properties>',
+    '    <implementedBy> ITEM_INFO_IMPL.item_inst </implementedBy>',
+    '  </ITEM_INFO>',
+    '  <ITEMINFO_LIST>',
+    '    FIXED_DICT',
+    '    <Properties>',
+    '      <values>',
+    '        <Type>',
+    '          ARRAY <of> ITEM_INFO </of>',
+    '        </Type>',
+    '      </values>',
+    '    </Properties>',
+    '    <implementedBy> ITEM_INFO_LIST.item_info_list_inst </implementedBy>',
+    '  </ITEMINFO_LIST>',
+    '</root>'
+  ].join('\n'));
+
+  write(root, 'scripts/common/item_base.py', [
+    'class TItemInfoBase:',
+    '    def getItemID(self):',
+    '        return self["itemId"]'
+  ].join('\n'));
+
+  write(root, 'scripts/user_type/ITEM_INFO_IMPL.py', [
+    'from common.item_base import TItemInfoBase',
+    '',
+    '',
+    'class ITEM_INFO_PICKLER:',
+    '    def createObjFromDict(self, dictData):',
+    '        return TItemInfo(dictData)',
+    '',
+    '    def getDictFromObj(self, obj):',
+    '        return obj.asDict()',
+    '',
+    '    def isSameType(self, obj):',
+    '        return isinstance(obj, TItemInfo)',
+    '',
+    '',
+    'class TItemInfo(TItemInfoBase, dict):',
+    '    def asDict(self):',
+    '        return dict(self)',
+    '',
+    '',
+    'item_inst = ITEM_INFO_PICKLER()'
+  ].join('\n'));
+
+  write(root, 'scripts/user_type/ITEM_INFO_LIST.py', [
+    'class ITEM_INFO_LIST_PICKLER:',
+    '    def createObjFromDict(self, dictData):',
+    '        inst = TItemInfoList()',
+    '        inst.createFromDict(dictData)',
+    '        return inst',
+    '',
+    '    def getDictFromObj(self, obj):',
+    '        return obj.asDict()',
+    '',
+    '    def isSameType(self, obj):',
+    '        return isinstance(obj, TItemInfoList)',
+    '',
+    '',
+    'class TItemInfoList(dict):',
+    '    def asDict(self):',
+    '        return {"values": list(self.values())}',
+    '',
+    '    def createFromDict(self, dictData):',
+    '        for data in dictData["values"]:',
+    '            self[data["uuid"]] = data',
+    '        return self',
+    '',
+    '',
+    'item_info_list_inst = ITEM_INFO_LIST_PICKLER()'
   ].join('\n'));
 
   // 调用点:非 self 接收者(用户报障形态)
@@ -126,6 +215,25 @@ describe('批158 member-access 层', () => {
     const location = Array.isArray(traced.location) ? traced.location[0]! : traced.location;
     expect(location.uri.fsPath.replace(/\\/g, '/')).toContain('Avatar.def');
     expect(traced.layers[0]).toMatchObject({ layer: 'member-access', status: 'hit' });
+  });
+
+  it('equipInfo.getItemID() 沿继承链跳到 runtime dict 元素类父类的方法', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'workspace', index: 0 }];
+    resetScanRootCache();
+    const manager = new EntityMappingManager({ subscriptions: [] } as never);
+    const provider = new PythonDefinitionProvider(manager, new PythonClassIndex());
+    const file = p(root, 'scripts/base/Avatar.py');
+    const text = fs.readFileSync(file, 'utf8');
+    const document = makeTextDocument(text, { fileName: file, languageId: 'python' });
+    const line = text.split('\n').findIndex(l => l.includes('equipInfo.getItemID()'));
+    const character = charOf(text.split('\n')[line], 'getItemID');
+
+    const traced = await provider.provideDefinitionTraced(document, new Position(line, character));
+    expect(traced.location, JSON.stringify(traced.layers)).not.toBeNull();
+    const location = Array.isArray(traced.location) ? traced.location[0]! : traced.location;
+    expect(location.uri.fsPath.replace(/\\/g, '/')).toContain('item_base.py');
+    expect(traced.layers.find(layer => layer.layer === 'local-runtime-dict-value'))
+      .toMatchObject({ status: 'hit' });
   });
 
   it('无同名实体/类时不误跳(member-access miss,location null)', async () => {
