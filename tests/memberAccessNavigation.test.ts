@@ -15,6 +15,7 @@ import { makeTextDocument } from './helpers/vscodeStub';
 import { resetScanRootCache } from '../src/scanRoots';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { Uri } from './helpers/vscodeStub';
+import { clearRecentJumpLogs, getRecentJumpLogs, setJumpLogEnabled } from '../src/navigationLog';
 
 // 批158(用户令 2026-10-26):非 self 接收者成员调用 avatar.SendErrorInfo(...)
 // 可精确跳转 —— member-access 层;全项目 def walk 改共享倒排索引(一次建,
@@ -418,4 +419,40 @@ describe('Alt+<- 关闭重载不得堵住交互查询', () => {
     expect(anyIndex.closeReloads.size).toBe(1);
     release();
   });
+});
+
+describe('F12 按需解析静默窗口不得卡住(Alt+<- 二次跳转)', () => {
+  it('目标文件/import/兄弟文件加载全挂起时,按类层级查询仍在分段预算内返回且日志连续', async () => {
+    const index = new PythonClassIndex();
+    const relative = 'scripts/cell/Staged.py';
+    const file = p(root, relative);
+    write(root, relative, [
+      'class Staged:',
+      '    def helper(self):',
+      '        pass'
+    ].join('\n'));
+    await index.findClassesByName('Staged'); // 首扫收敛,文件已在缓存
+    // 逐段挂起:目标文件不存在于缓存 -> on-demand 永不结束;import/sibling 同样挂起
+    const anyIndex = index as unknown as {
+      loadFileOnDemand: (filePath: string) => Promise<void>;
+    };
+    anyIndex.loadFileOnDemand = () => new Promise<void>(() => undefined);
+    // 移除缓存,强制走 on-demand 阶段
+    (index as unknown as { fileCache: Map<string, unknown> }).fileCache.delete(file);
+
+    setJumpLogEnabled(true);
+    clearRecentJumpLogs();
+    const started = Date.now();
+    const result = await index.resolveMethodOnClassHierarchy('Staged', 'helper', file);
+    const elapsed = Date.now() - started;
+    setJumpLogEnabled(false);
+
+    // 缓存被撤+加载挂起:要么靠 byName 回退命中,要么及时降级 miss;关键是绝不能被静默队列无限卡住
+    expect(result === null || result?.className === 'Staged').toBe(true);
+    expect(elapsed, '三段预算合计 < 1.5s,不得无限等待静默队列').toBeLessThan(1500);
+    const logs = getRecentJumpLogs().join('\n');
+    expect(logs).toContain('按需解析进入');
+    expect(logs).toContain('按类层级查询进入');
+    expect(logs).toContain('按需解析目标文件');
+  }, 10000);
 });

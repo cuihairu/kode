@@ -430,6 +430,15 @@ export class PythonClassIndex {
    * the background (the next query naturally sees the fresh content).
    */
   private static readonly CLOSE_RELOAD_QUERY_BUDGET_MS = 200;
+  /**
+   * F12 (Alt+<- round trip) must never sit silently in front of the on-demand
+   * staging queue. Every staging phase (target file, import candidates, sibling
+   * files) is bounded by this budget: on timeout the query proceeds with the
+   * cache it already has; the enqueued loads keep running in the scheduler and
+   * the next query sees them. Without this, one slow background chunk puts the
+   * second jump behind up to 64 file loads with no log line at all.
+   */
+  private static readonly REQUEST_STAGE_BUDGET_MS = 250;
   /** In-flight promise for the reload from disk after a document closes (one per file; queries wait at most the cap above) */
   private closeReloads = new Map<string, Promise<void>>();
   /**
@@ -1676,6 +1685,9 @@ export class PythonClassIndex {
    */
   private async stageRequestFiles(filePath: string, token?: vscode.CancellationToken): Promise<void> {
     if (token?.isCancellationRequested) { return; }
+    const stageStartedAt = Date.now();
+    const base = path.basename(filePath);
+    jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${PythonClassIndex.REQUEST_STAGE_BUDGET_MS}ms)`);
     // Alt+<- may close a document while a follow-up F12 is already in flight.
     // A dirty close books a disk reload that first strips this file from the
     // class index; loading it on demand in parallel would race that reload and
@@ -1683,18 +1695,24 @@ export class PythonClassIndex {
     // booked reload before deciding the file is cacheable.
     const closeReload = this.closeReloads.get(filePath);
     if (closeReload) {
-      jumpLog('debug', () => `按需解析等待关闭重载(有上限): ${path.basename(filePath)}`);
+      jumpLog('debug', () => `按需解析等待关闭重载(有上限): ${base}`);
       await raceWithBudget('stage:close-reload',
         closeReload.then(() => true),
         PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS, token);
       if (token?.isCancellationRequested) { return; }
     }
+    // Phase 1: the target file. On budget expiry continue with whatever is cached;
+    // the queued load is not cancelled and converges in the background.
     if (!this.fileCache.has(filePath)) {
-      await this.loadFileOnDemand(filePath);
+      await raceWithBudget('stage:target-file',
+        this.loadFileOnDemand(filePath).then(() => true),
+        PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
     }
     if (token?.isCancellationRequested) { return; }
+    jumpLog('debug', () => `按需解析目标文件 ${base} ${Date.now() - stageStartedAt}ms cached=${this.fileCache.has(filePath)}`);
     const cached = this.fileCache.get(filePath);
     if (!cached) {
+      jumpLog('debug', () => `按需解析目标文件不可读, 降级为 miss: ${base}`);
       return; // the file is unreadable: later resolution degrades to a miss
     }
     // Audit finding (:183): import-derived candidates are real dependencies and
@@ -1712,11 +1730,23 @@ export class PythonClassIndex {
         importTargets.push(target);
       }
     }
+    // Phase 2: import dependencies, bounded overall (not per batch -- a file
+    // with hundreds of imports must not hold F12 for hundreds of budgets).
     const missingImports = importTargets.filter(target => !this.fileCache.has(target));
-    for (let offset = 0; offset < missingImports.length; offset += 8) {
-      if (token?.isCancellationRequested) { return; }
-      await Promise.all(missingImports.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
+    if (missingImports.length > 0) {
+      const loadImports = async (): Promise<void> => {
+        for (let offset = 0; offset < missingImports.length; offset += 8) {
+          if (token?.isCancellationRequested) { return; }
+          await Promise.all(missingImports.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
+        }
+      };
+      await raceWithBudget('stage:imports',
+        loadImports().then(() => true),
+        PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
     }
+    if (token?.isCancellationRequested) { return; }
+    jumpLog('debug', () => `按需解析 import ${base} ${Date.now() - stageStartedAt}ms targets=${importTargets.length}`);
+    // Phase 3: sibling files, bounded overall; the queued loads still converge.
     try {
       const dir = path.dirname(filePath);
       const siblings = (await fs.promises.readdir(dir))
@@ -1724,13 +1754,21 @@ export class PythonClassIndex {
       const missingSiblings = siblings.slice(0, 64)
         .map(sibling => path.join(dir, sibling))
         .filter(target => !this.fileCache.has(target) && !seenTargets.has(target));
-      for (let offset = 0; offset < missingSiblings.length; offset += 8) {
-        if (token?.isCancellationRequested) { return; }
-        await Promise.all(missingSiblings.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
+      if (missingSiblings.length > 0) {
+        const loadSiblings = async (): Promise<void> => {
+          for (let offset = 0; offset < missingSiblings.length; offset += 8) {
+            if (token?.isCancellationRequested) { return; }
+            await Promise.all(missingSiblings.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
+          }
+        };
+        await raceWithBudget('stage:siblings',
+          loadSiblings().then(() => true),
+          PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
       }
     } catch {
       // The directory cannot be listed (deleted / no permission): degrade to a miss
     }
+    jumpLog('debug', () => `按需解析结束 ${base} ${Date.now() - stageStartedAt}ms`);
   }
 
   /**
@@ -2004,6 +2042,8 @@ export class PythonClassIndex {
     token?: vscode.CancellationToken
   ): Promise<PythonMethodLocation | null> {
     if (token?.isCancellationRequested) { return null; }
+    const hierarchyStartedAt = Date.now();
+    jumpLog('debug', () => `按类层级查询进入 ${className}.${methodName} preferred=${preferredFilePath ? path.basename(preferredFilePath) : 'none'}`);
     if (preferredFilePath) {
       await this.stageRequestFiles(preferredFilePath, token);
     } else {
@@ -2011,7 +2051,7 @@ export class PythonClassIndex {
     }
     if (token?.isCancellationRequested) { return null; }
     const candidates = this.byName.get(className) ?? [];
-    jumpLog('debug', () => `按类层级查询 ${className}.${methodName}: byName=${candidates.length}, preferred=${preferredFilePath ? path.basename(preferredFilePath) : 'none'}`);
+    jumpLog('debug', () => `按类层级查询 ${className}.${methodName}: ${Date.now() - hierarchyStartedAt}ms byName=${candidates.length}, preferred=${preferredFilePath ? path.basename(preferredFilePath) : 'none'}`);
     const preferredFromPath = preferredFilePath
       ? (this.fileCache.get(preferredFilePath)?.parsed.classes ?? [])
         .find(cls => (cls.qualifiedName ?? cls.name) === className &&
