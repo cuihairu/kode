@@ -310,7 +310,7 @@ describe('types.xml implementedBy:双向跳转', () => {
       'scripts/entity_defs/types.xml',
       'xml'
     );
-    const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
+    const loc = ((await provider.provideDefinition(document, position)) as unknown[])[0] as LocationLike;
     expect(loc?.uri.fsPath).toBe(p('scripts/user_type/SKILL_SLOT_DATA.py'));
     expect(loc!.range.start.line).toBe(
       lineOf(
@@ -330,7 +330,7 @@ describe('types.xml implementedBy:双向跳转', () => {
       'scripts/entity_defs/types.xml',
       'xml'
     );
-    const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
+    const loc = ((await provider.provideDefinition(document, position)) as unknown[])[0] as LocationLike;
     expect(loc?.uri.fsPath).toBe(p('scripts/user_type/POSITION_DATA.py'));
     expect(loc!.range.start.line).toBe(
       lineOf(

@@ -13,14 +13,16 @@
 //   ③ClientMethods 方法词 → client py 实现
 //   ④Properties 属性词 → py 类声明层(不落 def 注册行=1ab8239c 坏面形状)
 // Rust 臂抢答错落点(非 null)即短路 TS,四臂立刻红——这正是用户实报
-// 「def 跳转 python 失效」的根因家族。
+// 「def 跳转 python 失效」的根因家族。探针直走服务轨分支体
+// provideDefinitionRustFirst(公开 provideDefinition 在此处返回的 thenable 在
+// vitest 下不可靠地 await,直走 async 分支体规避)。
 import * as fs from 'fs';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EntityMappingManager } from '../src/entityMapping';
 import { KBEngineDefinitionProvider } from '../src/languageProviders';
 import { KodeCoreGate, DEFAULT_CORE_GATE_CONFIG } from '../src/backend/kodeCoreGate';
-import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
+import { setKodeCoreShadowGate, serveDefinitionFromRust } from '../src/backend/kodeCoreShadowFaces';
 import { Position, Uri, makeTextDocument, workspace } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
 
@@ -115,9 +117,13 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
     workspace.workspaceFolders = originalFolders;
   });
 
+  // expectFile: the public provider may legitimately resolve ahead of the Rust
+  // corpus face (e.g. types.xml declaration → runtime class), so ⑤/⑥ also pin
+  // the raw Rust landing through serveDefinitionFromRust.
   const probeLanding = async (
     sourceFile: string, marker: string, symbol: string,
-    targetFile: string, targetNeedle: string
+    targetFile: string, targetNeedle: string,
+    expectFile?: string
   ): Promise<void> => {
     const filePath = path.join(DEMO, sourceFile);
     const content = fs.readFileSync(filePath, 'utf8');
@@ -125,7 +131,12 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
       fileName: filePath,
       languageId: filePath.endsWith('.def') ? 'kbengine-def' : 'python'
     });
-    const result = await provider.provideDefinition(document, wordPosition(content, marker, symbol)) as
+    const rustFirst = provider as unknown as {
+      provideDefinitionRustFirst: (document: unknown, position: Position) => Promise<unknown>;
+    };
+    const result = await rustFirst.provideDefinitionRustFirst(
+      document, wordPosition(content, marker, symbol)
+    ) as
       | { uri: { fsPath: string }; range: { start: { line: number } } }
       | { uri: { fsPath: string }; range: { start: { line: number } } }[]
       | null;
@@ -136,6 +147,10 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
     expect(targetLine, `missing target ${targetFile}: ${targetNeedle}`).toBeGreaterThanOrEqual(0);
     expect(first.uri.fsPath, `${symbol} 落点文件`).toBe(path.resolve(DEMO, targetFile));
     expect(first.range.start.line, `${symbol} 落点行`).toBe(targetLine);
+    if (expectFile) {
+      const rustLanding = await serveDefinitionFromRust(document, wordPosition(content, marker, symbol));
+      expect(rustLanding?.uri, `${symbol} Rust 落点文件`).toBe(path.resolve(DEMO, expectFile));
+    }
   };
 
   it('① CellMethods 方法词 → cell py 实现(Rust 抢答即红)', async () => {
@@ -173,16 +188,20 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
     // consumption site.
     await probeLanding(
       'scripts/entity_defs/types.xml', '<ITEM_ID>', 'ITEM_ID',
-      'scripts/entity_defs/Item.def', '<Type> ITEM_ID');
+      'scripts/entity_defs/Item.def', '<Type> ITEM_ID', 'scripts/entity_defs/Item.def');
   }, 60_000);
 
-  it('⑥ FIXED_DICT 声明词 → 消费站点 of 值位(split: Combat.def skillSlots)', async () => {
+  it('⑥ FIXED_DICT 声明词:Rust 反边 → 消费站点 of 值位(split: Combat.def skillSlots);公开链先到运行期类', async () => {
     // 2026-11-29 module split re-anchor: the ARRAY<of SKILL_SLOT> site moved
     // from Avatar.def to interfaces/Combat.def (skillSlots); Inventory.def's
-    // Arg position stays a non-choice.
+    // Arg position stays a non-choice. Unlike ITEM_ID, SKILL_SLOT carries an
+    // implementedBy, so the public chain resolves the runtime class ahead of
+    // the Rust consumer site (type → runtime class bidirectional link); the
+    // Rust reverse edge itself is pinned via expectFile.
     await probeLanding(
       'scripts/entity_defs/types.xml', '<SKILL_SLOT>', 'SKILL_SLOT',
-      'scripts/entity_defs/interfaces/Combat.def', '<of> SKILL_SLOT');
+      'scripts/user_type/SKILL_SLOT_DATA.py', 'class weapon_skill_slot_list',
+      'scripts/entity_defs/interfaces/Combat.def');
   }, 60_000);
 
   it('⑦ 语料无消费的声明词回落声明行(反边回落臂,不再自跳后才回落)', async () => {

@@ -53,7 +53,7 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
   /**
    * Return directly on a Rust hit; only compute TS on failure or unsupported, so the normal path does not repeat parsing and querying.
    */
-  private async provideDefinitionRustFirst(
+  async provideDefinitionRustFirst(
     document: vscode.TextDocument,
     position: vscode.Position
   ): Promise<vscode.Location | null> {
@@ -546,7 +546,10 @@ export function findCustomTypeDefinition(
   position: vscode.Position,
   word: string
 ): vscode.Location | vscode.Location[] | null {
-  if (isPositionInsideTagValue(document, position, 'Type')) {
+  // implementedBy value words must be checked first: the parser can nest `implementedBy` inside a `Type`
+  // element, which would otherwise be rejected by the Type gate below.
+  const implementedByValue = isPositionInsideImplementedByValue(document, position);
+  if (!implementedByValue && isPositionInsideTagValue(document, position, 'Type')) {
     return null;
   }
 
