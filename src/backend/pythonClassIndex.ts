@@ -423,7 +423,14 @@ export class PythonClassIndex {
   private pendingScanRetries = new Map<string, number>();
   /** Whether a chunk for the pending retry is already queued (prevents re-queueing on every query) */
   private scanRetryInFlight = false;
-  /** In-flight promise for the reload from disk after a document closes (one per file; queries must wait for it to settle) */
+  /**
+   * Query-side cap for waiting on a booked disk reload after a document closes.
+   * A slow/re-queued reload must never stall an interactive F12: the query
+   * continues against the already-indexed files, and the reload converges in
+   * the background (the next query naturally sees the fresh content).
+   */
+  private static readonly CLOSE_RELOAD_QUERY_BUDGET_MS = 200;
+  /** In-flight promise for the reload from disk after a document closes (one per file; queries wait at most the cap above) */
   private closeReloads = new Map<string, Promise<void>>();
   /**
    * SCAN-RESUME-001: full-scan checkpoint controller (optional; the wiring
@@ -856,9 +863,12 @@ export class PythonClassIndex {
       this.invalidateMroForFile(document.fileName);
       this.indexVersions.classes += 1;
     }
-    const pending = (this.closeReloads.get(document.fileName) ?? Promise.resolve())
-      .then(() => this.loadFile(document.fileName, -1))
-      .then(() => { this.closeReloads.delete(document.fileName); });
+    // One reload per file: repeated Alt+<- round trips must not chain another
+    // loadFile behind an already-pending reload -- that queue was the stall.
+    if (this.closeReloads.has(document.fileName)) { return; }
+    const pending = this.loadFile(document.fileName, -1)
+      .then(() => undefined, () => undefined)
+      .finally(() => { this.closeReloads.delete(document.fileName); });
     this.closeReloads.set(document.fileName, pending);
   }
 
@@ -1285,11 +1295,19 @@ export class PythonClassIndex {
    */
   private scanCompletedGeneration = -1;
 
-  private ensureScanned(): Promise<void> {
-    // KR-AUD-28: the reload-from-disk after a closed document settles first -- a query must not leap past it and see an empty window or a stale buffer.
+  private async ensureScanned(): Promise<void> {
+    // KR-AUD-28: give a booked disk reload a *bounded* head start, then carry on.
+    // The old unconditional `Promise.all(reloads).then(() => this.ensureScanned())`
+    // made every query wait for every close reload and re-entered itself while
+    // the reload was still pending -- an Alt+<- round trip could park F12 for
+    // seconds until the reload drained, with the queued requests then bursting
+    // at once. The reload keeps converging in the background; a later query
+    // sees its result.
     if (this.closeReloads.size > 0) {
       const reloads = [...this.closeReloads.values()];
-      return Promise.all(reloads).then(() => this.ensureScanned());
+      await raceWithBudget('close-reload:query',
+        Promise.all(reloads).then(() => true),
+        PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS);
     }
     if (this.scanCompletedGeneration === this.scanGeneration) {
       // The scan generation is complete, but files left behind by a failed chunk may still be pending: retry them in a targeted way (no whole-repo rescan)
@@ -1665,8 +1683,10 @@ export class PythonClassIndex {
     // booked reload before deciding the file is cacheable.
     const closeReload = this.closeReloads.get(filePath);
     if (closeReload) {
-      jumpLog('debug', () => `按需解析等待关闭重载: ${path.basename(filePath)}`);
-      await closeReload;
+      jumpLog('debug', () => `按需解析等待关闭重载(有上限): ${path.basename(filePath)}`);
+      await raceWithBudget('stage:close-reload',
+        closeReload.then(() => true),
+        PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS, token);
       if (token?.isCancellationRequested) { return; }
     }
     if (!this.fileCache.has(filePath)) {

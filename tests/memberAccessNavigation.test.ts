@@ -371,3 +371,51 @@ describe('IDE-IDX-017 同文件成员跳转只查当前文件快照', () => {
     expect(ensureScannedCalls).toBe(0);
   }, 10000);
 });
+
+describe('Alt+<- 关闭重载不得堵住交互查询', () => {
+  it('关闭重载挂起时,后续查询仍有上限等待并可返回', async () => {
+    const index = new PythonClassIndex();
+    const relative = 'scripts/cell/StalledClose.py';
+    const file = p(root, relative);
+    write(root, relative, 'class StalledClose:\n\tpass\n');
+    await index.findClassesByName('StalledClose'); // 首扫先收敛,排除全扫干扰
+    const anyIndex = index as unknown as {
+      loadFile: (filePath: string, version: number) => Promise<boolean>;
+    };
+    anyIndex.loadFile = () => new Promise<boolean>(() => undefined); // 关闭重载永不结束
+    const document = makeTextDocument('class StalledClose:\n\tpass\n', {
+      fileName: file, languageId: 'python'
+    });
+    (document as unknown as { isDirty: boolean }).isDirty = true;
+    index.onDocumentClosed(document);
+    const started = Date.now();
+    await index.findClassesByName('StalledClose');
+    expect(Date.now() - started, '查询不得无限等待关闭重载').toBeLessThan(1500);
+  });
+
+  it('同一文件反复关闭只登记一次磁盘重载', () => {
+    const index = new PythonClassIndex();
+    const relative = 'scripts/cell/RepeatedClose.py';
+    const file = p(root, relative);
+    write(root, relative, 'class RepeatedClose:\n\tpass\n');
+    const anyIndex = index as unknown as {
+      loadFile: (filePath: string, version: number) => Promise<boolean>;
+      closeReloads: Map<string, Promise<void>>;
+    };
+    let loads = 0;
+    let release = (): void => undefined;
+    anyIndex.loadFile = () => {
+      loads += 1;
+      return new Promise<boolean>(resolve => { release = () => resolve(true); });
+    };
+    const document = makeTextDocument('class RepeatedClose:\n\tpass\n', {
+      fileName: file, languageId: 'python'
+    });
+    (document as unknown as { isDirty: boolean }).isDirty = true;
+    index.onDocumentClosed(document);
+    index.onDocumentClosed(document);
+    expect(loads, '重复 Alt+<- 不得再链一个 loadFile').toBe(1);
+    expect(anyIndex.closeReloads.size).toBe(1);
+    release();
+  });
+});

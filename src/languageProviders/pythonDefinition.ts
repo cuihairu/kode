@@ -331,12 +331,17 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     token?: vscode.CancellationToken
   ): Promise<vscode.Location | vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
+    jumpLog('info', () =>
+      `定义请求进入 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1} ` +
+      `v${document.version}${document.isClosed ? ' [已关闭文档]' : ''}${token?.isCancellationRequested ? ' [已取消]' : ''}`);
     if (definitionInFlightGateForTests) {
       // IDE-REV-033: gate the deterministic in-flight window; after release a re-check cancel returns with zero work
       await definitionInFlightGateForTests();
       if (token?.isCancellationRequested) { return null; }
     }
+    const eventStartedAt = jumpTimeStart();
     const eventLocation = await eventDefinitionAt(document, position, this.entityMappingManager);
+    jumpLog('debug', () => `前置事件层结束: ${eventStartedAt()}ms → ${eventLocation ? 'hit' : 'miss'}`);
     if (token?.isCancellationRequested) { return null; }
     if (eventLocation) return eventLocation;
     return (await this.provideDefinitionTraced(document, position, token)).location;
@@ -382,6 +387,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     position: vscode.Position,
     token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult> {
+    jumpLog('info', () => `分层定义链开始 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1}`);
     if (token?.isCancellationRequested) {
       return cancelledDefinitionResult();
     }
