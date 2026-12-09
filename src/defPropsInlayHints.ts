@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { EntityMappingManager, PropertyDefinitionInfo } from './entityMapping';
 import { resolveEntityAnnotationType, getWorkspaceRootForDocument } from './definitionWorkspace';
 import { PYTHON_TYPE_STUB_FALLBACK } from './pythonTypeStubs';
+import { l10nText } from './nlsRuntime';
 
 // C-22 delivery 3 (def property visualization, the redo): the def-property read-only view inlay (an
 // anchor form). Def properties the engine injects before __init__ are invisible in Python source; at the end of the
@@ -84,7 +85,7 @@ const partTooltipOf = (property: PropertyDefinitionInfo): string => {
     details.push(property.domains.join('/'));
   }
   if (property.persistent) {
-    details.push('持久化');
+    details.push(l10nText('持久化'));
   }
   return details.join(' · ');
 };
@@ -107,8 +108,10 @@ export function buildDefPropsInlayItems(
   }
   const parts: DefPropsHintPart[] = [
     {
-      text: `def Properties (${rootProperties.length}) `,
-      tooltip: 'def-declared Properties read-only view (rendered only, not code). Source: .def; press F12 on a Property to jump to its declaration.'
+      text: l10nText('def 属性({count}) ', { count: rootProperties.length }),
+      tooltip: l10nText(
+        'def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行'
+      )
     }
   ];
   for (const property of rootProperties) {

@@ -1068,7 +1068,9 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           vscode.CompletionItemKind.Property
         );
         const domains = def.domains.length ? def.domains.join('/') : 'base';
-        item.detail = `def Property — ${domains}${def.persistent ? '' : ', Non-persistent'}`;
+        item.detail = def.persistent
+          ? l10nText('def 属性 — {domains}', { domains })
+          : l10nText('def 属性 — {domains}, 非持久化', { domains });
         item.documentation = new vscode.MarkdownString(
           `声明: \`${def.defFile}:${def.line}\`` +
             (def.defaultValue ? `\n\n默认值: \`${def.defaultValue}\`` : '')

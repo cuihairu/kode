@@ -1007,5 +1007,11 @@
   "$(clippy) .mcp.json snippet (HTTP)": "$(clippy) .mcp.json 片段（HTTP）",
   "Paste into a .mcp.json for HTTP-capable MCP hosts": "粘贴进 .mcp.json，供支持 HTTP 的 MCP 宿主使用",
   "Copy the external agent config for the HTTP endpoint": "复制 HTTP 端点的外部 agent 配置",
-  "Copied to the clipboard": "已复制到剪贴板"
+  "Copied to the clipboard": "已复制到剪贴板",
+  "wire signatures injected into {count} stub(s): {detail}": "已向 {count} 个存根注入 wire 签名: {detail}",
+  "def 属性({count}) ": "def 属性({count}) ",
+  "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行": "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行",
+  "持久化": "持久化",
+  "def 属性 — {domains}": "def 属性 — {domains}",
+  "def 属性 — {domains}, 非持久化": "def 属性 — {domains}, 非持久化"
 }

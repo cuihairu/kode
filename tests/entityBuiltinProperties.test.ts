@@ -569,7 +569,7 @@ describe('self. 补全并入 def 属性(withDefPropertyCompletions)', () => {
     expect(labels).toContain('mood');
     const hp = items.find(item => (typeof item.label === 'string' ? item.label : item.label.label) === 'hp');
     expect(hp?.label).toMatchObject({ description: 'UINT32' });
-    expect(hp?.detail).toContain('def 属性');
+    expect(hp?.detail).toMatch(/def (属性|Property)/);
     const mood = items.find(item => (typeof item.label === 'string' ? item.label : item.label.label) === 'mood');
     expect(mood?.label.description).toBeUndefined();
   });

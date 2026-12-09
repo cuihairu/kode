@@ -1007,5 +1007,11 @@
   "$(clippy) .mcp.json snippet (HTTP)": "$(clippy) .mcp.json snippet (HTTP)",
   "Paste into a .mcp.json for HTTP-capable MCP hosts": "Paste into a .mcp.json for HTTP-capable MCP hosts",
   "Copy the external agent config for the HTTP endpoint": "Copy the external agent config for the HTTP endpoint",
-  "Copied to the clipboard": "Copied to the clipboard"
+  "Copied to the clipboard": "Copied to the clipboard",
+  "wire signatures injected into {count} stub(s): {detail}": "wire signatures injected into {count} stub(s): {detail}",
+  "def 属性({count}) ": "def Properties ({count}) ",
+  "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行": "def Properties read-only view (rendered only, not code). Source: .def; press F12 on a Property to jump to its declaration.",
+  "持久化": "persistent",
+  "def 属性 — {domains}": "def Property — {domains}",
+  "def 属性 — {domains}, 非持久化": "def Property — {domains}, Non-persistent"
 }

@@ -112,13 +112,15 @@ describe('package.json configuration prompt contract', () => {
   });
 
   it('every markdownDescription carries a 默认值 section', () => {
-    const missing = keys.filter(key => !props[key].markdownDescription?.includes('默认值'));
+    // The manifest ships localized (%key% -> package.nls*.json), so the English bundle reads
+    // "Default:"; either wording satisfies the contract.
+    const missing = keys.filter(key => !/默认值|Default:/.test(props[key].markdownDescription ?? ''));
     expect(missing).toEqual([]);
   });
 
   it('every markdownDescription carries a 详见 doc link (guide deep link or relative path)', () => {
     // 任务口径:链接可以是配置指南深链,也可以是相对路径文档(player-clone 等专题页)
-    const missing = keys.filter(key => !props[key].markdownDescription?.includes('详见 ['));
+    const missing = keys.filter(key => !/详见 \[|See \[/.test(props[key].markdownDescription ?? ''));
     expect(missing).toEqual([]);
   });
 
