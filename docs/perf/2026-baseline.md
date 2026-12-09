@@ -108,6 +108,7 @@
 > 2026-11-23(SCAN-ROOT 锚点放开腿批):pythonClassIndex.ts 顶部 import 块展开 +5(全部锚点前)、扫描根入行块 +5(1121 区)与锚点 await 块 +3(1268 区)落在二三锚点前 → WAITC :811→816(+5,打点 :817→822)、CB2 :1551→1564(+13)、MRO :1564 前的软指针 :1629 一并校准到 ①② 两段查询 注释行 1688(+13),真位重探(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-11-25(PROC-BREADCRUMB-002 + FILE-TIME-001 并入收口):languageServices.ts 标题栏上下文键装配块 +4 与行首切换镜装配块 +4(589 区,在前四打点后)→ completion python 语境打点 :944→948;extension.ts 退役 fileModifiedTime 解构与 fire 两行(260/795)→ WATCH :503→502、FL 源锚 :615→614(其余锚不动),真位重探(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-11-26(KODE-CIFIX-DICTTYPE-001 锚点锁步追补):3531ea51 consumer wiring + a935f450 注释追补已把 tests/perfCallChainDoc.test.ts ANCHORS 校到真位(languageServices 五打点 241/314/413/156/964;hover.ts provideHover 320;completion.ts provideCompletionItems 1187);§7 四图出处逐一对拍真位同步,并把早批遗留未校的 pythonDefinition.ts:261→322 与 diagnostics 打点 236/249→239/252 一并校准(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
+> 2026-12-09(def 属性文字 l10n):completion.ts item.detail 拆两行(+2),§7.3 CP 出处 provideCompletionItems 1187→1244(与 ANCHORS 锁步)。
 > 2026-12-09(runtime serialization 车道锚点追补):pythonDefinition.ts 层0 接收者段闸 962→**1193**、等待点 B withInteractiveScanBudget 1088→**857**(文件顶部 import 块净增长 + pythonClassIndex.ts 附近插入使两锚此前后倒挂,按注释文本身份重探而非行数算术)、pythonClassIndex.ts ①② 两段查询 1964→**1991**(三锚真位重探);另 §7.1~7.4 图内出处逐一对拍真位:languageServices 五打点 242/315/409/157/1025→**244/317/411/159/1038**、extension.ts 582/694、hover.ts provideHover 320→**330**、pythonDefinition.ts provideDefinition 322→**380**(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 
 ### 7.1 Hover(Python → 实体标注 → 同步回退)
@@ -218,7 +219,7 @@ flowchart TD
 flowchart TD
   VC3["VS Code: provideCompletionItems(document, position)"]
   M3["activate/languageServices.ts:159 打点 startLanguageServiceOperation('completion')<br/>(python 补全语境另有 :1038 一路)"]
-  CP["PythonCompletionProvider.provideCompletionItems<br/>languageProviders/completion.ts:1187"]
+  CP["PythonCompletionProvider.provideCompletionItems<br/>languageProviders/completion.ts:1244"]
   KBEC{"kbe./KBEngine. 模块语境?<br/>(已引入/已用别名)"}
   FILTER["filterKbeSymbols 前缀过滤 :4921<br/>(engineApiMetadata 目录)"]
   SELFC{"self. 语境?<br/>getPythonSelfCompletionContext :4935"}

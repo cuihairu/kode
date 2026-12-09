@@ -812,6 +812,11 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`Show MRO Chain`
 - 作用：展开点击镜的 MRO 执行链——按执行位次列出该方法在全部链根上的定义者（镜本体由 `kbengine.codeLens.mroChain` 挂在方法 `def` 声明行），选中即跳该定义。这是镜自身的入口，不是面向命令面板的用户流程
 
+### `kbengine.userTypeSerialization.show`
+
+- 标题：`Show user type serialization contract`
+- 作用：在 `user_type` 运行期类上显示契约镜——当 `types.xml` 的 `implementedBy` 选择器类定义了 `createObjFromDict`/`getDictFromObj`/`isSameType` 时，镜标题点明 wire 类型、运行期类及其形状（dict/list/object）与序列化方向，如 `wire SKILL_SLOT → memory weapon_skill_slot_list (list)`；受 `kbengine.codeLens.userTypeSerialization` 门控。这是镜自身的入口（点击显示镜标题），不是面向命令面板的用户流程
+
 ### `kbengine.python.showEngineSpi`
 
 - 标题：`Show Engine SPI Implementation Info`

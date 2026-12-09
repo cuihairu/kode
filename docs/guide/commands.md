@@ -895,6 +895,11 @@ The flow graph panel supports:
 - Title: `Show MRO Chain`
 - Purpose: reveal the MRO execution chain of the clicked lens — a position-numbered quick pick over every definer of the method across all chain roots (the lens itself lives on method `def` lines via `kbengine.codeLens.mroChain`); selecting an entry opens that definition. This is the lens's own entry point, not a user-facing palette workflow
 
+### `kbengine.userTypeSerialization.show`
+
+- Title: `Show user type serialization contract`
+- Purpose: open the explanatory lens on the runtime methods of a `user_type` class whose picker (the `implementedBy` class from `types.xml`) defines `createObjFromDict`/`getDictFromObj`/`isSameType` — lens titles name the wire type, the runtime class and its shape (dict/list/object) and the serialization direction, e.g. `wire SKILL_SLOT → memory weapon_skill_slot_list (list)`; gated by `kbengine.codeLens.userTypeSerialization`. This is the lens's own entry point (it shows the lens title), not a user-facing palette workflow
+
 ### `kbengine.python.showEngineSpi`
 
 - Title: `Show Engine SPI Implementation Info`
