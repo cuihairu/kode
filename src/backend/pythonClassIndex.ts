@@ -2363,16 +2363,30 @@ export class PythonClassIndex {
     methodName: string,
     document?: vscode.TextDocument,
     token?: vscode.CancellationToken,
-    budgetMs: number = INTERACTIVE_INDEX_WAIT_MS
+    budgetMs: number = INTERACTIVE_INDEX_WAIT_MS,
+    /**
+     * CODE-LENS-STORM: one CodeLens refresh asks for every method in the file.
+     * Document-wide preparation (buffer parse/sync, background scan scheduling,
+     * on-demand staging of the file + its imports + siblings) is identical for
+     * all of them and must run once per refresh, not once per method. The
+     * caller passes true for the first declaration and false afterwards; the
+     * per-line work (findEnclosingClass + MRO chain derivation) still runs for
+     * every method. Default true keeps every other caller's semantics intact.
+     */
+    warmup = true
   ): Promise<MroMethodChain[]> {
     if (token?.isCancellationRequested) { return []; }
-    if (document) { await this.asyncDocumentParse(document); }
-    await this.ensureBufferFresh(filePath);
-    this.scheduleBackgroundScan();
+    if (warmup) {
+      if (document) { await this.asyncDocumentParse(document); }
+      await this.ensureBufferFresh(filePath);
+      this.scheduleBackgroundScan();
+    }
     const enclosing = await this.findEnclosingClass(filePath, line);
     if (token?.isCancellationRequested || !enclosing) { return []; }
-    await this.stageRequestFiles(filePath, token);
-    if (token?.isCancellationRequested) { return []; }
+    if (warmup) {
+      await this.stageRequestFiles(filePath, token);
+      if (token?.isCancellationRequested) { return []; }
+    }
 
     const chains: MroMethodChain[] = [];
     const seenRoots = new Set<string>();

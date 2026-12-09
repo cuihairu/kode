@@ -288,4 +288,25 @@ describe('MRO-CHAIN provider 面与开关', () => {
     configurationOverrides.set('kbengine', { 'codeLens.mroChain': false });
     expect(await provider.provideCodeLenses(doc as never)).toEqual([]);
   });
+
+  it('一次 CodeLens 刷新只做一次文档级 staging(多方法不得重复占满 scheduler)', async () => {
+    stubDemoScripts();
+    const index = new PythonClassIndex();
+    const provider = new MroChainCodeLensProvider(index);
+    const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
+    const text = fs.readFileSync(avatar, 'utf8');
+    const doc = makeTextDocument(text, { fileName: avatar, languageId: 'python' });
+    workspace.textDocuments = [doc as never];
+
+    // 统计文档级预热入口的调用次数:staging 是 scheduler 风暴的源头
+    const anyIndex = index as unknown as {
+      stageRequestFiles: (filePath: string, token?: unknown) => Promise<void>;
+    };
+    const stageSpy = vi.spyOn(anyIndex, 'stageRequestFiles');
+    const declarations = text.match(/^\s*def\s+\w+\s*\(/gm) ?? [];
+    expect(declarations.length, '夹具需含多个方法才有意义').toBeGreaterThan(1);
+
+    await provider.provideCodeLenses(doc as never);
+    expect(stageSpy).toHaveBeenCalledTimes(1);
+  });
 });

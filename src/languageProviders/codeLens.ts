@@ -488,6 +488,11 @@ export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
       return [];
     }
     const lenses: vscode.CodeLens[] = [];
+    // One refresh = one document-wide warmup. The index's buffer parse / background
+    // scan / on-demand staging are identical for every declaration in this file;
+    // doing them per method flooded the scheduler on large files (ITEM_INFO.py)
+    // and starved the interactive F12 that follows Alt+<-.
+    let warmup = true;
     for (const declaration of findPythonMethodDeclarations(document.getText())) {
       if (cancelled()) { return []; }
       const chains = await this.pythonClassIndex.resolveMroMethodChains(
@@ -495,8 +500,11 @@ export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
         declaration.line,
         declaration.methodName,
         document,
-        token
+        token,
+        undefined,
+        warmup
       );
+      warmup = false;
       if (cancelled()) { return []; }
       if (!hasMroChainToPresent(chains)) {
         continue;
