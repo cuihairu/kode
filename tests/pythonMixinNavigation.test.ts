@@ -309,6 +309,13 @@ describe('IDE-IDX-018:部分候选与完整候选状态区分', () => {
 
     // 组合根派生挂起 + 注入小预算:超时路径返回的静态目标必须带 partial=true
     // (②组合根与③反向后代未查全,空集同理——不得当作完整枚举的负结论)。
+    // IDXRECON-12 readiness migration: the complete-path queries above already
+    // landed a composition-roots snapshot, and readiness is state-based (a landed
+    // snapshot answers = ready; freshness is IDXRECON-15's face) -- a hanging
+    // ensureCompositionRoots alone no longer marks the layer missing. Hard-reset
+    // the roots first so the 5ms budget really exercises the missing-layer timeout.
+    (index as unknown as { resetRoots: (reason?: string, mode?: string) => void })
+      .resetRoots('other', 'hard');
     (index as unknown as { ensureCompositionRoots: () => Promise<void> })
       .ensureCompositionRoots = () => new Promise<void>(() => undefined);
     const partialHit = await index.resolveSelfMethodResolution(files['avatar.py'], 3, 'tick', undefined, undefined, 5);

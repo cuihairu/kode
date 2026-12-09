@@ -11,10 +11,11 @@ import { patternGlob } from './helpers/findPattern';
 // pythonClassIndex.ts 缺口臂(2026-11-09 覆盖率扫尾,对齐 baseline 25 行):
 //   resolveSymbol 的 import 循环护栏/导入链落空臂、相对导入 (`..x`) 路径上卷、
 //   removeRoot 空路径、unindexFile 同名类已摘除防御臂、组合根派生的「打开缓冲
-//   内容」面与 8 次让位落地、loadFileOnDemand 已缓存/在途取消臂、stageRequestFiles
+//   内容」面与让位风暴落地、loadFileOnDemand 已缓存/在途取消臂、stageRequestFiles
 //   与 stageClassNameFiles 的取消位、onDocumentChanged/asyncDocumentParse 解析
 //   失败臂、resolveClassBase 类名补载取消、resolveSelfMethodResolution 的
 //   stageRequestFiles 取消 / 组合根超时无静态目标 / 全量扫描超时三面。
+//   (807 让位落地口径已随 IDXRECON-10 收敛为「连续让位 2 次」,见该用例。)
 //
 // 记录的死臂(不以真实 fs/公共 API 强测,附证据):
 //   * line 900 col 30(schedulePendingScanRetry `if (files.length === 0) return` 的
@@ -285,7 +286,7 @@ describe('pythonClassIndex 缺口臂:组合根派生缓冲面与让位风暴', (
     expect(internals.fileCache.size).toBeGreaterThan(0);
   });
 
-  it('组合根派生连续让位 8 次后按最后一次输入落地(807)', async () => {
+  it('组合根派生连续让位 2 次后按最后一次输入落地(807,IDXRECON-10 收敛)', async () => {
     const paths = makeRoot(ASSET_FILES);
     pointWorkspaceAt(path.dirname(paths['Avatar.py']));
     setJumpLogEnabled(true);
@@ -306,10 +307,17 @@ describe('pythonClassIndex 缺口臂:组合根派生缓冲面与让位风暴', (
       return [];
     }) as typeof stubWorkspace.findFiles;
     await index.rootsContaining('Avatar');
-    // 8 次让位日志落地,且派生按最后一次输入正确收尾
-    expect(getRecentJumpLogs().some(line => line.includes('连续让位 8 次'))).toBe(true);
+    // 2 次让位日志落地(IDXRECON-10 收敛),且派生按最后一次输入正确收尾
+    expect(getRecentJumpLogs().some(line => line.includes('连续让位 2 次'))).toBe(true);
     expect(internals.rootsMap?.roots).toContain('Avatar');
-    expect(mutation).toBeGreaterThanOrEqual(8);
+    expect(mutation).toBeGreaterThanOrEqual(2);
+    // IDXRECON-10 收敛径:每次落地的尝试轮数 ≤2(扩展计数探针面)
+    const gauge = (index as unknown as { getCompositionRootsGauge(): { landAttempts: number[] } })
+      .getCompositionRootsGauge();
+    expect(gauge.landAttempts.length, '至少一次落地').toBeGreaterThan(0);
+    for (const attempts of gauge.landAttempts) {
+      expect(attempts, '每次落地的尝试轮数 ≤2').toBeLessThanOrEqual(2);
+    }
   });
 });
 

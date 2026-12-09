@@ -1,0 +1,230 @@
+/**
+ * NAV-REAL-001 host-side probe (runs INSIDE the real VS Code extension host).
+ *
+ * Exact user scenario ("连续按多次就会卡"):
+ *   on the CALLER page (Avatar.py, cursor on equipInfo.getItemID()):
+ *     1. F12  (editor.action.revealDefinition)  -> jumps to item_base.py
+ *     2. CLOSE the jumped-to page (workbench.action.closeActiveEditor)
+ *     3. F12 again ... repeated rapidly.
+ *
+ * Every F12 press happens on the caller page. The jumped-to page is CLOSED
+ * (not navigateBack), then F12 is pressed again, fast -- this is the loop the
+ * user describes, and it is what the old repro never did.
+ *
+ * Phases:
+ *   1. coldCycles  - right after the workspace opens (initial scan still
+ *                    converging), 20ms between cycles.
+ *   2. warmCycles  - same loop after the index settles.
+ *   3. pressStorm  - impatient hammering: F12 every 30ms, closing whatever
+ *                    page the jump opened, all presses from the caller page.
+ *
+ * Results go to KODE_NAV_OUT (JSON) for the node-side runner.
+ */
+const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const now = () => performance.now();
+
+exports.run = async function run() {
+  const ROOT = process.env.KODE_NAV_ROOT;
+  const OUT = process.env.KODE_NAV_OUT;
+  const BURST = Number(process.env.KODE_NAV_BURST || '10');
+  const result = {
+    ok: false, error: null, activationMs: null,
+    coldCycles: [], warmCycles: [], pressStorm: [], navEvents: []
+  };
+  const say = (s) => { console.log('[NAV-REAL] ' + s); };
+
+  // Track real navigation: which file becomes active and when.
+  const events = [];
+  const sub = vscode.window.onDidChangeActiveTextEditor((e) => {
+    events.push({ t: Math.round(now()), who: e && e.document.uri.fsPath ? path.basename(e.document.uri.fsPath) : '(none)' });
+  });
+
+  try {
+    if (!ROOT) { throw new Error('KODE_NAV_ROOT missing'); }
+    // Jump log follows the runner's switch (KODE_NAV_JUMPLOG=0 keeps it off to
+    // separate OutputChannel logging I/O from core stall cost).
+    const jumpLogOn = process.env.KODE_NAV_JUMPLOG !== '0';
+    await vscode.workspace.getConfiguration('kbengine').update(
+      'jumpLog', jumpLogOn, vscode.ConfigurationTarget.Workspace);
+
+    const ext = vscode.extensions.getExtension('cuihairu.kode-kbengine');
+    const a0 = Date.now();
+    if (ext) { await ext.activate(); }
+    result.activationMs = Date.now() - a0;
+    const api = ext ? ext.exports : null;
+    const gauge = () => {
+      try { return api && api.pendingWork ? api.pendingWork() : null; } catch { return null; }
+    };
+
+    const callerPath = path.join(ROOT, 'scripts', 'base', 'Avatar.py');
+    const callerText = fs.readFileSync(callerPath, 'utf8');
+    const rows = callerText.split('\n');
+    const lineNo = rows.findIndex((l) => l.includes('equipInfo.getItemID()'));
+    if (lineNo < 0) { throw new Error('fixture: equipInfo.getItemID() not found'); }
+    const col = rows[lineNo].indexOf('getItemID') + 4;
+    const uri = vscode.Uri.file(callerPath);
+    const pos = new vscode.Position(lineNo, col);
+    const CALLER = 'Avatar.py';
+
+    const activeBase = () => {
+      const a = vscode.window.activeTextEditor;
+      return a && a.document.uri.fsPath ? path.basename(a.document.uri.fsPath) : '(none)';
+    };
+
+    // Put the caret back on the call site of the CALLER page (close leftover
+    // pages first if a previous cycle did not land back on it).
+    const focusCaller = async () => {
+      for (let i = 0; i < 8 && activeBase() !== CALLER; i++) {
+        await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+        await sleep(20);
+      }
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const ed = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+      ed.selection = new vscode.Selection(pos, pos);
+    };
+
+    const pressF12 = () => vscode.commands.executeCommand('editor.action.revealDefinition');
+    const pressClose = () => vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+
+    // One user cycle: F12 (on caller) -> CLOSE the page it jumped to.
+    // Paired measurement: the python-only chain (probeDefinitionTimed) runs
+    // immediately after the full F12 command at the same cache state -- if the
+    // full command is slow while the python chain is fast, the stall is in the
+    // other registered definition providers (.def / aliasXml / event), not in
+    // the Python definition chain.
+    const cycle = async (tag, k) => {
+      await focusCaller();
+      const seen = api && api.getRecentJumpLogs ? (api.getRecentJumpLogs() || []).length : 0;
+      const invMro0 = api && api.getInvalidateMroCallCount ? api.getInvalidateMroCallCount() : -1;
+      const pw0 = gauge();
+      const t0 = now();
+      await pressF12();
+      const f12 = Math.round(now() - t0);
+      const invMro = (api && api.getInvalidateMroCallCount ? api.getInvalidateMroCallCount() : -1) - invMro0;
+      const afterF = activeBase();
+      let pyOnly = -1;
+      if (api && api.probeDefinitionTimed) {
+        const p0 = now();
+        await api.probeDefinitionTimed({ file: callerPath, line: lineNo, character: col });
+        pyOnly = Math.round(now() - p0);
+      }
+      const t1 = now();
+      await pressClose();
+      const close = Math.round(now() - t1);
+      const afterC = activeBase();
+      const pw1 = gauge();
+      const logs = api && api.getRecentJumpLogs ? (api.getRecentJumpLogs() || []).slice(seen) : [];
+      say(`${tag} ${k} f12=${f12}ms pyOnly=${pyOnly}ms ->${afterF} close=${close}ms ->${afterC}` +
+        ` invMro=${invMro}` +
+        ` pw[in=${pw1 && pw1.indexTasksQueued},q=${pw1 && pw1.diagnosticsQueued}]`);
+      if (f12 > 400 || close > 400) {
+        for (const line of logs) { say(`  ${tag}${k} log ${line}`); }
+      }
+      return { k, f12, pyOnly, afterF, close, afterC, invMro, pw0, pw1, logs };
+    };
+
+    const doc = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(doc);
+    say(`workspace ready root=${ROOT} line=${lineNo} col=${col}`);
+
+    // ---- Phase 0: COLD python-chain probe (before any F12 command) -------
+    // The paired timing below runs the full F12 command first, which absorbs
+    // all cold cost and leaves pyOnly only the warm cache. This isolated probe
+    // answers the real question: how slow is the python definition chain alone
+    // on a cold index? If this is fast while the first F12 command is ~1.7s,
+    // the stall is in the command/framework layer, not the python chain.
+    if (api && api.probeDefinitionTimed) {
+      const seen0 = (api.getRecentJumpLogs() || []).length;
+      const t0 = now();
+      const r0 = await api.probeDefinitionTimed({ file: callerPath, line: lineNo, character: col });
+      result.pyColdMs = Math.round(now() - t0);
+      result.pyColdLogs = (api.getRecentJumpLogs() || []).slice(seen0);
+      say(`PYCOLD python-chain=${result.pyColdMs}ms loc=${r0.location ? path.basename(r0.location) : 'null'}`);
+    }
+
+    // ---- Phase 1: COLD cycles, index still converging --------------------
+    for (let k = 0; k < BURST; k++) {
+      result.coldCycles.push(await cycle('COLD', k));
+      await sleep(20);
+    }
+
+    // ---- Phase 1b: REQUEST-LEVEL TRACE -----------------------------------
+    // Same F12 -> close loop, but every definition request goes through the
+    // exact provider chain (pythonDefinitionImpl.provideDefinition) and each
+    // call dumps its decision-path log delta + index health snapshot, so the
+    // slow layer is visible instead of guessed.
+    result.trace = [];
+    if (api && api.probeDefinitionTimed && api.getRecentJumpLogs) {
+      for (let k = 0; k < 5; k++) {
+        await focusCaller();
+        const seen = (api.getRecentJumpLogs() || []).length;
+        const invMro0 = api.getInvalidateMroCallCount ? api.getInvalidateMroCallCount() : -1;
+        const health0 = api.getIndexHealth ? api.getIndexHealth() : '';
+        const t0 = now();
+        const r = await api.probeDefinitionTimed({ file: callerPath, line: lineNo, character: col });
+        const wall = Math.round(now() - t0);
+        const invMro = (api.getInvalidateMroCallCount ? api.getInvalidateMroCallCount() : -1) - invMro0;
+        const health1 = api.getIndexHealth ? api.getIndexHealth() : '';
+        await pressClose();
+        const logs = (api.getRecentJumpLogs() || []).slice(seen);
+        result.trace.push({ k, wall, elapsedMs: r.elapsedMs, location: r.location, invMro, health0, health1, logs });
+        say(`TRACE ${k} wall=${wall}ms chain=${r.elapsedMs}ms invMro=${invMro} loc=${r.location ? path.basename(r.location) : 'null'}`);
+        for (const line of logs) { say('  log ' + line); }
+        say(`  health ${health1}`);
+        await sleep(20);
+      }
+    }
+
+    // ---- Phase 2: WARM cycles after the index settles --------------------
+    await sleep(4000);
+    for (let k = 0; k < BURST; k++) {
+      result.warmCycles.push(await cycle('WARM', k));
+      await sleep(20);
+    }
+
+    // ---- Phase 3: impatient hammering, all presses from the caller ------
+    // F12 every 30ms; whenever the jump opens another page, close it and keep
+    // pressing -- "连续按多次就会卡".
+    for (let round = 0; round < 3; round++) {
+      await focusCaller();
+      const marks = [];
+      for (let k = 0; k < BURST; k++) {
+        if (activeBase() !== CALLER) {
+          await pressClose();
+          if (activeBase() !== CALLER) { await focusCaller(); }
+        }
+        const t0 = now();
+        marks.push(pressF12().then(() => Math.round(now() - t0)).catch(() => -1));
+        await sleep(30);
+      }
+      const done = await Promise.all(marks);
+      result.pressStorm.push({ round, f12s: done, after: activeBase() });
+      say(`STORM ${round} f12s=[${done.join(',')}] after=${activeBase()}`);
+      await focusCaller();
+      await sleep(50);
+    }
+
+    result.navEvents = events.slice(-60);
+    // Evidence bundles: budget timeouts (layer + elapsed, the designed
+    // "guilty layer" record) and the full decision-path log of the session.
+    try { result.hoverTimeouts = api && api.getRecentHoverTimeouts ? api.getRecentHoverTimeouts() : []; } catch { result.hoverTimeouts = []; }
+    try { result.allLogs = api && api.getRecentJumpLogs ? api.getRecentJumpLogs() : []; } catch { result.allLogs = []; }
+    result.ok = true;
+  } catch (e) {
+    result.error = String((e && e.stack) || e);
+    say('ERROR ' + result.error);
+  } finally {
+    sub.dispose();
+  }
+
+  if (OUT) {
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, JSON.stringify(result, null, 2), 'utf8');
+  }
+  say('DONE ok=' + result.ok);
+  if (!result.ok) { throw new Error(result.error || 'nav burst probe failed'); }
+};

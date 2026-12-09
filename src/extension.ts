@@ -14,7 +14,8 @@ import { resolveActiveProfile } from './activeProfile';
 import { ensureActiveProfileEngineRoot } from './engineRootAutoFill';
 
 
-import { setJumpLogEnabled } from './navigationLog';
+import { clearRecentJumpLogs, getRecentJumpLogs, isJumpLogEnabled, setJumpLogEnabled } from './navigationLog';
+import { clearRecentHoverTimeouts, getRecentHoverTimeouts } from './hoverBudget';
 import { setAnnotationSourceLogEnabled } from './backend/annotationSourceLog';
 import { activateInfrastructure } from './activate/infrastructure';
 import { FingerprintStats } from './backend/hotReloadFingerprintStats';
@@ -1975,6 +1976,49 @@ export function activate(context: vscode.ExtensionContext) {
       };
     },
     hotReloadQueue: pipelineQueue,
+    // NAV-REAL-001: jump-decision log + index health snapshot for the local
+    // stall-repro harness (real extension host). The ring buffer and the health
+    // gauge were always there; this surfaces them through the activate exports
+    // so the harness can read them without touching internal modules.
+    getRecentJumpLogs,
+    clearRecentJumpLogs,
+    isJumpLogEnabled,
+    setJumpLogEnabled,
+    // Budget-timeout ring buffer (hoverBudget): layer name + elapsed for every
+    // budget that ran out -- the designed "locate the guilty layer" evidence.
+    getRecentHoverTimeouts,
+    clearRecentHoverTimeouts,
+    getIndexHealth: () => pythonClassIndex.getHealthSnapshot(),
+    // IDXRECON-02: invalidation-storm counter (invalidateMroForFile total).
+    // The real-machine case reads the delta around one cold request; baseline
+    // 148/request must become 0 after the L3 redesign (design doc §6).
+    getInvalidateMroCallCount: () => pythonClassIndex.getInvalidateMroCallCount(),
+    // IDXRECON-06: mroCache 容量量规（IDE-REV-031 口径;长会话内存曲线断言面）
+    getMroCacheGauge: () => pythonClassIndex.getMroCacheGauge(),
+    // Timed definition request through the exact chain the registered provider
+    // uses (PythonDefinitionProvider.provideDefinition), so the harness measures
+    // the same budget/cancellation semantics as a real F12.
+    probeDefinitionTimed: async (target: { file: string; line: number; character: number }) => {
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.file(target.file));
+      const canceller = new vscode.CancellationTokenSource();
+      const startedAt = Date.now();
+      try {
+        const definition = await pythonDefinitionImpl.provideDefinition(
+          document,
+          new vscode.Position(target.line, target.character),
+          canceller.token
+        );
+        return {
+          elapsedMs: Date.now() - startedAt,
+          returnedDefinition: definition !== null && definition !== undefined,
+          location: definition
+            ? (Array.isArray(definition) ? definition[0] : definition)?.uri?.fsPath ?? null
+            : null
+        };
+      } finally {
+        canceller.dispose();
+      }
+    },
     pendingWork: () => ({
       diagnosticsQueued: diagnosticScheduler.pendingWorkload().queued +
         defMethodConsistencyScheduler.pendingWorkload().queued +

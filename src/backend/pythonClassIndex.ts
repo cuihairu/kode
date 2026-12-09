@@ -198,6 +198,33 @@ export interface SelfMethodResolution {
   readonly partial: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// IDXRECON-12(P3 查询收编 ①)ready/partial 两态协议(R4:查询只声明依赖,索引回
+// 「就绪/缺哪层」;查询不再自证就绪):
+//  - 查询入口声明 needs(L3 python-index / L4 composition-roots),readinessFor
+//    返回 ready | partial(缺哪层显式)。就绪 ≠ 新鲜:SWR stale 快照也算「可作答」
+//    (P2 既定语义),新鲜度由 IDXRECON-15 版本图另行声明。
+//  - QueryLayerReadiness:resolveSelfMethodResolution / resolveMroMethodChains
+//    腰部 arm 的判据替代旧的 raceWithBudget null(就绪态探询,不再登记 hover-budget
+//    超时记录——「就绪态回答」与「预算失败」分开;l3Missing/l4Missing 即缺哪层)。
+// ---------------------------------------------------------------------------
+/** 查询依赖层命名:L3 = 全仓类索引(python-index,③ 反向后代口径);L4 = 组合根 */
+export type IndexReadinessLayer = 'python-index' | 'composition-roots';
+
+export interface IndexLayerReadiness {
+  readonly state: 'ready' | 'partial';
+  /** partial 时缺哪层(显式声明);ready 时为空 */
+  readonly missing: readonly IndexReadinessLayer[];
+}
+
+/** 查询腰部 arm 的就绪态:l3/l4 true = 该层可作答(含 SWR stale 供答);null = 到截止期仍缺 */
+export interface QueryLayerReadiness {
+  readonly l3Ready: boolean | null;
+  readonly l4Ready: boolean | null;
+  readonly l3Missing: IndexReadinessLayer | null;
+  readonly l4Missing: IndexReadinessLayer | null;
+}
+
 /** One defining class on the MRO-CHAIN chain (class + the method definition's landing point) */
 export interface MroChainEntry {
   readonly className: string;
@@ -291,6 +318,12 @@ export function scanChunkYieldDelayMs(now: number, beaconAt: number): number {
 }
 /** Retry cap for the deferred parsing of files left behind by a failed chunk (a permanently unreadable file is not retried forever) */
 const MAX_SCAN_RETRY_ATTEMPTS = 3;
+/**
+ * NAV-BURST-001: base backoff after a retry round that left files uncommitted.
+ * Without it every query (each F12 of a rapid round-trip burst) re-booked the
+ * retry immediately, so retry work kept landing in the gaps between presses.
+ */
+const SCAN_RETRY_BACKOFF_MS = 2000;
 
 /**
  * RUST-031: the explicit-degradation face for oversized files / a backlog over
@@ -340,49 +373,289 @@ export class PythonClassIndex {
   private rootsMap: CompositionRootMap | null = null;
   private rootsByScope = new Map<string, CompositionRootMap>();
   private rootsPromise: Promise<void> | null = null;
+  /**
+   * IDXRECON-09 stale-while-revalidate: 输入变更(resetRoots)不再立即清空派生结果——
+   * 旧值继续供查询(stale 可答),后台重推完成后原子切换。rootsMap/rootsByScope 保留
+   * 上一代快照,rootsStale 标记「已过期待重推」;真删除场景(全量 invalidate/
+   * removeRoot)才硬清。
+   */
+  private rootsStale = false;
+  /**
+   * IDXRECON-09 真删除代:仅全量 invalidate / removeRoot 清时 +1。在途派生
+   * 落地前复核此代——硬清后不得把已摘除根的结果复活(与软失效的 stale 供值分流)。
+   */
+  private rootsHardGeneration = 0;
+  /** IDXRECON-08: 自上次落地以来失效过的元数据文件(resetRoots('metadata') 入账;stale 复用只核这批) */
+  private rootsDirtyMetaFiles = new Set<string>();
+  /** IDXRECON-08: 自上次落地以来赋值桥是否失效过(resetRoots('assignments') 入账) */
+  private rootsAssignmentsDirty = false;
+  /** IDXRECON-08: 落地时的元数据内容哈希表(路径 -> FNV-1a(内容)),stale 复用逐文件比对 */
+  private rootsLandedMetaHashes = new Map<string, string>();
+  /**
+   * IDXRECON-08: 派生输入指纹 = 实例赋值桥(assignmentsToken) + 元数据读入内容
+   * (entities.xml/.def/types.xml 路径+内容哈希)。落地时记录;重推前比对,
+   * 指纹未变 = 零重算直接复用旧快照(重读 0、derive 0)。
+   */
+  private rootsLandedFingerprint: string | null = null;
+  /** IDXRECON-08 快速通道:上一次落地时的赋值桥 token(纯 py 赋值复位的零成本判定) */
+  private rootsLandedAssignments: string | null = null;
+  /** IDXRECON-09: 最近一次 resetRoots 的成因(py 赋值桥变 / 元数据变 / 其他),决定指纹判定走哪条通道 */
+  private rootsResetReason: 'assignments' | 'metadata' | 'other' = 'other';
+  /** IDXRECON-08/10: 派生落地计数(验收:单次派生尝试 ≤2,真机日志无「第 N 次尝试落地」N>2) */
+  private compositionRootsLanded = 0;
+  /** IDXRECON-08: 零重算复用次数(未失效快步返回 + stale 指纹比对命中) */
+  private compositionRootReuses = 0;
+  /** IDXRECON-08: stale 重推前指纹比对命中(元数据失效但内容未变)的子集计数 */
+  private compositionRootFingerprintReuses = 0;
+  /** IDXRECON-10 收敛面:每次落地的 { landing: 第几次落地, attempts: 生尝试轮数 }(attempts ≤2) */
+  private compositionRootLands: Array<{ landing: number; attempts: number }> = [];
+  /** IDXRECON-12: 就绪态变更订阅方(partial↔ready 翻转广播) */
+  private readinessListeners = new Set<() => void>();
+  /** IDXRECON-12: 上次广播的就绪态(仅翻转才发通知,不发逐文件噪声);构造态=partial(两层皆缺) */
+  private lastNotifiedReadiness: 'ready' | 'partial' = 'partial';
   private revisions = new Map<string, number>();
   private generation = 0;
   private scanGeneration = 0;
   private documents = new Map<string, Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'>>();
-  private mroCache = new Map<string, PythonClassDef[]>();
-  /** MRO reverse deps: file -> MRO entry classKeys whose chain uses a class in that file */
-  private mroDeps = new Map<string, Set<string>>();
-  /** MRO entries with an unresolvable base: any file commit may supply the missing base, so all are invalidated */
-  private mroIncomplete = new Set<string>();
-  /** Name-fallback deps: class name -> MRO entry classKeys whose base resolved through a unique byName candidate */
-  private mroNameDeps = new Map<string, Set<string>>();
+  /**
+   * IDXRECON-03/04: MRO 缓存条目版本戳化（读时校验、惰性失效，替代写路径逐条删）。
+   * 每条缓存记录计算时的判据快照（解析途经/候选文件 -> 文件版本戳；名字回退名字 ->
+   * 名字版本戳）。读取时判据失配即弃用并顺手删除——写路径（commitParsedFile/
+   * unindexFile/invalidate/removeRoot）只 bump 对应版本戳（O(1)），不再调用任何
+   * 定向失效函数：`invalidateMroForFile`/`invalidateMroForNames`/`mroDeps`/
+   * `mroIncomplete`/`mroNameDeps` 全部退役（原单次冷请求 1008 次失效刷屏即消失）。
+   * `invalidateMroForFile` 计数探针保留（IDXRECON-02 口径），恒为 0 即达标。
+   */
+  private mroCache = new Map<string, {
+    mro: PythonClassDef[];
+    /** 判据: 解析途经文件（trace.files ∪ 链上节点文件 ∪ 名字回退候选文件）-> 计算时文件版本戳 */
+    critFiles: Map<string, number>;
+    /** 判据: 名字回退解析涉及的名字 -> 计算时名字版本戳 */
+    critNames: Map<string, number>;
+    /** IDXRECON-06: LRU 时间戳（最近一次命中/写入;容量超限时按 usedAtMs 淘汰最旧） */
+    usedAtMs: number;
+  }>();
+  /**
+   * IDXRECON-06: mroCache 容量上限（条目数）。惰性失效会滞留过期条目,由
+   * LRU 溢出淘汰 + `compactMroCache()` 有界清扫回收;风暴期绝不触发全量清
+   * （clearMro 只由全量 invalidate 走）。上限取 8192:大仓 MRO 热集远小于此,
+   * 真正的兜底是「溢出淘汰最旧」而非卡住内存（对齐 defParser MAX_PARSED_
+   * DOCUMENT_CACHE_ENTRIES 的 LRU 判例,IDE-REV-031/ADVREV-20 口径）。
+   */
+  private static MRO_CACHE_MAX_ENTRIES = 8192;
+  /** IDXRECON-06: 单次有界清扫的最大删除量（避免在请求路径上做 O(缓存) 全扫） */
+  private static MRO_COMPACT_MAX_SWEEP = 256;
+  /** IDXRECON-06: 每 N 次 mroCache 写入摊还一轮有界压缩清扫 */
+  private static MRO_COMPACT_SWEEP_INTERVAL = 64;
+  private mroCompactSweptTotal = 0;
+  private mroCacheWritesSinceCompact = 0;
+  /** 文件版本戳: 该文件索引状态结构性变化（签名门内提交/首扫/移除）即 +1 */
+  private mroFileEpochs = new Map<string, number>();
+  /** 名字版本戳: 该名字的 byName 候选集合变化（增删同名类）即 +1 */
+  private mroNameVersions = new Map<string, number>();
+  /** IDXRECON-02: invalidateMroForFile invocation counter -- the new model never calls it (恒 0 = 刷屏消失的证明); kept for the real-machine anchor assertion */
+  private invalidateMroCallCount = 0;
 
   private clearMro(): void {
-    this.mroCache.clear(); this.mroDeps.clear(); this.mroIncomplete.clear(); this.mroNameDeps.clear();
+    this.mroCache.clear();
+    this.mroFileEpochs.clear();
+    this.mroNameVersions.clear();
   }
 
-  /** A change in the class-name multiset (add/remove/same-name count) changes byName uniqueness: drop only entries depending on those names */
-  private invalidateMroForNames(names: Iterable<string>): void {
-    let dropped = 0;
-    const touched: string[] = [];
+  /** 文件结构性变化（替代旧 invalidateMroForFile 的写路径职责：只 bump 版本戳） */
+  private bumpMroFileEpoch(filePath: string): void {
+    this.mroFileEpochs.set(filePath, (this.mroFileEpochs.get(filePath) ?? 0) + 1);
+  }
+
+  /** byName 候选集合变化（替代旧 invalidateMroForNames 的写路径职责） */
+  private bumpMroNameVersions(names: Iterable<string>): void {
     for (const name of names) {
-      const keys = this.mroNameDeps.get(name);
-      if (!keys) { continue; }
-      touched.push(name);
-      for (const key of keys) { if (this.mroCache.delete(key)) { dropped += 1; } }
-      this.mroNameDeps.delete(name);
-    }
-    if (touched.length) {
-      jumpLog('debug', () => `MRO 按名失效 [${touched.join(', ')}]: 删 ${dropped}, 留 ${this.mroCache.size}`);
+      this.mroNameVersions.set(name, (this.mroNameVersions.get(name) ?? 0) + 1);
     }
   }
 
-  /** Targeted invalidation: drop only entries whose MRO chain passes this file, plus incomplete entries */
-  private invalidateMroForFile(filePath: string): void {
-    const keys = this.mroDeps.get(filePath);
-    let dropped = 0;
-    if (keys) {
-      for (const key of keys) { if (this.mroCache.delete(key)) { dropped += 1; } }
-      this.mroDeps.delete(filePath);
+  /** 读时校验: 判据快照与当前版本戳逐一比对，任一失配即过期 */
+  private mroEntryValid(entry: { critFiles: Map<string, number>; critNames: Map<string, number> }): boolean {
+    for (const [file, epoch] of entry.critFiles) {
+      if ((this.mroFileEpochs.get(file) ?? 0) !== epoch) { return false; }
     }
-    for (const key of this.mroIncomplete) { if (this.mroCache.delete(key)) { dropped += 1; } }
-    this.mroIncomplete.clear();
-    jumpLog('debug', () => `MRO 定向失效 ${path.basename(filePath)}: 删 ${dropped}, 留 ${this.mroCache.size}`);
+    for (const [name, epoch] of entry.critNames) {
+      if ((this.mroNameVersions.get(name) ?? 0) !== epoch) { return false; }
+    }
+    return true;
+  }
+
+  /**
+   * IDXRECON-06: 容量上限 LRU 淘汰（对齐 defParser evictParsedDocumentCacheOverflow 判例）。
+   * 只在写入后触发;淘汰最旧 usedAtMs 的条目直到回到上限内,保留至少 1 条
+   * （防单条大缓存被拖死的口径同 IDE-SNP-007）。风暴期(编辑中连续写入)只是
+   * 淘汰最旧,绝不触发全量清。
+   */
+  private evictMroOverflow(): void {
+    while (this.mroCache.size > 1 && this.mroCache.size > PythonClassIndex.MRO_CACHE_MAX_ENTRIES) {
+      let oldestKey: string | null = null;
+      let oldestUsedAtMs = Number.POSITIVE_INFINITY;
+      for (const [key, entry] of this.mroCache) {
+        if (entry.usedAtMs < oldestUsedAtMs) {
+          oldestKey = key;
+          oldestUsedAtMs = entry.usedAtMs;
+        }
+      }
+      if (!oldestKey) { break; }
+      this.mroCache.delete(oldestKey);
+    }
+  }
+
+  /**
+   * IDXRECON-06: 有界压缩清扫——回收「已过期但再也没被读到」的滞留条目
+   * （读时校验只删被读到的过期条目,冷条目滞留靠这里回收）。每次至多扫
+   * MRO_COMPACT_MAX_SWEEP 条（插入序≈最旧优先,近似 LRU 顺序）,删判据失配
+   * 条目;O(sweep) 有界,绝不 O(缓存) 全扫。由写路径按摊还节奏触发
+   * （每 MRO_COMPACT_SWEEP_INTERVAL 次写入扫一轮）,等价「低优先级压缩任务」
+   * 而无需占调度器槽位。
+   */
+  private compactMroCache(): void {
+    let swept = 0;
+    for (const key of this.mroCache.keys()) {
+      if (swept >= PythonClassIndex.MRO_COMPACT_MAX_SWEEP) { break; }
+      swept += 1;
+      const entry = this.mroCache.get(key);
+      if (entry && !this.mroEntryValid(entry)) {
+        this.mroCache.delete(key);
+        this.mroCompactSweptTotal += 1;
+      }
+    }
+  }
+
+  /** IDXRECON-06: IDE-REV-031 口径容量量规（条目数/上限/累计清扫数;长会话内存曲线稳定性的断言面） */
+  getMroCacheGauge(): { entries: number; maxEntries: number; sweptTotal: number } {
+    return {
+      entries: this.mroCache.size,
+      maxEntries: PythonClassIndex.MRO_CACHE_MAX_ENTRIES,
+      sweptTotal: this.mroCompactSweptTotal
+    };
+  }
+
+  /**
+   * IDXRECON-08/10: 组合根派生面量规(真机验收/测试断言面)。
+   * - landed: 地次数;landAttempts: 每次落地的尝试轮数(IDXRECON-10 ≤2)
+   * - reuses: 零重算复用次数;fingerprintReuses: 其中 stale 纹比对命中
+   * - stale: 当前是否处于「已过期待重推」(SWR 供值中)
+   */
+  getCompositionRootsGauge(): {
+    landed: number;
+    landAttempts: number[];
+    reuses: number;
+    fingerprintReuses: number;
+    stale: boolean;
+  } {
+    return {
+      landed: this.compositionRootsLanded,
+      landAttempts: this.compositionRootLands.map(item => item.attempts),
+      reuses: this.compositionRootReuses,
+      fingerprintReuses: this.compositionRootFingerprintReuses,
+      stale: this.rootsStale
+    };
+  }
+
+  // ------------------------- IDXRECON-12 ready/partial 两态接口 -------------------------
+
+  /**
+   * R4 查询只声明依赖:needs(composition-roots / python-index) → 回 ready | partial
+   * (缺哪层显式声明)。无参 = 两层都查。就绪 ≠ 新鲜:SWR stale 快照也算就绪(可作答),
+   * 新鲜度由 IDXRECON-15 版本图另行声明。
+   */
+  readinessFor(needs?: { compositionRoots?: boolean; pythonIndex?: boolean }): IndexLayerReadiness {
+    const needRoots = needs?.compositionRoots ?? true;
+    const needScan = needs?.pythonIndex ?? true;
+    const missing: IndexReadinessLayer[] = [];
+    if (needRoots && this.rootsMap === null) { missing.push('composition-roots'); }
+    if (needScan && this.scanCompletedGeneration !== this.scanGeneration) { missing.push('python-index'); }
+    return missing.length > 0 ? { state: 'partial', missing } : { state: 'ready', missing: [] };
+  }
+
+  /**
+   * 就绪态变更通知(partial→ready / ready→partial):消费方订阅后按需重发请求
+   * (CodeLens 链、诊断等自愈),替代「查询里死等」。
+   */
+  onReadinessChanged(listener: () => void): vscode.Disposable {
+    this.readinessListeners.add(listener);
+    return { dispose: () => { this.readinessListeners.delete(listener); } };
+  }
+
+  /**
+   * 就绪态翻转检测(唯一发通知的口):任何落地/失效/扫描代前进后调用,只在
+   * ready|partial 真翻转时广播(不发逐文件噪声)。
+   */
+  private notifyReadinessIfFlipped(): void {
+    const now = this.readinessFor();
+    const before = this.lastNotifiedReadiness;
+    this.lastNotifiedReadiness = now.state;
+    if (before === now.state) { return; }
+    for (const listener of [...this.readinessListeners]) {
+      try { listener(); } catch { /* 单个订阅方异常不得影响其余订阅方 */ }
+    }
+  }
+
+  /**
+   * IDXRECON-12 查询腰部就绪态探询:②组合根 / ③全仓扫描两层在**同一截止期**内并联
+   * 等待(墙钟 = max 不是 sum,旧的串行双 raceWithBudget 各开全窗 = 预算堆叠,退役)。
+   * 就绪即返回 true;到截止期仍缺 = null(l3Missing/l4Missing 显式),调用方按
+   * 「缺哪层」标 partial(IDE-IDX-018:partial 不得当权威否定)。就绪态探询不登记
+   * hover-budget 超时记录(「就绪态回答」与「预算失败」分开;各窄窗计时层仍保留)。
+   */
+  private async waitForLayers(
+    label: string,
+    needs: { compositionRoots?: boolean; pythonIndex?: boolean },
+    deadlineMs: number,
+    token?: vscode.CancellationToken
+  ): Promise<QueryLayerReadiness> {
+    const startedAt = Date.now();
+    const remaining = (): number => Math.max(0, deadlineMs - (Date.now() - startedAt));
+    const unbounded = deadlineMs <= 0; // 对齐 raceWithBudget 的 no-gate 判据:预算不设闸 = 等到完成
+    const wait = async (
+      run: () => Promise<void>,
+      ready: () => boolean
+    ): Promise<boolean | null> => {
+      if (token?.isCancellationRequested) { return null; }
+      if (ready()) { return true; }
+      const ms = unbounded ? 0 : remaining();
+      if (!unbounded && ms <= 0) { return null; }
+      let timer: NodeJS.Timeout | undefined;
+      let onStopped: vscode.Disposable | undefined;
+      try {
+        await Promise.race([
+          run(),
+          new Promise<void>(resolve => {
+            if (!unbounded) { timer = setTimeout(resolve, ms); }
+            onStopped = token?.onCancellationRequested?.(() => resolve());
+          })
+        ]);
+      } catch {
+        // 索引侧异常 = 该层本轮不可作答,与超时同口径(partial)
+      } finally {
+        if (timer) { clearTimeout(timer); }
+        onStopped?.dispose();
+      }
+      return ready() ? true : null;
+    };
+    // 两层并联共享同一截止期(墙钟 = max 不是 sum):任一层先就绪即用,缺层由
+    // l3Missing/l4Missing 显式带出
+    const l4Task = needs.compositionRoots !== false
+      ? wait(() => this.ensureCompositionRoots(), () => this.rootsMap !== null)
+      : Promise.resolve(true as boolean | null);
+    const l3Task = needs.pythonIndex !== false
+      ? wait(() => this.ensureScanned(), () => this.scanCompletedGeneration === this.scanGeneration)
+      : Promise.resolve(true as boolean | null);
+    const [l3, l4] = await Promise.all([l3Task, l4Task]);
+    jumpLog('debug', () =>
+      `查询就绪态探询 ${label}: l3=${l3 === true ? 'ready' : 'missing'} l4=${l4 === true ? 'ready' : 'missing'} ${Date.now() - startedAt}ms`);
+    return {
+      l3Ready: l3,
+      l4Ready: l4,
+      l3Missing: l3 === true ? null : 'python-index',
+      l4Missing: l4 === true ? null : 'composition-roots'
+    };
   }
   /** De-duplication of in-progress on-demand single-file parses (RequestLocal): concurrent requests for the same file merge into one queue entry */
   private stagedRequests = new Map<string, Promise<void>>();
@@ -423,6 +696,10 @@ export class PythonClassIndex {
   private pendingScanRetries = new Map<string, number>();
   /** Whether a chunk for the pending retry is already queued (prevents re-queueing on every query) */
   private scanRetryInFlight = false;
+  /** NAV-BURST-001: retry backoff base (ms); overridable by tests */
+  static SCAN_RETRY_BACKOFF_MS = SCAN_RETRY_BACKOFF_MS;
+  /** NAV-BURST-001: earliest Date.now() at which the next pending-retry round may be booked */
+  private scanRetryNotBefore = 0;
   /**
    * Query-side cap for waiting on a booked disk reload after a document closes.
    * A slow/re-queued reload must never stall an interactive F12: the query
@@ -430,6 +707,12 @@ export class PythonClassIndex {
    * the background (the next query naturally sees the fresh content).
    */
   private static readonly CLOSE_RELOAD_QUERY_BUDGET_MS = 200;
+  /**
+   * IDXRECON-09 stale-while-revalidate:已有旧值可答时,对组合根重推的等待
+   * 上限(ms)。超时旧值先供(查询不停摆),重推后台完成原子切换,下一次查询
+   * 见新值;无旧值(冷首推)不适用此帽——首推仍全量等待。
+   */
+  private static readonly ROOTS_REVALIDATE_WAIT_MS = 250;
   /**
    * F12 (Alt+<- round trip) must never sit silently in front of the on-demand
    * staging queue. Every staging phase (target file, import candidates, sibling
@@ -489,6 +772,11 @@ export class PythonClassIndex {
     return { ...this.indexVersions };
   }
 
+  /** IDXRECON-02: invalidateMroForFile running total (invalidation-storm counter; test/telemetry face, zero cost beyond one increment per call) */
+  getInvalidateMroCallCount(): number {
+    return this.invalidateMroCallCount;
+  }
+
   /**
    * INDEX-READY-FASTPATH observability: a one-line snapshot of the index's
    * live state, emitted at the definition entry so a slow jump can be
@@ -500,7 +788,7 @@ export class PythonClassIndex {
     const sched = this.scheduler.getStatus();
     return `files=${this.fileCache.size} mro=${this.mroCache.size} ` +
       `scan=${this.scanGeneration}/${this.scanCompletedGeneration}${this.scanPromise ? '/running' : ''} ` +
-      `epoch=${this.rootsEpoch} roots=${this.rootsMap ? 'ready' : this.rootsPromise ? 'deriving' : 'none'} ` +
+      `epoch=${this.rootsEpoch} roots=${this.rootsMap ? (this.rootsStale ? 'stale' : 'ready') : this.rootsPromise ? 'deriving' : 'none'} ` +
       `reload=${this.closeReloads.size} staged=${this.stagedRequests.size} ` +
       `queue=${sched.queued}${sched.running ? `+running:${sched.running.kind}` : ''}`;
   }
@@ -646,8 +934,17 @@ export class PythonClassIndex {
       });
       return result;
     };
-    const cached = this.mroCache.get(this.classKey(cls));
-    if (cached) { return finish(cached); }
+    const selfKey = this.classKey(cls);
+    const cached = this.mroCache.get(selfKey);
+    // IDXRECON-03 读时校验: 判据（途经文件/名字版本戳）失配即弃用并顺手删除,
+    // 之后走重算——写路径不再逐条删, 过期条目在读取时自动过期
+    if (cached) {
+      if (this.mroEntryValid(cached)) {
+        cached.usedAtMs = Date.now(); // IDXRECON-06: LRU 命中即触碰
+        return finish(cached.mro);
+      }
+      this.mroCache.delete(selfKey);
+    }
     const graph = new Map<string, PythonClassDef>();
     let incomplete = false;
     const trace = { files: new Set<string>(), names: new Set<string>() };
@@ -663,21 +960,24 @@ export class PythonClassIndex {
     visit(cls);
     const result = linearizeC3(this.classKey(cls), key => graph.has(key) ? [graph.get(key)!] : [])
       .map(key => graph.get(key)!).filter(Boolean);
-    const selfKey = this.classKey(cls);
-    this.mroCache.set(selfKey, result);
-    const depFiles = new Set<string>(trace.files);
-    for (const node of graph.values()) { depFiles.add(node.filePath); }
-    for (const file of depFiles) {
-      let set = this.mroDeps.get(file);
-      if (!set) { set = new Set(); this.mroDeps.set(file, set); }
-      set.add(selfKey);
+    // 判据快照: 解析途经文件（trace.files ∪ 链上节点文件）+ 名字回退名字。
+    // 途经候选文件即使未加载也在 trace.files（其首扫提交 bump 文件版本戳即失效本条）;
+    // 未解析 base 的名字在 trace.names（新类出现 bump 名字版本戳即失效本条,等价
+    // 旧 mroIncomplete 全量清的语义但不再 O(缓存) 扫描）
+    const critFiles = new Map<string, number>();
+    for (const file of trace.files) { critFiles.set(file, this.mroFileEpochs.get(file) ?? 0); }
+    for (const node of graph.values()) { critFiles.set(node.filePath, this.mroFileEpochs.get(node.filePath) ?? 0); }
+    const critNames = new Map<string, number>();
+    for (const name of trace.names) { critNames.set(name, this.mroNameVersions.get(name) ?? 0); }
+    this.mroCache.set(selfKey, { mro: result, critFiles, critNames, usedAtMs: Date.now() });
+    void incomplete; // 不完整态经 critNames/critFiles 表达, 不再需要独立旗标
+    // IDXRECON-06: 写入后有界 LRU 淘汰 + 摊还压缩清扫（低优先级压缩任务的写路径等价物）
+    this.evictMroOverflow();
+    this.mroCacheWritesSinceCompact += 1;
+    if (this.mroCacheWritesSinceCompact >= PythonClassIndex.MRO_COMPACT_SWEEP_INTERVAL) {
+      this.mroCacheWritesSinceCompact = 0;
+      this.compactMroCache();
     }
-    for (const name of trace.names) {
-      let set = this.mroNameDeps.get(name);
-      if (!set) { set = new Set(); this.mroNameDeps.set(name, set); }
-      set.add(selfKey);
-    }
-    if (incomplete) { this.mroIncomplete.add(selfKey); }
     return finish(result);
   }
 
@@ -702,7 +1002,7 @@ export class PythonClassIndex {
       for (const key of Object.keys(this.indexVersions) as PythonIndexVersionKey[]) {
         this.indexVersions[key] += 1;
       }
-      this.resetRoots();
+      this.resetRoots('other', 'hard');
       this.rootsContentCache.clear();
     }
     if (filePath && !filePath.toLowerCase().endsWith('.py')) {
@@ -713,12 +1013,12 @@ export class PythonClassIndex {
       const plan = this.dependencyGraph.planInvalidation(filePath, changeKind);
       if (plan.invalidateFiles.includes(COMPOSITION_ROOTS_NODE)) {
         this.indexVersions.compositionRoots += 1;
-        this.resetRoots();
+        this.resetRoots('metadata', 'soft', filePath);
       }
       return;
     }
     this.scanGeneration += 1;
-    if (filePath) { this.invalidateMroForFile(filePath); } else { this.clearMro(); }
+    if (filePath) { this.bumpMroFileEpoch(filePath); } else { this.clearMro(); }
     this.stagedRequests.clear();
     this.indexVersions.mro += 1;
     if (filePath) {
@@ -734,7 +1034,8 @@ export class PythonClassIndex {
       this.fileCache.clear(); this.byName.clear(); this.fileOrder.clear(); this.nextFileOrder = 0;
     }
     this.scanPromise = null;
-    this.resetRoots();
+    // 量失效(无 filePath)= 删除面硬清;单 .py 失效 = 赋值桥可能变,软失效供 stale 用判定(指纹未变即零重算)
+    this.resetRoots(filePath ? 'assignments' : 'other', filePath ? 'soft' : 'hard');
   }
 
   /**
@@ -785,25 +1086,54 @@ export class PythonClassIndex {
     // criterion)
     this.generation += 1;
     this.scanGeneration += 1;
-    for (const filePath of removedFiles) { this.invalidateMroForFile(filePath); }
+    for (const filePath of removedFiles) { this.bumpMroFileEpoch(filePath); }
     this.indexVersions.classes += 1;
     this.indexVersions.bases += 1;
     this.indexVersions.methods += 1;
     this.indexVersions.mro += 1;
     this.scanPromise = null;
-    this.resetRoots();
+    this.resetRoots('other', 'hard');
     return removedFiles.length;
   }
 
-  /** Reset the composition-root derivation state + explicit version increment (every reset path funnels through here, for easy assertion) */
-  private resetRoots(): void {
+  /**
+   * Reset the composition-root derivation state + explicit version increment
+   * (every reset path funnels through here, for easy assertion).
+   *
+   * IDXRECON-09 stale-while-revalidate: 除真删除场景(`hard` = 全量 invalidate /
+   * removeRoot / 读失败撤件)外不再立即清空派生结果——旧值继续供查询(stale 可答),
+   * 台重推完成后原子切换;根保证:rootsPromise 在途者为旧输入的派生,其产出
+   * 不得覆盖新输入,故照旧让其结束失效(epoch 核),不与之赛跑。
+   */
+  private resetRoots(reason: 'assignments' | 'metadata' | 'other' = 'other',
+    mode: 'soft' | 'hard' = 'soft', sourceFile?: string): void {
     this.rootsEpoch += 1;
     if (this.rootsMap || this.rootsByScope.size > 0 || this.rootsPromise) {
       this.indexVersions.compositionRoots += 1;
     }
-    this.rootsMap = null;
-    this.rootsByScope.clear();
-    this.rootsPromise = null;
+    this.rootsResetReason = reason;
+    if (mode === 'hard') {
+      this.rootsHardGeneration += 1;
+      this.rootsMap = null;
+      this.rootsByScope.clear();
+      this.rootsPromise = null;
+      this.rootsStale = false;
+      this.rootsLandedFingerprint = null;
+      this.rootsLandedAssignments = null;
+      this.rootsLandedMetaHashes.clear();
+      this.rootsDirtyMetaFiles.clear();
+      this.rootsAssignmentsDirty = false;
+      this.notifyReadinessIfFlipped();
+      return;
+    }
+    // 软失效:旧值保留供答,标记过期;首推场景(尚无旧值)rootsMap 仍为 null,
+    // 下一次 ensureCompositionRoots 常起推,不引入半程状态。
+    // 用判据入账:赋值桥/元数据各自记「自上次落地以来动过什么」,stale
+    // 复用只核这批(逐文件 stat+哈希,通常 1 个文件,不做全量指纹)。
+    if (reason === 'assignments') { this.rootsAssignmentsDirty = true; }
+    if (reason === 'metadata' && sourceFile) { this.rootsDirtyMetaFiles.add(sourceFile); }
+    this.rootsStale = this.rootsMap !== null;
+    this.notifyReadinessIfFlipped();
   }
 
   async onFileChanged(filePath: string): Promise<void> {
@@ -891,7 +1221,7 @@ export class PythonClassIndex {
       this.unindexFile(document.fileName, { invalidateNames: true });
       this.fileCache.delete(document.fileName);
       this.fileOrder.delete(document.fileName);
-      this.invalidateMroForFile(document.fileName);
+      this.bumpMroFileEpoch(document.fileName);
       this.indexVersions.classes += 1;
     }
     // One reload per file: repeated Alt+<- round trips must not chain another
@@ -949,7 +1279,7 @@ export class PythonClassIndex {
     const changedNames = new Set<string>();
     for (const [name, count] of namesAfter) { if (namesBefore.get(name) !== count) { changedNames.add(name); } }
     for (const name of namesBefore.keys()) { if (!namesAfter.has(name)) { changedNames.add(name); } }
-    if (changedNames.size) { this.invalidateMroForNames(changedNames); }
+    if (changedNames.size) { this.bumpMroNameVersions(changedNames); }
     // ④ Explicit version axes: a single traversal builds the class / bases /
     // methods three-layer signatures (on the 30k-file scan path JSON
     // serialization is an observable cost, so they are fused into one loop),
@@ -995,14 +1325,18 @@ export class PythonClassIndex {
           .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
       const importsChanged = importSignature(previous) !== importSignature(parsed);
       if (classesChanged || basesChanged || methodsChanged || importsChanged) {
-        this.invalidateMroForFile(filePath);
+        // IDXRECON-03/04: 写路径只 bump 文件版本戳（O(1)）,依赖该文件的 MRO 条目在
+        // 下次读取时经判据校验自动过期并重算——不再逐条删缓存（刷屏主体已除）
+        this.bumpMroFileEpoch(filePath);
         this.indexVersions.mro += 1;
       } else {
         jumpLog('debug', () => `MRO 签名未变, 跳过失效: ${path.basename(filePath)}`);
       }
     } else {
-      // First parse: a new file may supply a missing base of an incomplete entry, so invalidate as usual
-      this.invalidateMroForFile(filePath);
+      // First parse: a new file may supply a missing base of an incomplete entry;
+      // the file-epoch bump makes any entry whose critFiles/critNames reference it
+      // revalidate on next read (equivalent to the old "invalidate as usual")
+      this.bumpMroFileEpoch(filePath);
       this.indexVersions.classes += 1;
       this.indexVersions.bases += 1;
       this.indexVersions.methods += 1;
@@ -1030,7 +1364,8 @@ export class PythonClassIndex {
       : assignmentSignature(previous.instanceAssignments) !== assignmentSignature(parsed.instanceAssignments);
     if (assignmentsChanged) {
       // Only a real change to the "implementation object -> class" bridge invalidates the composition roots (a first parse with no assignment leaves the derivation untouched)
-      this.resetRoots();
+      // IDXRECON-09: 软失效——旧值先供,后台重推完成原子切换(纯 py 编辑风暴经指纹判定 0 重推)
+      this.resetRoots('assignments', 'soft');
     }
     recordLanguageServiceOperation('document-commit', performance.now() - commitStartedAt, {
       fileKind: 'python',
@@ -1048,10 +1383,10 @@ export class PythonClassIndex {
     const previous = this.fileCache.get(filePath)?.parsed;
     if (!previous) { return; }
     // Removal paths (file delete / removeRoot / dirty close / read failure): these names leave byName,
-    // so name-fallback MRO entries depending on them are dropped and their mroNameDeps keys cleaned. commitParsedFile does not pass it;
-    // it drops only the names that actually changed, via the old/new multiset diff.
+    // so name-fallback MRO entries depending on them revalidate via the name-version criterion.
+    // commitParsedFile does not pass it; it handles its own names via the old/new multiset diff.
     if (options.invalidateNames) {
-      this.invalidateMroForNames(new Set(previous.classes.map(cls => cls.name)));
+      this.bumpMroNameVersions(new Set(previous.classes.map(cls => cls.name)));
     }
     for (const name of new Set(previous.classes.map(cls => cls.name))) {
       const list = this.byName.get(name);
@@ -1084,23 +1419,127 @@ export class PythonClassIndex {
   }
 
   /**
+   * IDXRECON-08: 单个元数据文件的当前内容哈希。打开缓冲直读;盘上文件按
+   * mtime+size 中 rootsContentCache 零读,失配才真读(读回写缓存)。
+   * 读不到(删件/权限)= null = 「与落地时不同」。
+   */
+  private async metadataFileHash(filePath: string): Promise<string | null> {
+    const document = vscode.workspace.textDocuments?.find(doc => doc.fileName === filePath)
+      ?? this.documents.get(filePath);
+    if (document) { return PythonClassIndex.fnv1a(document.getText()); }
+    try {
+      const stat = await fs.promises.stat(filePath);
+      const cached = this.rootsContentCache.get(filePath);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+        return PythonClassIndex.fnv1a(cached.content);
+      }
+      const content = await fs.promises.readFile(filePath, 'utf8');
+      this.rootsContentCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, content });
+      return PythonClassIndex.fnv1a(content);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * IDXRECON-08: stale 复用判定——自上次落地以来动过的输入是否其实没变。
+   * 赋值桥:整表 token 对比(O(赋值文件数),无 IO);元数据:只逐个核 dirty
+   * 集合(通常 1 个文件的 stat/哈希)。全未变 = 重算复用旧快照。
+   */
+  private async rootsInputsUnchangedSinceLanding(): Promise<boolean> {
+    if (this.rootsAssignmentsDirty && this.assignmentsToken() !== this.rootsLandedAssignments) {
+      return false;
+    }
+    for (const file of this.rootsDirtyMetaFiles) {
+      const hash = await this.metadataFileHash(file);
+      if (hash === null || hash !== this.rootsLandedMetaHashes.get(file)) { return false; }
+    }
+    return true;
+  }
+
+  /**
+   * IDXRECON-08: 数据内容指纹 = 读入缓存内 entities.xml/.def/types.xml 的
+   * (路径, 内容) 集合。与赋值桥 token 一起构成完整派生输入指纹。无读盘/无 IO
+   * (内容本就在 rootsContentCache 里,stat 校验只发生在真读时)。
+   */
+  /** IDXRECON-08: FNV-1a 32bit(与 Rust ParseCache VFS-011 同口径,IDXRECON-18 双轨互证) */
+  private static fnv1a(text: string): string {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, '0');
+  }
+
+  private metadataFingerprint(): string {
+    const items: string[] = [];
+    for (const [file, entry] of this.rootsContentCache) {
+      if (!/\.(xml|def)$/i.test(file)) { continue; }
+      items.push(`${file}#${PythonClassIndex.fnv1a(entry.content)}`);
+    }
+    return items.sort().join('|');
+  }
+
+  /**
    * Composition root derivation (lazy): every entity in entities.xml + each
    * entity's .def (parent / interfaces / components / field types) + types.xml
    * (the implementedBy field object classes). A failure clears the cache so it
    * can be retried (the same criterion as the scan).
+   *
+   * IDXRECON-08/09/10 (P2):
+   *  ① 新鲜快照(未失效)直接供值——零成本;
+   *   stale(输入变更)时先比对派生输入指纹:赋值桥 token 快速通道 / 元数据
+   *    内容指纹(rootsContentCache 现有 mtime+size+内容,校验=IO,读=0);
+   *    未变 = 零重算复用旧快照(compositionRootFingerprintReuses),变了
+   *    才重推(后台重推完成原子切换 = SWR);
+   *  ③ 让位收敛:单次派生至多 2 次落地尝试,风暴末次快照落地(KR-AUD-26 语义
+   *    保留:rootsMap 落地 + metrics end + rootsPromise 清理)。
    */
   private async ensureCompositionRoots(): Promise<void> {
-    if (this.rootsMap) {
+    if (this.rootsMap && !this.rootsStale) {
+      this.compositionRootReuses += 1;
       return;
+    }
+    if (this.rootsMap && this.rootsStale && this.rootsLandedAssignments !== null) {
+      // stale 用判定(IDXRECON-08):只核自上次落地以来动过的输入——
+      // 赋值桥整表 token 对(0 IO)+ dirty 元数据逐文件哈希(通常 1 个 stat)。
+      // 未变 = 1~2 个文件的浅 IO,远小于重推的全量 glob+读+derive(150~240ms)。
+      const reused = await this.rootsInputsUnchangedSinceLanding();
+      if (reused) {
+        this.compositionRootReuses += 1;
+        this.compositionRootFingerprintReuses += 1;
+        this.rootsStale = false;
+        this.rootsDirtyMetaFiles.clear();
+        this.rootsAssignmentsDirty = false;
+        // 指纹复用 = 派生层缓存命中(0ms 0 读):入同一指标面,PR5 ③ 的
+        // 「cacheHits > 0」口径在新模型下由复用贡献,而不是靠重推吃内容缓存
+        recordLanguageServiceOperation('python-composition-roots', 0, {
+          status: 'ok',
+          cacheHits: 1
+        });
+        jumpLog('debug', () =>
+          `组合根输入指纹未变(${this.rootsResetReason} 路),零重算复用旧快照`);
+        return;
+      }
     }
     if (this.rootsPromise) {
       // PR1 instrumentation: joining an in-progress composition root derivation = this request is waiting on index initialization
+      const inFlight = this.rootsPromise;
       const joinWait = startLanguageServiceOperation('python-composition-roots', {
         waitedForInit: true,
         indexGeneration: this.generation
       });
+      if (this.rootsMap) {
+        // IDXRECON-09 SWR:有旧值可答时只做有界等待——超时旧值先供(查询
+        // 不停摆),在途重推后台完成原子切换,下一次查询自动见新值。
+        await raceWithBudget('composition-roots:revalidate', inFlight,
+          PythonClassIndex.ROOTS_REVALIDATE_WAIT_MS);
+        joinWait.end('ok');
+        return;
+      }
       try {
-        await this.rootsPromise;
+        await inFlight;
         joinWait.end('ok');
       } catch {
         // The join arm's rejection branch has no triggering input -- the
@@ -1111,9 +1550,14 @@ export class PythonClassIndex {
         joinWait.end('error');
         /* istanbul ignore stop */
       }
-      return this.rootsPromise;
+      return inFlight;
     }
-    this.rootsPromise = (async () => {
+    let buildingSlot: Promise<void> | null = null;
+    buildingSlot = (async () => {
+      // IDXRECON-09: hard-generation witness -- a full invalidate / removeRoot
+      // during the derivation voids its landing (the removed roots must not be
+      // resurrected from an in-flight run).
+      const hardGenBefore = this.rootsHardGeneration;
       const rootsTimer = jumpTimeStart();
       const compositionMetrics = startLanguageServiceOperation('python-composition-roots', {
         indexGeneration: this.generation
@@ -1153,6 +1597,9 @@ export class PythonClassIndex {
         }
       };
       let epochBefore = this.rootsEpoch;
+      // IDXRECON-10: 位末次落地的输入快照(fall-through 能带着「输入又动了」
+      // 的已知滞后落地——记下快照并标 stale,下一次查询的指纹比对必然纠正)
+      let lastAssignmentsBefore = '';
       try {
           let scoped = new Map<string, CompositionRootMap>();
           let resolvedRoots: string[] = [];
@@ -1166,9 +1613,13 @@ export class PythonClassIndex {
         // "composition root epoch (resetRoots) + assignment bridge fingerprint",
         // and only a changed input re-derives through the content cache (zero
         // re-reads), never dropped silently.
-        for (let attempt = 0; attempt < 8; attempt += 1) {
+        // IDXRECON-10: 收敛为至多 2 次落地尝试(原 8 次)——风暴期让位后按最后
+        // 一次快照收尾(KR-AUD-26),后续真实输入变更经 resetRoots/赋值桥比对
+        // 重新起推,不再在单次派生里内卷重试。
+        for (let attempt = 0; attempt < 2; attempt += 1) {
         epochBefore = this.rootsEpoch;
         const assignmentsBefore = this.assignmentsToken();
+        lastAssignmentsBefore = assignmentsBefore;
         const [entityXmlFiles, defFiles, typeXmlFiles] = await Promise.all([
           findFilesAcrossRoots('**/entities.xml', PY_SCAN_EXCLUDE),
           findFilesAcrossRoots('**/*.def', PY_SCAN_EXCLUDE),
@@ -1243,37 +1694,93 @@ export class PythonClassIndex {
         if (this.rootsEpoch !== epochBefore || this.assignmentsToken() !== assignmentsBefore) {
           continue; // the inputs changed during derivation (or the derived result was invalidated): re-derive (metadata goes through the content cache, zero IO)
         }
-        this.rootsByScope = scoped;
-        this.rootsMap = { roots: resolvedRoots, defMixins: combinedMixins };
+        this.landCompositionRoots(scoped, resolvedRoots, combinedMixins,
+          assignmentsBefore, attempt + 1, hardGenBefore, false);
         compositionMetrics.end('ok');
         jumpLog('info', () =>
           `组合根派生 ${resolvedRoots.length} 根: [${resolvedRoots.join(', ')}] ${rootsTimer()}ms(第 ${attempt + 1} 次尝试落地)`
         );
         return;
         }
-        // The inputs are still changing after several yields (an edit storm):
-        // wrap up correctly on the last snapshot -- land rootsMap, end the
-        // metrics, and clear rootsPromise (KR-AUD-26: the old implementation
+        // The inputs are still changing after the bounded attempts (an edit
+        // storm): wrap up correctly on the last snapshot -- land rootsMap, end
+        // the metrics, and clear rootsPromise (KR-AUD-26: the old implementation
         // only logged, and the join arm spun waiting on a long-resolved stale
         // promise, leaving composition root queries permanently empty; once
         // landed, a real invalidation is still corrected normally through
         // resetRoots / the updateFile assignment-signature comparison).
-        this.rootsByScope = scoped;
-        this.rootsMap = { roots: resolvedRoots, defMixins: combinedMixins };
+        this.landCompositionRoots(scoped, resolvedRoots, combinedMixins,
+          lastAssignmentsBefore, 2, hardGenBefore, true);
         compositionMetrics.end('ok');
         this.rootsPromise = null;
-        jumpLog('info', () => `组合根派生连续让位 8 次,按最后一次输入落地 ${rootsTimer()}ms`);
+        jumpLog('info', () => `组合根派生连续让位 2 次,按最后一次输入落地 ${rootsTimer()}ms`);
       } catch {
         compositionMetrics.end('error');
-        // Derivation failure: not cached as a success, retried on the next jump; the already built index is unaffected
-        if (epochBefore === this.rootsEpoch) {
-          this.rootsMap = null;
-          this.rootsByScope.clear();
-          this.rootsPromise = null;
-        }
+        // Derivation failure: not cached as a success, retried on the next jump;
+        // the already built index is unaffected. IDXRECON-09: 旧快照保留继续
+        // 供答(SWR),标 stale;在途单飞指针必须无条件释放——否则后续查询
+        // 会 join 一份已终态的 promise 永远不再重推(硬清场景 map 已为
+        // null,这里 stale 自然为 false)。只释放自己的单飞指针:硬清后可能
+        // 有新派生在途,不得覆盖。
+        if (this.rootsPromise === buildingSlot) { this.rootsPromise = null; }
+        this.rootsStale = this.rootsMap !== null;
       }
     })();
-    return this.rootsPromise;
+    this.rootsPromise = buildingSlot;
+    if (this.rootsMap) {
+      // IDXRECON-09 SWR:stale-miss 推时有旧值可答——有界等待,超时旧值先供
+      await raceWithBudget('composition-roots:revalidate', buildingSlot,
+        PythonClassIndex.ROOTS_REVALIDATE_WAIT_MS);
+      return;
+    }
+    return buildingSlot;
+  }
+
+  /**
+   * IDXRECON-08/09/10 落地面:统一收尾(快照原子切换 + 指纹记录 + 计数)。
+   * - 硬清代前进(全量失效 / removeRoot 中途发生)→ 本次产出作废,不落地
+   *   (已摘除的根不得由在途派生复活);epoch 失配的软失效则照常落地——SWR
+   *   的 stale 供值正需要这份快照,后续真实输入变更经 resetRoots 纠正。
+   * - 落地即记录完整输入指纹(赋值桥 token + 元数据 FNV-1a),供 stale 复用判定。
+   */
+  private landCompositionRoots(
+    scoped: Map<string, CompositionRootMap>,
+    resolvedRoots: string[],
+    combinedMixins: Map<string, string[]>,
+    assignmentsAtLanding: string,
+    attempts: number,
+    hardGenBefore: number,
+    markStale: boolean
+  ): void {
+    if (this.rootsHardGeneration !== hardGenBefore) {
+      // 真删除场景中作废:保留硬清后的空态,下一次查询重新起推
+      this.rootsMap = null;
+      this.rootsByScope.clear();
+      this.rootsStale = false;
+      return;
+    }
+    this.rootsByScope = scoped;
+    this.rootsMap = { roots: resolvedRoots, defMixins: combinedMixins };
+    // 落地即终态:rootsPromise 零,后续 stale-miss 新推(不得误 join 一份
+    // 早已 resolve 的旧 promise 而永远不重推)
+    this.rootsPromise = null;
+    // markStale = 让位末次落地:快照已知可能滞后于最新输入——标 stale,下一次
+    // 查询指纹比对失配即纠正(KR-AUD-26「随后真实重推必须能纠正」的实现面)
+    this.rootsStale = markStale;
+    this.rootsLandedAssignments = assignmentsAtLanding;
+    this.rootsLandedFingerprint = `${assignmentsAtLanding}##${this.metadataFingerprint()}`;
+    // 落地即记录元数据逐文件哈希(供 stale 增量比对);dirty 标记清零
+    this.rootsLandedMetaHashes.clear();
+    for (const [file, entry] of this.rootsContentCache) {
+      if (/\.(xml|def)$/i.test(file)) {
+        this.rootsLandedMetaHashes.set(file, PythonClassIndex.fnv1a(entry.content));
+      }
+    }
+    this.rootsDirtyMetaFiles.clear();
+    this.rootsAssignmentsDirty = false;
+    this.compositionRootsLanded += 1;
+    this.compositionRootLands.push({ landing: this.compositionRootsLanded, attempts });
+    this.notifyReadinessIfFlipped();
   }
 
   /**
@@ -1351,6 +1858,7 @@ export class PythonClassIndex {
         .then(() => {
           if (generation === this.scanGeneration) {
             this.scanCompletedGeneration = generation;
+            this.notifyReadinessIfFlipped();
           }
         }, () => undefined)
         .finally(() => {
@@ -1373,29 +1881,42 @@ export class PythonClassIndex {
    */
   private schedulePendingScanRetry(): void {
     if (this.scanRetryInFlight || this.pendingScanRetries.size === 0) { return; }
+    // NAV-BURST-001: honour the backoff booked by a previous failing round
+    if (Date.now() < this.scanRetryNotBefore) { return; }
     const files = [...this.pendingScanRetries.keys()];
     if (files.length === 0) { return; }
     this.scanRetryInFlight = true;
-    // Collect loadFile's commit result per file: the registry holds both
-    // chunk-left-behind files that never entered the index and files whose parse
-    // failed while the old index survived -- the latter always has a fileCache
-    // value, so "present in the table" must not be taken as a success signal;
-    // this retry really committing content is what counts.
-    const committed = new Map<string, boolean>();
-    this.scheduler.enqueue({
-      kind: 'full-reindex',
-      priority: IndexTaskPriority.BackgroundFull,
-      run: async () => {
-        for (const file of files) {
-          committed.set(file, await this.loadFile(file, -1));
+    // NAV-BURST-001: one single-file task per file instead of one monolithic
+    // full-reindex chunk. The scheduler is single-concurrency and never
+    // preempts a running task, so the old chunk blocked every F12 of a rapid
+    // round-trip burst until all pending files were reloaded. Per-file tasks
+    // let interactive work slot in between files, and carrying filePath/version
+    // lets them merge with (or yield to) on-demand loads of the same file.
+    //
+    // Commit result per file: the registry holds both chunk-left-behind files
+    // and files whose parse failed while the old index survived -- the latter
+    // always has a fileCache value, so "present in the table" is not success;
+    // only this retry really committing content counts.
+    let maxAttempts = 0;
+    const rounds = files.map(file => {
+      let ran = false;
+      let committed = false;
+      const handle = this.scheduler.enqueue({
+        kind: 'single-file-update',
+        priority: IndexTaskPriority.BackgroundFull,
+        filePath: file,
+        version: this.revisions.get(file) ?? 0,
+        run: async () => {
+          ran = true;
+          committed = await this.loadFile(file, -1);
         }
-      }
-    }).wait.then(
-      () => {
-        for (const file of files) {
-          if (committed.get(file) === true) {
+      });
+      return handle.wait.then(
+        () => {
+          if (!ran) { return; } // merged into another load of the same file: neutral round
+          if (committed) {
             this.pendingScanRetries.delete(file);
-            continue;
+            return;
           }
           const attempts = (this.pendingScanRetries.get(file) ?? 1) + 1;
           if (attempts >= MAX_SCAN_RETRY_ATTEMPTS) {
@@ -1404,11 +1925,18 @@ export class PythonClassIndex {
               `py 待补解析重试 ${MAX_SCAN_RETRY_ATTEMPTS} 次仍未成功,放弃: ${file}`);
           } else {
             this.pendingScanRetries.set(file, attempts);
+            maxAttempts = Math.max(maxAttempts, attempts);
           }
-        }
-      },
-      () => undefined // the whole chunk was cancelled: the files were never parsed, keep the registration and try again on the next query
-    ).finally(() => { this.scanRetryInFlight = false; });
+        },
+        () => undefined // cancelled / stale-dropped: keep the registration, a later query retries
+      );
+    });
+    void Promise.all(rounds).finally(() => {
+      this.scanRetryInFlight = false;
+      if (maxAttempts > 0) {
+        this.scanRetryNotBefore = Date.now() + PythonClassIndex.SCAN_RETRY_BACKOFF_MS * maxAttempts;
+      }
+    });
   }
 
   /** First-scan coordination: the scheduler's keyed discovery task -> chunked background parse tasks (interactive tasks may preempt between tasks) */
@@ -1875,11 +2403,11 @@ export class PythonClassIndex {
         if (wasIndexed) {
           this.unindexFile(filePath, { invalidateNames: true }); this.fileCache.delete(filePath);
           this.fileOrder.delete(filePath);
-          this.invalidateMroForFile(filePath);
+          this.bumpMroFileEpoch(filePath);
           this.generation += 1;
           this.indexVersions.classes += 1;
           this.indexVersions.mro += 1;
-          this.resetRoots();
+          this.resetRoots('other', 'hard');
         }
       }
       return false;
@@ -1933,7 +2461,7 @@ export class PythonClassIndex {
       this.generation += 1;
       const plan = this.dependencyGraph.planInvalidation(document.fileName, 'change');
       if (plan.invalidateFiles.includes(COMPOSITION_ROOTS_NODE)) {
-        this.resetRoots();
+        this.resetRoots('metadata', 'soft', document.fileName);
       }
       return;
     }
@@ -2221,6 +2749,10 @@ export class PythonClassIndex {
     // targeted on demand and needs a whole-repo criterion; if ①② hit, the
     // first query does not wait for the full scan -- which is exactly the
     // de-blocking main path of PR5).
+    // (① 的已命中量在超时臂日志里要如实报数,故等待仍在 ① push 之后;判据提升到
+    // 循环外,循环末的 partial 判定要用同一个 scanReady。)
+    let rootsReady = false;
+    let scanReady = false;
     for (let pass = 0; pass < 2; pass += 1) {
     // ① Record the static class's MRO hit first, but do not return early here.
     // The same mixin can be composed by several entities, and those entities'
@@ -2240,8 +2772,15 @@ export class PythonClassIndex {
     // Components); every hit across multiple roots / multiple places is kept
     // (the push above de-duplicates), and the provider emits a Location[] list
     // rather than jumping to the first one for the user.
-    const rootsReady = await raceWithBudget('definition:composition-roots',
-      this.ensureCompositionRoots().then(() => true), budgetMs, token);
+    //
+    // IDXRECON-12 ready/partial 两态:②组合根与 ③全仓扫描**共享同一截止期**并联
+    // 探询(旧口径 = 两个 raceWithBudget 串联各开全窗,墙钟 2× 叠加;退役)。到截止
+    // 期仍缺 → 缺哪层由 readyNow 显式带出,① 已命中的静态目标照常返回并标 partial
+    // (IDE-IDX-018);两层都就绪 → ②③ 一趟走完,中间不再各自开窗。
+    const readyNow = await this.waitForLayers(
+      'self-method', { compositionRoots: true, pythonIndex: true }, budgetMs, token);
+    rootsReady = readyNow.l4Ready === true;
+    scanReady = readyNow.l3Ready === true;
     if (!rootsReady) {
       // Composition root derivation over budget: the already hit ① static MRO
       // targets must be returned as usual; a wait timeout must not discard the
@@ -2291,13 +2830,19 @@ export class PythonClassIndex {
       }
     }
     if (out.length > 0 || pass === 1) { break; }
-    // Both ①② missed: wait for the background full scan to converge and re-query once (a failed / slow scan is absorbed inside ensureScanned)
-    const scanReady = await raceWithBudget('definition:python-index',
-      this.ensureScanned().then(() => true), budgetMs, token);
-    // The full scan over budget: ①② came back empty on the first query and the second-pass query never ran -- the enumeration is incomplete, so mark partial too.
+    // Both ①② missed: the shared-deadline scan readiness (IDXRECON-12, computed
+    // once above together with the composition roots) decides the second pass --
+    // no second budget window here (the old serial double wait stacked 2×).
+    // The full scan over budget: ①② came back empty on the first query and the
+    // second-pass query never ran -- the enumeration is incomplete, so mark partial too.
     if (!scanReady) { return { candidates: [], partial: true }; }
     }
-    if (out.length > 0) { return { candidates: out, partial: false }; }
+    // IDXRECON-12: ①② hit while L3 (python-index) is still missing = ③ reverse
+    // descendants were never searched this round, so the enumeration is
+    // incomplete -- return the hits as usual but label partial (IDE-IDX-018:
+    // a partial set must never be read as an authoritative complete set). With
+    // both layers ready the old verdict stands (partial=false).
+    if (out.length > 0) { return { candidates: out, partial: !scanReady }; }
 
     // Reverse lookup uses exact class identities as well, so unrelated same-name
     // classes in another role/package cannot become sibling mixin providers.
@@ -2447,10 +2992,14 @@ export class PythonClassIndex {
     // like) resolves to null and gets dropped, and mroClasses's mroCache does
     // not go stale on a later parse -- the first degraded MRO would be cached
     // for good, so every chain starts from the whole-repo criterion.
-    const rootsReady = await raceWithBudget('definition:composition-roots',
-      this.ensureCompositionRoots().then(() => true), budgetMs, token);
-    const scanReady = await raceWithBudget('definition:python-index',
-      this.ensureScanned().then(() => true), budgetMs, token);
+    // IDXRECON-12: both layers share ONE deadline (wall clock = max, not sum;
+    // the old serial pair of raceWithBudget calls each opened a full window =
+    // stacked budgets, retired). Timed-out layer = missing, and the arms below
+    // degrade exactly as before (chain is a hint face).
+    const readyNow = await this.waitForLayers(
+      'mro-chains', { compositionRoots: true, pythonIndex: true }, budgetMs, token);
+    const rootsReady = readyNow.l4Ready === true;
+    const scanReady = readyNow.l3Ready === true;
 
     // ① The static class's own viewpoint (small roots not in the entity roster get a chain too)
     addRoot(enclosing);

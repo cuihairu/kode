@@ -28,7 +28,7 @@ import {
   setAnnotationSourceLogEnabled
 } from '../src/backend/annotationSourceLog';
 import { displayPath, linearizeC3, PythonClassIndex, type PythonClassDef } from '../src/backend/pythonClassIndex';
-import { IndexScheduler, type IndexTaskHandle, type IndexTaskSpec } from '../src/backend/indexScheduler';
+import { IndexScheduler, IndexTaskPriority, type IndexTaskHandle, type IndexTaskSpec } from '../src/backend/indexScheduler';
 import { clearRecentJumpLogs, getRecentJumpLogs, setJumpLogEnabled } from '../src/navigationLog';
 import {
   QuickActionManager,
@@ -133,7 +133,9 @@ class RejectFullReindexScheduler extends IndexScheduler {
   }
 
   override enqueue(spec: IndexTaskSpec): IndexTaskHandle {
-    if (spec.kind !== 'full-reindex') { return super.enqueue(spec); }
+    // NAV-BURST-001: pending retries are now per-file single-file-update tasks at BackgroundFull priority
+    const isRetry = spec.kind === 'single-file-update' && spec.priority === IndexTaskPriority.BackgroundFull;
+    if (spec.kind !== 'full-reindex' && !isRetry) { return super.enqueue(spec); }
     return super.enqueue({ ...spec, run: async () => { throw new Error('chunk cancelled'); } });
   }
 }
@@ -503,10 +505,16 @@ describe('pythonClassIndex 覆盖补齐', () => {
     expect(await internals.loadFile(paths['svc.py'], -1)).toBe(false);
     expect(internals.pendingScanRetries.has(paths['svc.py'])).toBe(true);
     // 查询驱动定向重试:每次提交失败推进计数,满 3 次放弃不再无限重试
+    const savedBackoff = PythonClassIndex.SCAN_RETRY_BACKOFF_MS;
+    PythonClassIndex.SCAN_RETRY_BACKOFF_MS = 0; // NAV-BURST-001: no backoff so the test stays within its deadline
     const deadline = Date.now() + 4000;
-    while (internals.pendingScanRetries.size > 0 && Date.now() < deadline) {
-      await index.findClassesByName('Svc');
-      await new Promise(resolve => setTimeout(resolve, 80));
+    try {
+      while (internals.pendingScanRetries.size > 0 && Date.now() < deadline) {
+        await index.findClassesByName('Svc');
+        await new Promise(resolve => setTimeout(resolve, 80));
+      }
+    } finally {
+      PythonClassIndex.SCAN_RETRY_BACKOFF_MS = savedBackoff;
     }
     expect(internals.pendingScanRetries.size).toBe(0);
     expect(getRecentJumpLogs().some(line => line.includes('放弃'))).toBe(true);
