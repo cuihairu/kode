@@ -240,6 +240,12 @@ describe('.vscodeignore 打包防漏锁(批103,工单④类)', () => {
         '.vscode-test/',
         '.spec-workflow/',
         '.vtmp/',
+        // Local tool state (cargo/engine/bin caches and scratch dirs) must not ship in the package.
+        '.cargo/',
+        '.kbengine/',
+        '.pytest_cache/',
+        '.workbuddy/',
+        '_winrun/',
         '.gitignore',
         '.npmrc',
         '.npmignore',

@@ -195,8 +195,9 @@ describe('extension activate 装配', () => {
     // RUST-400 起 .def 指纹镜再加一份注册(sha256+语义短 hash,点击开 Inspector);
     // IDE-UX-014: pyrefly stub consumption state dot lens adds one more
     // registration (three stub states, click runs kbengine.infer.run, registered
-    // with the inferPipeline lifecycle, last in registration order)
-    expect(languagesRegistry.codeLensRegistrations).toHaveLength(13);
+    // with the inferPipeline lifecycle, last in registration order);
+    // user_type serialization contract lens (codeLens.userTypeSerialization) adds one more
+    expect(languagesRegistry.codeLensRegistrations).toHaveLength(14);
     // 批154:python 侧 types.xml 数据类型 inlay hints 一份注册;内建属性行内
     // `: <type>` inlay 另一份独立注册(2026-10-21 形态升级单,独立开关);
     // 任务2(2026-10-27)def 定义点形参 inlay 再一份独立注册;
@@ -892,7 +893,7 @@ describe('extension activate 装配', () => {
           section === 'kbengine' || section === 'kbengine.codeLens'
       });
       // 配置敏感镜链(rpc/callChain/property/
-      // KODE-CFG-015 engineSpi/event/typesXml/MRO-CHAIN mroChain)kbengine 段
+      // typesXml/userTypeSerialization/KODE-CFG-015 engineSpi/event/typesXml/MRO-CHAIN mroChain)kbengine 段
       // 变更各 fire 一次;generatedSource 两实例与 generatedEntitySource 不订阅
       // 配置变更,计数不动;IDE-HOT-100 文件热更状态点同口径 fire
       // (PROC-BREADCRUMB-001 移除 processOwnership 镜链后 11→10 注册,
@@ -902,10 +903,10 @@ describe('extension activate 装配', () => {
       // 变更(配置无关),计数不动,前置为注册序首;IDE-UX-014 stub-state
       // lens (registration order last) refreshes only on kbengine.infer.enabled
       // flips, which this fake event does not affect, so its count stays 0
-      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0]);
+      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
       // 外层 guard:不影响 kbengine 段时不 fire(计数不动)
       workspaceEvents.configurationChanged.fire({ affectsConfiguration: () => false });
-      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0]);
+      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
 
       // 打开文档事件:def 文档触发校验
       const openedDef = makeTextDocument(BAD_DEF, { fileName: path.join(root, 'Opened.def') });

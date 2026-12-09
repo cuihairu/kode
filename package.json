@@ -1042,6 +1042,10 @@
         "title": "%kbengine.command.runtimeQuery.show.title%"
       },
       {
+        "command": "kbengine.userTypeSerialization.show",
+        "title": "%kbengine.command.userTypeSerialization.show.title%"
+      },
+      {
         "command": "kbengine.watcherTree.show",
         "title": "%kbengine.command.watcherTree.show.title%"
       },

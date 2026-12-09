@@ -262,8 +262,8 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     expect(graph).not.toBeNull();
     expect(graph!.stats.entityCount).toBe(8);
     expect(graph!.stats.defCount).toBe(8);
-    expect(graph!.stats.nodeCount).toBe(20);
-    expect(graph!.stats.edgeCount).toBe(10);
+    expect(graph!.stats.nodeCount).toBe(22);
+    expect(graph!.stats.edgeCount).toBe(11);
     expect(JSON.stringify(graph)).toContain('Avatar');
   }, 60_000);
 

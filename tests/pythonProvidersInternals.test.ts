@@ -136,6 +136,7 @@ describe('PythonDefinitionProvider', () => {
         calls.push({ fullPath, root });
         return Promise.resolve({ defFile: '/tmp/ws/Hero.def', line: 9, identity: {} });
       },
+      resolvePropertyDefinitionInfo: () => Promise.resolve(null),
       resolveMethodDefinition: () => Promise.resolve(null)
     } as unknown as EntityMappingManager;
     const provider = new PythonDefinitionProvider(manager);
