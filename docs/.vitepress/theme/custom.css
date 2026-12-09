@@ -89,3 +89,22 @@ code {
   overflow-wrap: break-word;
 }
 
+/* 中文正文排版共识: 首行缩进 2 字 + 行高 1.75 + 段间距。
+   VitePress 按 locale 给 <html> 打 lang (中文 zh-CN / 英文 en-US),
+   所以这条只作用于中文页, 英文页不受影响。
+   (2026-12-09 用户点名: features 页密密麻麻、无缩进无行高。)
+   缩进必须在 CSS 层实现, 禁止在 .md 源码手打全角空格——
+   手打空格无法响应窗口宽度, 重排即错位。 */
+html[lang="zh-CN"] .vp-doc p {
+  text-indent: 2em;
+  line-height: 1.75;
+  margin: 0.8em 0;
+}
+/* 列表项/引用/表格单元格不缩进(它们有各自的标记占位) */
+html[lang="zh-CN"] .vp-doc li,
+html[lang="zh-CN"] .vp-doc blockquote p,
+html[lang="zh-CN"] .vp-doc td,
+html[lang="zh-CN"] .vp-doc th {
+  text-indent: 0;
+}
+
