@@ -829,9 +829,15 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     memberName: string,
     token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult | null> {
-    if (token?.isCancellationRequested) { return null; }
+    if (token?.isCancellationRequested) {
+      jumpLog('info', () => `[rdv] ${receiverName}.${memberName} 入口已取消`);
+      return null;
+    }
     const workspaceRoot = getWorkspaceRootForDocument(document) || getScanRootForFile(document.fileName);
-    if (!workspaceRoot) { return null; }
+    if (!workspaceRoot) {
+      jumpLog('info', () => `[rdv] ${receiverName}.${memberName} 无 workspaceRoot: ${document.fileName}`);
+      return null;
+    }
 
     const lines = document.getText().split(/\r?\n/);
     const escapedReceiver = receiverName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -848,7 +854,10 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         break;
       }
     }
-    if (assignmentLine < 0 || !propertyName) { return null; }
+    if (assignmentLine < 0 || !propertyName) {
+      jumpLog('info', () => `[rdv] 找不到赋值行 ${receiverName}=self.<prop>.get(...) (光标行 ${position.line + 1}, 共 ${lines.length} 行)`);
+      return null;
+    }
 
     let property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
       document.fileName,
@@ -871,7 +880,15 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         }
       }
     }
-    if (token?.isCancellationRequested || !property?.typeName) { return null; }
+    if (token?.isCancellationRequested) {
+      jumpLog('info', () => `[rdv] 属性二次解析期间被取消`);
+      return null;
+    }
+    if (!property?.typeName) {
+      jumpLog('info', () => `[rdv] 属性 ${propertyName} 解析失败或无 <Type> (在 ${path.basename(document.fileName)})`);
+      return null;
+    }
+    jumpLog('info', () => `[rdv] 属性 ${propertyName} → wire ${property?.typeName}`);
 
     const annotate = (raw: string) => resolveEntityAnnotationTypeWithReason(workspaceRoot, raw);
     const dictValue = (containerAnnotation: string, keyLiteral?: string | null): string | null => {
@@ -894,17 +911,27 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       dictValue,
       typeName => runtimeClassDisplayAnnotationForTypeName(workspaceRoot, typeName)
     );
-    if (token?.isCancellationRequested || !resolved) { return null; }
+    if (token?.isCancellationRequested || !resolved) {
+      jumpLog('info', () => `[rdv] 类型推断失败 resolved=${!!resolved} cancelled=${!!token?.isCancellationRequested}`);
+      return null;
+    }
 
     const candidate = resolved.valueTypeName
       ?? (resolved.annotation?.endsWith(' | None')
         ? resolved.annotation.slice(0, -' | None'.length)
         : resolved.annotation);
-    if (!candidate || !/^[A-Za-z_]\w*$/.test(candidate)) { return null; }
+    if (!candidate || !/^[A-Za-z_]\w*$/.test(candidate)) {
+      jumpLog('info', () => `[rdv] valueType 候选无效: ${candidate ?? 'null'} (annotation=${resolved.annotation})`);
+      return null;
+    }
 
     const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot, candidate)
       ?? findRuntimeClassReferenceByRuntimeClass(workspaceRoot, candidate);
-    if (!runtime) { return null; }
+    if (!runtime) {
+      jumpLog('info', () => `[rdv] 找不到 ${candidate} 的 runtime 类(implementedBy/引用)`);
+      return null;
+    }
+    jumpLog('info', () => `[rdv] ${candidate} → runtime ${runtime.runtimeClass} @ ${path.basename(runtime.pythonFilePath)}`);
 
     // The method may be inherited. Prefer the global MRO (cross-file bases);
     // the file-local linearization is a dependency-free fallback.
