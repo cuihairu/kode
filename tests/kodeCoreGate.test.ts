@@ -982,7 +982,7 @@ describe('probeHealth 健康探针(2026-11-24 健康灯批)', () => {
     expect(outcome.reason).toContain('timed out after');
   });
 
-  it('start 挂死:探针按时应答(预算臂),reason 缺省=疑似挂死;残 promise 不炸', async () => {
+  it('start 挂死:探针按时应答(预算臂),reason=HANDSHAKE_TIMEOUT(重启窗,非请求挂死);残 promise 不炸', async () => {
     const client = {
       start: () => new Promise<unknown>(() => undefined),
       request: async () => ({}),
@@ -992,7 +992,7 @@ describe('probeHealth 健康探针(2026-11-24 健康灯批)', () => {
     gate.setConfig({ backend: 'rust', serverPath: 'node:stub', shadowTimeoutMs: 500 });
     const outcome = await gate.probeHealth(30);
     expect(outcome.ok).toBe(false);
-    expect(outcome.reason).toBeUndefined();
+    expect(outcome.reason).toBe('HANDSHAKE_TIMEOUT');
     expect(outcome.latencyMs).toBeLessThan(500);
     await tick(20);
   });

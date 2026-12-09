@@ -114,7 +114,7 @@ suite('协议契约门(真实 kode-server 应答形状)', () => {
     client.openDocument(URI, 'kbengine-def', 1, '<Entity><GroupName>mob</GroupName></Entity>');
     const health = await client.health();
     expect(sortedKeys(health)).toEqual(
-      ['documents', 'indexGaps', 'ingest', 'initialized', 'maintenance', 'parseCache',
+      ['documents', 'indexGaps', 'ingest', 'initialized', 'loop', 'maintenance', 'parseCache',
        'pid', 'pool', 'resources', 'restartGeneration', 'serverVersion',
        'shutdownRequested', 'status', 'uptimeMs', 'warm']
     );

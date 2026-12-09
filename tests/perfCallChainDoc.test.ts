@@ -29,6 +29,9 @@ const sourceLines = (relative: string): string[] =>
 
 /** §7 四条链的承重锚点:行号 → 该行必须仍含所引符号(迁移即红) */
 const ANCHORS: Array<[string, number, string]> = [
+  // 2026-12-09(bc146a8a8 health diagnostics/MRO invalidate):languageServices +14(user_type 序列化镜跳 types.xml)、
+  // pythonClassIndex +108(MRO 定向失效块)/+24(listCallers 前 ensureCompositionRoots 等待)/+108(①② 查询),
+  // pythonDefinition +2;五锚按文本身份真位重探 1038→1052、942→1050、1825→1933、1991→2099、1193→1195。
   // 2026-11-03:extension.ts 顶部新增三行 import(injectDebugpyListen /
   // runListeningRowFocus / makeProbeOne),§7 四条链的 extension.ts
   // 锚点与 docs/perf/2026-baseline.md 的出处整体 +3
@@ -367,7 +370,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-04(IDE-REF-005/006, 75d0122c): the entities.xml/alias.xml
   // references faces (+17 net at ~:898) move this probe 1010 -> 1025
   // (re-probed; the :936 hit is the alias probe, not this one).
-  ['src/activate/languageServices.ts', 1038, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 1052, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import
@@ -650,7 +653,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-05(I18N-DRAIN anchor batch): line 962 comment translated to
   // English, expected text follows the translation (line numbers unchanged,
   // zero churn).
-  ['src/languageProviders/pythonDefinition.ts', 1193, 'Tier-0 receiver-section gate'],
+  ['src/languageProviders/pythonDefinition.ts', 1195, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
@@ -742,14 +745,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-08 (import binding module-path strip): resolveSymbol's plain
   // `import a.b.c` arm grew +18 lines above every pythonClassIndex anchor
   // (uniform shift), re-probed 924->942; provenance follows the baseline lockstep.
-  ['src/backend/pythonClassIndex.ts', 942, 'ensureCompositionRoots'],
+  ['src/backend/pythonClassIndex.ts', 1050, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 1825, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 1933, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -757,7 +760,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 1991, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2099, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

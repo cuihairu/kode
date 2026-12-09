@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CORE_ERROR_BACKGROUND_COLOR_ID,
+  CORE_HEALTH_FAIL_THRESHOLD,
   CORE_HEALTH_PANEL_COMMAND,
   CORE_RELOAD_WINDOW_HINT,
   CoreHealthGateSnapshot,
@@ -318,13 +319,18 @@ describe('KodeCoreHealthLightController 假依赖面', () => {
     h.controller.dispose();
   });
 
-  it('探针转败:下一轮起 unresponsive + errorBackground 底色', async () => {
+  it('探针转败:连续失败达阈值起 unresponsive + errorBackground 底色(单轮失败保持 idle 防闪灯)', async () => {
     const h = makeHarness();
     await tick();
     expect(h.controller.kind).toBe('ok');
     h.setProbeOutcome({ ok: false, latencyMs: 2000 });
     h.timers.fireAll();
     await tick();
+    expect(h.controller.kind).toBe('idle');
+    for (let round = 1; round < CORE_HEALTH_FAIL_THRESHOLD; round += 1) {
+      h.timers.fireAll();
+      await tick();
+    }
     expect(h.controller.kind).toBe('unresponsive');
     expect(h.bar.text).toBe('$(error) Core: no response');
     expect(h.bar.backgroundColor?.id).toBe(CORE_ERROR_BACKGROUND_COLOR_ID);
@@ -335,8 +341,10 @@ describe('KodeCoreHealthLightController 假依赖面', () => {
     const h = makeHarness();
     await tick();
     h.setProbeOutcome('throw');
-    h.timers.fireAll();
-    await tick();
+    for (let round = 0; round < CORE_HEALTH_FAIL_THRESHOLD; round += 1) {
+      h.timers.fireAll();
+      await tick();
+    }
     expect(h.controller.kind).toBe('unresponsive');
     expect(h.timers.pending()).toBe(1);
     h.controller.dispose();

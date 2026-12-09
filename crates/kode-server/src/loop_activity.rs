@@ -69,6 +69,7 @@ fn now_ms() -> u64 {
 }
 
 /// RAII guard: records the op duration on drop.
+#[derive(Debug)]
 pub struct ActivityGuard {
     started: Instant,
 }
@@ -98,7 +99,7 @@ impl Drop for ActivityGuard {
             STALLS.fetch_add(1, Ordering::Relaxed);
             g.last_stall = Some(op.clone());
         }
-        if g.slowest.as_ref().map_or(true, |s| duration_ms > s.duration_ms) {
+        if g.slowest.as_ref().is_none_or(|s| duration_ms > s.duration_ms) {
             g.slowest = Some(op.clone());
         }
         g.last = Some(op);
