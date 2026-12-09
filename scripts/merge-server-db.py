@@ -6,10 +6,12 @@ rewrite the destination database in one transaction and verify it.
       --source kode_demo --source kode_demo_join [--dry-run] [--evidence F]
 
 Steps (all loud on failure, nothing is guessed):
-  1. schema parity: the sources and the destination must have the same table
-     set with the same column names/order/types (SHOW CREATE TABLE compared
-     per column). This is the "dbmgr create-table face" check: a group whose
-     dbmgr would build different tables never gets merged.
+  1. schema parity: the destination is made to hold every source table it
+     lacks (the source's own SHOW CREATE TABLE, for a family the boot had
+     not loaded yet), then the sources and the destination must have the
+     same table set with the same column names/order/types. This is the
+     "dbmgr create-table face" check: a group whose dbmgr would build
+     different tables never gets merged.
   2. dump: every row, read through the mysql client (`--batch`), NULL kept
      distinct from ''.
   3. plan: plan_merge() -- id remaps, collisions, account/email rules, byte
@@ -54,23 +56,44 @@ class Mysql:
                 "--batch", "--skip-column-names"]
         return self._exec(args, sql)
 
-    def _run(self, sql, database=None):
+    def _run(self, sql, database=None, raw=False):
+        # no --raw: a DDL value (SHOW CREATE TABLE, read by ddl_query) carries
+        # a \n of its own, which the escaped form spells "\\n" in one record.
+        # --raw: X'..' int literals stay intact (the escaped form spells X\'..\');
+        # integer and X'..' values carry no backslash the raw form would change
         args = [self.mysql_bin, "-h", self.host, "-P", str(self.port), "-u", self.user,
-                "--batch", "--raw", "--skip-column-names", "-e", sql]
+                "--batch", "--skip-column-names"] + (["--raw"] if raw else []) + ["-e", sql]
         if database:
             args.insert(1, database)
         return self._exec(args, None).split("\n")
 
+    def ddl_query(self, sql, database=None):
+        """SHOW CREATE TABLE as its one record: the escaped form keeps the
+        value on one line; no demo table's definition carries a backslash."""
+        lines = self._run(sql, database)
+        return [line.replace("\\n", "\n").replace("\\t", "\t").split("\t") for line in lines]
+
     def _exec(self, args, stdin_text):
-        env = dict(os.environ, MYSQL_PWD=self.password)
+        env = dict(os.environ)
+        if self.password:
+            env["MYSQL_PWD"] = self.password
         done = subprocess.run(args, env=env, input=stdin_text, capture_output=True, text=True)
         if done.returncode != 0:
             head = (stdin_text or args[-1])[:400]
+            if stdin_text:
+                # a long apply script: the failing statement, not its head
+                lines = stdin_text.splitlines()
+                at = next((i for i, line in enumerate(lines)
+                           if line.startswith("DELETE ") or line.startswith("INSERT ")), 0)
+                head = "\n".join(lines[at:at + 2])
             raise SystemExit(f"mysql failed: {done.stderr.strip()}\nsql: {head}")
         return done.stdout
 
     def query(self, sql, database=None):
-        lines = [line for line in self._run(sql, database) if line != ""]
+        # an empty field is kept: a row's columns line up
+        lines = self._run(sql, database, raw=True)
+        while lines and lines[-1] == "":
+            lines.pop()
         return [line.split("\t") for line in lines]
 
     def databases(self):
@@ -85,7 +108,7 @@ class Mysql:
         return [row[0] for row in self.query("SHOW TABLES", database)]
 
     def table_schema(self, database, table):
-        rows = self.query(f"SHOW CREATE TABLE `{table}`", database)
+        rows = self.ddl_query(f"SHOW CREATE TABLE `{table}`", database)
         create = "\t".join(rows[0][1:]) if rows else ""
         # SHOW FULL COLUMNS opens the table directly (one per-table
         # information_schema.COLUMNS lookup is cached only after minutes on a
@@ -123,8 +146,28 @@ class Mysql:
         return found
 
 
+def discover_tables(mysql, database, source):
+    """The tables `database` lacks that the source has (the source's own
+    dbmgr schema, replayed by the caller), for when the boot's login gate
+    skipped that entity's first load: the source is not changed, the group
+    it becomes is. Nothing is created here: a plan that fails leaves the
+    destination as it was."""
+    made = []
+    for table in sorted(set(mysql.tables(source)) - set(mysql.tables(database))):
+        if table not in SKIPPED_TABLES:
+            made.append(table)
+    if made:
+        print(f"{database}: {len(made)} tables the boot had not touched yet "
+              f"({', '.join(made[:5])}...)")
+    return made
+
+
 def compare_schema(mysql, dest, sources):
-    """The destination schema must equal every source's, column by column."""
+    """The destination schema must equal every source's, column for column
+    (the ordinal position may differ: dbmgr appends a column it ADDs).
+    discover_tables() first makes the destination hold a source's tables it
+    lacks (the source's own schema, never a guessed one); a table only the
+    destination holds is still refused."""
     dest_tables = set(mysql.tables(dest))
     problems = []
     schemas = {}
@@ -139,7 +182,11 @@ def compare_schema(mysql, dest, sources):
                 continue
             a = mysql.table_schema(dest, table)
             b = mysql.table_schema(tag, table)
-            if a["columnSpec"] != b["columnSpec"]:
+            # A group that booted an older asset set had a missing column
+            # ADDed, and dbmgr appends it: the same columns in another
+            # ordinal position. Rows are read by column name, so the order
+            # is not the schema face; names and definitions still must agree.
+            if sorted(map(tuple, a["columnSpec"])) != sorted(map(tuple, b["columnSpec"])):
                 problems.append(f"{tag}.{table}: column layout differs from {dest}.{table}")
     if problems:
         raise SystemExit("schema parity FAILED (dbmgr create-table face differs):\n  " + "\n  ".join(problems))
@@ -164,7 +211,7 @@ def sql_literal(value):
         return "NULL"
     if isinstance(value, (int, float)):
         return str(value)
-    if value.startswith("X'") and value.endswith("'"):
+    if isinstance(value, str) and value.startswith("X'") and value.endswith("'"):
         digits = value[2:-1]
         if len(digits) % 2:
             # an odd literal is never the dump's: it is the number's own
@@ -183,13 +230,17 @@ def render(plan, schemas, dest):
     """The apply script, one transaction: clear every merged table, insert the
     merged rows, then the destination's kbe_serverlog row. A failing DELETE
     aborts before any INSERT (sql_mode is strict): no row can be doubled."""
+    # Children go last: every parent row is in before a child names it.
+    statements = [s for s in plan["statements"]] + list(plan.get("child_statements") or [])
     by_table = {}
-    for statement in plan["statements"]:
+    for statement in statements:
         by_table.setdefault(statement["table"], []).append(statement["args"])
     lines = ["SET NAMES utf8mb4;", "START TRANSACTION;"]
     for table in sorted(set(by_table) | set(plan["clear"])):
         lines.append(f"DELETE FROM {sql_name(dest)}.{sql_name(table)};")
     for table in sorted(by_table):
+        if table == "kbe_serverlog":
+            continue  # replaced below, by the merged realm's single row
         columns = schemas[table]["columns"]
         for args in by_table[table]:
             values = ", ".join(sql_literal(v) for v in args)
@@ -207,8 +258,12 @@ def render(plan, schemas, dest):
     log = plan["serverlog"]
     log_table = schemas["kbe_serverlog"] if "kbe_serverlog" in schemas else None
     if log is not None and log_table is not None:
+        # replaced, not cleared: the merged realm is one row
         columns = log_table["columns"]
-        values = ", ".join("0" if c == "heartbeatTime" else sql_literal(log[c]) for c in columns)
+        # sql_literal reads a hex literal: heartbeatTime's "X'0'" (hex of
+        # an empty value) is a hex of zero digits and not the number 0
+        values = ", ".join("0" if c == "heartbeatTime" else sql_literal(log.get(c)) for c in columns)
+        lines.append(f"DELETE FROM {sql_name(dest)}.`kbe_serverlog`;")
         lines.append(f"INSERT INTO {sql_name(dest)}.`kbe_serverlog` "
                      f"({', '.join(sql_name(c) for c in columns)}) VALUES ({values});")
     # autoLoad is 0 on every merged row: a non-zero count fails the script
@@ -222,8 +277,11 @@ def render(plan, schemas, dest):
 
 def preflight_lock(mysql, sources):
     """Refuse to merge while any other group holds a non-zero heartbeat: a
-    live server would keep writing after the snapshot."""
+    live server would keep writing after the snapshot. A group with no
+    kbe_serverlog yet never booted (its dbmgr writes the row): nothing runs."""
     for tag in sources:
+        if "kbe_serverlog" not in mysql.tables(tag):
+            continue
         rows = mysql.query("SELECT heartbeatTime, serverGroupID FROM kbe_serverlog", tag)
         for heartbeat, _group in rows:
             if heartbeat and heartbeat != "0":
@@ -233,14 +291,215 @@ def preflight_lock(mysql, sources):
 
 
 def backup_sql(mysql, database, path, mysqldump_bin):
+    """A data-only dump of `database` (a restore replaces every row); an
+    empty database, one created just for the merge, is dumped with it."""
+    empty = not mysql.query(f"SELECT COUNT(*) FROM information_schema.TABLES "
+                            f"WHERE TABLE_SCHEMA='{database}'")[0][0]
     args = [mysqldump_bin, "-h", mysql.host, "-P", str(mysql.port), "-u", mysql.user,
             "--single-transaction", "--routines", "--no-tablespaces",
-            "--default-character-set=utf8mb4", database]
+            "--default-character-set=utf8mb4"]
+    if not empty:
+        args.append(database)
+    else:
+        # no DROP: a restore after a failed merge creates what is missing
+        args += ["--databases", "--skip-add-drop-table", database]
     env = dict(os.environ, MYSQL_PWD=mysql.password)
     with open(path, "wb") as handle:
         done = subprocess.run(args, env=env, stdout=handle, stderr=subprocess.PIPE)
     if done.returncode != 0:
         raise SystemExit(f"mysqldump failed: {done.stderr.decode(errors='replace').strip()}")
+
+
+def merge_children(planner, schema, rows, destination, order, plan):
+    """Child ids of every group, appended to the plan's copy statements: each
+    child row follows the group that owns its parent row, whatever order the
+    raw INSERTs are applied in.
+
+    A group's child rows carry group-local parent ids (every entity's first
+    item is 1): parentID names the id the parent's own row has now -- the id
+    plan_merge's remap gave it (the destination's kept, a source's moved
+    into its band, an owner-scoped row set beside its owner) -- so the row
+    is read against its own group's parents, never another group's. A child
+    table that carries sm_ownerDbid records the group that owns its parent
+    there, as the scoped base rows do, and then the group alone is not the
+    identity: its own rows can name group-local parent ids the destination
+    already issued (a live destination's avatar 1 beside a source's local
+    "1"). Such a row keeps the id its group gave it. A child whose parent
+    row is in no group is reported as an orphan and skipped. A world base's
+    children are one set: only the destination's are kept (a source's
+    world rows are not carried).
+
+    A parent row is one of the plane's graph rows: the plane's own table
+    (tbl_Avatar), the base's owner when the base is a manager's child
+    (tbl_Activity), or a scoped table of the plane (tbl_Item rows, by the
+    plan's rowGraph), a parent number naming one of them. A world base's
+    rows are copied once, from the destination's: a source row's children
+    follow the row the destination kept that carries the same number.
+
+    A base table's own rows are banded by plan_merge whether the table is
+    classified (entity, linked, scoped) or a world singleton (tbl_Activity);
+    its child table is classified as a child of it either way.
+
+    A scoped row's id is group-local to its owner (an item id may equal
+    another item table's id: tbl_Item 1 beside tbl_StorageBag 1)."""
+    roles = plan["roles"]
+    remaps = plan["remaps"]
+    column_types = plan["column_types"]
+    group_band = plan["groupBand"]
+    statements = []
+    orphans = []
+
+    # tbl_<table>_<child> holds a child of <table> (tbl_Item_children); an
+    # _children name always does, and a classified child names its base
+    def base_of(table):
+        if table.endswith("_children"):
+            return table[:-len("_children")]
+        role = roles.get(table)
+        if isinstance(role, dict):
+            return role["base"]
+        if role is not None:
+            return None
+        parts = table.split("_")
+        return "_".join(parts[:-1]) if len(parts) > 2 else None
+
+    def is_world(base):
+        role = roles.get(base)
+        return role == "singleton" or (
+            isinstance(role, str) and "parentID" not in schema[base]["columns"] and not remaps.get(base))
+
+    # an id column value as its number (plan_merge typed every row: numbers
+    # stay numbers, a text-spelled dump literal is read by its column type)
+    def id_number(types, column, value):
+        if not isinstance(value, str):
+            return int(value)
+        if not (len(value) > 2 and value.startswith("X'") and value.endswith("'")):
+            return int(value)
+        type_name = types.get(column) if isinstance(types, dict) else None
+        return planner.id_value(value, type_name)
+
+    # the base table of a manager plane: tbl_Avatar_bag hangs under tbl_Avatar
+    def plane(table):
+        parts = table.split("_")
+        return f"{parts[0]}_{parts[1]}" if table.startswith("tbl_") and len(parts) > 2 else table
+
+    # a group's rows in a table; a world base is copied once, from the
+    # destination's rows alone (its source rows are dropped)
+    def kept(table, tag):
+        if tag in (None, destination) and is_world(table):
+            return list(rows[destination].get(table) or [])
+        return list(rows[tag].get(table) or [])
+
+    def id_map(table, tag):
+        return remaps.get(table) if isinstance(remaps.get(table), dict) else {}
+
+    # group -> its own parent number -> (the id the parent's row has now,
+    # the band it is numbered in)
+    def mapped(owner, group, old):
+        return id_map(owner, group).get((group, old), old)
+
+    def parents_of(base, group):
+        # the plane's rows are the graph entities (the parent table, its
+        # owner, scoped tables added by the planner): the parent table
+        # holds every id a child names as its graph id
+        plane_base = plane(base)
+        edges = plan.get("rowGraph", {}).get(group, {}).get(plane_base, {})
+        band = 0 if is_world(base) else group_band[group]
+        owner = owner_of[base]
+        types = column_types.get(plane_base, {})
+        owner_types = column_types.get(owner, {}) if owner else {}
+        found = {}
+        for row in kept(plane_base, group):
+            old = id_number(types, "id", row["id"])
+            found[old] = (mapped(plane_base, group, old), band)
+        for parent, node in edges.items():
+            found[parent] = (node, group_band[group])
+        if owner:
+            # children of the destination's world rows follow the rows it
+            # kept, whichever ordinal the source rows carried
+            owner_group = destination if owner == destination else group
+            for row in kept(owner, owner_group):
+                old = id_number(owner_types, "id", row["id"])
+                found[old] = (mapped(owner, owner_group, old), group_band[owner_group])
+        return found
+
+    # the base's owner: its child by name when it is one (a manager's row
+    # under its owner, tbl_Activity), else the first word of its name
+    # (planes: tbl_Avatar_* under tbl_Avatar)
+    owner_of = {}
+    for table in schema:
+        parent = base_of(table)
+        if parent and parent in schema:
+            owner_of[table] = parent
+        else:
+            owner_of[table] = table.split("_")[1] if table.startswith("tbl_") and table.count("_") > 1 else None
+
+    children = {}
+    for table in schema:
+        base = base_of(table)
+        if base and base in schema and {"id", "parentID"} <= set(schema[table]["columns"]):
+            children.setdefault(base, []).append(table)
+
+    for base in sorted(children):
+        base_types = column_types.get(plane(base), column_types.get(base, {}))
+        base_rows = {old for group in order for old in
+                     (id_number(column_types.get(owner, {}), "id", row["id"])
+                      for owner in (base, owner_of[base]) if owner for row in rows[group].get(owner) or [])}
+        found_parents = {}
+        for table in sorted(children[base]):
+            columns = schema[table]["columns"]
+            scoped = "sm_ownerDbid" in columns
+            # an engine child's id and parentID are bigint(20) unsigned, typed
+            # as its base's id (a one-byte dump literal is its own number)
+            parent_types = {**base_types, "parentID": base_types.get("id")}
+            # a scoped child's id is its own (its owner numbered it); only
+            # an entity's own id table holds no child rows, so only there
+            # must a child's number move to its band
+            keep_ids = scoped or bool(remaps.get(base))
+            # the destination's children follow their own parents: a world
+            # base's source rows are dropped, so only the destination's are
+            # kept under it; source groups bring their children in
+            for group in ([destination] if is_world(base) else order):
+                if not is_world(base) and group == destination:
+                    continue
+                parents = parents_of(base, group)
+                found_parents.update(parents)
+                ids = set()
+                for row in rows[group].get(table) or []:
+                    tag = group
+                    # a parent row is somewhere under the plane: its own
+                    # table, its owner, or a sibling scoped table
+                    key = id_number(parent_types, "parentID", row["parentID"])
+                    if key not in parents and key in found_parents:
+                        parents[key] = found_parents[key]
+                    new_parent, band = parents.get(key, (None, None))
+                    if new_parent is None:
+                        orphans.append(f"{group}.{table} id={row['id']} parentID={row['parentID']} "
+                                       f"(no {base} row of group {group})")
+                        continue
+                    new = id_number(parent_types, "id", row["id"])
+                    clash = new in ids if is_world(base) else \
+                        new in ids or (not scoped and new in base_rows)
+                    if clash or not 0 < new <= planner.MAX_ENTITY_ID:
+                        raise planner.MergeError(f"{group}.{table} id {row['id']} -> {new} collides "
+                                                 f"with another row")
+                    ids.add(new)
+                    merged = dict(row)
+                    merged["id"] = str(new)
+                    merged["parentID"] = str(new_parent)
+                    if "sm_ownerDbid" in merged:
+                        merged["sm_ownerDbid"] = str(band + 1)
+                    for column, target in planner.REFERENCE_COLUMNS.items():
+                        if column not in merged or not isinstance(remaps.get(target), dict):
+                            continue
+                        ref = id_number(parent_types, column, row.get(column))
+                        if (group, ref) in remaps[target]:
+                            merged[column] = str(remaps[target][(group, ref)])
+                    statements.append({
+                        "table": table, "tag": group,
+                        "sql": f"INSERT INTO `{table}` ({', '.join(f'`{c}`' for c in columns)}) "
+                               f"VALUES ({', '.join(['%s'] * len(columns))})",
+                        "args": [merged.get(c) for c in columns]})
+    return statements, orphans
 
 
 def verify(mysql, dest, plan):
@@ -249,6 +508,10 @@ def verify(mysql, dest, plan):
     for table, info in plan["stats"].items():
         rows = mysql.query(f"SELECT COUNT(*) FROM `{table}`", dest)
         count = int(rows[0][0]) if rows else 0
+        if table in plan.get("roles", {}) and isinstance(plan["roles"][table], dict):
+            # a child's rows arrive after plan_merge: they are counted here
+            info = {**info, "merged": sum(1 for s in plan.get("child_statements", ())
+                                          if s["table"] == table)}
         if count != info["merged"]:
             problems.append(f"{table}: {count} rows after merge, plan says {info['merged']}")
         checked.append(f"{table}={count}")
@@ -278,8 +541,12 @@ def verify(mysql, dest, plan):
         role = plan["roles"][table]
         if not isinstance(role, dict):
             continue
-        parents = {row[0] for row in mysql.query(f"SELECT DISTINCT parentID FROM `{table}`", dest)}
-        base = {row[0] for row in mysql.query(f"SELECT CAST(id AS CHAR) FROM `{role['base']}`", dest)}
+        # parentID names the id of the row the child's parent became
+        # (merge_children), so it is compared to the merged ids
+        # (HEX: a plain CAST reads X'5F5E101' back as a one-byte integer)
+        parents = {row[0] for row in mysql.query(
+            f"SELECT DISTINCT HEX(parentID) FROM `{table}`", dest)}
+        base = {row[0] for row in mysql.query(f"SELECT HEX(id) FROM `{role['base']}`", dest)}
         dangling = sorted(parents - base)
         if dangling:
             problems.append(f"{table}: parentID {dangling[:5]} has no {role['base']} row")
@@ -305,6 +572,9 @@ def main():
     parser.add_argument("--backup-dir", default=os.environ.get("KBE_DEMO_DB_BACKUP_DIR", "/tmp"),
                         help="where the destination backup lands (<dest>.<stamp>.sql)")
     parser.add_argument("--backup", help="explicit backup file (mapped over: rebuilt from it)")
+    parser.add_argument("--clean", action="store_true",
+                        help="the destination holds no rows: refuse a merge into a half-empty one "
+                             "(an empty destination re-renders its ids a second time)")
     parser.add_argument("--mysqldump-bin", default=os.environ.get("KBE_DEMO_MYSQLDUMP_BIN", "mysqldump"))
     parser.add_argument("--evidence", help="append the plan/verification report to this file")
     args = parser.parse_args()
@@ -320,20 +590,60 @@ def main():
         args.backup_dir, f"{args.dest}.{datetime.datetime.now():%Y%m%d%H%M%S}.sql")
     backup_sql(mysql, args.dest, backup, args.mysqldump_bin)
     print(f"backup: {backup}")
+    # a fresh destination's boot may not have loaded every entity family yet
+    # (no avatar on disk, so nothing of the avatar's family was created):
+    # the tables are made by the plan and written with it, one transaction
+    made = []
+    for tag in args.source:
+        made += discover_tables(mysql, args.dest, tag)
     schemas = compare_schema(mysql, args.dest, args.source)
+    if args.clean:
+        held = [t for t in mysql.tables(args.dest) if t not in SKIPPED_TABLES
+                and mysql.query(f"SELECT COUNT(*) FROM `{t}`", args.dest)[0][0] != "0"]
+        if held:
+            raise SystemExit(f"{args.dest} is not clean: {len(held)} tables hold rows "
+                             f"({', '.join(held[:5])})")
     rows = {tag: load_snapshot(mysql, schemas, tag) for tag in args.source}
     sources = [planner.source(t, singleton_tables=args.singleton) for t in args.source]
-    # the type of a column is its content's type: probed on the destination,
-    # every group behind it must agree (a group seeing other types is refused)
+    # the type of a column is its content's type: probed on every group that
+    # holds rows, every group behind the merge seeing other types is refused
     column_types = planner.probe_columns(schemas, mysql, args.dest)
     for tag in args.source[1:]:
-        if planner.probe_columns(schemas, mysql, tag) != column_types:
-            raise SystemExit(f"{tag}: column encoding differs from {args.dest}; merge refused")
+        # only the tables the destination holds rows for decide its encoding;
+        # an empty table's columns keep their declared type, or (a text id
+        # column) are content-typed from a group that has the rows
+        holder = [t for t, info in schemas.items() if info["nextId"].get(args.dest)]
+        probe = planner.probe_columns({t: schemas[t] for t in holder}, mysql, tag)
+        for table, columns in probe.items():
+            for column, type_name in columns.items():
+                if column_types[table][column] != type_name:
+                    raise SystemExit(f"{tag}.{table}.{column}: encoding differs from {args.dest}; "
+                                     "merge refused")
+        # a row of this group in a table the destination has not held yet
+        # (an earlier merge's rows, this group's own avatars) is typed by
+        # its own content: the merge reads it by that. An id column keeps
+        # its table's kind: its content is a number the table still holds
+        # rows under, not the group-local part of one.
+        for table in schemas:
+            if table not in holder and schemas[table]["nextId"].get(tag):
+                probe = planner.probe_columns({table: schemas[table]}, mysql, tag)[table]
+                probe["id"] = (column_types[table]["id"][0], probe["id"][1])
+                # the planner reads a group's id by the types its dict carries
+                schemas[table] = {**schemas[table], "types": {
+                    c: "int" if probe[c][0] == "hex" else "" for c in probe}}
+                column_types[table] = probe
     plan = planner.plan_merge(schemas, rows, args.dest, sources, column_types)
     planner.check_fresh_ids(plan, plan["roles"])
+    # the planner's typed copy of the rows: its own rows are left as dumped
+    plan["child_statements"], orphans = merge_children(
+        planner, schemas, plan["rows"], args.dest, args.source, plan)
+    plan["warnings"] = [w for w in plan["warnings"] if not w.startswith("sm_autoLoad")] + \
+        orphans + [w for w in plan["warnings"] if w.startswith("sm_autoLoad")]
     plan["schema_columns"] = {table: info["columns"] for table, info in schemas.items()}
+    print(f"children: {len(plan['child_statements'])} rows follow their parents, "
+          f"{len(orphans)} skipped as orphans")
     for ordinal, spec in enumerate(plan["sources"], 1):
-        band = "kept in place" if ordinal == 1 else f"ids -> {planner.world_id(ordinal, 0)}+local id"
+        band = "kept in place" if ordinal == 1 else f"ids -> {planner.world_id(ordinal - 1, 0)}+local id"
         print(f"source {spec['tag']}: ordinal {ordinal}, {band}")
     for _kind, check in plan["checks"]:
         print(f"  note: {check}")
@@ -348,7 +658,11 @@ def main():
         print(script)
         print(json.dumps(report, indent=2))
         return 0
-    out = mysql.script(script)
+    creates = []
+    for table in made:
+        create = "\t".join(mysql.ddl_query(f"SHOW CREATE TABLE `{table}`", args.source[1])[0][1:])
+        creates.append(f"CREATE TABLE `{args.dest}`.`{table}` " + create[create.index("("):] + ";")
+    out = mysql.script("\n".join(["SET NAMES utf8mb4;"] + creates) + "\n" + script)
     if any(row.strip() not in ("0", "") for row in out.splitlines()):
         raise SystemExit(f"merged rows with sm_autoLoad<>0 remain; the merge was rolled back:\n{out}")
     problems, merged = verify(mysql, args.dest, plan)

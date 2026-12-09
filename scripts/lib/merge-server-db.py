@@ -25,9 +25,9 @@ Engine facts the policy is built on (probed against $KBE_ROOT/kbe/src):
   - singleton tables (tbl_Server, tbl_Spaces) load as ONE R_CONSTANT entity:
     copy once (the destination's row wins).
 Policy:
-  - every id becomes a world id = group ordinal * ID_STRIDE + group-local id
-    (<= ENTITY_ID): the destination (ordinal 1) keeps its ids, the next group
-    lands in its own band. An id shared by two groups cannot collide.
+  - every id becomes a world id = band * ID_STRIDE + group-local id
+    (<= ENTITY_ID): the destination (band 0) keeps its ids, the next group
+    lands in band 1. An id shared by two groups cannot collide.
   - owner references (sm_ownerDbid / sm_ownerId) are remapped with their
     owner's group band. Name-only cache columns (sm_ownerName, sm_sectId,
     sm_dbid...) stay as stored; a cached dbid from another group can then
@@ -48,6 +48,10 @@ import struct
 ENTITY_PREFIX = "tbl_"
 SERVERLOG_TABLE = "kbe_serverlog"
 ACCOUNT_TABLE = "kbe_accountinfos"
+AVATAR_TABLE = "tbl_Avatar"
+# rows whose id is their group's account id (an avatar's): a group merged
+# into, then merged on, holds them in two bands (see banded() below)
+TABLES_ANY_BAND = {ACCOUNT_TABLE, "tbl_Account"}
 ENTITYLOG_TABLE = "kbe_entitylog"
 EMAIL_VERIFICATION_TABLE = "kbe_email_verification"
 # Manager rows (tbl_Spaces, tbl_ArenaMgr, tbl_RankMgr) are one world each:
@@ -63,13 +67,17 @@ TEXT_ID_COLUMNS = {"accountName", "email"}
 SINGLETON_TABLES = ["tbl_Server", "tbl_Spaces", "tbl_ArenaMgr", "tbl_RankMgr"]
 DEFAULT_ENTITY_TABLES = ["tbl_Account", "tbl_Avatar"]
 MAX_ENTITY_ID = 2 ** 31 - 1
-# World id = group ordinal * ID_STRIDE + group-local id (see plan_merge).
+# World id = band * ID_STRIDE + group-local id (see plan_merge); the
+# destination is band 0, so its ids are the plain group-local ones. A
+# merged realm names its rows by 8-digit group-local numbers (a 9 the
+# plan carries as 100000009 keeps its 9 for the children hung under it).
 ID_STRIDE = 100_000_000
-ID_STRIDE_GROUPS = 2
+ID_MODULUS = 10 ** 8
 
 
-def world_id(group_ordinal, local_id):
-    return group_ordinal * ID_STRIDE + local_id
+def world_id(band, local_id):
+    return band * ID_STRIDE + local_id
+
 
 
 class MergeError(ValueError):
@@ -87,7 +95,8 @@ class MergeError(ValueError):
 #         column (a boolean like sm_autoLoad) can hold its value packed into
 #         hex digits ("X'1'" is 1, not 0x1); every other column maps one hex
 #         byte per value byte.
-# A column with no rows takes its declared type.
+# A column with no rows, and a column of bytes (not a TEXT_ID_COLUMNS one),
+# takes its declared type.
 KIND_SQL = ("CASE WHEN COUNT(*) = 0 THEN 'empty' "
             "WHEN SUM(CONVERT(CAST(HEX(`{c}`) AS BINARY) USING utf8mb4) IS NULL) > 0 "
             "THEN 'binary' ELSE 'text' END")
@@ -96,8 +105,12 @@ BLOB_TYPES = {"binary", "varbinary", "bit"}
 
 
 def column_type(declared):
-    """(kind, form) a column with no observable content takes from its type."""
+    """(kind, form) a column with no observable content, or whose content is
+    bytes rather than text (columns other than the TEXT_ID_COLUMNS), takes
+    from its type."""
     base = declared.split("(")[0].replace(" unsigned", "")
+    if base in BLOB_TYPES:
+        return ("hex", "t")
     if base in BYTE_TYPES:
         return ("hex", "i")
     if base in ("float", "double", "decimal"):
@@ -109,8 +122,8 @@ def probe_columns(schema, mysql, database):
     """table -> {column: (kind, form)} over every dumped column of one group
     (mysql.query(sql, database) -> [[value]]).
 
-    kind "text" is only for a text-column PK/UNIQUE (accountName, email):
-    those are compared across groups as text. Every other string column is
+    "text" is only for a text-column PK/UNIQUE (accountName, email) whose
+    content reads as UTF-8: those are compared across groups as text. Every other string column is
     "hex": its bytes are replayed as stored, and the column's own type decodes
     them exactly as before (even ASCII bytes in a text column stay text:
     0x32 is '2' to the server)."""
@@ -121,6 +134,10 @@ def probe_columns(schema, mysql, database):
         for column in info["columns"]:
             if column not in TEXT_ID_COLUMNS:
                 types[table][column] = column_type(declared.get(column, ""))
+                continue
+            if declared.get(column):
+                # an id rendered as text (entityDBID): its content is a number
+                types[table][column] = column_type(declared[column])
                 continue
             # decoded only when readable: non-UTF-8 bytes stay a raw literal
             probe = {row[0] for row in mysql.query(
@@ -150,7 +167,10 @@ def source(tag, label=None, singleton_tables=None):
 
 
 def _child_base(schema, table):
-    """Deepest schema table `table` is a child of (tbl_A_b_c -> tbl_A_b)."""
+    """Deepest schema table `table` is a child of (tbl_A_b_c -> tbl_A_b):
+    only a row with a `parentID` is someone's child."""
+    if "parentID" not in schema[table]["columns"]:
+        return None
     bases = [t for t in schema if table.startswith(t + "_")]
     return max(bases, key=len) if bases else None
 
@@ -158,6 +178,7 @@ def _child_base(schema, table):
 def classify(schema, singleton_tables=None):
     """table -> role. Unknown id-keyed tables raise: an entity table with no
     merge role would keep colliding ids after the merge."""
+    # None: the default world tables; a list is the whole set for this group
     singleton_tables = SINGLETON_TABLES if singleton_tables is None else singleton_tables
     roles = {}
     for table in schema:
@@ -190,11 +211,12 @@ def classify(schema, singleton_tables=None):
         if role == "child":
             # a child of a child sits under the deepest id-keyed ancestor
             base = _child_base(schema, table)
-            while roles[base] in ("plain", "drop"):
+            while _role(roles, base) in ("plain", "drop"):
                 base = _child_base(schema, base)
                 if base is None:
                     raise MergeError(f"{table}: child of a table without ids")
-            while isinstance(roles[base], dict):
+            if _role(roles, base) == "child":
+                # the ancestor's tables are classified before its children
                 base = roles[base]["base"]
             roles[table] = {"table": "child", "base": base}
     return roles
@@ -205,14 +227,19 @@ def _role(roles, table):
     return role["table"] if isinstance(role, dict) else role
 
 
-def remapped_tables(roles):
-    """Every table whose ids the plan maps (entities, linked and owner-scoped
-    rows, children)."""
-    return {t for t in roles if _role(roles, t) in ("entity", "linked", "scoped", "child")}
-
-
 def int_len(digits):
     return (len(digits) + 1) // 2
+
+
+# X'..' around one or more hex digits, every pair but the last even for an
+# odd number of digits (HEX() of a one-byte int 7 is "7")
+_LITERAL = re.compile(r"X'[0-9A-Fa-f]+'")
+
+
+def _is_literal(value):
+    """Exactly what Mysql.dump() writes: X'..' around a run of hex digits
+    (an odd last digit is the high nibble of a one-byte value: X'7' is 7)."""
+    return isinstance(value, str) and _LITERAL.fullmatch(value) is not None
 
 
 def id_value(value, type_name=None):
@@ -220,6 +247,10 @@ def id_value(value, type_name=None):
     its bytes (text "576" -> 576, hex "5F5E101" -> 100000001, X'' -> 0); a
     one-byte integer column holds it packed ("X'1'" is 1)."""
     if not isinstance(value, str):
+        return int(value)
+    if not (len(value) > 2 and value.startswith("X'") and value.endswith("'")):
+        # the planner's own rows spell a number plainly; a dump literal is
+        # X'..' (below)
         return int(value)
     digits = value[2:-1]
     if type_name is None:
@@ -231,6 +262,29 @@ def id_value(value, type_name=None):
     if type_name[1] == "i" and len(raw) == 1 and raw[0] < 0x80:
         return raw[0]  # a one-byte int's byte IS its number (X'01' is 1)
     return int.from_bytes(raw, "big") if raw else 0
+
+
+def dumped_value(column, value, type_name):
+    """One dumped column value as the plan holds it."""
+    if isinstance(value, (int, float)):
+        return value  # already typed (plan_merge runs on whole-row copies)
+    if isinstance(value, bytes):
+        return value.decode("utf-8")
+    if not _is_literal(value):
+        return int(value) if column in ID_COLUMNS and value.isdigit() else value
+    kind, form = type_name
+    digits = value[2:-1]
+    if kind == "hex" and form == "i":
+        # a byte column holds the number of its hex digits (an int id:
+        # 0x6B170E39), never those digits as text
+        return int(digits or "0", 16)
+    if column in ID_COLUMNS and form != "i":
+        # an id rendered as text (entityDBID) keeps its literal: the remap
+        # stage needs to know whether the number was packed into the digits
+        return value
+    # A literal is only re-emitted for data that is not text: it can never
+    # sit next to a bare integer in one VALUES().
+    return typed_value((kind, form), digits)
 
 
 def check_fresh_ids(plan, roles):
@@ -265,7 +319,9 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
              when omitted every value is read as text-form hex.
     stats[table]["nextId"] is the destination's AUTO_INCREMENT as the caller
     read it. schema[table] may carry "types" {column: COLUMN_TYPE}.
-    Returns {"roles", "sources", "remaps", "stats", "clear", "columns",
+    Returns {"rows" (the typed copy it read), "roles", "sources", "remaps", "rowGraph",
+             "groupBand",
+             "stats", "clear", "columns",
              "autoIncrement",
              "warnings", "checks", "serverlog", "statements"}
     """
@@ -274,116 +330,312 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
         raise MergeError(f"destination {destination} is not among the sources")
     if sources is None:
         sources = [source(t) for t in tags]
-    singletons = set(SINGLETON_TABLES)
-    for spec in sources:
-        singletons |= set(spec.get("singleton_tables") or [])
-    roles = classify(schema, singletons)
+    class_roles = {spec["tag"]: classify(schema, spec.get("singleton_tables") or [])
+                   for spec in sources}
+    # a family is a world row of a group when any group classifies it so
+    # (a group may declare a table one it did not boot: --singleton tbl_Activity)
+    roles = {table: class_roles[destination][table] for table in schema}
+    for tag, tag_roles in class_roles.items():
+        for table, role in tag_roles.items():
+            if roles[table] == "singleton" and role != "singleton":
+                roles[table] = role
     order = [destination] + [t for t in tags if t != destination]
     if sources[0]["tag"] != destination:
-        raise MergeError("the destination must be the first source (its ordinal keeps its ids)")
-    # One world id = <group ordinal * ID_STRIDE> + <group-local id>: entities
-    # and owner-scoped rows share it, so a display-only sm_ownerDbid stays
-    # resolvable while the server-side sm_ownerId (UINT64 on both sides)
-    # carries the same world id. The destination's ordinal (1) keeps its ids.
-    group_ordinal = {spec["tag"]: i + 1 for i, spec in enumerate(sources)}
-    if len(sources) > ID_STRIDE_GROUPS:
-        raise MergeError(f"at most {ID_STRIDE_GROUPS} groups per merged realm")
-    if group_ordinal[destination] != 1:
+        raise MergeError("the destination must be the first source (it is band 0)")
+    # One world id = <band * ID_STRIDE> + <group-local id> for every source
+    # but the destination (the first, band 0): its rows are not rewritten and
+    # keep their ids.
+    group_band = {spec["tag"]: i for i, spec in enumerate(sources)}
+
+    # A row is banded by what its id names: an id's local part (its number
+    # under the stride) is what the row's own group issued (a source row
+    # already in its band, one of a merge run again, keeps it); the
+    # destination's rows are not rewritten and keep their ids -- the rows of
+    # one realm name each other by them.
+    def band(tag, local_id):
+        return local_id if tag == destination else world_id(group_band[tag], local_id % ID_STRIDE)
+
+    # a row another merge placed in its group's band (no smaller number
+    # wraps into it: the group-local part of its id stays under the stride).
+    # An account's id is its group's avatar id, and a group merged twice
+    # holds accounts of two bands: unlike an entity row (one band), an
+    # account keeps any banded id, written back as its number
+    def banded(tag, local_id, table=None):
+        if tag == destination:
+            return False
+        if table in TABLES_ANY_BAND and local_id < ID_MODULUS + ID_STRIDE:
+            # an account of a group merged twice keeps a band-2 id (a join
+            # folded in earlier); a row of another plane's band (2 at 2 *
+            # the stride) is folded in again
+            return local_id >= ID_STRIDE
+        return local_id >= group_band[tag] * ID_STRIDE
+
+    if len(sources) > 2:
+        raise MergeError("at most 2 groups per merged realm")
+    if group_band[destination] != 0:
         raise MergeError("the destination must be the first group")
 
     if column_types is None:
-        column_types = {t: {c: ("text", "t") for c in info["columns"]} for t, info in schema.items()}
+        # the planner's own rows are numbers: name a declared int column as
+        # one so the adapter reads a text-spelled id (X'7') as the number 7
+        # (a byte form packs a short column's value in its bytes)
+        def stub(declared):
+            return ("hex", "i") if declared else ("text", "t")
+        column_types = {t: {c: stub(info.get("types", {}).get(c, "")) for c in info["columns"]}
+                        for t, info in schema.items()}
     # Row values: a dump value is an "X'..'" literal; a fixture may pass
     # plain int/text instead, and its literal may even carry the literal form
     # of the column ("X'31'" for the one-byte int 1) -- the plan reads the
     # NUMBER both spellings carry (see id_column_value).
+    rows = {tag: {table: [dict(row) for row in table_rows]
+                  for table, table_rows in (rows[tag] or {}).items()} for tag in tags}
     for tag in tags:
         for table in rows[tag]:
             row_types = column_types.get(table, {})
-            for row in rows[tag].get(table, []):
-                for column, value in list(row.items()):
-                    if not (isinstance(value, str) and value.startswith("X'") and value.endswith("'")):
-                        if column in ID_COLUMNS and isinstance(value, str) and value.isdigit():
-                            row[column] = int(value)
-                        elif isinstance(value, bytes):
-                            row[column] = value.decode("utf-8")
-                        continue
-                    if column in ID_COLUMNS:
-                        # ids keep their literal: the remap stage needs to know
-                        # whether the number was packed into the digits
-                        row[column] = value
-                        continue
-                    # A literal is only re-emitted for data that is not text:
-                    # it can never sit next to a bare integer in one VALUES().
-                    kind, form = row_types.get(column, ("text", "t"))
-                    row[column] = typed_value((kind, form), value[2:-1])
+            for row in rows[tag].get(table, []) or []:
+                for column, value in row.items():
+                    row[column] = dumped_value(column, value, row_types.get(column, ("text", "t")))
+    for table in schema:
+        if "id" in schema[table]["columns"] and column_types.get(table, {}).get("id", ("text",))[0] != "hex":
+            raise MergeError(f"{table}.id is typed {column_types[table]['id']!r}: every id column "
+                             "is a number and is read from its bytes")
+    # rows with an id of their own (children carry theirs in child_remaps)
     id_tables = [t for t in schema if _role(roles, t) in ("entity", "linked", "scoped")]
     remaps = {t: {} for t in id_tables}
-    taken = {t: set() for t in schema}
-    for tag in order:
-        for table in id_tables:
+    # every id of the destination's band taken there, a group's rows read
+    # in turn (a source row already banded names its own id: not a clash)
+    fresh = {t: set() for t in schema}
+    # One id space per group: the rows of one avatar (its items, its tasks)
+    # are named by the numbers of the avatar's own rows (an avatar's 1, an
+    # item 1), so a number must be one row's in a group. A row banded by
+    # this merge takes its number (a 9 as 100000009 still names 9); a row
+    # already in a band names the number of another plane's world row
+    # (100000007 beside the avatar 7).
+    plane_base = {}
+    for table in id_tables:
+        if _role(roles, table) == "scoped" and table.count("_") > 1:
+            plane_base[table] = f"tbl_{table.split('_')[1]}"
+        else:
+            plane_base[table] = table
+
+    # One id space per group, each table, each group's rows read in turn: a
+    # row of a plane holds a number there (its own table's rows name it by
+    # the row's world id, a sibling scoped table's rows by the number). A
+    # row another merge banded keeps its world id (its children name it by
+    # that); a row this merge bands must not be banded onto one already
+    # held, and a row it leaves as it stood names a number of its own.
+    taken_plane = {tag: {} for tag in tags}
+    for table in id_tables:
+        # an avatar's account row carries the avatar's id: a group's avatar
+        # rows claim the plane's numbers, its account rows follow them
+        ent_table = AVATAR_TABLE if table == ACCOUNT_TABLE else table
+        for tag in order:
             types = column_types.get(table, {})
             id_type = types.get("id")
-            parent_type = types.get("parentID")
+            ent_type = column_types.get(ent_table, {}).get("id")
             seen = set()
-            for row in rows[tag].get(table, []):
-                old = id_value(row["id"], id_type)
+            plane = taken_plane[tag].setdefault(plane_base[table], {})
+            rows_of = plane.setdefault(table, {"w": set(), "n": set()})
+            ids, numbers = rows_of["w"], rows_of["n"]
+            # a group-local number -> the rows of its entity table that hold
+            # it (an avatar row and an account row of one number share a
+            # world id)
+            holders = {}
+            for row in rows[tag].get(ent_table, []) or []:
+                old = row["id"] if type(row["id"]) is int else id_value(row["id"], ent_type)
+                number = old % ID_MODULUS
                 if old in seen:
-                    raise MergeError(f"{tag}.{table} id {old} appears twice")
-                new = world_id(group_ordinal[tag], old)
+                    raise MergeError(f"{tag}.{ent_table} id {old} appears twice")
+                # a sibling scoped table's rows on the plane name a row of
+                # this one by its group-local number
+                holder = next((other for other, other_rows in plane.items()
+                               if other != ent_table and number in other_rows.get("n", ())), ent_table)
+                if holder != ent_table:
+                    raise MergeError(f"{tag}.{ent_table} id {old} collides with a row of "
+                                     f"{holder} in one group (they share one id space)")
+                holders.setdefault(number, []).append(old)
+                seen.add(old)
+            # A number is one row's: two rows of one number refuse each other
+            # -- unless a kept row holds it and a row of another band sits
+            # beside it, which goes a number on (folds), its rows moved along.
+            # A row in band 1 of another merge's is a kept row; a row folded
+            # in twice (band 2) takes this merge's band.
+            typed = {number: [o for o in olds if o >= ID_STRIDE]
+                     for number, olds in holders.items()}
+            world_of = {}
+            folds = []
+            for number, olds in sorted(holders.items()):
+                olds.sort(key=lambda o: o < ID_MODULUS or o >= ID_MODULUS + ID_STRIDE)
+                here = [o for o in olds if ID_MODULUS <= o < ID_MODULUS + ID_STRIDE]
+                stand = [o for o in typed[number] if o >= ID_MODULUS + ID_STRIDE]
+                if tag == destination or table != ent_table:
+                    # a table's own rows all stand beside the plane's row
+                    # (its number): each keeps its own id, or goes a band on
+                    # where the row it comes from is not there
+                    kept_row = [o for o in olds if o not in typed[number]]
+                    joins = sorted([o for o in olds if o in typed[number]], reverse=True)
+                    if len(olds) > 1 and kept_row:
+                        # a kept row of the group's own band, a join beside
+                        # it: the kept row stands, the join goes a band on
+                        old = kept_row[0]
+                        if joins and not banded(tag, joins[0], table):
+                            new = ID_MODULUS + joins[0] % ID_STRIDE
+                            while new in ids:
+                                new += 1
+                            ids.add(new)
+                            remaps[table][(tag, joins[0])] = new
+                        elif joins:
+                            # an account row of a join standing in band 2
+                            # beside the kept row: it goes this merge's band
+                            new = ID_MODULUS + joins[0] % ID_STRIDE
+                            while new in ids:
+                                new += 1
+                            ids.add(new)
+                            fresh[table].add(new)
+                            remaps[table][(tag, joins[0])] = new
+                    else:
+                        old = olds[0]
+                elif stand and len(olds) == 2 and olds[0] >= ID_MODULUS:
+                    # a join folded in twice beside a row of another merge's
+                    # band 1: the join stands (it keeps band 2), the band-1
+                    # row goes a number on
+                    old = stand[0]
+                    folds.append(olds[0])
+                elif len(olds) > 1 and (not here or any(o < ID_MODULUS for o in olds)):
+                    # (a linked table's rows of one number are one row's
+                    # world row, e.g. an item; its own avatar row beside one
+                    # and an account row are refused)
+                    if len(olds) > 2 or (here and not _role(roles, table) == "linked"):
+                        raise MergeError(f"{tag}.{table} ids {olds} of the number {number} "
+                                         "refuse each other (they share one id space)")
+                    old = next(o for o in olds if o < ID_MODULUS)
+                    folds.append(next(o for o in olds if o != old))
+                else:
+                    old = olds[0]
+                if not banded(tag, old, table):
+                    new = band(tag, old)
+                    first = new
+                    while new in ids:
+                        # a kept row holds this one's world id (its avatar
+                        # row): this one goes a number on, and its account
+                        # row is moved along (its number the kept row's: no
+                        # clash of its own)
+                        new = ID_MODULUS + (new - ID_MODULUS + 1) % ID_STRIDE
+                        if new == first:
+                            raise MergeError(f"{tag}.{table} id {old}: no id free on its plane")
+                elif ID_MODULUS <= old < ID_MODULUS + ID_STRIDE:
+                    # a kept banded row: its children name it by its id
+                    new = old
+                else:
+                    # folded in twice (band 2): banded again in this merge's
+                    # band, its account row moved along with its avatar row
+                    new = ID_MODULUS + old % ID_STRIDE
+                kept = new == old
                 if not 0 < new <= MAX_ENTITY_ID:
                     raise MergeError(f"{tag}.{table} id {old} maps outside ENTITY_ID")
-                if new in taken[table]:
-                    raise MergeError(f"{tag}.{table} id {old} -> {new} collides inside one group")
-                taken[table].add(new)
+                if new in ids:
+                    raise MergeError(f"{tag}.{table} id {old} -> {new} collides with a row of "
+                                     f"its plane ({table}) in one group (they share one id space)")
+                # a row banded onto the number of a kept row's world row
+                if number in numbers and not kept:
+                    raise MergeError(f"{tag}.{table} id {old} -> {new} collides with a row of "
+                                     f"its plane ({table}) in one group (they share one id space)")
+                ids.add(new)
+                numbers.add(number)
+                world_of[number] = new
+                world_of[old % ID_STRIDE] = new
                 remaps[table][(tag, old)] = new
-                seen.add(old)
-
-    # avatar world ids per group: the owner reference rewrite.
-    avatar_of = {}
-    avatar_type = column_types.get("tbl_Avatar", {}).get("id")
-    avatars = {tag: {id_value(a["id"], avatar_type):
-                     remaps["tbl_Avatar"][(tag, id_value(a["id"], avatar_type))]
-                     for a in rows[tag].get("tbl_Avatar", [])} for tag in order}
-    for tag in order:
-        for old, new in avatars[tag].items():
-            avatar_of[(tag, old)] = new
-
-    # -- child ids + orphans ------------------------------------------------
-    child_remaps = {}
-    orphans = []
-    for table in schema:
-        if _role(roles, table) != "child":
-            continue
-        base = roles[table]["base"]
-        child_types = column_types.get(table, {})
-        if _role(roles, base) not in ("entity", "linked"):
-            # children of a world row (tbl_Activity_participants): the parent
-            # is copied once, so only the destination's children are, with
-            # their ids untouched. A world row is not copied from its own
-            # link rows (they would be the destination's again).
-            child_remaps[table] = {(destination, id_value(row["id"], child_types.get("id"))):
-                                   id_value(row["id"], child_types.get("id"))
-                                   for row in rows[destination].get(table, [])}
-            continue
-        base_map = remaps[base]
-        if any(id_value(r["id"], child_types.get("id")) > MAX_ENTITY_ID
-               for r in rows[destination].get(table, [])):
-            raise MergeError(f"{destination}.{table}: child id above ENTITY_ID")
-        child_remaps[table] = {}
-        for tag in order:
-            for row in rows[tag].get(table, []):
-                if id_value(row["parentID"], child_types.get("parentID")) not in base_map.get(tag, {}):
-                    orphans.append(f"{tag}.{table} id={row['id']} parentID={row['parentID']} "
-                                   f"({base} row not merged: another group's child)")
+                # the world id the destination's band holds for the group's
+                # row (the destination's own id is a number as it stands; a
+                # kept banded row keeps its world id)
+                fresh[table].add(new if tag == destination or new > ID_MODULUS else new % ID_MODULUS)
+            # A row folded in twice beside a kept row of its number follows
+            # the kept row: the same row of one number (an avatar's two
+            # joins), its own id goes and its rows move with the kept row.
+            for old in folds:
+                held = next((olds[0] for olds in holders.values()
+                             if old in olds and len(olds) == 2 and old == olds[1]), None)
+                if held is None:
                     continue
-                old = id_value(row["id"], child_types.get("id"))
-                if (tag, old) in child_remaps[table]:
-                    raise MergeError(f"{tag}.{table} id {old} appears twice")
-                new = world_id(group_ordinal[tag], old)
-                if not 0 < new <= MAX_ENTITY_ID:
-                    raise MergeError(f"{tag}.{table} id {old} maps outside a child id")
-                child_remaps[table][(tag, old)] = new
+                remaps[table][(tag, old)] = remaps[table][(tag, held)]
+            if ACCOUNT_TABLE not in schema or (table == ent_table and tag == destination):
+                continue
+            # An account row either stands on a row of the group's entity
+            # table (an avatar row, an entity row's own account) or was
+            # folded in by a merge of its own: it follows the row of its
+            # number, or a whole band on for a row folded in twice.
+            for row in rows[tag].get(table, []) or []:
+                old = row["id"] if type(row["id"]) is int else id_value(row["id"], id_type)
+                seen.add(old)
+                if (tag, old) in remaps[table]:
+                    continue
+                if tag == destination:
+                    if old not in holders.get(old % ID_MODULUS, ()):
+                        raise MergeError(f"{tag}.{table} id {old} names no avatar row of its group")
+                    continue
+                if (old in holders.get(old % ID_MODULUS, ())
+                        and (old in remaps[table] or len(holders[old % ID_MODULUS]) == 1)
+                        and (id_type is None or old < ID_MODULUS + ID_STRIDE)):
+                    # the number's row: this row's own, or a kept row of the
+                    # same number it follows (a row folded in twice keeps its
+                    # band and its number is taken by the kept row it stood
+                    # beside)
+                    own_row = next((remaps[table][(tag, o)] for o in holders[old % ID_MODULUS]
+                                    if (tag, o) in remaps[table]), None)
+                    new = (own_row if len(holders[old % ID_MODULUS]) > 1 and own_row is not None
+                           else world_of[old % ID_STRIDE])
+                    remaps[table][(tag, old)] = new
+                    continue
+                if not banded(tag, old, table):
+                    raise MergeError(f"{tag}.{table} id {old} names no avatar row of its group "
+                                     "(an account merged in beside one)")
+                # a row banded onto a number a kept row holds goes a
+                # number on
+                new = ID_MODULUS + old % ID_STRIDE
+                while new in ids or new % ID_STRIDE in numbers:
+                    new += 1
+                    if new == ID_MODULUS + ID_STRIDE:
+                        raise MergeError(f"{tag}.{table} id {old}: no id free on its plane")
+                if new in ids:
+                    raise MergeError(f"{tag}.{table} id {old} -> {new} collides with a row of "
+                                     "its plane in one group")
+                ids.add(new)
+                fresh[table].add(new)
+                remaps[table][(tag, old)] = new
+            # an avatar row's account row (tbl_Account) carries its id
+            if table == ent_table:
+                acct_type = column_types.get("tbl_Account", {}).get("id")
+                for row in rows[tag].get("tbl_Account", []) or []:
+                    old = id_value(row["id"], acct_type)
+                    row = next((o for o in holders.get(old % ID_MODULUS, ()) if (tag, o) in remaps[table]),
+                               None)
+                    if row is not None:
+                        remaps["tbl_Account"][(tag, old)] = remaps[table][(tag, row)]
+
+    # Each group's parent number -> its row's id now, per plane entity
+    # table (a scoped table's rows hang under it: tbl_Item 1 beside
+    # tbl_StorageBag 1): a child names its parent by its own graph id.
+    row_graph = {}
+    for tag in order:
+        row_graph[tag] = {}
+        for table in id_tables:
+            if _role(roles, table) != "scoped" or not rows[tag].get(table):
+                continue
+            types = column_types.get(table, {})
+            parent = remaps[table][(tag, id_value(rows[tag][table][0]["id"], types.get("id")))]
+            row_graph[tag].setdefault(plane_base[table], {})[table] = parent
+
+    # The owner reference rewrite (sm_leaderDbid -> tbl_Avatar): the id a
+    # reference names must be the one the target row keeps -- the
+    # destination's own, a source's world id.
+    world = {table: {(tag, old): new
+                     for (tag, old), new in remaps[table].items()} for table in id_tables}
+
+    # Every child table; plan_merge does not merge them itself: their ids
+    # follow the rows their parents are found in once the plan is applied, so
+    # the adapter derives them in merge_children().
+    child_tables = [t for t in schema if _role(roles, t) == "child"]
+    child_remaps, orphans = {}, []
 
     # -- accounts, rows -----------------------------------------------------
     statements = []
@@ -429,37 +681,37 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
 
     for table in schema:
         role = _role(roles, table)
-        if role in ("drop", "serverlog", "account"):
+        if role in ("drop", "serverlog", "account", "child"):
             continue
         if role == "singleton":
-            tag = next((t for t in order if rows[t].get(table)), None)
-            if tag is not None:
-                kept[table][0].extend((tag, dict(row)) for row in rows[tag][table])
+            # the destination's world row is the world: another group's copy
+            # would be a second row of the same world (its children follow
+            # whichever row they hang under, merge_children)
+            for row in rows[destination].get(table, []):
+                new_row = dict(row)
+                if row.get("sm_autoLoad") not in (None, 0, "0", b"", "X''"):
+                    new_row["sm_autoLoad"] = "0"
+                    autoload_reset += 1
+                kept[table][0].append((destination, new_row))
             continue
         for index, tag in enumerate(order):
             for row in rows[tag].get(table, []):
                 new_row = dict(row)
-                if row.get("sm_autoLoad") in (1, "1", "X'1'", "X'31'", "X'01'"):
+                if row.get("sm_autoLoad") not in (None, 0, "0", b"", "X''"):
                     new_row["sm_autoLoad"] = "0"
                     autoload_reset += 1
                 row_types = column_types.get(table, {})
                 if role in ("entity", "linked", "scoped"):
                     new_row["id"] = str(remaps[table][(tag, id_value(row["id"], row_types.get("id")))])
-                elif role == "child":
-                    old_id = id_value(row["id"], row_types.get("id"))
-                    if (tag, old_id) not in child_remaps[table]:
-                        # parent not merged: skipped (reported above)
-                        continue
-                    new_row["id"] = str(child_remaps[table][(tag, old_id)])
                 for column in REFERENCE_COLUMNS:
                     if column not in new_row:
                         continue
                     base = REFERENCE_COLUMNS[column]
                     value = new_row[column]
-                    if value in (None, "", "0") or base not in remaps:
+                    if value in (None, "", "0") or base not in world:
                         continue
                     ref_type = column_types.get(table, {}).get(column)
-                    mapped = avatar_of.get((tag, id_value(value, ref_type))) if base == "tbl_Avatar" else None
+                    mapped = world[base].get((tag, id_value(value, ref_type)))
                     if mapped is None:
                         raise MergeError(
                             f"{tag}.{table}.{column} {column}={value} names no {base} row of the "
@@ -503,11 +755,23 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     warnings.append(f"sm_autoLoad reset to 0 on {autoload_reset} rows: the merged rows replay "
                     "through reqSelectAvatar (bots) or the clients' own select, not a boot wave")
     return {
+        "rows": rows,
         "roles": roles,
         "sources": sources,
         "remaps": {**remaps, **child_remaps},  # table -> {(tag, group-local id): id}
+        # the group ordinal each row was banded by: merge_children numbers
+        # rows by it and a child names its parent's row id in parentID
+        "groupBand": group_band,
+        # a plane's scoped rows (tbl_Item under tbl_Avatar): parent number ->
+        # row id, so a child names the row its parent became
+        "rowGraph": row_graph,
         "stats": stats,
-        "clear": sorted(t for t in schema if _role(roles, t) in ("drop", "serverlog")),
+        # kbe_serverlog is not cleared: render() replaces its single row;
+        # the children are appended by the adapter (merge_children)
+        # a singleton (tbl_Activity) is cleared like the children: world rows
+        # are copied once, their children under them
+        "clear": sorted(t for t in schema if _role(roles, t) in ("drop", "child", "singleton")),
+        "column_types": column_types,
         "columns": {t: info["columns"] for t, info in schema.items()},
         "autoIncrement": auto_increment,
         "warnings": warnings,
