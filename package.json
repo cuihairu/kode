@@ -38,6 +38,7 @@
     "onCommand:kbengine.hotReload.filterByState",
     "onCommand:kbengine.memoryMonitor.show",
     "onCommand:kbengine.memoryTrace.show",
+    "onCommand:kbengine.userTypeSerialization.show",
     "onCommand:kbengine.diagnostics.open",
     "onStartupFinished",
     "onLanguage:kbengine-def",
