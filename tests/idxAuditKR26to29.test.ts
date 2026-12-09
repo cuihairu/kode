@@ -197,7 +197,7 @@ describe('KR-AUD-28 关闭单个文档不触发全仓重发现/重解析', () =>
         'class Alpha0:\n\tdef meth(self):\n\t\tpass\n',
         { fileName: files[0], languageId: 'python' }
       );
-      // 关闭的是未保存(dirty)缓冲,与盘分叉 → 需按盘重载;干净文档走 F 快速返回(见下一用例)
+      // Closing an unsaved (dirty) buffer diverged from disk -> reload from disk; a clean document takes the fast F path (see next case)
       (doc as unknown as { isDirty: boolean }).isDirty = true;
       index.onDocumentClosed(doc);
       await index.findClassesByName('Alpha0');

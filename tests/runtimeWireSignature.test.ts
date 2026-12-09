@@ -187,7 +187,7 @@ describe('runtimeWireSignature - workspace index', () => {
     const g = wireMethodInlayAnnotations(demoRoot, py, '    def getDictFromObj(self, obj):', 'getDictFromObj');
     expect(g?.paramLabel).toBe(': TItemInfoList');
     expect(g?.returnLabel).toBe(' -> ITEMINFO_LIST');
-    // 已有注解的一侧不再提示
+    // A side that already carries an annotation is not hinted again
     const done = wireMethodInlayAnnotations(demoRoot, py, '    def getDictFromObj(self, obj: X) -> Y:', 'getDictFromObj');
     expect(done).toBeNull();
   });

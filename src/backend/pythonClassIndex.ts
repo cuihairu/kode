@@ -345,18 +345,18 @@ export class PythonClassIndex {
   private scanGeneration = 0;
   private documents = new Map<string, Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'>>();
   private mroCache = new Map<string, PythonClassDef[]>();
-  /** MRO 反向依赖: file → 用到该文件中类的 MRO 条目 classKey */
+  /** MRO reverse deps: file -> MRO entry classKeys whose chain uses a class in that file */
   private mroDeps = new Map<string, Set<string>>();
-  /** 有 base 未能解析的 MRO 条目: 任何文件提交都可能补上缺失 base, 一律失效 */
+  /** MRO entries with an unresolvable base: any file commit may supply the missing base, so all are invalidated */
   private mroIncomplete = new Set<string>();
-  /** 按名回退依赖: 类名 → 经 byName 唯一候选解析出 base 的 MRO 条目 classKey */
+  /** Name-fallback deps: class name -> MRO entry classKeys whose base resolved through a unique byName candidate */
   private mroNameDeps = new Map<string, Set<string>>();
 
   private clearMro(): void {
     this.mroCache.clear(); this.mroDeps.clear(); this.mroIncomplete.clear(); this.mroNameDeps.clear();
   }
 
-  /** 类名多重集变化 (增/删/同名计数变) 会改变 byName 唯一候选判定: 只删依赖这些名字的条目 */
+  /** A change in the class-name multiset (add/remove/same-name count) changes byName uniqueness: drop only entries depending on those names */
   private invalidateMroForNames(names: Iterable<string>): void {
     let dropped = 0;
     const touched: string[] = [];
@@ -372,7 +372,7 @@ export class PythonClassIndex {
     }
   }
 
-  /** 定向失效: 只删 MRO 链经过该文件的条目 + 不完整条目 */
+  /** Targeted invalidation: drop only entries whose MRO chain passes this file, plus incomplete entries */
   private invalidateMroForFile(filePath: string): void {
     const keys = this.mroDeps.get(filePath);
     let dropped = 0;
@@ -532,7 +532,7 @@ export class PythonClassIndex {
     const key = `${filePath}::${expression}`;
     if (seen.has(key)) { return null; }
     seen.add(key);
-    // MRO 依赖追踪: 解析途经的每个文件 (含 re-export 中间文件) 都是依赖
+    // MRO dependency tracking: every file the resolution passed (including re-export intermediates) is a dependency
     trace?.files.add(filePath);
     const importedLookup = seen.size > 1;
     const parsed = this.fileCache.get(filePath)?.parsed;
@@ -569,7 +569,7 @@ export class PythonClassIndex {
       // Python imports the first matching module; an absent symbol must not
       // fall through to another role's module with the same basename.
       for (const target of this.importModuleCandidates(filePath, binding.module)) {
-        // 命中项之前未加载的候选也登记: 它日后首次提交会抢先命中, 结果随之改变
+        // Candidates not yet loaded before the hit are registered too: their first commit would win ahead and change the result
         trace?.files.add(target);
         if (!this.fileCache.has(target)) { continue; }
         const resolved = this.resolveSymbol(target, symbol, seen, undefined, trace);
@@ -589,7 +589,7 @@ export class PythonClassIndex {
     // Compatibility for implicit KBEngine script bindings: only an unambiguous
     // definition in this runtime context is eligible.
     if (importedLookup) { return null; }
-    // 按名回退: 结果取决于全局 byName 中同名候选的个数, 登记名字依赖
+    // Name fallback: the result depends on how many same-name candidates byName holds, so register a name dependency
     trace?.names.add(expression);
     const context = parsed.classes[0];
     const candidates = (this.byName.get(expression) ?? []).filter(cls => cls !== owner &&
@@ -885,7 +885,7 @@ export class PythonClassIndex {
     const commitStartedAt = performance.now();
     const previous = this.fileCache.get(filePath)?.parsed;
     this.generation += 1;
-    // MRO 失效推迟到签名比较之后 (签名闸门): 只有结构签名变了才传播
+    // MRO invalidation waits until after signature comparison (signature gate): only a structural change propagates
     this.unindexFile(filePath);
     // PR1 instrumentation: per-file parse timing (document-parse), with the
     // document version recorded alongside each sample; parse results and order
@@ -897,7 +897,7 @@ export class PythonClassIndex {
     });
     this.fileCache.set(filePath, { version, parsed });
     for (const cls of parsed.classes) { this.indexClass(cls); }
-    // 按名回退依赖: 类名多重集差异 (首次解析 = 全部新名字) 定向失效, 与签名闸门无关
+    // Name-fallback deps: multiset diff of class names (first parse = every name is new) invalidates directly, independent of the gate
     const nameCounts = (classes: PythonClassDef[]): Map<string, number> => {
       const counts = new Map<string, number>();
       for (const cls of classes) { counts.set(cls.name, (counts.get(cls.name) ?? 0) + 1); }
@@ -946,9 +946,9 @@ export class PythonClassIndex {
       if (methodsChanged) {
         this.indexVersions.methods += 1;
       }
-      // 签名闸门: imports 决定 base 解析落到哪个模块 (bases 文本不变也可能换了目标),
-      // 所以和 classes/bases/methods 一起构成 MRO 结构签名。四者都不变 (例如只改方法体)
-      // 时, MRO 缓存里的浅拷贝节点 (name/filePath/startLine/methods 行列) 仍然准确, 不传播。
+      // Signature gate: imports decide which module a base resolves to (unchanged base text may still change target),
+      // so they join classes/bases/methods in the MRO structural signature. When none changes (e.g. body-only edits)
+      // the shallow-copied nodes in the MRO cache (name/filePath/startLine/methods rows) stay accurate; no propagation.
       const importSignature = (file: ParsedPythonFile): string =>
         JSON.stringify([...(file.imports ?? new Map<string, { module: string; symbol?: string }>()).entries()]
           .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
@@ -960,7 +960,7 @@ export class PythonClassIndex {
         jumpLog('debug', () => `MRO 签名未变, 跳过失效: ${path.basename(filePath)}`);
       }
     } else {
-      // 首次解析: 新文件可能补上不完整条目缺失的 base, 照旧定向失效
+      // First parse: a new file may supply a missing base of an incomplete entry, so invalidate as usual
       this.invalidateMroForFile(filePath);
       this.indexVersions.classes += 1;
       this.indexVersions.bases += 1;
@@ -1006,9 +1006,9 @@ export class PythonClassIndex {
   private unindexFile(filePath: string, options: { invalidateNames?: boolean } = {}): void {
     const previous = this.fileCache.get(filePath)?.parsed;
     if (!previous) { return; }
-    // 删除路径 (文件删除 / removeRoot / dirty 关闭 / 读失败): 这些名字从 byName 消失,
-    // 依赖它们按名回退的 MRO 条目失效并清理 mroNameDeps 键。commitParsedFile 不传,
-    // 它用新旧多重集差集只删真正变化的名字。
+    // Removal paths (file delete / removeRoot / dirty close / read failure): these names leave byName,
+    // so name-fallback MRO entries depending on them are dropped and their mroNameDeps keys cleaned. commitParsedFile does not pass it;
+    // it drops only the names that actually changed, via the old/new multiset diff.
     if (options.invalidateNames) {
       this.invalidateMroForNames(new Set(previous.classes.map(cls => cls.name)));
     }

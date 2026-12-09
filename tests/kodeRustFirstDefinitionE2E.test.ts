@@ -93,9 +93,9 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
     });
     gate.setConfig({ ...DEFAULT_CORE_GATE_CONFIG, serverPath: BIN! });
     setKodeCoreShadowGate(gate);
-    // 全量语料镜像(真机 setupKodeCoreGate→mirrorCorpusToRust 的等价形状):
-    // Rust 侧类型环境/注册表只由已镜像文档入库——不镜像则 registry 类臂
-    // 全部落空,测不出「抢答错落点」的坏面。
+    // Full corpus mirror (the real setupKodeCoreGate -> mirrorCorpusToRust shape):
+    // the Rust type environment / registry only ingests mirrored documents -- unmirrored,
+    // every registry arm misses and the "wrong landing wins" face cannot be exercised.
     const corpus = walkFiles().filter(uri =>
       uri.fsPath.endsWith('.def') || uri.fsPath.endsWith('entities.xml') || uri.fsPath.endsWith('types.xml'));
     for (const uri of corpus) {
@@ -111,7 +111,7 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
 
   afterAll(() => {
     setKodeCoreShadowGate(null);
-    // 换 serverPath 触发 stopClient,回收 Rust 子进程
+    // Changing serverPath triggers stopClient, reclaiming the Rust child process
     gate.setConfig({ ...DEFAULT_CORE_GATE_CONFIG, serverPath: '' });
     workspace.findFiles = originalFindFiles;
     workspace.workspaceFolders = originalFolders;

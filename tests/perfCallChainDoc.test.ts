@@ -29,10 +29,7 @@ const sourceLines = (relative: string): string[] =>
 
 /** §7 四条链的承重锚点:行号 → 该行必须仍含所引符号(迁移即红) */
 const ANCHORS: Array<[string, number, string]> = [
-  // 2026-12-09(bc146a8a8 health diagnostics/MRO invalidate):languageServices +14(user_type 序列化镜跳 types.xml)、
-  // pythonClassIndex +108(MRO 定向失效块)/+24(listCallers 前 ensureCompositionRoots 等待)/+108(①② 查询),
-  // pythonDefinition +2;五锚按文本身份真位重探 1038→1052、942→1051、1825→1945、1991→2127、1193→1195
-  // (HEAD 另含 ff04a0f63 stageRequestFiles +32 于首锚之后,已计入)。
+  // 2026-12-09 bc146a8a8 + ff04a0f63 re-probe: 1052 / 1051 / 1945 / 2127 / 1195.
   // 2026-11-03:extension.ts 顶部新增三行 import(injectDebugpyListen /
   // runListeningRowFocus / makeProbeOne),§7 四条链的 extension.ts
   // 锚点与 docs/perf/2026-baseline.md 的出处整体 +3
@@ -700,7 +697,6 @@ const ANCHORS: Array<[string, number, string]> = [
   // PythonCompletionProvider 之前)→ 真位重探 1086→1134,出处随 baseline 锁步。
   // 2026-11-27(def-属性补全):completion.ts withDefPropertyCompletions 及其
   // 装配调用在 provideCompletionItems#2 前插入 +55 行 → 锚 1187→1242(真位重探)。
-  // 2026-12-09(def 属性文字 l10n):completion.ts item.detail 拆两行(+2) → 锚 1242→1244(真位重探)。
   ['src/languageProviders/completion.ts', 1244, 'provideCompletionItems('],
   // KR-AUD-04(DIA-1,2026-11-04):diagnosticScheduler.ts 统计面新增 errored
   // 字段(+4 行接口 +1 行初始化,全在诊断链锚点之前),本文件两个锚点 +5,

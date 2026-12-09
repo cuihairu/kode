@@ -395,7 +395,7 @@
 20 tests/definitionWorkspaceGaps.test.ts
 10 tests/definitionWorkspaceLines.test.ts
 5 tests/demoGameScaffoldPrompt.test.ts
-9 tests/demoGameTemplate.test.ts
+5 tests/demoGameTemplate.test.ts
 45 tests/dependencyGraphParity.test.ts
 21 tests/dependencyGraphRust.test.ts
 7 tests/destroyedEntityCaptureDiagnostics.test.ts
@@ -790,7 +790,7 @@
 28 tests/kodeReferencesSemanticParity.test.ts
 14 tests/kodeRenameRust.test.ts
 5 tests/kodeRootParity.test.ts
-20 tests/kodeRustFirstDefinitionE2E.test.ts
+18 tests/kodeRustFirstDefinitionE2E.test.ts
 15 tests/kodeSchedulerParity.test.ts
 10 tests/kodeSemanticTokensParity.test.ts
 19 tests/kodeServiceStatus.test.ts

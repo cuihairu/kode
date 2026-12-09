@@ -7,9 +7,10 @@ import { Uri } from './fake-vscode/core';
 import { workspace } from './fake-vscode/workspaceState';
 import { makeTextDocument } from './helpers/vscodeStub';
 
-// MRO 索引依赖级联回归：一个文件提交后，只重建真正依赖它的 MRO 条目。
-// 覆盖：无关文件、基类文件、缺失基类补全、re-export 中间文件、byName 候选数变化、
-// 仅方法体变化、imports 变化、以及跨两层继承的传递依赖。
+// MRO index dependency-cascade regression: after a file commits, only the MRO entries that
+// really depend on it are rebuilt. Covers: unrelated file, base-class file, missing-base
+// completion, re-export intermediate, byName candidate-count change, body-only change,
+// imports change, and transitive deps across two inheritance levels.
 
 type MroInternals = {
   mroCache: Map<string, PythonClassDef[]>;
