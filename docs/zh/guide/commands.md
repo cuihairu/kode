@@ -1388,6 +1388,7 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 与 lint 同款锁死旗标：`--target-version py37`（KBEngine 3.7.3）+`--no-cache`（绝不向工作区写 `.ruff_cache`）
 - 同意式安装（绝不静默装）：ruff 缺失时先询问——「安装(Install via pip)」执行 `<选定解释器> -m pip install ruff`，装成自动重试一次格式化；拒绝（或安装失败）则亮出准确的手动命令；绝未经同意安装任何东西
 - 活动 file 非 `.py`（或无编辑器）：如实提示，零请求零编辑
+- 入口：Python 编辑器右键菜单（`1_modification` 组）、命令面板、专用快捷键 Ctrl+Alt+Shift+F（macOS Cmd+Alt+Shift+F）——快捷键只在 Python 编辑器生效，不覆盖宿主的 Shift+Alt+F / Format Document 键位
 - 格式化 Provider（探测到 ruff 时激活期注册）：`python` 的 document/range 两面——Shift+Alt+F / Format Document 不走命令也可用；**绝不抢默认**：不动 `editor.defaultFormatter`，仅当其未设置时一次性提示可把 Kode (ruff) 设为默认——点了才设，绝不自动改
 - 生成器直通：实体生成器产出的 Python 文件在 ruff 可用时经同一 format 面多行化（FIXED_DICT/ARRAY 长默认值不再挤一行）；ruff 缺失时生成产物原样——格式化绝不阻塞生成
 - ruff 定位：选定解释器自身 bin 目录优先（与 lint 同源），后端内 PATH 回落

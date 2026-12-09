@@ -1741,6 +1741,11 @@
           "command": "kbengine.findReferencesRW",
           "when": "editorHasReferenceProvider || editorLangId == python || editorLangId == kbengine-def",
           "group": "navigation@52"
+        },
+        {
+          "command": "kbengine.python.ruffFormat",
+          "when": "editorLangId == python",
+          "group": "1_modification@5"
         }
       ],
       "editor/title/context": [
@@ -1761,6 +1766,12 @@
         "command": "kbengine.telnet.disconnect",
         "key": "ctrl+d",
         "when": "activeWebviewPanelId == kbengine.telnetPanel"
+      },
+      {
+        "command": "kbengine.python.ruffFormat",
+        "key": "ctrl+alt+shift+f",
+        "mac": "cmd+alt+shift+f",
+        "when": "editorLangId == python"
       },
       {
         "command": "kbengine.hotReload.configureChannel",
