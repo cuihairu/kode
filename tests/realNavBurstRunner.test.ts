@@ -70,7 +70,7 @@ describe('realNavBurst runner(IDXRECON-01)', () => {
 	it('RESCAN phase: backlog A/B passthrough, missing export is recorded not fatal (IDXRECON-14)', () => {
 		expect(runner).toContain(`KODE_NAV_RESCANS: process.env.KODE_NAV_RESCANS || ''`);
 		expect(runner).toContain(`KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || ''`);
-		expect(suite).toContain('api.resetForRescan()');
+		expect(suite).toContain('api.rescanForTests()');
 		expect(suite).toContain('missing: true');
 	});
 

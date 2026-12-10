@@ -68,15 +68,14 @@ exports.run = async function run() {
     const rescans = [];
     for (let round = 0; round < Number(process.env.KODE_NAV_RESCANS || '0'); round += 1) {
       const t0 = now();
-      if (!api || !api.resetForRescan || !api.waitForIndexScan) {
+      if (!api || !api.rescanForTests) {
         // A pre-IDXRECON-14 build has no reset hook: record the absence (the
         // control leg of an A/B) instead of aborting the run.
         rescans.push({ round, ms: 0, resume: null, health: '', missing: true });
-        say(`RESCAN ${round} missing (activate exports lack resetForRescan)`);
+        say(`RESCAN ${round} missing (activate exports lack rescanForTests)`);
         break;
       }
-      api.resetForRescan();
-      await api.waitForIndexScan();
+      await api.rescanForTests();
       // waitForInitialScan resolves together with the last chunk's commit, but
       // the terminal pump (slot release, drained settle) runs on a later
       // microtask; settle it here so the phase boundary is not the next F12.

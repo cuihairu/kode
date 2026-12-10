@@ -650,6 +650,9 @@ describe('pythonClassIndex resetForRescan (IDXRECON-14)', () => {
       // python-index is ready again; the derivation layers (composition roots)
       // are a separate partial state and not part of this hook.
       expect(index.readinessFor({ compositionRoots: false }).state).toBe('ready');
+      // IDXRECON-15: the version graph names L3's miss count; the drop and
+      // the re-convergence must both show up in it.
+      expect(index.getVersionGraph()).toMatch(/L3\(v\d+,miss=[1-9]\d*\)/);
     } finally {
       workspace.workspaceFolders = undefined as unknown as typeof workspace.workspaceFolders;
       workspace.findFiles = findFiles;

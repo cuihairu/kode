@@ -589,6 +589,8 @@ export class PythonClassIndex {
    */
   private notifyReadinessIfFlipped(): void {
     const now = this.readinessFor();
+    // L3-miss counter: a partial transition where the python index is the missing layer.
+    if (now.missing.includes('python-index')) { this.readinessMisses += 1; }
     const before = this.lastNotifiedReadiness;
     this.lastNotifiedReadiness = now.state;
     if (before === now.state) { return; }
@@ -793,12 +795,53 @@ export class PythonClassIndex {
    * queue that never drains) instead of guessed from silence.
    */
   getHealthSnapshot(): string {
+    // The counters stay first and unchanged, so readers pinned to `files=...`
+    // keep matching; the IDXRECON-15 version graph trails as `graph=<...>`.
     const sched = this.scheduler.getStatus();
-    return `files=${this.fileCache.size} mro=${this.mroCache.size} ` +
+    const counters = `files=${this.fileCache.size} mro=${this.mroCache.size} ` +
       `scan=${this.scanGeneration}/${this.scanCompletedGeneration}${this.scanPromise ? '/running' : ''} ` +
       `epoch=${this.rootsEpoch} roots=${this.rootsMap ? (this.rootsStale ? 'stale' : 'ready') : this.rootsPromise ? 'deriving' : 'none'} ` +
       `reload=${this.scheduler.inflightKeys('reload:').length} staged=${this.scheduler.inflightKeys('load:').length} ` +
       `queue=${sched.queued}${sched.running ? `+running:${sched.running.kind}` : ''}`;
+    return `${counters} graph=[${this.getVersionGraph()}]`;
+  }
+
+  /** Readiness transitions still partial since the last flip (L3-miss counter of the version graph) */
+  private readinessMisses = 0;
+
+  /**
+   * IDXRECON-15 version graph (R5): one line per derivation layer, so "who waits
+   * on whom / what went stale" reads off directly instead of being re-derived
+   * from jumpLog:
+   *  - L1 v   content parse version (file revisions committed);
+   *  - L2 v   class-graph version (classes/bases/methods/imports);
+   *  - L3(v,miss) MRO version and how many readiness transitions have landed
+   *           partial since start (a non-completing scan shows up as misses);
+   *  - L4 root composition version + input fingerprint + reuse state; the
+   *           fingerprint is an FNV-1a digest of the derivation inputs unless
+   *           nothing landed yet (none);
+   *  - L5     consumer caches (CodeLens chains) are not held by this index.
+   */
+  getVersionGraph(): string {
+    const versions = this.indexVersions;
+    const l4 = `L4 v${versions.compositionRoots} fp=${this.versionGraphRootsFingerprint()} ` +
+      (this.rootsMap === null ? 'absent' : this.rootsStale ? 'stale' : 'fresh');
+    // L1 has no explicit axis: the newest file revision is the L1 read version.
+    let l1 = 0;
+    for (const revision of this.revisions.values()) { if (revision > l1) { l1 = revision; } }
+    return `L1 v${l1} L2 v${versions.classes}/${versions.bases}/${versions.methods} ` +
+      `L3(v${versions.mro},miss=${this.readinessMisses}) ${l4} L5 n/a`;
+  }
+
+  /**
+   * Root derivation input fingerprint for the version graph: the one recorded
+   * at the last landing, else the live inputs (assignments bridge + metadata
+   * content), else 'none' before any file landed.
+   */
+  private versionGraphRootsFingerprint(): string {
+    if (this.rootsLandedFingerprint) { return PythonClassIndex.fnv1a(this.rootsLandedFingerprint); }
+    if (this.fileCache.size === 0) { return 'none'; }
+    return PythonClassIndex.fnv1a(`${this.assignmentsToken()}##${this.metadataFingerprint()}`);
   }
 
   /** PR4 dependency graph access face (invalidation-plan forensics / tests) */

@@ -1,0 +1,2966 @@
+{
+  "ok": true,
+  "error": null,
+  "activationMs": 0,
+  "coldCycles": [
+    {
+      "k": 0,
+      "f12": 1537,
+      "pyOnly": 206,
+      "afterF": "item_base.py",
+      "close": 36,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=0 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0+running:non-interactive graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=452b8192 absent L5 n/a]",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] MRO 签名未变, 跳过失效: Avatar.py",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss",
+        "[kode-jump][debug] 按需解析跳过(索引已收敛且目标已缓存) Avatar.py",
+        "[kode-jump][info] 组合根派生 3 根: [Avatar, ITEM_INFO_LIST_PICKLER, ITEM_INFO_PICKLER] 58ms(第 1 次尝试落地)",
+        "[kode-jump][debug] 查询就绪态探询 mro-chains: l3=ready l4=ready 58ms",
+        "[kode-jump][debug] 查询就绪态探询 mro-chains: l3=ready l4=ready 0ms",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] def LUT 重建完成 1 def / 0 条 1ms",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss",
+        "[kode-jump][debug] 按需解析跳过(索引已收敛且目标已缓存) Avatar.py",
+        "[kode-jump][debug] 查询就绪态探询 mro-chains: l3=ready l4=ready 0ms",
+        "[kode-jump][debug] 查询就绪态探询 mro-chains: l3=ready l4=ready 0ms",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 12ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 12ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 12ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 12ms hit=true",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(无 owner 归属)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 198ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 198ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 198ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 199ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 1,
+      "f12": 176,
+      "pyOnly": 98,
+      "afterF": "item_base.py",
+      "close": 25,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 36ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 36ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 36ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 36ms hit=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 88ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 88ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 88ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 88ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 2,
+      "f12": 114,
+      "pyOnly": 98,
+      "afterF": "item_base.py",
+      "close": 22,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 29ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 30ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 30ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 30ms hit=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 1ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 88ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 88ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 88ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 88ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 3,
+      "f12": 100,
+      "pyOnly": 66,
+      "afterF": "item_base.py",
+      "close": 30,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 27ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 27ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 27ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 27ms hit=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 56ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 57ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 57ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 57ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 4,
+      "f12": 90,
+      "pyOnly": 85,
+      "afterF": "item_base.py",
+      "close": 20,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 9ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 9ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 9ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 9ms hit=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+        "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+        "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+        "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+        "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+        "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+        "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+        "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+        "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+        "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+        "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 2ms cached=true",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 75ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 75ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 75ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 75ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 5,
+      "f12": 97,
+      "pyOnly": 86,
+      "afterF": "item_base.py",
+      "close": 20,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": [
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+        "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 79ms targets=20",
+        "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 79ms",
+        "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 79ms byName=1, preferred=ITEM_INFO_IMPL.py",
+        "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 79ms hit=true",
+        "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py"
+      ]
+    },
+    {
+      "k": 6,
+      "f12": 97,
+      "pyOnly": 90,
+      "afterF": "item_base.py",
+      "close": 25,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 7,
+      "f12": 116,
+      "pyOnly": 68,
+      "afterF": "item_base.py",
+      "close": 30,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 8,
+      "f12": 115,
+      "pyOnly": 113,
+      "afterF": "item_base.py",
+      "close": 25,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 9,
+      "f12": 94,
+      "pyOnly": 94,
+      "afterF": "item_base.py",
+      "close": 21,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    }
+  ],
+  "warmCycles": [
+    {
+      "k": 0,
+      "f12": 120,
+      "pyOnly": 105,
+      "afterF": "item_base.py",
+      "close": 33,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 1,
+      "f12": 97,
+      "pyOnly": 64,
+      "afterF": "item_base.py",
+      "close": 22,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 2,
+      "f12": 81,
+      "pyOnly": 67,
+      "afterF": "item_base.py",
+      "close": 33,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 3,
+      "f12": 83,
+      "pyOnly": 76,
+      "afterF": "item_base.py",
+      "close": 20,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 4,
+      "f12": 126,
+      "pyOnly": 71,
+      "afterF": "item_base.py",
+      "close": 28,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 5,
+      "f12": 89,
+      "pyOnly": 78,
+      "afterF": "item_base.py",
+      "close": 20,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 6,
+      "f12": 98,
+      "pyOnly": 88,
+      "afterF": "item_base.py",
+      "close": 19,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 7,
+      "f12": 110,
+      "pyOnly": 66,
+      "afterF": "item_base.py",
+      "close": 23,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 8,
+      "f12": 145,
+      "pyOnly": 72,
+      "afterF": "item_base.py",
+      "close": 28,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    },
+    {
+      "k": 9,
+      "f12": 77,
+      "pyOnly": 60,
+      "afterF": "item_base.py",
+      "close": 27,
+      "afterC": "(none)",
+      "invMro": 0,
+      "pw0": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "pw1": {
+        "diagnosticsQueued": 0,
+        "diagnosticsInFlight": 0,
+        "annotationUpdates": 0,
+        "caches": {
+          "parsedDocuments": {
+            "entries": 8,
+            "maxEntries": 8,
+            "bytes": 822,
+            "maxBytes": 8388608
+          },
+          "databaseSchemas": {
+            "entries": 1,
+            "capacity": 32
+          },
+          "annotationIndex": {
+            "entries": 0,
+            "ttlMs": 3000
+          }
+        },
+        "worker": {
+          "running": 0,
+          "queued": 0,
+          "queuedBytes": 0,
+          "maxQueuedBytes": 8388608,
+          "peakQueuedBytes": 0,
+          "budgetRejects": 0,
+          "degradedFiles": [],
+          "postedBytes": 0,
+          "maxPostedJobs": 16,
+          "maxPostedBytes": 8388608
+        },
+        "annotationBuilds": {
+          "running": 0,
+          "waiting": 0,
+          "cancelled": 0
+        },
+        "indexTasksQueued": 0,
+        "schemaColdBuilds": 0
+      },
+      "logs": []
+    }
+  ],
+  "pressStorm": [
+    {
+      "round": 0,
+      "f12s": [
+        85,
+        15,
+        117,
+        41,
+        13,
+        123,
+        47,
+        18,
+        173,
+        85
+      ],
+      "after": "item_base.py"
+    },
+    {
+      "round": 1,
+      "f12s": [
+        114,
+        207,
+        62,
+        32,
+        171,
+        58,
+        26,
+        150,
+        71,
+        36
+      ],
+      "after": "item_base.py"
+    },
+    {
+      "round": 2,
+      "f12s": [
+        109,
+        125,
+        47,
+        18,
+        215,
+        93,
+        61,
+        31,
+        120,
+        51
+      ],
+      "after": "item_base.py"
+    }
+  ],
+  "navEvents": [
+    {
+      "t": 19565,
+      "who": "(none)"
+    },
+    {
+      "t": 19583,
+      "who": "item_base.py"
+    },
+    {
+      "t": 19685,
+      "who": "(none)"
+    },
+    {
+      "t": 19698,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 19801,
+      "who": "(none)"
+    },
+    {
+      "t": 19822,
+      "who": "item_base.py"
+    },
+    {
+      "t": 19911,
+      "who": "(none)"
+    },
+    {
+      "t": 19925,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 19985,
+      "who": "(none)"
+    },
+    {
+      "t": 20175,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 20264,
+      "who": "(none)"
+    },
+    {
+      "t": 20283,
+      "who": "item_base.py"
+    },
+    {
+      "t": 20383,
+      "who": "(none)"
+    },
+    {
+      "t": 20395,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 20464,
+      "who": "(none)"
+    },
+    {
+      "t": 20656,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 20749,
+      "who": "(none)"
+    },
+    {
+      "t": 20770,
+      "who": "item_base.py"
+    },
+    {
+      "t": 20890,
+      "who": "(none)"
+    },
+    {
+      "t": 20902,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 20962,
+      "who": "(none)"
+    },
+    {
+      "t": 21169,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 21301,
+      "who": "(none)"
+    },
+    {
+      "t": 21344,
+      "who": "item_base.py"
+    },
+    {
+      "t": 21394,
+      "who": "(none)"
+    },
+    {
+      "t": 21407,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 21552,
+      "who": "(none)"
+    },
+    {
+      "t": 21573,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 21606,
+      "who": "(none)"
+    },
+    {
+      "t": 21799,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 21906,
+      "who": "(none)"
+    },
+    {
+      "t": 21927,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 21991,
+      "who": "(none)"
+    },
+    {
+      "t": 22195,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 22297,
+      "who": "(none)"
+    },
+    {
+      "t": 22332,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 22396,
+      "who": "(none)"
+    },
+    {
+      "t": 22597,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 22716,
+      "who": "(none)"
+    },
+    {
+      "t": 22747,
+      "who": "item_base.py"
+    },
+    {
+      "t": 22846,
+      "who": "(none)"
+    },
+    {
+      "t": 22858,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 22993,
+      "who": "(none)"
+    },
+    {
+      "t": 23029,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 23058,
+      "who": "(none)"
+    },
+    {
+      "t": 23263,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 23360,
+      "who": "(none)"
+    },
+    {
+      "t": 23382,
+      "who": "item_base.py"
+    },
+    {
+      "t": 23481,
+      "who": "(none)"
+    },
+    {
+      "t": 23499,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 23571,
+      "who": "(none)"
+    },
+    {
+      "t": 23770,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 23917,
+      "who": "(none)"
+    },
+    {
+      "t": 23938,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 23991,
+      "who": "(none)"
+    },
+    {
+      "t": 24190,
+      "who": "Avatar.py"
+    },
+    {
+      "t": 24288,
+      "who": "(none)"
+    },
+    {
+      "t": 24306,
+      "who": "item_base.py"
+    },
+    {
+      "t": 24409,
+      "who": "(none)"
+    },
+    {
+      "t": 24421,
+      "who": "Avatar.py"
+    }
+  ],
+  "scanResume": null,
+  "rescans": [
+    {
+      "round": 0,
+      "ms": 4063,
+      "resume": null,
+      "health": "files=2305 mro=0 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0+running:non-interactive graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=452b8192 absent L5 n/a]"
+    }
+  ],
+  "trace": [
+    {
+      "k": 0,
+      "wall": 23,
+      "elapsedMs": 22,
+      "location": "/home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/common/item_base.py",
+      "invMro": 0,
+      "health0": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "health1": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "logs": []
+    },
+    {
+      "k": 1,
+      "wall": 71,
+      "elapsedMs": 72,
+      "location": "/home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/common/item_base.py",
+      "invMro": 0,
+      "health0": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "health1": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "logs": []
+    },
+    {
+      "k": 2,
+      "wall": 79,
+      "elapsedMs": 79,
+      "location": "/home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/common/item_base.py",
+      "invMro": 0,
+      "health0": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "health1": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "logs": []
+    },
+    {
+      "k": 3,
+      "wall": 60,
+      "elapsedMs": 59,
+      "location": "/home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/common/item_base.py",
+      "invMro": 0,
+      "health0": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "health1": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "logs": []
+    },
+    {
+      "k": 4,
+      "wall": 68,
+      "elapsedMs": 68,
+      "location": "/home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/common/item_base.py",
+      "invMro": 0,
+      "health0": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "health1": "files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+      "logs": []
+    }
+  ],
+  "afterColdQueue": {
+    "diagnosticsQueued": 0,
+    "diagnosticsInFlight": 0,
+    "annotationUpdates": 0,
+    "caches": {
+      "parsedDocuments": {
+        "entries": 8,
+        "maxEntries": 8,
+        "bytes": 822,
+        "maxBytes": 8388608
+      },
+      "databaseSchemas": {
+        "entries": 1,
+        "capacity": 32
+      },
+      "annotationIndex": {
+        "entries": 0,
+        "ttlMs": 3000
+      }
+    },
+    "worker": {
+      "running": 0,
+      "queued": 0,
+      "queuedBytes": 0,
+      "maxQueuedBytes": 8388608,
+      "peakQueuedBytes": 0,
+      "budgetRejects": 0,
+      "degradedFiles": [],
+      "postedBytes": 0,
+      "maxPostedJobs": 16,
+      "maxPostedBytes": 8388608
+    },
+    "annotationBuilds": {
+      "running": 0,
+      "waiting": 0,
+      "cancelled": 0
+    },
+    "indexTasksQueued": 0,
+    "schemaColdBuilds": 0
+  },
+  "scanResumeAfterCold": null,
+  "hoverTimeouts": [],
+  "allLogs": [
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 11ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 4ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 16ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 16ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 16ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 11ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 11ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 12ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 5ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 5ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 5ms hit=true",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 1ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 19ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 12ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 5ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 19ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 19ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 20ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 13ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 13ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 13ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 6ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 6ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 6ms hit=true",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 1ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 5ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 5ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 5ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 5ms hit=true",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 14ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 5ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 14ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 14ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 14ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 5ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 5ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 6ms hit=true",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 3ms hit=false",
+    "[kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 5ms cached=true",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 2ms cached=true",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 1ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 44ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 24ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 20ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 44ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 44ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 44ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 21ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 21ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 21ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 25ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 25ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 25ms hit=true",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 13ms hit=false",
+    "[kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 1ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] 定义请求进入 Avatar.py:7:23 v1",
+    "[kode-jump][debug] 前置事件层结束: 0ms → miss",
+    "[kode-jump][info] 分层定义链开始 Avatar.py:7:23",
+    "[kode-jump][info] 索引健康快照 files=2305 mro=2009 scan=1/1 epoch=304 roots=ready reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]",
+    "[kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行=\"equipInfo.getItemID()\"",
+    "[kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST",
+    "[kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 7ms cached=true",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 19 个: item_base.py, __init__.py, item_base.py, __init__.py)",
+    "[kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)",
+    "[kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 1ms cached=true",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 13ms targets=20",
+    "[kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 6ms targets=20",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 13ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 13ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 13ms hit=true",
+    "[kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 6ms",
+    "[kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 6ms byName=1, preferred=ITEM_INFO_IMPL.py",
+    "[kode-jump][info] runtime dict value MRO TItemInfo.getItemID 6ms hit=true",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 方法[文件级+全局回退] __prewarm__ → miss",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] def 索引[文件级] item_base.py → miss(负缓存命中)",
+    "[kode-jump][debug] py 关闭未修改文档, 保留索引: item_base.py",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar",
+    "[kode-jump][debug] def 索引[文件级] Avatar.py → Avatar"
+  ]
+}

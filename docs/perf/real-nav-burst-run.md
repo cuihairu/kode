@@ -76,3 +76,27 @@ rescan 构建每轮先 `resetForRescan` 造 4k 文件积压后 COLD；pre 构建
   `2026-12-11-real-nav-burst-idxrecon14-run.txt`；RESCAN 4498ms；COLD 1604 / 147 / 119 / 140 / 149 / 129 / 110 / 113 / 97 / 116，
   WARM 158 / 114 / 108 / 104 / 100 / 106 / 102 / 107 / 106 / 93，invMro max 0（PASS），退出码 2（首按 >1000ms）。
 - 未覆盖：首按 ~1.6s 的残余（首扫 + 组合根派生 + L3 就绪预算）不在本单范围，仍归 IDXRECON-12 跟踪。
+
+## 版本图快照（IDXRECON-15，2026-12-11）
+
+`getHealthSnapshot()` 输出保留原计数面在前，尾部追加 `graph=[L1 v… L2 v类/基/方法 L3(v,miss) L4 v指纹 状态 L5]`，
+定义入口 jumpLog「索引健康快照」同一行可见谁等谁、哪层缺：
+- L1 = 文件版本最大值（无显式轴，取 revisions 最大）；
+- L2 = classes/bases/methods 三个显式轴（同一代三轴同步推进，见首个探针 2306/2306/2306）；
+- L3 = mro 轴 + miss 计数（python-index 层 partial 翻转次数）；
+- L4 = compositionRoots 轴 + 落地输入指纹（FNV-1a；未落地 `absent`，落地后 `fresh`/`stale`）；
+- L5 = CodeLens 等消费者缓存（本索引不持有，恒 `n/a`）。
+
+真机探针（VS Code 1.141.0 + Xvfb，fixture 2305 文件，`KODE_NAV_RESCANS=1`，原始 JSON
+`2026-12-11-real-nav-burst-idxrecon15-graph.json`）：
+
+```
+files=2305 mro=0 scan=1/1 epoch=304 roots=none ... graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=452b8192 absent L5 n/a]
+files=2305 mro=2009 scan=1/1 epoch=304 roots=ready ... graph=[L1 v1 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=f81d25f6 fresh L5 n/a]
+```
+
+- COLD 1537 / 176 / 114 / 100 / 90 / 97 / 97 / 116 / 115 / 94；WARM 120 / 97 / 81 / 83 / 126 / 89 / 98 / 110 / 145 / 77；
+  STORM 三轮单次 13~215ms；COLD/WARM invMro 全 0；hoverTimeouts 空；RESCAN 4063ms。
+- 总验收门「冷启动连按 <200ms」：第 2~10 次除一次 176ms 外全 <160ms；**首按 1537ms 未达标**，
+  判读=版本图可见首按段为 `roots=none … L4 absent`（等组合根落地）+ 首扫首 chunk，
+  残余归 IDXRECON-12/15 收口债，不以本单宣称达标。
