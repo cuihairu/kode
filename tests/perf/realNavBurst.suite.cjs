@@ -56,6 +56,12 @@ exports.run = async function run() {
     if (ext) { await ext.activate(); }
     result.activationMs = Date.now() - a0;
     const api = ext ? ext.exports : null;
+    // IDXRECON-14: an index-filled clone cannot answer "first press under a
+    // backlog" -- it serves from the resumed checkpoint (adopted, not scanned).
+    const scanResumeNow = () => {
+      try { return api && api.getScanResumeStatsForTests ? api.getScanResumeStatsForTests() : null; } catch { return null; }
+    };
+    result.scanResume = scanResumeNow();
     const gauge = () => {
       try { return api && api.pendingWork ? api.pendingWork() : null; } catch { return null; }
     };
@@ -137,7 +143,9 @@ exports.run = async function run() {
     // answers the real question: how slow is the python definition chain alone
     // on a cold index? If this is fast while the first F12 command is ~1.7s,
     // the stall is in the command/framework layer, not the python chain.
-    if (api && api.probeDefinitionTimed) {
+    if (process.env.KODE_NAV_SKIP_PYCOLD === '1') {
+      say('PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)');
+    } else if (api && api.probeDefinitionTimed) {
       const seen0 = (api.getRecentJumpLogs() || []).length;
       const t0 = now();
       const r0 = await api.probeDefinitionTimed({ file: callerPath, line: lineNo, character: col });
@@ -185,6 +193,10 @@ exports.run = async function run() {
       result.warmCycles.push(await cycle('WARM', k));
       await sleep(20);
     }
+    // IDXRECON-14: the backlog state right after COLD (the first phase that
+    // presses under a still-converging scan) -- the queue number to compare.
+    result.afterColdQueue = api && api.pendingWork ? api.pendingWork() : null;
+    result.scanResumeAfterCold = scanResumeNow();
 
     // ---- Phase 3: impatient hammering, all presses from the caller ------
     // F12 every 30ms; whenever the jump opens another page, close it and keep

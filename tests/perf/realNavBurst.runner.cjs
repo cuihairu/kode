@@ -11,6 +11,8 @@
  * Env: KODE_NAV_FILES (default 2000), KODE_NAV_ASSIGN (default 300),
  *      KODE_NAV_BURST (default 10), KODE_NAV_JUMPLOG (0 = off),
  *      KODE_NAV_CODELENS (0 = off), KODE_NAV_KEEP=1 keeps fixture,
+ *      KODE_NAV_INVMRO_MAX (invMro per-request ceiling, default 1008),
+ *      KODE_NAV_SKIP_PYCOLD=1 skips the PYCOLD probe (keeps the scan backlog for the first press),
  *      KODE_VSCODE_EXE (override local VS Code path), KODE_VSCODE_VERSION (download fallback).
  *
  * Real-machine pitfalls built in (see realNavBurst.README.md):
@@ -186,7 +188,8 @@ async function main() {
       KODE_NAV_OUT: OUT,
       KODE_NAV_BURST: String(BURST),
       KODE_NAV_JUMPLOG: process.env.KODE_NAV_JUMPLOG || '1',
-      KODE_NAV_CODELENS: process.env.KODE_NAV_CODELENS || '1'
+      KODE_NAV_CODELENS: process.env.KODE_NAV_CODELENS || '1',
+      KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || ''
     },
     launchArgs: [
       ROOT,
@@ -202,6 +205,10 @@ async function main() {
   const worst = (rows) => Math.max(0, ...(rows || []).map((r) => r.f12));
   console.log('\n===== NAV-REAL RESULT =====');
   console.log('activationMs   :', result.activationMs);
+  console.log('scanResume     :', JSON.stringify(result.scanResume),
+    '(adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)');
+  console.log('afterColdQueue :', JSON.stringify(result.afterColdQueue),
+    '| scanResume after COLD', JSON.stringify(result.scanResumeAfterCold));
   console.log('PYCOLD chain   :', result.pyColdMs, 'ms');
   console.log('COLD f12/pyOnly:', fmt(result.coldCycles), '| worst', worst(result.coldCycles));
   console.log('COLD invMro    :', (result.coldCycles || []).map((r) => r.invMro).join(','));
