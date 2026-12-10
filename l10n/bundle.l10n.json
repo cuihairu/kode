@@ -1013,5 +1013,7 @@
   "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行": "def Properties read-only view (rendered only, not code). Source: .def; press F12 on a Property to jump to its declaration.",
   "持久化": "persistent",
   "def 属性 — {domains}": "def Property — {domains}",
-  "def 属性 — {domains}, 非持久化": "def Property — {domains}, Non-persistent"
+  "def 属性 — {domains}, 非持久化": "def Property — {domains}, Non-persistent",
+  "RPC method {method} returns a value that is discarded: KBE remote method calls never send a return value back to the caller (the engine drops the Python result — baseapp/entity.cpp:990, cellapp/entity.cpp:1034; the fork keeps this contract). Reply with a follow-up RPC (self.<role>.<reply>(...)) instead of returning, or return None{where}": "RPC method {method} returns a value that is discarded: KBE remote method calls never send a return value back to the caller (the engine drops the Python result — baseapp/entity.cpp:990, cellapp/entity.cpp:1034; the fork keeps this contract). Reply with a follow-up RPC (self.<role>.<reply>(...)) instead of returning, or return None{where}",
+  "RPC method {method} returns an entity — memory leak: the return value is dropped by the engine, so this entity is never destroyed and its C++ memory is held until the process exits (fork without entity_garbages; a modified engine may collect it). Store entity.id and look it up with KBEngine.entities.get(id) instead{where}": "RPC method {method} returns an entity — memory leak: the return value is dropped by the engine, so this entity is never destroyed and its C++ memory is held until the process exits (fork without entity_garbages; a modified engine may collect it). Store entity.id and look it up with KBEngine.entities.get(id) instead{where}"
 }

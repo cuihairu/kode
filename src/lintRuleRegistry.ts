@@ -504,6 +504,22 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     toggles: ['kbengine.rpcArgTypeDiagnostics'], trigger: '实时(open/edit)',
     quickFix: false, status: 'implemented',
     source: 'src/backend/rpcArgTypeCompat.ts(类型族锚=datatype addToStream:整数族静默打 0 datatype.h:875-898,FLOAT/STRING 族 return 不写流 datatype.cpp:540-549/1050-1062)'
+  },
+  {
+    id: 'KBE-PY-032', code: 'kbengine.rpcReturnValue',
+    title: 'RPC 方法带返回值(引擎单向丢弃)——返回实体更严重(内存泄漏)',
+    severity: 'Warning', roles: 'base/cell/client',
+    toggles: ['kbengine.rpcReturnValueDiagnostics'], trigger: '实时(open/edit)',
+    quickFix: false, status: 'implemented',
+    source: 'src/backend/rpcReturnValueDiagnostics.ts(引擎锚=onRemoteMethodCall 丢弃调用结果:baseapp/entity.cpp:990/997、cellapp/entity.cpp:1034/1041、client_lib/entity.cpp:233/240;实体返回臂 Error)'
+  },
+  {
+    id: 'KBE-PY-032b', code: 'kbengine.rpcReturnValue',
+    title: 'RPC 方法返回实体(返回值被丢弃=实体永不销毁,C++ 内存泄漏)',
+    severity: 'Error', roles: 'base/cell/client',
+    toggles: ['kbengine.rpcReturnValueDiagnostics'], trigger: '实时(open/edit)',
+    quickFix: false, status: 'implemented',
+    source: 'src/backend/rpcReturnValueDiagnostics.ts(可证实体面:createEntity*/entities 查询/实体链;存 entity.id 用 KBEngine.entities.get(id) 查询)'
   }
 ];
 

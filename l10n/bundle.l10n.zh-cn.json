@@ -1013,5 +1013,7 @@
   "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行": "def 声明属性只读视图(纯渲染,非代码)。事实源: .def;跳转: 属性上 F12 直达声明行",
   "持久化": "持久化",
   "def 属性 — {domains}": "def 属性 — {domains}",
-  "def 属性 — {domains}, 非持久化": "def 属性 — {domains}, 非持久化"
+  "def 属性 — {domains}, 非持久化": "def 属性 — {domains}, 非持久化",
+  "RPC method {method} returns a value that is discarded: KBE remote method calls never send a return value back to the caller (the engine drops the Python result — baseapp/entity.cpp:990, cellapp/entity.cpp:1034; the fork keeps this contract). Reply with a follow-up RPC (self.<role>.<reply>(...)) instead of returning, or return None{where}": "RPC 方法 {method} 返回值被丢弃:KBE 远程方法调用不向调用方回传返回值(引擎直接丢弃 Python 返回结果——baseapp/entity.cpp:990、cellapp/entity.cpp:1034,fork 保持此契约)。应改用回程 RPC(self.<role>.<reply>(...))而不是 return,或 return None{where}",
+  "RPC method {method} returns an entity — memory leak: the return value is dropped by the engine, so this entity is never destroyed and its C++ memory is held until the process exits (fork without entity_garbages; a modified engine may collect it). Store entity.id and look it up with KBEngine.entities.get(id) instead{where}": "RPC 方法 {method} 返回实体——内存泄漏:返回值被引擎丢弃,该实体永不销毁,C++ 内存一直持有到进程退出(无 entity_garbages 的 fork;魔改引擎可能回收)。改为存 entity.id,用时用 KBEngine.entities.get(id) 查询{where}"
 }

@@ -363,10 +363,13 @@ describe('TYP-DICTGET dict.get() 赋值类型推导', () => {
   });
 });
 
-// OR-UNION(2026-12-10 用户令:`init_funnedl_id = self.funnel_skin or self.funnel_id`
-// 两侧属性都是 int 为什么推不出类型;即使是不同的类型,也应该是 `A | B`)。
-// prove-red:修复前 resolveExpr 只认单表达式(splitSubscripts 前无 or 拆分),
-// or 表达式整段当 base 校验失败 → null;修复后按顶层 `or` 拆操作数分别推导再并类型。
+// OR-UNION (2026-12-10 user order: `init_funnedl_id = self.funnel_skin or self.funnel_id`
+// — both properties are int, why is the type not inferred? Even for different
+// types it should be a `A | B` union).
+// prove-red: before the fix resolveExpr only accepted a single expression (no
+// or-split before splitSubscripts), so the whole or expression failed the base
+// check as one piece -> null; after the fix top-level `or` splits the operands,
+// each resolves recursively and the types unite.
 describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
   it('两侧同型(int or int)→ 并集去重为 int', async () => {
     const result = await run(
@@ -399,8 +402,8 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
       ['v = self.equip_track_list or self.matrix[0]'], 0, 'v', null
     );
     expect(result).not.toBeNull();
-    // equip_track_list = FixedArray[EQUIP_INFO];matrix = FixedArray[FixedArray[EQUIP_INFO]] → [0] 剥一层 → FixedArray[EQUIP_INFO]
-    // 两臂同型 → 并集去重
+    // equip_track_list = FixedArray[EQUIP_INFO]; matrix = FixedArray[FixedArray[EQUIP_INFO]] -> [0] strips one layer -> FixedArray[EQUIP_INFO]
+    // both arms same type -> union dedupes
     expect(result!.annotation).toBe('FixedArray[EQUIP_INFO]');
   });
 
@@ -413,10 +416,11 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
   });
 
   it('字符串里的 or 不拆(quoted 或 in-string or 永不是拆分点)', async () => {
-    // quote 内的 or 无语义,真实两侧仅 self.funnel_skin 单臂可解 → 单臂不进 or 面
-    // (拆出 1 段 = splitOrAlternatives 不拆,走单表达式路径)
+    // an or inside quotes carries no semantics; of the real operands only
+    // self.funnel_skin resolves -> a single arm never enters the or face
+    // (split into 1 segment = splitOrAlternatives declines to split, single-expression path)
     expect(splitOrAlternatives('self.a or "x or y"')).toEqual(['self.a', '"x or y"']);
-    // 括号内 or 不拆(splitOrAlternatives 只在 depth 0 拆)
+    // or inside parens is never a split point (splitOrAlternatives only splits at depth 0)
     expect(splitOrAlternatives('f(a or b)')).toBeNull();
     expect(splitOrAlternatives('self.a[0 or 1]')).toBeNull();
   });
@@ -434,13 +438,15 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
     );
     expect(result).not.toBeNull();
     expect(result!.annotation).toBe('Any');
-    // 降级臂带上自己的诚实 reason(类型名未注册)
+    // the degraded arm carries its own honest reason (type name not registered)
     expect(result!.reason).toBeTruthy();
   });
 
   it('字面量臂不归本面(self.funnel_skin or 0 → 诚实 null;字面量型在 Rust localReturnType 面)', async () => {
-    // 本面只解析 def 属性/变量链(注入的定位器/注解器);`0` 字面量的 ast_type_of_expr
-    // 归属 Rust localReturnType 面(该面有自己 的 or 用例)——本面不伪造字面量类型
+    // this face only resolves def properties / variable chains (the injected
+    // locator/annotator); the ast_type_of_expr of a `0` literal belongs to the
+    // Rust localReturnType face (which has its own or cases) — this face never
+    // fabricates literal types
     const result = await run(
       ['v = self.funnel_skin or 0'], 0, 'v', null
     );
@@ -451,7 +457,7 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
     const result = await run(
       ['for x in (self.equip_track_list or self.matrix[0]):', '    pass'], 0, 'x', null
     );
-    // equip_track_list 元素 EQUIP_INFO;matrix[0] 元素 EQUIP_INFO → 并集 EQUIP_INFO
+    // equip_track_list element EQUIP_INFO; matrix[0] element EQUIP_INFO -> union EQUIP_INFO
     expect(result).not.toBeNull();
     expect(result!.annotation).toBe('EQUIP_INFO');
   });

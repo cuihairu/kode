@@ -338,6 +338,7 @@ export function activate(context: vscode.ExtensionContext) {
     scheduleEntityScriptBaseClassDiagnostics,
     scheduleProxySessionDiagnostics,
     scheduleCellDataWriteDiagnostics,
+    scheduleRpcReturnValueDiagnostics,
     scheduleSpaceDataProtectedKeyDiagnostics,
     scheduleFixedDictConstructDiagnostics,
     rescheduleFixedDictConstructForRegistryChange,
@@ -444,6 +445,8 @@ export function activate(context: vscode.ExtensionContext) {
     scheduleProxySessionDiagnostics(document, 'immediate');
     // KSEM-CELL-08: opening a python file queues cellData write-type diagnostics
     scheduleCellDataWriteDiagnostics(document, 'immediate');
+    // KBE-PY-032: opening a python file queues RPC return-value diagnostics
+    scheduleRpcReturnValueDiagnostics(document, 'immediate');
     // KSEM-STRUCT-04: opening a python file queues FIXED_DICT construction-site diagnostics
     scheduleFixedDictConstructDiagnostics(document, 'immediate');
     // KSEM-STRUCT-05: opening a python file queues def property scalar-assignment diagnostics
@@ -641,6 +644,8 @@ export function activate(context: vscode.ExtensionContext) {
       scheduleProxySessionDiagnostics(event.document, 'queued');
       // KSEM-CELL-08: python change → re-sort this file's cellData write-type diagnostics
       scheduleCellDataWriteDiagnostics(event.document, 'queued');
+      // KBE-PY-032: python change → re-sort this file's RPC return-value diagnostics
+      scheduleRpcReturnValueDiagnostics(event.document, 'queued');
       // KSEM-STRUCT-04: python change → re-sort this file's FIXED_DICT construction-site diagnostics
       scheduleFixedDictConstructDiagnostics(event.document, 'queued');
       // KSEM-STRUCT-05: python change → re-sort this file's def property scalar-assignment diagnostics

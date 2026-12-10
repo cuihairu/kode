@@ -2061,6 +2061,11 @@
             "default": true,
             "markdownDescription": "%kbengine.config.rpcArgTypeDiagnostics.description%"
           },
+          "kbengine.rpcReturnValueDiagnostics": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%kbengine.config.rpcReturnValueDiagnostics.description%"
+          },
           "kbengine.scalarAssignDiagnostics": {
             "type": "boolean",
             "default": true,

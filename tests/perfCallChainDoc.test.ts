@@ -450,8 +450,15 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-08 (config getchain stub write batch, CFG-GETCHAIN-003): one more
   // top import (exportConfigGetChainStubs) -> both anchors +1 (240/253 -> 241/254,
   // re-probed in place); baseline cites follow.
-  ['src/activate/diagnostics.ts', 241, "startLanguageServiceOperation('diagnostics'"],
-  ['src/activate/diagnostics.ts', 254, "startLanguageServiceOperation('diagnostics'"],
+  // 2026-12-10 (KBE-PY-032 RPC return-value lint): diagnostics.ts gained one top
+  // import (rpcReturnValueDiagnostics) -> both anchors +1 (241/254 -> 242/255),
+  // plus the rpcReturnValue collection/scheduler block before `return {` (+18
+  // before the second anchor only... probes re-found at 243/261: the +1 import
+  // shifts both, the DiagnosticsShared interface entry (+1) shifts both too,
+  // the second probe re-found at 256 — the block landed after the probes, not between them). Re-probed at HEAD; provenance
+  // follows baseline lockstep.
+  ['src/activate/diagnostics.ts', 243, "startLanguageServiceOperation('diagnostics'"],
+  ['src/activate/diagnostics.ts', 256, "startLanguageServiceOperation('diagnostics'"],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的
@@ -509,8 +516,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2003->2636, the ①② two-pass comment 2187->2820; extension.ts watcher
   // wiring +1 (rootRemovalWatcher line) above both anchors: 582/694->583/695.
   // Re-probed at HEAD; provenance follows baseline lockstep.
-  ['src/extension.ts', 584, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 696, 'flushQueued()'],
+  // 2026-12-10 (KBE-PY-032): extension.ts gained one destructuring line and two
+  // trigger lines (open immediate + change queued, all above the probes) ->
+  // 584/696 -> 587/701, re-probed at HEAD; provenance follows baseline lockstep.
+  ['src/extension.ts', 587, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 701, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。

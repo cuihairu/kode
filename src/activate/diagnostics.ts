@@ -36,6 +36,7 @@ import { SPACE_NAV_DIAGNOSTICS_ENABLED_DEFAULT, SPACE_NAV_DIAGNOSTIC_CODE, compu
 import { buildSpaceNavItemsWithRust } from '../backend/spaceNavRust';
 import { RPC_ARG_COUNT_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_COUNT_DIAGNOSTIC_CODE, computeRpcArgCountFindingsAsync } from '../backend/rpcArgCountDiagnostics';
 import { RPC_ARG_TYPE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_TYPE_DIAGNOSTIC_CODE, computeRpcArgTypeCompatFindings } from '../backend/rpcArgTypeCompat';
+import { RPC_RETURN_VALUE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_RETURN_VALUE_DIAGNOSTIC_CODE, computeRpcReturnValueFindings } from '../backend/rpcReturnValueDiagnostics';
 import { flowVersionKeyForDocument } from '../flowVersionKey';
 import {
   DEF_METHOD_MISSING_DIAGNOSTIC_CODE,
@@ -191,6 +192,7 @@ export interface DiagnosticsShared {
   scheduleEntityScriptBaseClassDiagnostics: ScheduleDiagnostics;
   scheduleProxySessionDiagnostics: ScheduleDiagnostics;
   scheduleCellDataWriteDiagnostics: ScheduleDiagnostics;
+  scheduleRpcReturnValueDiagnostics: ScheduleDiagnostics;
   scheduleSpaceDataProtectedKeyDiagnostics: ScheduleDiagnostics;
   scheduleFixedDictConstructDiagnostics: ScheduleDiagnostics;
   rescheduleFixedDictConstructForRegistryChange: () => void;
@@ -2406,6 +2408,76 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
+  // KBE-PY-032 (user order 2026-12-10): RPC method return-value lint — the .def
+  // exposed-method implementation returning a value (the engine drops the return
+  // on the floor: baseapp/entity.cpp:990/997, cellapp/entity.cpp:1034/1041,
+  // client_lib/entity.cpp:233/240) reports a Warning; a provable entity return
+  // reports an Error (kbengine memory leak: the discarded entity is never
+  // destroyed). Own collection so the two severities publish faithfully;
+  // unknown stays unknown (non-exposed / undeclared / nested defs never report).
+  const rpcReturnValueDiagnostics = vscode.languages.createDiagnosticCollection(
+    'kbengine-rpc-return-value'
+  );
+  context.subscriptions.push(rpcReturnValueDiagnostics);
+  const rpcReturnValueScheduler = new DiagnosticScheduler();
+  const scheduleRpcReturnValueDiagnostics = (
+    document: vscode.TextDocument,
+    channel: 'immediate' | 'queued'
+  ): void => {
+    if (!isPythonDocument(document)) {
+      return;
+    }
+    const capturedVersion = document.version;
+    const options = {
+      layer: 'local' as const,
+      computeAsync: async (): Promise<readonly { range: { start: { line: number; character: number }; end: { line: number; character: number } }; message: string; severity: 'Warning' | 'Error' }[] | null> => {
+        if (document.version !== capturedVersion) {
+          return [];
+        }
+        const enabled = vscode.workspace.getConfiguration('kbengine')
+          .get<boolean>(
+            'rpcReturnValueDiagnostics',
+            RPC_RETURN_VALUE_DIAGNOSTICS_ENABLED_DEFAULT
+          );
+        if (!enabled) {
+          return [];
+        }
+        const entityMapping = entityMappingManager.getMappingForPythonFile(document.uri.fsPath);
+        if (!entityMapping) {
+          return [];
+        }
+        return computeRpcReturnValueFindings(document.getText(), entityMapping).map(finding => ({
+          range: {
+            start: { line: finding.line, character: finding.character },
+            end: { line: finding.line, character: finding.character + finding.length }
+          },
+          message: finding.message,
+          severity: finding.severity
+        }));
+      },
+      publish: (items: readonly { range: { start: { line: number; character: number }; end: { line: number; character: number } }; message: string; severity: 'Warning' | 'Error' }[]) => {
+        rpcReturnValueDiagnostics.set(document.uri, items.map(item => {
+          const diagnostic = new vscode.Diagnostic(
+            new vscode.Range(
+              item.range.start.line, item.range.start.character,
+              item.range.end.line, item.range.end.character
+            ),
+            item.message,
+            item.severity === 'Error' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning
+          );
+          diagnostic.source = 'kbengine';
+          diagnostic.code = RPC_RETURN_VALUE_DIAGNOSTIC_CODE;
+          return diagnostic;
+        }));
+      }
+    };
+    if (channel === 'queued') {
+      rpcReturnValueScheduler.requestQueued(document, options);
+    } else {
+      rpcReturnValueScheduler.request(document, options);
+    }
+  };
+
   return {
     diagnostics,
     diagnosticScheduler,
@@ -2425,6 +2497,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     scheduleEntityScriptBaseClassDiagnostics,
     scheduleProxySessionDiagnostics,
     scheduleCellDataWriteDiagnostics,
+    scheduleRpcReturnValueDiagnostics,
     scheduleSpaceDataProtectedKeyDiagnostics,
     scheduleFixedDictConstructDiagnostics,
     rescheduleFixedDictConstructForRegistryChange,
