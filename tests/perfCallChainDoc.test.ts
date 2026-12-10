@@ -679,7 +679,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-11 (IDXRECON-15/18): pythonDefinition.ts boot-trace rewrite (entry/exit-cancel
   // marks) and pythonClassIndex.ts composition-root fingerprint rework moved the §7 anchors;
   // re-probed by symbol identity (provideDefinitionTracedImpl 418, receiver gate 1309,
-  // WAITB 953, WAITC ensureCompositionRoots 661/joinWait 1644, resolveClassBase 2745, ①② 2942).
+  // WAITB 953, WAITC ensureCompositionRoots 661/joinWait 1667, resolveClassBase 2768, ①② 2969).
   ['src/languageProviders/pythonDefinition.ts', 418, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
@@ -801,7 +801,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2745, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2768, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -809,7 +809,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2942, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2969, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

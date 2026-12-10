@@ -812,7 +812,7 @@ export class PythonClassIndex {
     return `${counters} graph=[${this.getVersionGraph()}]`;
   }
 
-  /** Readiness transitions still partial since the last flip (L3-miss counter of the version graph) */
+  /** Times the python index was missing (query answers + readiness broadcasts) -- the L3-miss counter of the version graph */
   private readinessMisses = 0;
 
   /**
@@ -821,22 +821,45 @@ export class PythonClassIndex {
    * from jumpLog:
    *  - L1 v   content parse version (file revisions committed);
    *  - L2 v   class-graph version (classes/bases/methods/imports);
-   *  - L3(v,miss) MRO version and how many readiness transitions have landed
-   *           partial since start (a non-completing scan shows up as misses);
+   *  - L3(v,miss) MRO version and how many times the python index was missing
+   *           since start -- a query answer or a readiness broadcast that came
+   *           back without it (a non-completing scan shows up as misses);
    *  - L4 root composition version + input fingerprint + reuse state; the
    *           fingerprint is an FNV-1a digest of the derivation inputs unless
    *           nothing landed yet (none);
    *  - L5     consumer caches (CodeLens chains) are not held by this index.
    */
   getVersionGraph(): string {
+    const g = this.versionGraphState();
+    const l4 = `L4 v${g.l4.version} fp=${g.l4.fingerprint} ` +
+      (g.l4.state === 'absent' ? 'absent' : g.l4.state);
+    return `L1 v${g.l1} L2 v${g.l2.classes}/${g.l2.bases}/${g.l2.methods} ` +
+      `L3(v${g.l3.version},miss=${g.l3.misses}) ${l4} L5 n/a`;
+  }
+
+  /** IDXRECON-20: the version graph as data (the same values the one-line graph prints). */
+  versionGraphState(): {
+    l1: number;
+    l2: { classes: number; bases: number; methods: number };
+    l3: { version: number; misses: number };
+    l4: { version: number; fingerprint: string; state: 'absent' | 'stale' | 'fresh' };
+    l5: 'n/a';
+  } {
     const versions = this.indexVersions;
-    const l4 = `L4 v${versions.compositionRoots} fp=${this.versionGraphRootsFingerprint()} ` +
-      (this.rootsMap === null ? 'absent' : this.rootsStale ? 'stale' : 'fresh');
     // L1 has no explicit axis: the newest file revision is the L1 read version.
     let l1 = 0;
     for (const revision of this.revisions.values()) { if (revision > l1) { l1 = revision; } }
-    return `L1 v${l1} L2 v${versions.classes}/${versions.bases}/${versions.methods} ` +
-      `L3(v${versions.mro},miss=${this.readinessMisses}) ${l4} L5 n/a`;
+    return {
+      l1,
+      l2: { classes: versions.classes, bases: versions.bases, methods: versions.methods },
+      l3: { version: versions.mro, misses: this.readinessMisses },
+      l4: {
+        version: versions.compositionRoots,
+        fingerprint: this.versionGraphRootsFingerprint(),
+        state: this.rootsMap === null ? 'absent' : this.rootsStale ? 'stale' : 'fresh'
+      },
+      l5: 'n/a'
+    };
   }
 
   /**
@@ -2881,6 +2904,10 @@ export class PythonClassIndex {
     candidates: PythonMethodLocation[],
     layers: ReadonlyMap<IndexReadinessLayer, boolean | null>
   ): SelfMethodResolution {
+    // IDXRECON-15: the L3-miss the version graph shows happens here as well --
+    // a query that comes back without the python index has not searched it
+    // (the scan did not converge inside the request window).
+    if (layers.get('python-index') !== true) { this.readinessMisses += 1; }
     const readiness = readinessFace(layers);
     return { candidates, partial: !readiness.authoritative, readiness };
   }
