@@ -25,7 +25,7 @@ hoverTimeouts 预算超时层、逐请求决策日志）。
 | `KODE_NAV_BURST` | 10 | 每相循环次数（F12→关页→F12 的「次」数） |
 | `KODE_NAV_JUMPLOG` | 1 | `0` = 关 jumpLog（A/B 排除诊断日志 IO） |
 | `KODE_NAV_CODELENS` | 1 | `0` = 关 CodeLens（A/B 排除跳转页 CodeLens 重算） |
-| `KODE_NAV_INVMRO_MAX` | 148 | invalidateMroForFile 单请求调用数上限（IDXRECON-02 锚；探针实测基线 1008，重构后 `=0`） |
+| `KODE_NAV_INVMRO_MAX` | 1008 | invalidateMroForFile 单请求调用数上限（IDXRECON-02 锚；探针实测基线 1008，旧的 148 是 jumpLog 环形缓冲截断低估；重构后必须 `=0`） |
 | `KODE_NAV_KEEP` | — | `1` = 保留临时 fixture 目录（`%TEMP%/kode-nav-real`） |
 | `KODE_VSCODE_EXE` | 自动 | 覆盖本机 VS Code 可执行路径 |
 | `KODE_VSCODE_VERSION` | 1.141.0 | 本机 VS Code 缺失时的独立下载版本 |
