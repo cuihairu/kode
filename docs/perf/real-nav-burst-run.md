@@ -144,3 +144,27 @@ glob-begin → 后续请求 entry        ~70ms
 其余=前置链外的框架/事件派发与首扫排队，归 IDXRECON-12 冷启动等待面。
 另：属性探针过闸（扫未落地时先等扫描）在 `tests/pythonDefinitionGapArms.test.ts` 臂②/③
 （扫描桩无 `isInitialScanComplete`）与 fixedDict 别名面下会改变行为，本单未启用该闸，仅保留归因记录。
+
+## 冷启动首按：dict/spaceData 冷等待词法前置（IDXRECON-15，2026-12-11）
+
+上节首按 ~1.5s 的剩余段里，`RESCAN` 阶段的 `L4 absent`（组合根未落地）与在线段两点差别只有一处：
+两个冷索引等待（`awaitDataDictIndexReady` 到 1500ms 预算、`awaitSpaceDataIndexReady` 同预算）在 def 入口
+**无条件先于**调用方的词法判断执行——光标不在 `globalData["…"]` / `spaceData(…)` 键上（绝大多数跳转）
+也要先把两个冷索引等成 ready 或烧满预算。修法：两个 resolve 先做词法判断（纯文本、零副作用），
+不是键位直接返回 null，不启动、不等待冷索引；真键位路径（cancelled / pending 部分集 / ready 快路径）不变；
+pending 答复按面计数（`data-dict` / `spacedata`），健康快照尾部 `partial=data-dict=N` 可数（预算耗尽后的
+真实部分答复保持可见，不再只藏在逐请求日志里）。
+
+真机 A/B（同一 fixture 2305 文件，VS Code 1.141.0 + Xvfb，`KODE_NAV_SKIP_PYCOLD=1 KODE_NAV_RESCANS=1`，
+两轮同参；pre=HEAD 编译产物，post=本批编译产物）：
+
+| 轮 | 构建 | COLD #0 | COLD #1~9 | WARM 最差 | STORM 最差 | 退出码 |
+|---|---|---|---|---|---|---|
+| 1 | pre | **1488ms** | 103~141ms | 161ms | 239ms | 2（REPRODUCED） |
+| 2 | post | **268ms** | 102~126ms | 153ms | 239ms | 0（无卡顿） |
+
+- 判读：冷首按 1488→268ms（−82%），首次满足总验收门「冷启动连按 <200ms」的首按段；其余各按 ≤141ms。
+  COLD/WARM invMro 全 0、WARM queue 0、BOOT-MARKS 0/0、SLOWEST 268ms。
+- 残余 268ms 首按=首扫首 chunk + 组合根派生自身，本批不再触碰。
+- post 原始输出：`2026-12-11-real-nav-burst-idxrecon15-lingate-run.txt`（pre 轮原始日志未入库，数字为本表摘录）。
+- 注：`pythonDefinition.ts` / `pythonClassIndex.ts` 行位移按文本身份重探锚点（perfCallChainDoc ANCHORS 与 baseline §7 同 commit 锁步）。

@@ -680,7 +680,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // marks) and pythonClassIndex.ts composition-root fingerprint rework moved the §7 anchors;
   // re-probed by symbol identity (provideDefinitionTracedImpl 418, receiver gate 1309,
   // WAITB 953, WAITC ensureCompositionRoots 661/joinWait 1667, resolveClassBase 2768, ①② 2969).
-  ['src/languageProviders/pythonDefinition.ts', 418, 'provideDefinitionTracedImpl'],
+  // 2026-12-11 (IDXRECON-15 lexical gate): the data-dict resolver reads its lexically typed position
+  // before the cold wait (net -4); same window, the spaceData resolver moved its lexical probe above the
+  // readiness wait (+6). True positions re-probed by text: 418->413, 953->961, 1309->1317.
+  ['src/languageProviders/pythonDefinition.ts', 413, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
   // 再 +13(真位重探 5146/5252/7063,出处随 baseline 锁步)。
@@ -692,14 +695,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // zero churn).
   // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
   // line above, tier-0 comment anchor 1228->1234; re-probed at HEAD.
-  ['src/languageProviders/pythonDefinition.ts', 1309, 'Tier-0 receiver-section gate'],
+  ['src/languageProviders/pythonDefinition.ts', 1317, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
   // (374/962)在其前不位移。出处随 baseline 锁步。
   // 2026-12-10 (IDXRECON P3): first-scan fallback probe re-anchored with the
   // health-log line shift; re-probed at HEAD (872->878).
-  ['src/languageProviders/pythonDefinition.ts', 953, 'withInteractiveScanBudget'],
+  ['src/languageProviders/pythonDefinition.ts', 961, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
@@ -798,14 +801,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // imports), +2 (index-counts field), +16 (versionGraphState + fingerprint helpers).
   // joinWait is past the third hunk: 661->664, resolveClassBase 2768->2774, ①② 2969->2975 (the comment; the loop below followed);
   // the baseline section 7 / wait-point C citations follow.
-  ['src/backend/pythonClassIndex.ts', 664, 'ensureCompositionRoots'],
+  ['src/backend/pythonClassIndex.ts', 665, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2774, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2778, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -813,7 +816,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2975, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2979, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

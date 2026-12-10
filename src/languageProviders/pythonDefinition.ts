@@ -25,6 +25,7 @@ import { withInteractiveScanBudget } from '../hoverBudget';
 import {
   raceColdIndexReadiness,
   resolveColdIndexReadyBudgetMs,
+  recordColdIndexReadiness,
   type ColdIndexReadiness
 } from '../coldIndexReadiness';
 import { getLanguageFeatureConfig } from './shared';
@@ -91,7 +92,7 @@ export async function awaitDataDictIndexReady(
     await starting;
     return 'ready';
   }
-  return raceColdIndexReadiness(starting, token, budgetMs);
+  return recordColdIndexReadiness(await raceColdIndexReadiness(starting, token, budgetMs), 'data-dict');
 }
 
 /**
@@ -116,7 +117,7 @@ export async function awaitSpaceDataIndexReady(
     await starting;
     return 'ready';
   }
-  return raceColdIndexReadiness(starting, token, budgetMs);
+  return recordColdIndexReadiness(await raceColdIndexReadiness(starting, token, budgetMs), 'spacedata');
 }
 
 /**
@@ -155,6 +156,11 @@ export async function resolveDataDictSitesAtPosition(
   // AUD-072+RUST-004-W1: cancellation releases immediately without consulting the index; on budget exhaustion (pending) no unbounded wait for
   // the full initial scan — proceed with the marked query for the partially indexed real content (partial-real),
   // and when the key family query is empty the consumer degrades per the existing "hand back to the regular chain" caliber; the initial scan's background warm-up proceeds as usual.
+  // IDXRECON-15: the lexical access decided above; a code position without a dict access (the common
+  // jump) does not start or wait on the cold index before returning null.
+  if (!access) {
+    return null;
+  }
   if ((await awaitDataDictIndexReady(dataDictIndex, token)) === 'cancelled') {
     return null;
   }
@@ -199,15 +205,8 @@ export async function resolveSpaceDataSitesAtPosition(
     return null;
   }
   const index = getSpaceDataIndex();
-  // RUST-004-W2: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan — use
-  // queryFamilySitesMarked for partial real sites, with ready honestly labeled.
-  if ((await awaitSpaceDataIndexReady(index, token)) === 'cancelled') {
-    return null;
-  }
-  index.syncDocument(document); // current document edits enter the index immediately; zero staleness for the file itself
-  if (token?.isCancellationRequested) {
-    return null;
-  }
+  // IDXRECON-15: the lexical context decides first -- a cursor that is not on a spaceData key literal never
+  // starts or waits on the cold index (the first-press chain paid the budget here for every jump).
   const text = document.getText();
   const call = findKbeSpaceDataCallAtPosition(
     text,
@@ -218,6 +217,15 @@ export async function resolveSpaceDataSitesAtPosition(
   );
   if (!call || call.spaceIdSignature === null || call.keySignature === null) {
     return null; // dynamic space/non-literal key: no family built, no navigation (dynamics are not merged)
+  }
+  // RUST-004-W2: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan — use
+  // queryFamilySitesMarked for partial real sites, with ready honestly labeled.
+  if ((await awaitSpaceDataIndexReady(index, token)) === 'cancelled') {
+    return null;
+  }
+  index.syncDocument(document); // current document edits enter the index immediately; zero staleness for the file itself
+  if (token?.isCancellationRequested) {
+    return null;
   }
   const marked = index.queryFamilySitesMarked(call.spaceIdSignature, call.keySignature);
   return { call, sites: marked.sites, ready: marked.ready };

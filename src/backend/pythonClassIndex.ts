@@ -22,6 +22,7 @@ import {
   type ScanChunkCommit
 } from './scanProgress';
 import { INTERACTIVE_INDEX_WAIT_MS, raceWithBudget } from '../hoverBudget';
+import { coldIndexPendingSummary } from '../coldIndexReadiness';
 import { readinessFace, type ReadinessFace, type ReadinessState } from './queryReadinessContract';
 import { metadataFileHash, rootsInputFingerprint, versionGraphFingerprint as sharedVersionGraphFingerprint } from './rootsFingerprint';
 import type { VersionGraphSnapshot } from './rootsFingerprint';
@@ -812,7 +813,10 @@ export class PythonClassIndex {
       `epoch=${this.rootsEpoch} roots=${this.rootsMap ? (this.rootsStale ? 'stale' : 'ready') : this.rootsPromise ? 'deriving' : 'none'} ` +
       `reload=${this.scheduler.inflightKeys('reload:').length} staged=${this.scheduler.inflightKeys('load:').length} ` +
       `queue=${sched.queued}${sched.running ? `+running:${sched.running.kind}` : ''}`;
-    return `${counters} graph=[${this.getVersionGraph()}]`;
+    // IDXRECON-15: answers served from a cold index (budget exhausted) are countable here, so a
+    // partial-first-press pattern stays visible after the per-request logs rotate out.
+    const partial = coldIndexPendingSummary();
+    return `${counters} graph=[${this.getVersionGraph()}]${partial ? ` partial=${partial}` : ''}`;
   }
 
   /** Times the python index was missing (query answers + readiness broadcasts) -- the L3-miss counter of the version graph */

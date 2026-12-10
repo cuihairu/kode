@@ -44,6 +44,37 @@ export async function raceColdIndexReadiness(
   token: ColdIndexToken,
   budgetMs: number
 ): Promise<ColdIndexReadiness> {
+  return recordColdIndexReadiness(await raceColdIndexReadinessRaw(starting, token, budgetMs));
+}
+
+/**
+ * IDXRECON-15: query answers served from a cold index (budget exhausted) per face, readable for the
+ * health snapshot -- a partial answer is honest, but it must stay countable instead of only visible
+ * in per-request logs.
+ */
+const coldIndexPending: Record<string, number> = {};
+
+export function recordColdIndexReadiness(outcome: ColdIndexReadiness, face = 'cold-index'): ColdIndexReadiness {
+  if (outcome === 'pending') {
+    coldIndexPending[face] = (coldIndexPending[face] ?? 0) + 1;
+  }
+  return outcome;
+}
+
+/** `data-dict=3 spacedata=1` (faces at zero are omitted; empty when nothing was served partial) */
+export function coldIndexPendingSummary(): string {
+  return Object.entries(coldIndexPending)
+    .filter(([, count]) => count > 0)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([face, count]) => `${face}=${count}`)
+    .join(' ');
+}
+
+async function raceColdIndexReadinessRaw(
+  starting: Promise<void>,
+  token: ColdIndexToken,
+  budgetMs: number
+): Promise<ColdIndexReadiness> {
   let onDone: (() => void) | undefined;
   let budgetTimer: ReturnType<typeof setTimeout> | undefined;
   const clearBudgetTimer = (): void => {
