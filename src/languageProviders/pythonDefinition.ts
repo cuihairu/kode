@@ -4,8 +4,9 @@ import * as vscode from 'vscode';
 import { eventDefinitionAt } from '../eventApi';
 import { getScanRootForFile } from '../scanRoots';
 import { parsePythonFile, linearizeC3, isPythonCodePosition, getPythonBaseExpressionAtPosition, PythonClassIndex, PythonClassDef, PythonMethodLocation } from '../backend/pythonClassIndex';
-import { EntityMappingManager } from '../entityMapping';
+import { EntityMappingManager, type DefinitionSymbolIdentity } from '../entityMapping';
 import { findRuntimeClassDefinitionForCustomType, findRuntimeClassReferenceByRuntimeClass, findTypesXmlImplementedByReference, findTypesXmlRuntimeClassReference, findEntityDefinitionFile, getEntityRuntimeProfile, getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot, readWorkspaceTextFile, resolveEntityAnnotationTypeWithReason, resolveEntityFixedDictMember, runtimeClassDisplayAnnotationForTypeName, runtimeDictAnnotationForTypeName } from '../definitionWorkspace';
+import { resolveDefMethodPythonTarget } from './navigation';
 import { resolveSelfPropertyAnnotation } from '../backend/selfPropertyTypeInference';
 import { cellScriptRoleAndEntity, collectCellDataDefUniverseWithCategory, fetchCellDataKeys } from '../backend/cellDataCompletion';
 import { cellDataKeyAccessAtPosition, isCellDataKeyInsideLineComment } from '../backend/cellDataKeyAccess';
@@ -279,6 +280,26 @@ export const cancelledDefinitionResult = (): TracedDefinitionResult => ({
 
 export const layerErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * #69: minimal vscode.TextDocument face over a .def declaration file, for the
+ * unified python-target chain (resolveDefMethodPythonTarget). The chain only
+ * reads fileName + getText (candidate-script closure, parent chain), so a
+ * disk-read shim answers without workspace.openTextDocument — opening a document
+ * per jump would register it (the F12 stall root cause recorded in eventApi.ts);
+ * an already-open buffer stays authoritative for unsaved edits.
+ */
+const defDocumentShim = (defFile: string): vscode.TextDocument => {
+  const open = vscode.workspace.textDocuments.find(doc => doc.fileName === defFile);
+  if (open) {
+    return open;
+  }
+  return {
+    fileName: defFile,
+    uri: vscode.Uri.file(defFile),
+    getText: () => readWorkspaceTextFile(defFile)
+  } as unknown as vscode.TextDocument;
+};
 
 export const describeMethodLocation = (candidate: PythonMethodLocation): string =>
   `${path.basename(candidate.filePath)}:${candidate.line + 1}` +
@@ -1285,12 +1306,23 @@ bootTrace('entry');
     // ── Tier-0 receiver-section gate (user order 2026-10-21): self.cell./self.base./self.client.
     // call candidates accept only def declarations from the matching section
     // (CellMethods/BaseMethods/ClientMethods); a mismatch skips; no property sub-probe (receiver
-    // section is not a property); the impl layer (python-mro/file-scope) is section-unaware: a section-internal hit lands directly on the def line; the section filter precedes all later gates.
+    // section is not a property); the section filter precedes all later gates.
+    // #69 (2026-12-10): two gaps closed — ① a section hit no longer returns the .def
+    // declaration directly: it runs the unified resolveDefMethodPythonTarget chain
+    // (identity binding → parent chain → convention chain → whole-project unique name)
+    // and prefers the Python implementation, falling back to the .def declaration;
+    // ② a full probe miss no longer hard-returns: it continues down to the
+    // python-mro / file-scope layers like the ordinary chain.
     if (receiver) {
       const receiverParts: string[] = [`receiver=self.${receiver.receiver} → ${receiver.section}`];
+      // Tier-0 only gates which .def declaration the probes may hit; every later arm of
+      // the chain is section-unaware, so the whole rest of the ladder (implementation
+      // chain first, .def declaration as the final fallback) is shared with the
+      // non-receiver path below — one fall-through instead of a hard return.
+      let receiverDeclLocation: vscode.Location | null = null;
       const receiverProbes: Array<{
         via: string;
-        run: () => Promise<{ defFile: string; line: number } | null>;
+        run: () => Promise<{ defFile: string; line: number; identity?: DefinitionSymbolIdentity } | null>;
       }> = [];
       if (enclosingName) {
         receiverProbes.push({
@@ -1309,7 +1341,7 @@ bootTrace('entry');
         run: () => manager.resolveMethodDefinition(document.fileName, symbol, receiver.section)
       });
       for (const probe of receiverProbes) {
-        let hit: { defFile: string; line: number } | null;
+        let hit: { defFile: string; line: number; identity?: DefinitionSymbolIdentity } | null;
         try {
           hit = await probe.run();
         } catch (error) {
@@ -1318,28 +1350,93 @@ bootTrace('entry');
         }
         if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
         if (hit) {
-          const hitLocation = new vscode.Location(
+          receiverDeclLocation = new vscode.Location(
             vscode.Uri.file(hit.defFile),
             new vscode.Position(hit.line - 1, 0)
           );
           receiverParts.push(`method ${probe.via} hit ${path.basename(hit.defFile)}:${hit.line}`);
           jumpLog('info', () =>
-            `层0 接收者段闸命中(${receiver.section}) → ${hitLocation.uri.fsPath}:${hitLocation.range.start.line + 1} ${defTimer()}ms`
+            `层0 接收者段闸命中(${receiver.section}) → ${receiverDeclLocation?.uri.fsPath}:${(receiverDeclLocation?.range.start.line ?? 0) + 1} ${defTimer()}ms`
           );
-          return {
-            location: hitLocation,
-            layers: [{ layer: 'entity-def', query, status: 'hit', detail: receiverParts.join('; ') }]
-          };
+          // Implementation-first (IDE-NAV-015): same chain as F12/call-hierarchy — the
+          // .def declaration above only seeds identity; the Python implementation wins
+          // when any chain arm finds one, the declaration below is the honest fallback.
+          try {
+            const pythonTarget = await resolveDefMethodPythonTarget(
+              defDocumentShim(hit.defFile),
+              symbol,
+              receiver.section,
+              manager,
+              hit.identity ?? null
+            );
+            if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
+            if (pythonTarget) {
+              receiverParts.push(`python impl ${path.basename(pythonTarget.filePath)}:${pythonTarget.line}`);
+              jumpLog('info', () =>
+                `层0 接收者段闸实现命中(${receiver.section}) → ${pythonTarget.filePath}:${pythonTarget.line} ${defTimer()}ms`
+              );
+              return {
+                location: new vscode.Location(
+                  vscode.Uri.file(pythonTarget.filePath),
+                  new vscode.Position(Math.max(pythonTarget.line - 1, 0), pythonTarget.character)
+                ),
+                layers: [{ layer: 'entity-def', query, status: 'hit', detail: receiverParts.join('; ') }]
+              };
+            }
+            receiverParts.push('python impl miss');
+          } catch (error) {
+            receiverParts.push(`python impl error=${layerErrorMessage(error)}`);
+          }
+          layers.push({ layer: 'entity-def', query, status: 'hit', detail: receiverParts.join('; ') });
+          jumpLog('info', () =>
+            `层0 接收者段闸无实现回落 .def 声明(${receiver.section}) ${defTimer()}ms`
+          );
+          return { location: receiverDeclLocation, layers };
         }
         receiverParts.push(`method ${probe.via} miss`);
       }
+
+      // Gap ② (#69): the section declaration is unprobeable — do not hard-return.
+      // Seed the same unified chain without identity (parent chain → convention chain
+      // `scripts/<role>/<Entity>.py` → whole-project unique name); on a miss the
+      // python-mro / file-scope layers below stay section-unaware and keep answering.
+      const guessName = enclosingName ?? path.basename(document.fileName, '.py');
+      const missDefFile =
+        findEntityDefinitionFile(guessName, document) ??
+        findDefinitionFileByCategory(guessName, 'interface', document) ??
+        findDefinitionFileByCategory(guessName, 'component', document);
+      if (missDefFile) {
+        try {
+          const pythonTarget = await resolveDefMethodPythonTarget(
+            defDocumentShim(missDefFile),
+            symbol,
+            receiver.section,
+            manager,
+            null
+          );
+          if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
+          if (pythonTarget) {
+            receiverParts.push(`python impl ${path.basename(pythonTarget.filePath)}:${pythonTarget.line}`);
+            jumpLog('info', () =>
+              `层0 接收者段闸落空后约定链命中(${receiver.section}) → ${pythonTarget.filePath}:${pythonTarget.line} ${defTimer()}ms`
+            );
+            return {
+              location: new vscode.Location(
+                vscode.Uri.file(pythonTarget.filePath),
+                new vscode.Position(Math.max(pythonTarget.line - 1, 0), pythonTarget.character)
+              ),
+              layers: [{ layer: 'entity-def', query, status: 'hit', detail: receiverParts.join('; ') }]
+            };
+          }
+          receiverParts.push('python impl miss');
+        } catch (error) {
+          receiverParts.push(`python impl error=${layerErrorMessage(error)}`);
+        }
+      }
       jumpLog('info', () =>
-        `层0 接收者段闸落空(${receiver.section} 无候选) ${defTimer()}ms`
+        `层0 接收者段闸落空(${receiver.section} 无候选),续落实现层 ${defTimer()}ms`
       );
-      return {
-        location: null,
-        layers: [{ layer: 'entity-def', query, status: 'miss', detail: receiverParts.join('; ') }]
-      };
+      layers.push({ layer: 'entity-def', query, status: 'miss', detail: receiverParts.join('; ') });
     }
 
     // ── layer 1 entity-def: object-level (class granularity) -> file-level (owner attribution); attribute sub-probe first (contract) ──
@@ -1347,7 +1444,11 @@ bootTrace('entry');
     let defLocation: vscode.Location | null = null;
     let propertyHit = false;
 
-    if (access) {
+    // #69 receiver fall-through: tier-0 already ran the section-gated probes (and the
+    // unified chain) above; a receiver call is a method call, never a property probe,
+    // and re-probing here without the section filter would resurrect a wrong-section
+    // declaration — skip straight to the section-unaware implementation layers.
+    if (access && !receiver) {
       const propertyProbes: Array<{
         via: string;
         run: () => Promise<{ defFile: string; line: number } | null>;
@@ -1431,7 +1532,7 @@ bootTrace('entry');
     // The `<Type>` in a .def is the wire/storage type. Before handing a nested self access to the
     // .def property declaration (or giving up as an unknown receiver), check whether the
     // implementedBy picker proves a concrete runtime class with this member.
-    if (access) {
+    if (access && !receiver) {
       const runtimeHit = await this.resolveRuntimeClassMember(document, access, symbol, token);
       if (runtimeHit) {
         return { location: runtimeHit.location, layers: [...layers, ...runtimeHit.layers] };
@@ -1440,12 +1541,17 @@ bootTrace('entry');
 
     // A member of self.component is not a method on self. Until its receiver
     // type is known, leave it to the Python language server rather than guessing.
-    if (!defLocation && access && access.currentSymbol !== access.rootSymbol) {
+    // Receiver calls are exempt (#69): the section gate above already ruled, and a
+    // receiver access always has currentSymbol !== rootSymbol (cell vs method).
+    if (!defLocation && !receiver && access && access.currentSymbol !== access.rootSymbol) {
       return { location: null, layers: [{ layer: 'entity-def', query, status: 'miss',
         detail: 'nested receiver type is unknown; ' + defParts.join('; ') }] };
     }
 
-    if (!defLocation) {
+    // #69 receiver fall-through: never re-probe here without the section filter — a
+    // section-mismatched declaration must not resurrect; the tier-0 gate already
+    // pushed the entity-def record, so only the section-unaware layers run below.
+    if (!defLocation && !receiver) {
       const methodProbes: Array<{
         via: string;
         run: () => Promise<{ defFile: string; line: number } | null>;
@@ -1498,14 +1604,18 @@ bootTrace('entry');
       );
       return { location: defLocation, layers };
     }
-    const defDetail = defParts.join('; ') || enclosingNote || 'no .def index';
-    layers.push({
-      layer: 'entity-def',
-      query,
-      status: defLocation ? 'skip' : 'miss',
-      detail: defLocation ? `deferred method declaration; ${defDetail}` : defDetail
-    });
-    jumpLog('info', () => `层1 entity-def ${defLocation ? '暂存方法声明，先查实现' : '落空'}(${defDetail.slice(0, 200)}) ${defTimer()}ms`);
+    // #69 receiver fall-through: the entity-def record was already pushed by the
+    // tier-0 gate — do not double-report a second entity-def miss here.
+    if (!receiver) {
+      const defDetail = defParts.join('; ') || enclosingNote || 'no .def index';
+      layers.push({
+        layer: 'entity-def',
+        query,
+        status: defLocation ? 'skip' : 'miss',
+        detail: defLocation ? `deferred method declaration; ${defDetail}` : defDetail
+      });
+      jumpLog('info', () => `层1 entity-def ${defLocation ? '暂存方法声明，先查实现' : '落空'}(${defDetail.slice(0, 200)}) ${defTimer()}ms`);
+    }
     const pyTimer = jumpTimeStart();
 
     // ── layer 2 python-mro: cross-file MRO + composition root; exception degrades to a miss, never breaking the chain at this layer ──

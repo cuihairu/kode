@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import {
   KBEngineCompletionProvider,
   KBEngineDefinitionProvider,
@@ -727,6 +727,152 @@ describe('PythonDefinitionProvider receiver 段闸(覆盖率)', () => {
       expect(traced.location).toBeNull();
       expect(traced.layers[0]).toMatchObject({ layer: 'entity-def', status: 'miss' });
       expect(traced.layers[0].detail).toContain('miss');
+    } finally {
+      setJumpLogEnabled(false);
+    }
+  });
+});
+
+// #69 (2026-12-10) acceptance: the tier-0 receiver gate no longer hard-returns
+// the .def declaration on a section hit, and no longer hard-returns miss when
+// the section declaration is unprobeable — both paths run the unified
+// resolveDefMethodPythonTarget chain (identity binding -> parent chain ->
+// convention chain -> whole-project unique name), implementation first, .def
+// declaration as the honest fallback; a full miss falls through to the
+// python-mro / file-scope layers below.
+const acceptanceRoots: string[] = [];
+
+const acceptanceWorkspace = (files: Record<string, string>): string => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-accept69-'));
+  acceptanceRoots.push(root);
+  for (const [relative, content] of Object.entries(files)) {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content, 'utf8');
+  }
+  stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+  return root;
+};
+
+afterAll(() => {
+  for (const root of acceptanceRoots) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Stub that only feeds the four arms of resolveDefMethodPythonTarget. */
+const chainManager = (overrides: Partial<EntityMappingManager>): EntityMappingManager =>
+  ({
+    listMethodImplementationsByIdentity: async () => [],
+    resolveMethodImplementationGlobally: async () => null,
+    ...overrides
+  } as unknown as EntityMappingManager);
+
+describe('#69 接收者段闸实现优先/def 兜底/落空续走(验收)', () => {
+  // Each case points workspaceFolders at its own temp root; reset right after
+  // every case so the workspace leak cannot steer later suites' root lookup.
+  afterEach(() => {
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('self.cell 命中段声明后跳 scripts/cell 侧 def 实现(不落 .def 声明)', async () => {
+    acceptanceWorkspace({
+      'scripts/entity_defs/Hero.def': '<root><CellMethods><onTimer/></CellMethods></root>',
+      'scripts/cell/Hero.py': 'class Hero:\n    def onTimer(self):\n        pass\n'
+    });
+    const document = makeTextDocument(
+      'class Hero:\n    def f(self):\n        self.cell.onTimer()\n',
+      { fileName: path.join(acceptanceRoots[acceptanceRoots.length - 1], 'scripts/Hero.py'), languageId: 'python' }
+    );
+    const manager = chainManager({
+      resolveMethodDefinitionForClass: async () => ({ defFile: path.join(acceptanceRoots[acceptanceRoots.length - 1], 'scripts/entity_defs/Hero.def'), line: 2 })
+    });
+    const traced = await new PythonDefinitionProvider(manager).provideDefinitionTraced(
+      document,
+      new Position(2, 19)
+    );
+    expect(traced.location).not.toBeNull();
+    expect((traced.location as { uri: { fsPath: string } }).uri.fsPath).toContain(
+      path.join('scripts', 'cell', 'Hero.py')
+    );
+    expect(traced.location?.range.start.line).toBe(1); // def onTimer at 0-based line 1
+    expect(traced.layers[0]).toMatchObject({ layer: 'entity-def', status: 'hit' });
+  });
+
+  it('self.base 命中段声明后跳父类链/约定链的 base 实现', async () => {
+    acceptanceWorkspace({
+      'scripts/entity_defs/Hero.def': '<root><BaseMethods><reqPos/></BaseMethods></root>',
+      'scripts/base/Hero.py': 'class Hero:\n    def reqPos(self):\n        pass\n'
+    });
+    const document = makeTextDocument(
+      'class Hero:\n    def f(self):\n        self.base.reqPos()\n',
+      { fileName: path.join(acceptanceRoots[acceptanceRoots.length - 1], 'scripts/Hero.py'), languageId: 'python' }
+    );
+    const manager = chainManager({
+      resolveMethodDefinitionForClass: async () => ({ defFile: path.join(acceptanceRoots[acceptanceRoots.length - 1], 'scripts/entity_defs/Hero.def'), line: 2 })
+    });
+    const traced = await new PythonDefinitionProvider(manager).provideDefinitionTraced(
+      document,
+      new Position(2, 18)
+    );
+    expect(traced.location).not.toBeNull();
+    expect((traced.location as { uri: { fsPath: string } }).uri.fsPath).toContain(
+      path.join('scripts', 'base', 'Hero.py')
+    );
+    expect(traced.location?.range.start.line).toBe(1);
+    expect(traced.layers[0]).toMatchObject({ layer: 'entity-def', status: 'hit' });
+  });
+
+  it('self.client 段声明无实现脚本 → 回落 .def 声明(兜底不硬 miss)', async () => {
+    const root = acceptanceWorkspace({
+      'scripts/entity_defs/Hero.def': '<root><ClientMethods><getTarget/></ClientMethods></root>',
+      'scripts/client/Hero.py': 'class Hero:\n    pass\n'
+    });
+    const document = makeTextDocument(
+      'class Hero:\n    def f(self):\n        self.client.getTarget()\n',
+      { fileName: path.join(root, 'scripts/Hero.py'), languageId: 'python' }
+    );
+    const manager = chainManager({
+      resolveMethodDefinitionForClass: async () => ({ defFile: path.join(root, 'scripts/entity_defs/Hero.def'), line: 2 })
+    });
+    const traced = await new PythonDefinitionProvider(manager).provideDefinitionTraced(
+      document,
+      new Position(2, 20)
+    );
+    expect(traced.location).not.toBeNull();
+    expect((traced.location as { uri: { fsPath: string } }).uri.fsPath).toContain('Hero.def');
+    expect(traced.layers[0]).toMatchObject({ layer: 'entity-def', status: 'hit' });
+  });
+
+  it('段声明探不到(探针全 miss)→ 落约定链命中,不硬 miss', async () => {
+    acceptanceWorkspace({
+      'scripts/entity_defs/Hero.def': '<root><CellMethods><onTimer/></CellMethods></root>',
+      'scripts/cell/Hero.py': 'class Hero:\n    def onTimer(self):\n        pass\n'
+    });
+    const document = makeTextDocument(
+      'class Hero:\n    def f(self):\n        self.cell.onTimer()\n',
+      { fileName: path.join(acceptanceRoots[acceptanceRoots.length - 1], 'scripts/Hero.py'), languageId: 'python' }
+    );
+    // Both probes return null -> gap 2 seeds the chain from the guessed entity
+    // def (Hero.def) -> convention chain reads scripts/cell/Hero.py directly.
+    const manager = chainManager({
+      resolveMethodDefinitionForClass: async () => null,
+      resolveMethodDefinition: async () => null
+    });
+    setJumpLogEnabled(true);
+    try {
+      const traced = await new PythonDefinitionProvider(manager).provideDefinitionTraced(
+        document,
+        new Position(2, 19)
+      );
+      expect(traced.location).not.toBeNull();
+      expect((traced.location as { uri: { fsPath: string } }).uri.fsPath).toContain(
+        path.join('scripts', 'cell', 'Hero.py')
+      );
+      expect(traced.location?.range.start.line).toBe(1);
+      expect(traced.layers[0]).toMatchObject({ layer: 'entity-def', status: 'hit' });
+      // Gap 2 detail carries the chain landing (the jumpLog message is separate).
+      expect(traced.layers[0].detail).toContain('python impl Hero.py:2');
     } finally {
       setJumpLogEnabled(false);
     }
