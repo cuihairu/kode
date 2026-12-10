@@ -355,25 +355,28 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   ): Promise<vscode.Location | vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
 bootTrace('entry');
+    const traceExit = (mark: 'exit' | 'exit-cancel'): void => bootTrace(mark);
     jumpLog('info', () =>
       `定义请求进入 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1} ` +
       `v${document.version}${document.isClosed ? ' [已关闭文档]' : ''}${token?.isCancellationRequested ? ' [已取消]' : ''}`);
     if (definitionInFlightGateForTests) {
       // IDE-REV-033: gate the deterministic in-flight window; after release a re-check cancel returns with zero work
       await definitionInFlightGateForTests();
-      if (token?.isCancellationRequested) { return null; }
+      if (token?.isCancellationRequested) { traceExit('exit-cancel'); return null; }
     }
     const eventStartedAt = jumpTimeStart();
     const eventLocation = await eventDefinitionAt(document, position, this.entityMappingManager);
     jumpLog('debug', () => `前置事件层结束: ${eventStartedAt()}ms → ${eventLocation ? 'hit' : 'miss'}`);
-    if (token?.isCancellationRequested) { return null; }
-    if (eventLocation) { bootTrace('exit'); return eventLocation; }
+    if (token?.isCancellationRequested) { traceExit('exit-cancel'); return null; }
+    if (eventLocation) { traceExit('exit'); return eventLocation; }
     const traced = await this.provideDefinitionTraced(document, position, token);
     jumpLog('info', () => `定义请求返回 ${path.basename(document.fileName)}:${position.line + 1}:` +
       `${position.character + 1} ${traced.location ? 'hit' : 'miss'}`);
     // IDXRECON-15: paired with the entry mark -- what lies between two
     // marks is the in-chain share of a press, the rest is the framework.
-    bootTrace('exit');
+    // IDXRECON-15 follow-up: cancellations leave too (exit-cancel), so every
+    // entry has exactly one exit and marks cannot pair across requests.
+    traceExit('exit');
     return traced.location;
   }
 

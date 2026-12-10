@@ -257,6 +257,14 @@ async function main() {
   console.log('===========================\n');
   const storm = (result.pressStorm || []).flatMap((s) => s.f12s);
   const slow = Math.max(worst(result.coldCycles), worst(result.warmCycles), Math.max(0, ...storm));
+  // IDXRECON-15: boot-mark pairing -- every request entry needs its exit
+  // (exit-cancel covered), else marks pair across requests and the in-chain
+  // span reads as one long press.
+  const bootMarks = (result.allLogs || []).filter((line) => String(line).includes('[kode-jump][boot] '));
+  const entries = bootMarks.filter((line) => /\] entry /.test(String(line))).length;
+  const exits = bootMarks.filter((line) => /\] exit(-cancel)? /.test(String(line))).length;
+  console.log(`[NAV-REAL] BOOT-MARKS = entries ${entries} / exits ${exits}`,
+    entries === exits ? 'PASS' : 'FAIL (unpaired boot marks)');
   console.log('[NAV-REAL] SLOWEST =', slow, 'ms', slow > 1000 ? '=> REPRODUCED' : '=> no stall');
   if (!process.env.KODE_NAV_KEEP) { fs.rmSync(TMP, { recursive: true, force: true }); }
   process.exit(slow > 1000 ? 2 : 0);

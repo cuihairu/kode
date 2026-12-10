@@ -79,6 +79,19 @@ describe('realNavBurst runner(IDXRECON-01)', () => {
 		expect(suite).toContain('api.setBootTrace(true)');
 	});
 
+	it('boot marks pair: cancelled requests leave too, runner prints the pair count', () => {
+		const provider = fs.readFileSync(path.join(repo, 'src', 'languageProviders', 'pythonDefinition.ts'), 'utf8');
+		const start = provider.indexOf('async provideDefinition(');
+		const segment = provider.slice(start, provider.indexOf('\n  }', provider.indexOf("traceExit('exit');", start)));
+		expect((segment.match(/traceExit\('exit-cancel'\)/g) || []).length).toBe(2);
+		expect((segment.match(/traceExit\('exit'\)/g) || []).length).toBe(2);
+		// only the pre-entry guard (before any mark) may return without leaving
+		const cancels = segment.split('\n').filter((line) => line.includes('token?.isCancellationRequested) { return null; }'));
+		expect(cancels.length).toBe(1);
+		expect(segment.indexOf(cancels[0])).toBeLessThan(segment.indexOf("bootTrace('entry')"));
+		expect(runner).toContain('BOOT-MARKS = entries');
+	});
+
 	it('README lists the full env table', () => {
 		for (const name of ['KODE_NAV_FILES', 'KODE_NAV_ASSIGN', 'KODE_NAV_BURST', 'KODE_NAV_JUMPLOG',
 			'KODE_NAV_CODELENS', 'KODE_NAV_INVMRO_MAX', 'KODE_NAV_RESCANS', 'KODE_NAV_SKIP_PYCOLD',
