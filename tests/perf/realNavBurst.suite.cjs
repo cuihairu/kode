@@ -53,7 +53,7 @@ exports.run = async function run() {
 
     const ext = vscode.extensions.getExtension('cuihairu.kode-kbengine');
     const a0 = Date.now();
-    if (ext) { await ext.activate(); }
+    if (ext && !ext.isActive) { await ext.activate(); }
     result.activationMs = Date.now() - a0;
     const api = ext ? ext.exports : null;
     // IDXRECON-14: an index-filled clone cannot answer "first press under a

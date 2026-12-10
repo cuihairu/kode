@@ -12,6 +12,7 @@
  *      KODE_NAV_BURST (default 10), KODE_NAV_JUMPLOG (0 = off),
  *      KODE_NAV_CODELENS (0 = off), KODE_NAV_KEEP=1 keeps fixture,
  *      KODE_NAV_INVMRO_MAX (invMro per-request ceiling, default 1008),
+ *      KODE_NAV_DEV_EXT=0 uses the VSIX installed in the temp extensions dir (no dev path),
  *      KODE_NAV_SKIP_PYCOLD=1 skips the PYCOLD probe (keeps the scan backlog for the first press),
  *      KODE_VSCODE_EXE (override local VS Code path), KODE_VSCODE_VERSION (download fallback).
  *
@@ -178,10 +179,14 @@ async function main() {
   if (process.platform === 'linux' && !process.env.DISPLAY) {
     throw new Error('DISPLAY is not set: start Xvfb first (e.g. xvfb-run -a pnpm run test:navburst)');
   }
+  // KODE_NAV_DEV_EXT=0 runs the extension installed in EXT_DIR (e.g. a packaged
+  // VSIX) with no extensionDevelopmentPath, so relative paths resolve against
+  // the workspace instead of the dev tree.
+  const useDevExt = process.env.KODE_NAV_DEV_EXT !== '0';
   await runTests({
     vscodeExecutablePath: exe,
     reuseMachineInstall: false,
-    extensionDevelopmentPath: REPO,
+    extensionDevelopmentPath: useDevExt ? REPO : undefined,
     extensionTestsPath: path.join(__dirname, 'realNavBurst.suite.cjs'),
     extensionTestsEnv: {
       KODE_NAV_ROOT: ROOT,
