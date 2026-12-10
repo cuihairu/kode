@@ -241,6 +241,55 @@ function stripTrailingComment(rhs: string): string {
   return rhs.trim();
 }
 
+/**
+ * Split a top-level `a or b or c` expression into operand fragments (OR-UNION
+ * mirror of the Rust flow engine): only `or` as a whole word at bracket/string
+ * depth 0 splits; a quoted `or` or one inside `()[]{}` never does. Returns
+ * null when the expression has no top-level `or`, so callers fall through to
+ * the single-expression faces.
+ */
+function splitOrAlternatives(text: string): string[] | null {
+  // Mask strings (length-preserving) so a quoted `or` never splits.
+  let masked = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      masked += ' ';
+      if (ch === '\\') { i += 1; masked += ' '; } else if (ch === quote) { quote = ''; }
+      continue;
+    }
+    if (ch === '\'' || ch === '"') { quote = ch; masked += ' '; continue; }
+    masked += ch;
+  }
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < masked.length; i += 1) {
+    const ch = masked[i];
+    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max(0, depth - 1); continue; }
+    if (depth !== 0) { continue; }
+    if (masked.startsWith('or', i)) {
+      const before = i === 0 ? ' ' : masked[i - 1];
+      const after = i + 2 < masked.length ? masked[i + 2] : ' ';
+      if (!/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(after)) {
+        parts.push(text.slice(start, i).trim());
+        start = i + 2;
+        i += 1;
+      }
+    }
+  }
+  if (parts.length === 0) {
+    return null;
+  }
+  parts.push(text.slice(start).trim());
+  if (parts.some(part => part.length === 0)) {
+    return null;
+  }
+  return parts;
+}
+
 /** String-aware net bracket depth of an RHS fragment (positive = left open). */
 function openBracketDepth(text: string): number {
   let depth = 0;
@@ -327,6 +376,19 @@ function typeOfExpr(expr: string, options?: SelfAttributeFlowOptions): Set<strin
   const text = stripTrailingComment(expr);
   if (text.length === 0) {
     return new Set();
+  }
+  // OR-UNION: `a or b or c` is the union of the operand faces (the falsy-branch
+  // narrowing of `or` is not modeled, the same boundary as the Rust flow engine);
+  // unresolvable operands contribute nothing to the union.
+  const orAlternatives = splitOrAlternatives(text);
+  if (orAlternatives !== null) {
+    const union = new Set<string>();
+    for (const alternative of orAlternatives) {
+      for (const atom of typeOfExpr(alternative, options)) {
+        union.add(atom);
+      }
+    }
+    return union;
   }
   if (text === 'None') {
     return new Set(['None']);

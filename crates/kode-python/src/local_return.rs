@@ -394,7 +394,7 @@ fn face_from_shape(
             let mut first_name: Option<String> = None;
             for operand in operands {
                 let face = face_from_shape(fp, state, lines, write, operand, depth + 1, visited)?;
-                if !annotations.iter().any(|prev| *prev == face.annotation) {
+                if !annotations.contains(&face.annotation) {
                     annotations.push(face.annotation);
                 }
                 if first_name.is_none() {

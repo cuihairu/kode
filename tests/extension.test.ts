@@ -251,6 +251,7 @@ describe('extension activate 装配', () => {
       'kbengine-celldata-wrongkey',
       'kbengine-celldata-callback',
       'kbengine-process-topology',
+      'kbengine-rpc-return-value',
       'KBEngine 临时编辑热更新',
       'kbengine-def-analysis',
       'kode-ruff',

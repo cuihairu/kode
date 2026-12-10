@@ -632,3 +632,52 @@ describe('链式赋值写点(2026-12-01 全仓对抗审查:对拍红 Avatar.py `
     expect(flow?.hasNone).toBe(true);
   });
 });
+
+describe('OR-UNION 镜像(布尔或表达式并集,与 Rust 流引擎同界)', () => {
+  it('全可解字面量:两侧并集去重', () => {
+    const lines = [
+      'class T:',
+      '    def __init__(self):',
+      '        self.A = \'a\' or \'b\'',
+      '        self.B = 1 or 2',
+      '        self.C = [] or []'
+    ];
+    expect(inferSelfAttributeFlow(lines, 2, 'A')!.annotation).toBe('str');
+    expect(inferSelfAttributeFlow(lines, 3, 'B')!.annotation).toBe('int');
+    expect(inferSelfAttributeFlow(lines, 4, 'C')!.annotation).toBe('list');
+  });
+
+  it('裸名臂不可解时只贡献可解臂(不硬造 Any)', () => {
+    const lines = [
+      'class T:',
+      '    def __init__(self):',
+      '        self._host = host or \'127.0.0.1\'',
+      '        self.Flag = maybe or {}'
+    ];
+    expect(inferSelfAttributeFlow(lines, 2, '_host')!.annotation).toBe('str');
+    expect(inferSelfAttributeFlow(lines, 3, 'Flag')!.annotation).toBe('dict');
+  });
+
+  it('全臂不可解 → 诚实空集,不造类型', () => {
+    const lines = [
+      'class T:',
+      '    def __init__(self):',
+      '        self.X = alpha or beta'
+    ];
+    const flow = inferSelfAttributeFlow(lines, 2, 'X');
+    expect(flow?.types.length).toBe(0);
+    expect(flow?.annotation).toBeNull();
+  });
+
+  it('字符串内的 or 与非零括号深度内的 or 不切分', () => {
+    const lines = [
+      'class T:',
+      '    def __init__(self):',
+      '        self.S = \'a or b\'',
+      '        self.D = pick[or_index]'
+    ];
+    expect(inferSelfAttributeFlow(lines, 2, 'S')!.annotation).toBe('str');
+    // A bare name inside a subscript is not a top-level or; the whole is unresolvable -> honest empty set
+    expect(inferSelfAttributeFlow(lines, 3, 'D')?.annotation ?? null).toBeNull();
+  });
+});

@@ -2350,8 +2350,7 @@ pub(crate) fn resolve_shape(
                         method_start,
                         depth + 1,
                         visited,
-                    )
-                    .into_iter(),
+                    ),
                 );
             }
             out
