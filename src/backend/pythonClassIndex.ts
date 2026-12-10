@@ -23,7 +23,8 @@ import {
 } from './scanProgress';
 import { INTERACTIVE_INDEX_WAIT_MS, raceWithBudget } from '../hoverBudget';
 import { readinessFace, type ReadinessFace, type ReadinessState } from './queryReadinessContract';
-import { metadataFileHash, rootsInputFingerprint } from './rootsFingerprint';
+import { metadataFileHash, rootsInputFingerprint, versionGraphFingerprint as sharedVersionGraphFingerprint } from './rootsFingerprint';
+import type { VersionGraphSnapshot } from './rootsFingerprint';
 import { jumpLog, jumpTimeStart } from '../navigationLog';
 import { getSharedFileTextCache } from './sharedFileTextCache';
 import { indexLog } from './indexLog';
@@ -407,6 +408,8 @@ export class PythonClassIndex {
   private rootsLandedFingerprint: string | null = null;
   /** IDXRECON-08 快速通道:上一次落地时的赋值桥 token(纯 py 赋值复位的零成本判定) */
   private rootsLandedAssignments: string | null = null;
+  /** IDXRECON-20: the assignment bridge as `(file, variable=class)` rows recorded at landing (input of the shared fingerprint). */
+  private rootsLandedAssignmentRows: Array<readonly [string, string]> = [];
   /** IDXRECON-09: 最近一次 resetRoots 的成因(py 赋值桥变 / 元数据变 / 其他),决定指纹判定走哪条通道 */
   private rootsResetReason: 'assignments' | 'metadata' | 'other' = 'other';
   /** IDXRECON-08/10: 派生落地计数(验收:单次派生尝试 ≤2,真机日志无「第 N 次尝试落地」N>2) */
@@ -838,13 +841,7 @@ export class PythonClassIndex {
   }
 
   /** IDXRECON-20: the version graph as data (the same values the one-line graph prints). */
-  versionGraphState(): {
-    l1: number;
-    l2: { classes: number; bases: number; methods: number };
-    l3: { version: number; misses: number };
-    l4: { version: number; fingerprint: string; state: 'absent' | 'stale' | 'fresh' };
-    l5: 'n/a';
-  } {
+  versionGraphState(): VersionGraphSnapshot {
     const versions = this.indexVersions;
     // L1 has no explicit axis: the newest file revision is the L1 read version.
     let l1 = 0;
@@ -855,7 +852,7 @@ export class PythonClassIndex {
       l3: { version: versions.mro, misses: this.readinessMisses },
       l4: {
         version: versions.compositionRoots,
-        fingerprint: this.versionGraphRootsFingerprint(),
+        fingerprint: this.versionGraphFingerprint(),
         state: this.rootsMap === null ? 'absent' : this.rootsStale ? 'stale' : 'fresh'
       },
       l5: 'n/a'
@@ -863,14 +860,38 @@ export class PythonClassIndex {
   }
 
   /**
-   * Root derivation input fingerprint for the version graph: the one recorded
-   * at the last landing, else the live inputs (assignments bridge + metadata
-   * content), else 'none' before any file landed.
+   * IDXRECON-20: the L4 fingerprint cell, from the shared definition fed both
+   * L4 faces -- the landing record (when one exists) and the live inputs; a
+   * differing live value means the input moved since landing.
    */
-  private versionGraphRootsFingerprint(): string {
-    if (this.rootsLandedFingerprint) { return this.rootsLandedFingerprint; }
-    if (this.fileCache.size === 0 && this.rootsContentCache.size === 0) { return 'none'; }
-    return this.rootsInputFingerprint();
+  private versionGraphFingerprint(): string {
+    if (this.rootsLandedAssignments === null) {
+      if (this.fileCache.size === 0 && this.rootsContentCache.size === 0) { return 'none'; }
+      return sharedVersionGraphFingerprint(this.liveAssignmentRows(), this.liveMetadataHashes());
+    }
+    const landed = sharedVersionGraphFingerprint(this.rootsLandedAssignmentRows, [...this.rootsLandedMetaHashes]);
+    const current = sharedVersionGraphFingerprint(this.liveAssignmentRows(), this.liveMetadataHashes());
+    return current === landed ? landed : `${landed}/${current}`;
+  }
+
+  private liveAssignmentRows(): Array<readonly [string, string]> {
+    const rows: Array<readonly [string, string]> = [];
+    for (const [file, { parsed }] of this.fileCache) {
+      for (const item of parsed.instanceAssignments) {
+        rows.push([file, `${item.variable}=${item.className}`]);
+      }
+    }
+    return rows;
+  }
+
+  /** IDXRECON-20: metadata content hashes, from the landing record once it exists, else the live read cache. */
+  private liveMetadataHashes(): Array<readonly [string, string]> {
+    if (this.rootsLandedAssignments !== null) { return [...this.rootsLandedMetaHashes]; }
+    const live: Array<readonly [string, string]> = [];
+    for (const [file, entry] of this.rootsContentCache) {
+      if (/\.(xml|def)$/i.test(file)) { live.push([file, metadataFileHash(entry.content)]); }
+    }
+    return live;
   }
 
   /** PR4 dependency graph access face (invalidation-plan forensics / tests) */
@@ -1210,6 +1231,8 @@ export class PythonClassIndex {
       this.rootsPromise = null;
       this.rootsStale = false;
       this.rootsLandedFingerprint = null;
+      this.rootsLandedAssignments = null;
+      this.rootsLandedAssignmentRows = [];
       this.rootsLandedMetaHashes.clear();
       this.rootsDirtyMetaFiles.clear();
       this.rootsAssignmentsDirty = false;
@@ -1600,24 +1623,6 @@ export class PythonClassIndex {
     return true;
   }
 
-  /**
-   * IDXRECON-08/18: derivation input fingerprint, the one FNV-1a 64 value the
-   * version graph shows (L4 `fp=`) and the stale-reuse decision of both tracks
-   * rests on. Input = the assignment bridge token + every derivation input
-   * (path, content hash) sorted, each hashed with the shared function -- the
-   * same bytes give the same value on the Rust track. No disk IO and no
-   * re-derivation of the content hashes: they are recorded at the landing
-   * (`rootsLandedMetaHashes`); the live face hashes the content cache and is
-   * only read before any landing (the version graph's 'none' window).
-   */
-  private rootsInputFingerprint(): string {
-    if (this.rootsLandedFingerprint) { return this.rootsLandedFingerprint; }
-    const live = new Map<string, string>();
-    for (const [file, entry] of this.rootsContentCache) {
-      if (/\.(xml|def)$/i.test(file)) { live.set(file, metadataFileHash(entry.content)); }
-    }
-    return rootsInputFingerprint(this.assignmentsToken(), [...live.entries()]);
-  }
 
   /**
    * Composition root derivation (lazy): every entity in entities.xml + each
@@ -1918,6 +1923,7 @@ export class PythonClassIndex {
     // decision over dirty files is what must agree with the Rust track, and
     // every reuse keeps this value (no landing happened).
     this.rootsLandedFingerprint = rootsInputFingerprint(assignmentsAtLanding, [...this.rootsLandedMetaHashes]);
+    this.rootsLandedAssignmentRows = this.liveAssignmentRows();
     this.rootsDirtyMetaFiles.clear();
     this.rootsAssignmentsDirty = false;
     this.compositionRootsLanded += 1;

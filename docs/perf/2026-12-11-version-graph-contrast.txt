@@ -1,0 +1,10 @@
+# IDXRECON-20 version graph contrast (2026-12-11)
+
+```
+$ KODE_SERVER_BIN=target/debug/kode-server node scripts/version-graph-contrast.mjs
+match
+ts	L1 v0	L2 v0/0/0	L3(v0,miss=0)	L4(v0,fp=none,absent)	L5 n/a
+rust	L1 v0	L2 v0/0/0	L3(v0,miss=0)	L4(v0,fp=none,absent)	L5 n/a
+rust counters	ingest.signature=0	ingest.bodyOnly=0	ingest.identical=0	ingest.removed=0	generationBumps=0	bodyOnlySkips=0
+exit=0
+```

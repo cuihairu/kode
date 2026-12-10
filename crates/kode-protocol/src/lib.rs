@@ -211,6 +211,10 @@ pub struct ServerCapabilities {
     /// LSP-005 / PR-011: completion provider capability declaration (trigger character `<`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completion_provider: Option<CompletionOptions>,
+    /// IDXRECON-20: kode extension slot (`experimental.kode/versionGraph = { schema }`), the
+    /// gate the TS side checks before querying `$/kode/versionGraph`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experimental: Option<serde_json::Value>,
 }
 
 /// Full sync (openClose + change=1).

@@ -341,6 +341,12 @@ export interface ServerCapabilities {
    */
   documentSymbolProvider?: boolean;
   /**
+   * IDXRECON-20: kode extension slot (`experimental.kode/versionGraph = { schema }`), the gate the TS side checks before querying `$/kode/versionGraph`.
+   */
+  experimental?: {
+    [k: string]: unknown;
+  };
+  /**
    * LSP-003 / PH1-03 (PR-010): hover provider capability declaration.
    */
   hoverProvider?: boolean;

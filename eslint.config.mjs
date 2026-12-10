@@ -16,6 +16,15 @@ export default [
     ignores: ['out/', 'docs/.vitepress/', 'node_modules/']
   },
   {
+    // Node build/test scripts (not in the `lint` script; linted on touch).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { Buffer: 'readonly', console: 'readonly', process: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly' }
+    }
+  },
+  {
     files: ['src/**/*.ts'],
     languageOptions: {
       parserOptions: {

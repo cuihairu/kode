@@ -72,6 +72,7 @@ suite('协议契约门(真实 kode-server 应答形状)', () => {
         'completionProvider',
         'definitionProvider',
         'documentSymbolProvider',
+        'experimental',
         'hoverProvider',
         'referencesProvider',
         'renameProvider',
@@ -80,6 +81,8 @@ suite('协议契约门(真实 kode-server 应答形状)', () => {
         'workspaceSymbolProvider'
       ]
     );
+    // IDXRECON-20: the kode-private extension slot; the TS side gates on it before $/kode/versionGraph.
+    expect(result.capabilities.experimental).toEqual({ 'kode/versionGraph': { schema: 'idxrecon-20' } });
     // RUST-139 批 3:textDocument/documentSymbol(def 段符号面)能力声明。
     expect(result.capabilities.documentSymbolProvider).toBe(true);
     // RUST-138 批 3:textDocument/references(语料声明+引用位面)能力声明。

@@ -794,14 +794,18 @@ const ANCHORS: Array<[string, number, string]> = [
   // pythonClassIndex (non-uniform, composition-roots wait block above the def) --
   // re-probed 1594->660 joinWait, 2721->2726 resolveClassBase, 2905->2923 ①②;
   // baseline section 7 citations follow.
-  ['src/backend/pythonClassIndex.ts', 661, 'ensureCompositionRoots'],
+  // 2026-12-11 (IDXRECON-20 version-graph state): diff hunks are +26 (pythonClassIndex
+  // imports), +2 (index-counts field), +16 (versionGraphState + fingerprint helpers).
+  // joinWait is past the third hunk: 661->664, resolveClassBase 2768->2774, ①② 2969->2975 (the comment; the loop below followed);
+  // the baseline section 7 / wait-point C citations follow.
+  ['src/backend/pythonClassIndex.ts', 664, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2768, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2774, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -809,7 +813,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2969, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2975, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

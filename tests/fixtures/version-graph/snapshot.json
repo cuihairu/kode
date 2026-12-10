@@ -1,0 +1,46 @@
+{
+ "state": {
+  "l1": 0,
+  "l2": {
+   "classes": 0,
+   "bases": 0,
+   "methods": 0
+  },
+  "l3": {
+   "version": 0,
+   "misses": 0
+  },
+  "l4": {
+   "version": 0,
+   "fingerprint": "none",
+   "state": "absent"
+  },
+  "l5": "n/a"
+ },
+ "backendFaces": {
+  "ts": {
+   "l1": 0,
+   "l2.classes": 0,
+   "l2.bases": 0,
+   "l2.methods": 0,
+   "l3.version": 0,
+   "l3.misses": 0,
+   "l4.version": 0,
+   "l4.fingerprint": "none",
+   "l4.state": "absent",
+   "l5": "n/a"
+  },
+  "rust": {
+   "l1": 0,
+   "l2.classes": 0,
+   "l2.bases": 0,
+   "l2.methods": 0,
+   "l3.version": 0,
+   "l3.misses": 0,
+   "l4.version": 0,
+   "l4.fingerprint": "none",
+   "l4.state": "absent",
+   "l5": "n/a"
+  }
+ }
+}

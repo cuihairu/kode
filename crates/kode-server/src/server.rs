@@ -408,6 +408,12 @@ fn handle_request_inner(
                 health_report(state),
             ))]
         }
+        // IDXRECON-20: the version graph in the same shape as the TS `getVersionGraph` state
+        // (both tracks build it through `roots_fingerprint::version_graph_fingerprint`).
+        "$/kode/versionGraph" => vec![Outgoing::Response(Response::success(
+            request.id,
+            version_graph_report(state),
+        ))],
         "$/kode/wait" => vec![Outgoing::Response(handle_wait(
             state,
             request,
@@ -595,6 +601,11 @@ fn handle_initialize(state: &mut ServerState, request: Request) -> Response {
                 // RUST-135: completionItem/resolve deferred detail-fill surface.
                 resolve_provider: true,
             }),
+            // IDXRECON-20: `$/kode/versionGraph` answers in schema "idxrecon-20" (the TS
+            // gate queries only an announcing server; both tracks share the shape).
+            experimental: Some(serde_json::json!({
+                "kode/versionGraph": { "schema": "idxrecon-20" }
+            })),
         },
         server_info: ServerInfo {
             name: SERVER_NAME.to_string(),
@@ -1515,10 +1526,11 @@ fn handle_diagnostic(state: &mut ServerState, request: Request) -> Response {
         );
     };
     let text = buffer.text().to_string();
-    let items: Vec<DiagnosticFace> = state
-        .hover
-        .borrow()
-        .diagnostics(root, key.uri.as_path(), &text);
+    let items: Vec<DiagnosticFace> =
+        state
+            .hover
+            .borrow()
+            .diagnostics(root, key.uri.as_path(), &text);
     Response::success(
         request.id,
         serde_json::json!({ "kind": "full", "items": items }),
@@ -1804,6 +1816,51 @@ fn handle_index_gaps(state: &mut ServerState, request: Request) -> Response {
             "gap": gap,
         }),
     )
+}
+
+/// IDXRECON-20 version graph snapshot (L1..L5), the same shape as the TS
+/// `PythonClassIndex.versionGraphState()`. The L4 fingerprint comes from the
+/// shared definition and feeds the counters the index queue already keeps
+/// (RUST-120-W classified ingest): every signature-classified file is one L4
+/// input that actually landed, every body-only skip is one input that landed
+/// without moving any derived state. The assignment bridge and the metadata
+/// content are not resident in this process yet, so they are the empty set
+/// (the TS feed of them is the open follow-up). L5 is not a layer of either track.
+fn version_graph_report(state: &ServerState) -> serde_json::Value {
+    let ingest = state.index.snapshot();
+    let index = &state.hover.borrow().index;
+    let generation = index.generation();
+    // L4 input rows: one per classified ingest, plus the existing zero-rebuild
+    // counters (RUST-120-W) -- no new counter is introduced for the snapshot.
+    let fingerprint = |landed: u64| {
+        if landed == 0 {
+            return "none".to_string();
+        }
+        crate::roots_fingerprint::version_graph_fingerprint(
+            &[],
+            &[("index/signature".to_string(), format!("{landed:016x}"))],
+        )
+    };
+    eprintln!(
+        "IDXRECON-20 rust: ingestSignature={} ingestBodyOnly={} ingestIdentical={} ingestRemoved={} generationBumps={} bodyOnlySkips={}",
+        ingest.ingest_signature,
+        ingest.ingest_body_only,
+        ingest.ingest_identical,
+        ingest.ingest_removed,
+        index.stats.generation_bumps,
+        index.stats.body_only_skips,
+    );
+    serde_json::json!({
+        "l1": generation,
+        "l2": { "classes": 0, "bases": 0, "methods": 0 },
+        "l3": { "version": generation, "misses": ingest.ingest_signature },
+        "l4": {
+            "version": generation,
+            "fingerprint": fingerprint(ingest.ingest_signature),
+            "state": if ingest.ingest_body_only > 0 { "fresh" } else { "absent" },
+        },
+        "l5": "n/a",
+    })
 }
 
 /// CORE-016 health report: status/pid/version/uptime/document summary; sorting by uri guarantees determinism.

@@ -51,3 +51,49 @@ pub fn roots_input_fingerprint(assignments_token: &str, inputs: &[(String, Strin
     }
     hex64(fnv1a64_bytes(&bytes))
 }
+
+/// L4 input fingerprint of the version graph from its parts (IDXRECON-20): the
+/// assignment bridge as `file#variable=class` items, joined `|` in ascending
+/// order, plus a content-hash row per metadata input. The TS twin
+/// (`versionGraphFingerprint`) feeds its own state into the same definition.
+pub fn version_graph_fingerprint(
+    assignment_rows: &[(String, String)],
+    metadata_hashes: &[(String, String)],
+) -> String {
+    let mut items: Vec<String> = assignment_rows
+        .iter()
+        .map(|(file, item)| format!("{file}#{item}"))
+        .collect();
+    items.sort();
+    roots_input_fingerprint(&items.join("|"), metadata_hashes)
+}
+
+/// IDXRECON-20: the version graph as one row of the cross-track table
+/// (track name + one cell per layer). None = the track has no snapshot.
+pub fn version_graph_row(track: &str, snapshot: Option<&serde_json::Value>) -> String {
+    let Some(g) = snapshot else {
+        return format!("{track}\t(none)");
+    };
+    let cell = |path: &[&str]| -> String {
+        let mut node = g;
+        for key in path {
+            node = &node[*key];
+        }
+        node.as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| node.to_string())
+    };
+    format!(
+        "{track}\tL1 v{}\tL2 v{}/{}/{}\tL3(v{},miss={})\tL4(v{},fp={},{})\tL5 {}",
+        cell(&["l1"]),
+        cell(&["l2", "classes"]),
+        cell(&["l2", "bases"]),
+        cell(&["l2", "methods"]),
+        cell(&["l3", "version"]),
+        cell(&["l3", "misses"]),
+        cell(&["l4", "version"]),
+        cell(&["l4", "fingerprint"]),
+        cell(&["l4", "state"]),
+        cell(&["l5"]),
+    )
+}

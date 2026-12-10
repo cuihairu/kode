@@ -94,3 +94,91 @@ export function rootsInputFingerprint(
   }
   return hex64(fnv1a64Bytes(all));
 }
+
+/**
+ * L4 input fingerprint of the version graph from its parts: the assignment
+ * bridge token plus a content-hash row per metadata input. Both tracks feed
+ * their own state into this one definition (IDXRECON-20).
+ */
+export function versionGraphFingerprint(
+  assignmentRows: ReadonlyArray<readonly [string, string]>,
+  metadataHashes: ReadonlyArray<readonly [string, string]>
+): string {
+  const token = assignmentRows
+    .map(([file, item]) => `${file}#${item}`)
+    .sort()
+    .join('|');
+  return rootsInputFingerprint(token, metadataHashes);
+}
+
+/** IDXRECON-20: the version graph as data -- the same shape on both tracks. */
+export interface VersionGraphSnapshot {
+  l1: number;
+  l2: { classes: number; bases: number; methods: number };
+  l3: { version: number; misses: number };
+  l4: { version: number; fingerprint: string; state: 'absent' | 'stale' | 'fresh' };
+  l5: 'n/a';
+}
+
+const VERSION_GRAPH_KEYS = ['l1', 'l2', 'l3', 'l4', 'l5'] as const;
+const LAYER_KEYS: Record<string, readonly string[]> = {
+  l2: ['classes', 'bases', 'methods'],
+  l3: ['version', 'misses'],
+  l4: ['version', 'fingerprint', 'state']
+};
+
+/**
+ * IDXRECON-20 drift check: the layer keys of a snapshot, or the reason it is
+ * not the shared shape. `undefined` at the top = a snapshot with no layers.
+ */
+export function versionGraphShape(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) { return ['<not an object>']; }
+  const record = value as Record<string, unknown>;
+  const problems: string[] = [];
+  const keys = Object.keys(record).sort();
+  const expectedKeys = [...VERSION_GRAPH_KEYS].sort();
+  if (keys.join(',') !== expectedKeys.join(',')) {
+    problems.push(`layers [${keys.join(',')}] (expected [${expectedKeys.join(',')}])`);
+  }
+  if (typeof record.l1 !== 'number') { problems.push('l1'); }
+  if (record.l5 !== 'n/a') { problems.push('l5'); }
+  for (const layer of ['l2', 'l3', 'l4']) {
+    const inner = record[layer];
+    if (typeof inner !== 'object' || inner === null) {
+      problems.push(layer);
+      continue;
+    }
+    const innerRecord = inner as Record<string, unknown>;
+    const innerKeys = Object.keys(innerRecord).sort();
+    if (innerKeys.join(',') !== [...LAYER_KEYS[layer]].sort().join(',')) {
+      problems.push(`${layer} [${innerKeys.join(',')}]`);
+    }
+    if (layer !== 'l4') {
+      for (const [key, field] of Object.entries(innerRecord)) {
+        if (typeof field !== 'number' || !Number.isFinite(field)) { problems.push(`${layer}.${key}`); }
+      }
+    } else {
+      if (typeof innerRecord.version !== 'number') { problems.push('l4.version'); }
+      if (typeof innerRecord.fingerprint !== 'string' || !/^([0-9a-f]{16}|none)$/.test(innerRecord.fingerprint)) {
+        problems.push('l4.fingerprint');
+      }
+    }
+  }
+  const l4 = record.l4 as { state?: unknown } | undefined;
+  if (l4 && l4.state !== 'absent' && l4.state !== 'stale' && l4.state !== 'fresh') { problems.push('l4.state'); }
+  return problems;
+}
+
+/** IDXRECON-20: one l4 fingerprint cell printed as a cross-track comparer row. */
+export function versionGraphRow(track: string, snapshot: VersionGraphSnapshot | null | undefined): string {
+  if (!snapshot) { return `${track}\t(none)`; }
+  const g = snapshot;
+  return [
+    track,
+    `L1 v${g.l1}`,
+    `L2 v${g.l2.classes}/${g.l2.bases}/${g.l2.methods}`,
+    `L3(v${g.l3.version},miss=${g.l3.misses})`,
+    `L4(v${g.l4.version},fp=${g.l4.fingerprint},${g.l4.state})`,
+    `L5 ${g.l5}`
+  ].join('\t');
+}

@@ -775,6 +775,9 @@
           "description": "RUST-139 batch 3: textDocument/documentSymbol capability declaration (def segment-symbol face).",
           "type": "boolean"
         },
+        "experimental": {
+          "description": "IDXRECON-20: kode extension slot (`experimental.kode/versionGraph = { schema }`), the gate the TS side checks before querying `$/kode/versionGraph`."
+        },
         "hoverProvider": {
           "default": false,
           "description": "LSP-003 / PH1-03 (PR-010): hover provider capability declaration.",
