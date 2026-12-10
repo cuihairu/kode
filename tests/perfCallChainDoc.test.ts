@@ -352,15 +352,19 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-28 (typesXmlPathForDocument + dict-face fallback): no import
   // changes in languageServices.ts; four probes re-anchored 241/314/413/156
   // -> 242/315/414/157, python-context completion probe 973 -> 977.
-  ['src/activate/languageServices.ts', 244, "startLanguageServiceOperation('hover'"],
-  ['src/activate/languageServices.ts', 317, "startLanguageServiceOperation('definition'"],
+  // 2026-12-10 (CREATE-SITE-001): entityCreate imports (+3 at :58) and the
+  // Shared interface field (+1 at :117) push every probe +4; the registration
+  // block (+19 at :634) pushes the python-context completion probe +19 more.
+  // Re-probed at HEAD: 244->248, 317->321, 411->415, 159->163, 1052->1075.
+  ['src/activate/languageServices.ts', 248, "startLanguageServiceOperation('hover'"],
+  ['src/activate/languageServices.ts', 321, "startLanguageServiceOperation('definition'"],
   // 2026-12-01 (ADVREV-R2 late folder re-arm): the activation-time gate
   // call moved below the folder handler (5 lines removed at the old spot,
   // +13 for the gate flag/helper and +19 in the folder handler): definition
   // probe 414 -> 409, python-context completion probe 977 -> 1004
   // (re-probed at the real position).
-  ['src/activate/languageServices.ts', 411, "startLanguageServiceOperation('definition'"],
-  ['src/activate/languageServices.ts', 159, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 415, "startLanguageServiceOperation('definition'"],
+  ['src/activate/languageServices.ts', 163, "startLanguageServiceOperation('completion'"],
   // 2026-11-27(index-ready inlay 刷新):装配区 +9 行(typeInlayHintsProviderInstance
   // 变量与 onIndexReady().finally fire 块)→ completion 打点锚 964→973(真位重探)。
   // 2026-12-02(ADVREV-R2 follow-up): the once-per-window start latch over the
@@ -368,7 +372,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-04(IDE-REF-005/006, 75d0122c): the entities.xml/alias.xml
   // references faces (+17 net at ~:898) move this probe 1010 -> 1025
   // (re-probed; the :936 hit is the alias probe, not this one).
-  ['src/activate/languageServices.ts', 1052, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 1075, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import
@@ -497,8 +501,16 @@ const ANCHORS: Array<[string, number, string]> = [
   // re-explored; provenance follows baseline lockstep
   // 2026-12-03(IDE-CHANGE-004): rpcTestMapping import block +8 lines at the
   // head, both probes 573/685 -> 581/693; provenance follows baseline lockstep
-  ['src/extension.ts', 582, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 694, 'flushQueued()'],
+  // 2026-12-10 (IDXRECON-12/13 P3 query-face redesign): definition entry grew a
+  // health-snapshot log line (+1 above every pythonDefinition anchor) and the
+  // tier-0 comment block shifted; pythonClassIndex grew the whole IDXRECON
+  // readiness/SWR/scheduler blocks (non-uniform): ensureCompositionRoots entry
+  // 1070->1539 (joinWait instrumentation 1076->1569), resolveClassBase
+  // 2003->2636, the ①② two-pass comment 2187->2820; extension.ts watcher
+  // wiring +1 (rootRemovalWatcher line) above both anchors: 582/694->583/695.
+  // Re-probed at HEAD; provenance follows baseline lockstep.
+  ['src/extension.ts', 584, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 696, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。
@@ -641,7 +653,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // 模块(事件索引面接入,三面同判据)——pythonDefinition 净 −80(删竞速核/
   // 预算解析/类型块 87 行,补共享模块 import +7,均在三锚之前)→ 三锚真位
   // 重探 454/1042/1148 → 374/962/1068,出处随 baseline 锁步。
-  ['src/languageProviders/pythonDefinition.ts', 385, 'provideDefinitionTracedImpl'],
+  // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
+  // line above, tier-0 comment anchor 1228->1234; re-probe at HEAD.
+  // 2026-12-10 (CREATE-SITE-001): pythonDefinition.ts grew the entity-create
+  // import (+1) and the create-site branch before isPythonCodePosition (+37)
+  // -> definition anchors re-probed 385->387 / 878->922 / 1234->1278;
+  // extension.ts grew the entityCreateCodeLensProviderImpl destructure line
+  // (+1 at the L2 assembly block) -> 583->584, 695->696.
+  ['src/languageProviders/pythonDefinition.ts', 387, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
   // 再 +13(真位重探 5146/5252/7063,出处随 baseline 锁步)。
@@ -651,12 +670,16 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-05(I18N-DRAIN anchor batch): line 962 comment translated to
   // English, expected text follows the translation (line numbers unchanged,
   // zero churn).
-  ['src/languageProviders/pythonDefinition.ts', 1228, 'Tier-0 receiver-section gate'],
+  // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
+  // line above, tier-0 comment anchor 1228->1234; re-probed at HEAD.
+  ['src/languageProviders/pythonDefinition.ts', 1278, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
   // (374/962)在其前不位移。出处随 baseline 锁步。
-  ['src/languageProviders/pythonDefinition.ts', 872, 'withInteractiveScanBudget'],
+  // 2026-12-10 (IDXRECON P3): first-scan fallback probe re-anchored with the
+  // health-log line shift; re-probed at HEAD (872->878).
+  ['src/languageProviders/pythonDefinition.ts', 922, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
@@ -742,14 +765,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-08 (import binding module-path strip): resolveSymbol's plain
   // `import a.b.c` arm grew +18 lines above every pythonClassIndex anchor
   // (uniform shift), re-probed 924->942; provenance follows the baseline lockstep.
-  ['src/backend/pythonClassIndex.ts', 1070, 'ensureCompositionRoots'],
+  ['src/backend/pythonClassIndex.ts', 1539, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2003, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2636, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -757,7 +780,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2187, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2820, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

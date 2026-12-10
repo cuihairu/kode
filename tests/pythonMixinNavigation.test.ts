@@ -173,7 +173,9 @@ describe('related navigation and cache failures', () => {
 
   it('an edit before the first scan survives the scan, and closing the buffer restores disk contents', async () => {
     const { files, index } = fixture({ 'avatar.py': 'class Avatar:\n    def old(self): pass\n' });
-    const document = makeTextDocument('class Avatar:\n    def fresh(self): pass\n', { fileName: files['avatar.py'], version: 2 });
+    // 缓冲内容与盘不一致 = 未保存修改(isDirty=true;onDocumentClosed 按
+    // isDirty 分流:干净关闭保留索引,脏关闭才撤下按盘重载)
+    const document = makeTextDocument('class Avatar:\n    def fresh(self): pass\n', { fileName: files['avatar.py'], version: 2, isDirty: true });
     await index.onDocumentChanged(document);
     expect(await index.resolveSelfMethod(files['avatar.py'], 1, 'fresh')).toMatchObject({ line: 1 });
     index.onDocumentClosed(document);

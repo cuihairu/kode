@@ -618,7 +618,15 @@ export class PythonClassIndex {
       ready: () => boolean
     ): Promise<boolean | null> => {
       if (token?.isCancellationRequested) { return null; }
-      if (ready()) { return true; }
+      if (ready()) {
+        // 就绪即答,但不得吞掉 run() 的后台推进:就绪判据是落地态,SWR stale
+        // 快照也算就绪——若短路连 run() 都不发,stale 快照的重推永远不起跑
+        // (ensureCompositionRoots 是唯一重推触发点;2026-12-10 G4 红根因:
+        // 赋值桥文件晚入库后根名快照停在实例符号,查询永远读旧快照)。
+        // fire-and-forget:原子切换后下一次查询自动见新值。
+        void Promise.resolve(run()).catch(() => undefined);
+        return true;
+      }
       const ms = unbounded ? 0 : remaining();
       if (!unbounded && ms <= 0) { return null; }
       let timer: NodeJS.Timeout | undefined;
@@ -1425,6 +1433,32 @@ export class PythonClassIndex {
   }
 
   /**
+   * 赋值桥归一表(变量 → 类名,跨 scope 合并;同名变量后者覆盖,与派生侧
+   * assignments 收集同口径)。
+   */
+  private assignmentsByName(): Map<string, string> {
+    const byName = new Map<string, string>();
+    for (const [, { parsed }] of this.fileCache) {
+      for (const item of parsed.instanceAssignments) {
+        byName.set(item.variable, item.className);
+      }
+    }
+    return byName;
+  }
+
+  /**
+   * 组合根名 → 类名(查询期归一)。派生侧 roots 经「赋值桥(variable → class)」
+   * 把 types.xml 的 implementedBy 实例符号归一成类名(weapon_skill_slot_list_inst
+   * → weapon_skill_slot_list);SWR stale 供答期间根名快照可能停留在归一前的
+   * 实例符号(赋值桥文件首扫提交晚于组合根首次派生时),②组合根按类名查 byName
+   * 就永远落空(2026-12-10 G4 红例)。查询期用当前桥对根名再归一一次——与派生
+   * 侧同函数,幂等;桥自愈(stale 快照的实例符号名经当前桥直接映到现行类名)。
+   */
+  private resolveRootClassName(root: string): string {
+    return this.assignmentsByName().get(root) ?? root;
+  }
+
+  /**
    * IDXRECON-08: 单个元数据文件的当前内容哈希。打开缓冲直读;盘上文件按
    * mtime+size 中 rootsContentCache 零读,失配才真读(读回写缓存)。
    * 读不到(删件/权限)= null = 「与落地时不同」。
@@ -1804,8 +1838,12 @@ export class PythonClassIndex {
       return [];
     }
     const hits: string[] = [];
-    for (const root of map.roots) {
-      if (root === className) {
+    for (const rootName of map.roots) {
+      // 根名经当前赋值桥归一(与 resolveSelfMethodResolution ② 同口径:
+      // SWR stale 快照的根名可能停留在 implementedBy 实例符号,经现行桥
+      // 映到类名后照常收录)
+      const root = this.resolveRootClassName(rootName);
+      if (root === className || rootName === className) {
         hits.push(root);
         continue;
       }
@@ -1817,7 +1855,7 @@ export class PythonClassIndex {
           continue;
         }
       }
-      if ((map.defMixins.get(root) ?? []).includes(className)) {
+      if ((map.defMixins.get(rootName) ?? map.defMixins.get(root) ?? []).includes(className)) {
         hits.push(root);
       }
     }
@@ -2229,6 +2267,39 @@ export class PythonClassIndex {
    * Everything goes through RequestLocal single-file tasks, with no wait for
    * the whole-repo discovery.
    */
+  /**
+   * INDEX-READY-FASTPATH 的完备性核对:目标已入缓存且扫描已收敛时,列出
+   * 「扫描快照里应该有、但现在没入缓存」的候选(import 候选 + 同目录邻接,
+   * 与 stageRequestFiles 正常路径同一清单)。空 = 确无可补,才可整体跳过;
+   * 非空 = 扫描发现之后外部新建/被 invalidate 摘掉的文件,须走补齐路径。
+   * 读目录失败(目录被删)返回 null = 无法判定,视为可跳过(维持旧 fastpath
+   * 语义,不因目录问题强行走全程)。
+   */
+  private async stageMissingCandidates(filePath: string): Promise<string[] | null> {
+    const missing: string[] = [];
+    try {
+      const cached = this.fileCache.get(filePath);
+      const seenTargets = new Set<string>();
+      for (const binding of cached?.parsed.imports?.values() ?? []) {
+        for (const target of this.importModuleCandidates(filePath, binding.module)) {
+          if (seenTargets.has(target)) { continue; }
+          seenTargets.add(target);
+          if (!this.fileCache.has(target)) { missing.push(target); }
+        }
+      }
+      const dir = path.dirname(filePath);
+      const siblings = (await fs.promises.readdir(dir))
+        .filter(name => name.toLowerCase().endsWith('.py')).sort();
+      for (const sibling of siblings.slice(0, 64)) {
+        const target = path.join(dir, sibling);
+        if (!this.fileCache.has(target) && !seenTargets.has(target)) { missing.push(target); }
+      }
+    } catch {
+      return null;
+    }
+    return missing;
+  }
+
   private async stageRequestFiles(filePath: string, token?: vscode.CancellationToken): Promise<void> {
     if (token?.isCancellationRequested) { return; }
     const stageStartedAt = Date.now();
@@ -2237,10 +2308,20 @@ export class PythonClassIndex {
     // already indexed, imports/siblings were filled by that very scan -- there
     // is nothing to stage. Re-walking them on every F12 (and re-logging "进入")
     // was pure churn that queued redundant work in front of the next query.
+    // 2026-12-10 修正:「扫描已填充」只覆盖扫描发现快照里的文件——扫描之后
+    // 外部新建的邻接 .py(未入 fileCache)不在其中,而 invalidate 对未入索引
+    // .py 是显式 no-op(create/change 通知不得重启扫描),fastpath 直接跳过
+    // 就永远看不见它(红例:pythonMixinNavigation「新文件入索引」臂)。跳过前
+    // 先核对 import 候选/同目录邻接确实都已入缓存,缺一个就照常补齐。
     if (this.scanCompletedGeneration === this.scanGeneration &&
         this.fileCache.has(filePath)) {
-      jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
-      return;
+      const missing = await this.stageMissingCandidates(filePath);
+      if (missing === null || missing.length === 0) {
+        jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
+        return;
+      }
+      jumpLog('debug', () =>
+        `按需解析进入 ${base} (索引已收敛但有未入索引邻接 ${missing.length} 个: ${missing.slice(0, 4).map(item => path.basename(item)).join(', ')})`);
     }
     jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${PythonClassIndex.REQUEST_STAGE_BUDGET_MS}ms)`);
     // Alt+<- may close a document while a follow-up F12 is already in flight.
@@ -2797,12 +2878,16 @@ export class PythonClassIndex {
       .sort((left, right) => right.length - left.length)[0];
     const composition = scope ? this.rootsByScope.get(scope) : undefined;
     const rootNames = composition?.roots ?? [];
-    for (const root of rootNames) {
+    for (const rootName of rootNames) {
       if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+      // 根名经当前赋值桥归一到类名(SWR stale 快照的根名可能停留在归一前的
+      // 实例符号,resolveRootClassName 幂等自愈;组合根标注用归一后的名字——
+      // 用户视角的组合根就是类名,与 rootsContaining 同口径)
+      const root = this.resolveRootClassName(rootName);
       const roots = (this.byName.get(root) ?? []).filter(cls => this.compatibleContext(cls, enclosing));
       for (const rootClass of roots) {
         const contains = this.mroClasses(rootClass).some(cls => this.classKey(cls) === this.classKey(enclosing));
-        const declared = composition?.defMixins.get(root) ?? [];
+        const declared = composition?.defMixins.get(rootName) ?? composition?.defMixins.get(root) ?? [];
         // PR5: compare by the stable classKey rather than an object reference -- staging / background scanning may re-parse the query file, so the old reference and the re-indexed class object are no longer the same instance.
         const declaredEnclosing = declared.some(name => {
           const resolved = this.resolveSymbol(rootClass.filePath, name);
@@ -3001,12 +3086,15 @@ export class PythonClassIndex {
       const scope = [...this.rootsByScope.keys()].filter(root => filePath.startsWith(root + path.sep))
         .sort((left, right) => right.length - left.length)[0];
       const composition = scope ? this.rootsByScope.get(scope) : undefined;
-      for (const root of composition?.roots ?? []) {
+      for (const rootName of composition?.roots ?? []) {
         if (token?.isCancellationRequested) { break; }
+        // 根名经当前赋值桥归一(SWR stale 快照的根名可能停留在 implementedBy
+        // 实例符号;与 resolveSelfMethodResolution ② / rootsContaining 同口径)
+        const root = this.resolveRootClassName(rootName);
         for (const rootClass of this.byName.get(root) ?? []) {
           if (!this.compatibleContext(rootClass, enclosing)) { continue; }
           const contains = this.mroClasses(rootClass).some(cls => this.classKey(cls) === this.classKey(enclosing));
-          const declared = composition?.defMixins.get(root) ?? [];
+          const declared = composition?.defMixins.get(rootName) ?? composition?.defMixins.get(root) ?? [];
           const declaredEnclosing = declared.some(name => {
             const resolved = this.resolveSymbol(rootClass.filePath, name);
             return !!resolved && this.classKey(resolved) === this.classKey(enclosing);

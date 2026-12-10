@@ -822,6 +822,12 @@ export interface MinimalTextDocument {
   languageId: string;
   /** 文档版本(真 TextDocument 同名面);缺省 undefined=版本不可知替身(documentStore 按每次都可能变处理) */
   version: number | undefined;
+  /**
+   * 是否含未保存修改(真 TextDocument 同名面)。缺省 false = 干净缓冲;
+   * onDocumentClosed 按此分流(干净=盘一致保留索引,脏=撤下按盘重载)。
+   * undefined 不是 false:缺字段会把「干净关闭」误判成脏关闭(选择性 flaky 根因)。
+   */
+  isDirty: boolean;
   getText(range?: Range): string;
   positionAt(offset: number): Position;
   offsetAt(position: Position): number;
@@ -831,7 +837,7 @@ export interface MinimalTextDocument {
 
 export function makeTextDocument(
   text: string,
-  options?: { fileName?: string; languageId?: string; uri?: Uri; version?: number }
+  options?: { fileName?: string; languageId?: string; uri?: Uri; version?: number; isDirty?: boolean }
 ): MinimalTextDocument {
   const fileName = options?.fileName ?? '/tmp/Anonymous.def';
   const languageId = options?.languageId ?? 'kbengine-def';
@@ -849,6 +855,8 @@ export function makeTextDocument(
     uri,
     fileName,
     languageId,
+    /** 未保存修改标记(真 TextDocument 同名面);测试可直接覆写 */
+    isDirty: options?.isDirty ?? false,
     get version(): number | undefined {
       return currentVersion;
     },

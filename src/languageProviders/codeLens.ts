@@ -15,6 +15,13 @@ import { findPythonReceiverCalls } from '../backend/pythonLanguageUtils';
 import { KBENGINE_SOURCE_REVEAL_COMMAND } from '../sourceRevealCommand';
 import { getLanguageFeatureConfig } from './shared';
 import { extractUserTypeSerializationLensSpecs } from '../backend/realFaceExtraction';
+import {
+  findEntityCreateCallSites,
+  formatEntityCreateLensTitle,
+  formatEntityCreateMissTitle,
+  resolveEntityCreateTarget,
+  ENTITY_CREATE_MISS_COMMAND
+} from '../backend/entityCreateCallSites';
 export class RpcCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
@@ -545,5 +552,80 @@ export async function revealMroChainCommand(chains: unknown): Promise<void> {
     KBENGINE_SOURCE_REVEAL_COMMAND,
     vscode.Uri.file(picked.filePath),
     { selection: createDefinitionSelection(picked.line + 1) }
+  );
+}
+
+// CREATE-SITE-001 (user order 2026-12-10 "KBEngine.createEntity('Swim', ...) the first argument is a
+// string but should correspond to class Swim(KBEngine.Entity) — implement the jump and a CodeLens hint"):
+// on the entityType string literal of the creation-call family (kbeModuleIndex CREATE family, first
+// argument) show `创建实体 Swim → Hero.def:1` — the resolved .def first / entity script class second
+// (same registration semantics as the entity-create definition layer); click reveals the landing.
+// An unregistered entity type gets `创建实体 X · 未注册` with NO command (honest miss mirror, no fake
+// click). Pure discovery/resolution lives in backend/entityCreateCallSites.ts (shared with the
+// definition layer); this class is presentation only. Batch 154 convention: independent switch
+// kbengine.codeLens.entityCreate.
+export class EntityCreateCodeLensProvider implements vscode.CodeLensProvider {
+  private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
+
+  fireConfigurationChanged(): void {
+    this.onDidChangeCodeLensesEmitter.fire();
+  }
+
+  async provideCodeLenses(document: vscode.TextDocument, token?: vscode.CancellationToken): Promise<vscode.CodeLens[]> {
+    const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
+    if (cancelled() || !getLanguageFeatureConfig().codeLensEntityCreate) {
+      return [];
+    }
+    if (!document.fileName.toLowerCase().endsWith('.py') && document.languageId !== 'python') {
+      return [];
+    }
+    // One document-wide scan for the whole call-site family (cheap regex + lexical mask);
+    // resolution is per distinct entityType and memoized — several call sites may create
+    // the same type in one file.
+    const sites = findEntityCreateCallSites(document.getText());
+    if (sites.length === 0) {
+      return [];
+    }
+    const targets = new Map<string, ReturnType<typeof resolveEntityCreateTarget>>();
+    const lenses: vscode.CodeLens[] = [];
+    for (const site of sites) {
+      if (cancelled()) { return []; }
+      let target = targets.get(site.entityType);
+      if (target === undefined) {
+        target = resolveEntityCreateTarget(site.entityType, document);
+        targets.set(site.entityType, target);
+      }
+      const range = new vscode.Range(
+        new vscode.Position(site.line, site.character),
+        new vscode.Position(site.line, site.character + site.length)
+      );
+      if (target) {
+        lenses.push(new vscode.CodeLens(range, {
+          title: formatEntityCreateLensTitle(site.entityType, target),
+          command: KBENGINE_SOURCE_REVEAL_COMMAND,
+          arguments: [
+            vscode.Uri.file(target.filePath),
+            { selection: createDefinitionSelection(target.line + 1) }
+          ]
+        }));
+      } else {
+        // Unregistered: a miss mirror whose click EXPLAINS the miss (not a dead jump target)
+        lenses.push(new vscode.CodeLens(range, {
+          title: formatEntityCreateMissTitle(site.entityType),
+          command: ENTITY_CREATE_MISS_COMMAND,
+          arguments: [site.entityType]
+        }));
+      }
+    }
+    return cancelled() ? [] : lenses;
+  }
+}
+
+/** CREATE-SITE-001 miss-mirror click: explain the unregistered entityType (no jump target exists) */
+export async function revealEntityCreateMissCommand(entityType: unknown): Promise<void> {
+  const name = typeof entityType === 'string' ? entityType : '';
+  await vscode.window.showInformationMessage(
+    `创建实体 ${name} · 未注册:entity_defs 下无 ${name}.def,scripts/{base,cell,client} 下无 ${name}.py(entities.xml 亦无注册)`
   );
 }

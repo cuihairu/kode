@@ -58,10 +58,13 @@ import {
   revealSourceCommand,
   RpcCodeLensProvider,
   revealMroChainCommand,
+  revealEntityCreateMissCommand,
+  EntityCreateCodeLensProvider,
   TypesXmlCodeLensProvider,
   UserTypeSerializationCodeLensProvider
 } from '../languageProviders';
 import { MRO_CHAIN_COMMAND } from '../backend/mroChainLens';
+import { ENTITY_CREATE_MISS_COMMAND } from '../backend/entityCreateCallSites';
 import { StartupScriptCompletionProvider, StartupScriptHoverProvider } from '../kbengineStartupScript';
 import { ConfigCompletionProvider, CONFIG_COMPLETION_SELECTORS } from '../configCompletionProvider';
 import { ConfigDefinitionProvider, CONFIG_DEFINITION_SELECTORS } from '../configDefinitionProvider';
@@ -114,6 +117,7 @@ export interface LanguageServicesShared {
   rpcCodeLensProviderImpl: RpcCodeLensProvider;
   propertyCodeLensProviderImpl: PropertyCodeLensProvider;
   mroChainCodeLensProviderImpl: MroChainCodeLensProvider;
+  entityCreateCodeLensProviderImpl: EntityCreateCodeLensProvider;
   engineSpiCodeLensProviderImpl: EngineSpiCodeLensProvider;
   eventCodeLensProviderImpl: EventCodeLensProvider;
   typesXmlCodeLensProviderImpl: TypesXmlCodeLensProvider;
@@ -630,6 +634,25 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(mroChainRevealCommand);
 
+  // CREATE-SITE-001 (user order 2026-12-10): entity-creation call-site mirror — the entityType
+  // string literal of KBEngine.createEntity("Swim", ...) family calls shows `创建实体 Swim →
+  // Hero.def:1` and click reveals the landing (.def first / entity script class second);
+  // unregistered names mirror `未注册` with no command. Batch 154 alignment: independent switch
+  // kbengine.codeLens.entityCreate, taking effect immediately when the config listener fires
+  const entityCreateCodeLensProviderImpl = new EntityCreateCodeLensProvider();
+  const entityCreateCodeLensProvider = vscode.languages.registerCodeLensProvider(
+    pythonDocumentSelector,
+    entityCreateCodeLensProviderImpl
+  );
+  context.subscriptions.push(entityCreateCodeLensProvider);
+  // miss-mirror click explains the unregistered entityType (the create-family lens's
+  // unregistered arm has no jump target; a dead click would be a fake affordance)
+  const entityCreateMissCommand = vscode.commands.registerCommand(
+    ENTITY_CREATE_MISS_COMMAND,
+    revealEntityCreateMissCommand
+  );
+  context.subscriptions.push(entityCreateMissCommand);
+
   // Process ownership surface (PROC-TAG-001 → PROC-BREADCRUMB-001, user order 2026-11-18):
   // the header CodeLens render surface is removed (the breadcrumb synthetic root is always visible, so a header mirror is duplicate display);
   // the python-side synthetic root provider (nodes only when the scripts/<role> layout matches, zero
@@ -1084,6 +1107,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     rpcCodeLensProviderImpl,
     propertyCodeLensProviderImpl,
     mroChainCodeLensProviderImpl,
+    entityCreateCodeLensProviderImpl,
     engineSpiCodeLensProviderImpl,
     eventCodeLensProviderImpl,
     typesXmlCodeLensProviderImpl,

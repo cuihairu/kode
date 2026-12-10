@@ -53,6 +53,10 @@ export function getLanguageFeatureConfig() {
     // MRO-CHAIN: the mixin chain execution-order mirror (on the method def declaration line "chain N: A -> B -> C", shown from
     // 2+ definers on), an independent switch, on by default
     codeLensMroChain: config.get<boolean>('codeLens.mroChain', true),
+    // CREATE-SITE-001: the entity-creation call-site mirror (on the entityType string literal of
+    // KBEngine.createEntity("Swim", ...) family calls, showing the resolved def/script landing and
+    // clicking through to it), an independent switch, on by default
+    codeLensEntityCreate: config.get<boolean>('codeLens.entityCreate', true),
     // Each new entity-script feature gets its own independent switch (user order 2026-10-21: new features all need config switches,
     // on by default). builtinProperties governs builtin property hover + self. completion (the master gate for builtin-property
     // faces; inline inlays pass through it first); receiverSections governs receiver-section filtering

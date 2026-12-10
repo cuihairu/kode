@@ -228,6 +228,7 @@
     "onCommand:kbengine.python.selectInterpreter",
     "onCommand:kbengine.python.createVenv",
     "onCommand:kbengine.python.showEngineSpi",
+    "onCommand:kbengine.python.showEntityCreateMiss",
     "onCommand:kbengine.hotReload.tempEdit.run",
     "onCommand:kbengine.core.showShadowDiffLog",
     "onCommand:kbengine.core.statusQuickPick",
@@ -1037,6 +1038,10 @@
       {
         "command": "kbengine.python.showEngineSpi",
         "title": "%kbengine.command.python.showEngineSpi.title%"
+      },
+      {
+        "command": "kbengine.python.showEntityCreateMiss",
+        "title": "%kbengine.command.python.showEntityCreateMiss.title%"
       },
       {
         "command": "kbengine.runtimeQuery.show",
@@ -2131,6 +2136,11 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%kbengine.config.codeLens.engineSpi.description%"
+          },
+          "kbengine.codeLens.entityCreate": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%kbengine.config.codeLens.entityCreate.description%"
           },
           "kbengine.hover.apiDocs": {
             "type": "boolean",

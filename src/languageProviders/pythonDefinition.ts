@@ -16,6 +16,7 @@ import { getSpaceDataIndex, isSpaceDataIndexEnabled, type SpaceDataFamilySite, t
 import { jumpLog, jumpTimeStart } from '../navigationLog';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import { getPythonReceiverCallAtPosition, type PythonReceiverCall, getPythonSelfAccessAtPosition, getPythonMemberAccessAtPosition, type PythonMemberAccess } from '../backend/pythonLanguageUtils';
+import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTarget } from '../backend/entityCreateCallSites';
 import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getKbeSymbol, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
 import { pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, isKeyInsideLineComment, queryDataDictSitesForAccessMarked, resolveScopeRoot, type KbeDataDictSite } from '../globalDataIndex';
@@ -251,6 +252,7 @@ export interface JumpLayerTrace {
     | 'cellData-key'
     | 'fixeddict-key'
     | 'spacedata-key'
+    | 'entity-create'
     | 'entity-def'
     | 'python-mro'
     | 'file-scope'
@@ -388,7 +390,12 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult> {
     jumpLog('info', () => `分层定义链开始 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1}`);
-    jumpLog('info', () => `索引健康快照 ${this.pythonClassIndex?.getHealthSnapshot() ?? 'disabled'}`);
+    // 健康快照是旁路面:注入的索引缺该口(轻量桩/测试替身)时如实记 disabled,
+    // 不得让日志闭包把整条跳转链炸掉
+    jumpLog('info', () =>
+      `索引健康快照 ${typeof this.pythonClassIndex?.getHealthSnapshot === 'function'
+        ? this.pythonClassIndex.getHealthSnapshot()
+        : 'disabled'}`);
     if (token?.isCancellationRequested) {
       return cancelledDefinitionResult();
     }
@@ -619,6 +626,48 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     // returns null, it no longer continues searching along the heavy layers such as entity-def/python-mro (returned before the gate, zero continued work).
     if (token?.isCancellationRequested) {
       return cancelledDefinitionResult();
+    }
+
+    // CREATE-SITE-001 (user order 2026-12-10): entity-creation call-site jump.
+    // `KBEngine.createEntity("Swim", ...)`'s first argument is the entity type
+    // name — a STRING literal, so this probe sits before the isPythonCodePosition
+    // guard (which judges string positions as skip, same as globaldata-key).
+    // entityType literal -> .def declaration first, entity script class second;
+    // an unregistered name falls through to the regular chain (no fake jump).
+    if (document.fileName.toLowerCase().endsWith('.py') || document.languageId === 'python') {
+      const createSites = findEntityCreateCallSites(document.getText());
+      const createHit = entityCreateCallAtPosition(createSites, position.line, position.character);
+      if (createHit) {
+        const target = resolveEntityCreateTarget(createHit.entityType, document);
+        if (target) {
+          jumpLog('info', () =>
+            `前置命中 entity-create:${createHit.api}("${createHit.entityType}") → ` +
+            `${path.basename(target.filePath)}:${target.line + 1}`);
+          return {
+            location: new vscode.Location(
+              vscode.Uri.file(target.filePath),
+              new vscode.Position(target.line, target.character)
+            ),
+            layers: [{
+              layer: 'entity-create',
+              query: `${createHit.api}("${createHit.entityType}")`,
+              status: 'hit',
+              detail: `${target.detail} ${path.basename(target.filePath)}:${target.line + 1}`
+            }]
+          };
+        }
+        jumpLog('info', () =>
+          `前置 entity-create 落空:${createHit.entityType} 未注册(entities.xml/.def/实体脚本均无)`);
+        return {
+          location: null,
+          layers: [{
+            layer: 'entity-create',
+            query: `${createHit.api}("${createHit.entityType}")`,
+            status: 'miss',
+            detail: `entity type ${createHit.entityType} is not registered (no .def / entity script)`
+          }]
+        };
+      }
     }
 
     if (!isPythonCodePosition(document.getText(), position.line, position.character)) {

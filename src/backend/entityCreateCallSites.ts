@@ -1,0 +1,257 @@
+// CREATE-SITE-001 (user order 2026-12-10): entity-creation call-site index face.
+//
+// `KBEngine.createEntity("Swim", ...)` (and the whole creation family) takes the
+// entity TYPE NAME as its first argument — a string literal that semantically
+// points at `class Swim(KBEngine.Entity)` (plus its .def / entities.xml
+// registration). Before this face the literal was opaque text: no jump and no
+// CodeLens. This module provides the shared call-site extraction and resolution:
+//
+//   ① discovery: `KBEngine.<api>(` calls with the entityType slot's string
+//      literal → { line, character, length, entityType, api, ... };
+//   ② definition: entityType literal → .def declaration first, entity script
+//      class second (the same engine registration semantics as the class-base
+//      layer: entities.xml chain first, scripts/{base,cell,client}/<Name>.py
+//      fallback), honest null when nothing is registered (no fake jump).
+//
+// Scope is deliberately narrow (same stance as collectCreationParamsKeys):
+// only the `KBEngine.<api>(` shape is recognized — `from KBEngine import
+// createEntity` call sites stay unknown (import aliasing would guess wrong),
+// and a non-literal entityType (variable/f-string) is never claimed.
+// The creation family's entityType slot is always the FIRST argument (verified
+// against kbeModuleIndex's CREATE-family signatures); the params slot differs
+// per API and is recorded but not interpreted here (createNamespaceTimeline's
+// params-key face owns that).
+//
+// Pure logic layer apart from the two definitionWorkspace resolution helpers;
+// no vscode runtime import beyond types.
+
+import type * as vscode from 'vscode';
+import * as fs from 'fs';
+import {
+  findEntityDefinitionFile,
+  getEntityRuntimeProfile
+} from '../definitionWorkspace';
+
+/** The creation API names whose first argument is an entity type name (kbeModuleIndex CREATE family) */
+export const ENTITY_CREATION_APIS: readonly string[] = [
+  'createEntity',
+  'createEntityLocally',
+  'createEntityAnywhere',
+  'createEntityRemotely',
+  'createEntityFromDBID',
+  'createEntityAnywhereFromDBID',
+  'createEntityRemotelyFromDBID'
+];
+
+const CREATION_CALL_PATTERN = new RegExp(
+  `\\bKBEngine\\.(${ENTITY_CREATION_APIS.join('|')})\\s*\\(`,
+  'g'
+);
+
+/** One recognized entity-creation call site with a string-literal entityType */
+export interface EntityCreateCallSite {
+  /** 0-based line of the call */
+  line: number;
+  /** 0-based column of the entityType literal's opening quote */
+  character: number;
+  /** Highlight length of the literal including quotes */
+  length: number;
+  /** The entity type name inside the literal */
+  entityType: string;
+  /** Which creation API was called */
+  api: string;
+}
+
+/**
+ * Scan one Python source for entity-creation call sites. Multi-line calls are
+ * supported (the literal may sit on a following line); only a quoted string
+ * literal at the entityType slot (the first argument, optionally after a
+ * keyword `entityType=`) counts — everything else is unknown, never guessed.
+ * String/comment masking state is tracked inline so a call-looking sequence
+ * inside a string or comment is never claimed.
+ */
+export function findEntityCreateCallSites(source: string): EntityCreateCallSite[] {
+  const sites: EntityCreateCallSite[] = [];
+  const lines = source.split(/\r?\n/);
+  // Join with '\n' so offsets map back to (line, column) through lineStarts
+  const text = lines.join('\n');
+  const lineStarts: number[] = [0];
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '\n') { lineStarts.push(i + 1); }
+  }
+  const offsetToPosition = (offset: number): { line: number; character: number } => {
+    let low = 0;
+    let high = lineStarts.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (lineStarts[mid] <= offset) { low = mid; } else { high = mid - 1; }
+    }
+    return { line: low, character: offset - lineStarts[low] };
+  };
+
+  // Lexical mask walk: skip strings (incl. triple-quoted) and comments before
+  // accepting any call match (a call inside a docstring is not a call site).
+  let inString: string | null = null;
+  let tripleString = false;
+  let codeMask = new Array<boolean>(text.length).fill(true);
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      codeMask[i] = false;
+      if (ch === '\\') {
+        if (i + 1 < text.length) { codeMask[i + 1] = false; i += 1; }
+      } else if (tripleString) {
+        if (text.startsWith(inString.repeat(3), i)) {
+          codeMask[i + 1] = false;
+          codeMask[i + 2] = false;
+          inString = null;
+          tripleString = false;
+          i += 2;
+        }
+      } else if (ch === inString) {
+        inString = null;
+      }
+    } else if (ch === '#') {
+      codeMask[i] = false;
+      while (i + 1 < text.length && text[i + 1] !== '\n') { i += 1; codeMask[i] = false; }
+    } else if (ch === '\'' || ch === '"') {
+      codeMask[i] = false;
+      inString = ch;
+      tripleString = text.startsWith(ch.repeat(3), i);
+      if (tripleString) {
+        codeMask[i + 1] = false;
+        codeMask[i + 2] = false;
+        i += 2;
+      }
+    }
+  }
+
+  CREATION_CALL_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CREATION_CALL_PATTERN.exec(text)) !== null) {
+    if (!codeMask[match.index]) { continue; }
+    const api = match[1];
+    let i = CREATION_CALL_PATTERN.lastIndex; // just past '('
+    // Skip whitespace/newlines and an optional `entityType=` keyword
+    while (i < text.length && /\s/.test(text[i])) { i += 1; }
+    const keyword = /^entityType\s*=\s*/.exec(text.slice(i, i + 32));
+    if (keyword) {
+      i += keyword[0].length;
+      while (i < text.length && /\s/.test(text[i])) { i += 1; }
+    }
+    const quote = text[i];
+    if (quote !== '\'' && quote !== '"') { continue; } // non-literal entityType: unknown
+    let j = i + 1;
+    let value = '';
+    let terminated = false;
+    while (j < text.length) {
+      const ch = text[j];
+      if (ch === '\\') {
+        // keep escapes verbatim-adjacent (entity names never contain them;
+        // an escape makes the literal non-decidable only when unterminated)
+        if (j + 1 < text.length) { value += text[j + 1]; j += 2; continue; }
+        break;
+      }
+      if (ch === quote) { terminated = true; break; }
+      if (ch === '\n') { break; } // a literal does not span lines
+      value += ch;
+      j += 1;
+    }
+    if (!terminated || value.length === 0) { continue; }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) { continue; } // non-identifier entity names: unknown
+    const pos = offsetToPosition(i);
+    sites.push({
+      line: pos.line,
+      character: pos.character,
+      length: j - i + 1,
+      entityType: value,
+      api
+    });
+  }
+  return sites;
+}
+
+/** Is (line, character) inside the entityType literal of one of the call sites? */
+export function entityCreateCallAtPosition(
+  sites: readonly EntityCreateCallSite[],
+  line: number,
+  character: number
+): EntityCreateCallSite | null {
+  for (const site of sites) {
+    if (site.line !== line) { continue; }
+    if (character >= site.character && character <= site.character + site.length) {
+      return site;
+    }
+  }
+  return null;
+}
+
+/**
+ * entityType literal → its declaration landing point. .def first (the entity's
+ * declared shape), then the entity script class line (the runtime class
+ * `class Swim(KBEngine.Entity)`). An unregistered entity name returns null —
+ * no fake jump.
+ */
+export function resolveEntityCreateTarget(
+  entityType: string,
+  document: vscode.TextDocument
+): { filePath: string; line: number; character: number; detail: string } | null {
+  const defPath = findEntityDefinitionFile(entityType, document);
+  if (defPath) {
+    return { filePath: defPath, line: 0, character: 0, detail: `entity def` };
+  }
+  const profile = getEntityRuntimeProfile(entityType, document);
+  const scriptPath =
+    profile?.base.scriptPath || profile?.cell.scriptPath || profile?.client.scriptPath;
+  if (scriptPath) {
+    // Land on the `class <Name>(...)` line when the file has it (engine loads
+    // the same-named class via GetAttrString); file head otherwise.
+    const target = findEntityClassLine(scriptPath, entityType);
+    return { filePath: scriptPath, line: target?.line ?? 0, character: 0,
+      detail: target ? `entity script class ${target.className}` : 'entity script' };
+  }
+  return null;
+}
+
+/** Read the script and anchor the `class <entityType>(` line (0-based). */
+function findEntityClassLine(
+  scriptPath: string,
+  entityType: string
+): { line: number; className: string } | null {
+  try {
+    const source = fs.readFileSync(scriptPath, 'utf8');
+    const lines = source.split(/\r?\n/);
+    const pattern = new RegExp(`^\\s*class\\s+${entityType}\\b`);
+    const line = lines.findIndex(text => pattern.test(text));
+    return line >= 0 ? { line, className: entityType } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The distinct entity types referenced by a set of call sites (CodeLens roster) */
+export function entityTypesOfSites(sites: readonly EntityCreateCallSite[]): string[] {
+  return [...new Set(sites.map(site => site.entityType))];
+}
+
+/**
+ * CodeLens title for a resolved call site: `创建实体 Swim → Hero.def:1`
+ * (basename by either separator, 1-based line). Pure formatting — the
+ * presentation layer wraps it into the lens; unregistered names use
+ * formatEntityCreateMissTitle instead.
+ */
+export function formatEntityCreateLensTitle(
+  entityType: string,
+  target: { filePath: string; line: number; detail: string }
+): string {
+  const segments = target.filePath.split(/[\\/]/);
+  return `创建实体 ${entityType} → ${segments[segments.length - 1]}:${target.line + 1}`;
+}
+
+/** CodeLens title for an unregistered entity type (honest miss mirror, click shows the miss info) */
+export function formatEntityCreateMissTitle(entityType: string): string {
+  return `创建实体 ${entityType} · 未注册`;
+}
+
+/** Miss-mirror command id (click explains the miss instead of a dead jump) */
+export const ENTITY_CREATE_MISS_COMMAND = 'kbengine.python.showEntityCreateMiss';

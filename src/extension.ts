@@ -290,6 +290,7 @@ export function activate(context: vscode.ExtensionContext) {
     rpcCodeLensProviderImpl,
     propertyCodeLensProviderImpl,
     mroChainCodeLensProviderImpl,
+    entityCreateCodeLensProviderImpl,
     engineSpiCodeLensProviderImpl,
     eventCodeLensProviderImpl,
     typesXmlCodeLensProviderImpl,
@@ -821,6 +822,7 @@ export function activate(context: vscode.ExtensionContext) {
       eventCodeLensProviderImpl.fireConfigurationChanged();
       propertyCodeLensProviderImpl.fireConfigurationChanged();
       mroChainCodeLensProviderImpl.fireConfigurationChanged();
+      entityCreateCodeLensProviderImpl.fireConfigurationChanged();
       typesXmlCodeLensProviderImpl.fireConfigurationChanged();
       userTypeSerializationCodeLensProviderImpl.fireConfigurationChanged();
       engineSpiCodeLensProviderImpl.fireConfigurationChanged();
