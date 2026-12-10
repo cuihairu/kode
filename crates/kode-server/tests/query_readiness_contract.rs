@@ -370,3 +370,84 @@ fn freshen_budget_pairs_are_the_same_in_both_tracks() {
         "hoverBudget INTERACTIVE_INDEX_FRESHEN_* vs index_queue REQUEST_DRAIN_BUDGET"
     );
 }
+
+/// IDXRECON-17 acceptance on the Rust track (TS twin: `tests/queryReadiness.test.ts`,
+/// "zero hover-budget records"): a cold request entry with a cold queue
+/// answers `partial` naming `python-index`, and a request aimed at an already
+/// indexed document does no whole-file work -- the own-key freshen consumes the
+/// only pending entry, so the bounded catch-up has nothing left and the
+/// interactive budget is not spent. Re-reading the same unchanged document is
+/// the work the TS track recorded as a hover-budget timeout before
+/// `raceWithBudget` retired. The witness is the disk-read count, so no clock is
+/// involved.
+#[test]
+fn cold_request_entry_keeps_the_interactive_budget() {
+    let reads = Rc::new(std::cell::Cell::new(0u64));
+    let counter = reads.clone();
+    let reader: kode_server::index_queue::DiskReadFn = Rc::new(move |_path: &str| {
+        counter.set(counter.get() + 1);
+        Ok("class Cold(base):\n    def onUpdate(self):\n        pass\n".to_string())
+    });
+    let own = key("/w/Cold.py");
+    // Closed document (no overlay): every entry execution goes through the disk reader.
+    let mut queue = IndexQueue::with_disk_reader(
+        Rc::new(RefCell::new(kode_vfs::DocumentStore::new())),
+        Rc::new(RefCell::new(HoverEngine::new())),
+        reader,
+    );
+    queue.request_open(&own, 1);
+    assert!(
+        queue.freshen(&kode_server::index_queue::identity_of(&own)),
+        "own-key freshen runs the pending entry"
+    );
+    assert_eq!(
+        reads.get(),
+        1,
+        "freshen parses the pending document exactly once"
+    );
+
+    // Cold request entry: the own key is now fresh; the bounded drain sees an empty queue.
+    assert!(
+        !queue.freshen(&kode_server::index_queue::identity_of(&own)),
+        "no second entry to run"
+    );
+    queue.pump_budgeted_until(
+        REQUEST_DRAIN_BUDGET,
+        std::time::Instant::now() + std::time::Duration::from_millis(REQUEST_DRAIN_BUDGET_MS),
+    );
+    assert_eq!(
+        reads.get(),
+        1,
+        "IDXRECON-17: the cold request entry did whole-file work beyond its own freshen (budget spent)"
+    );
+    assert!(
+        queue.snapshot().queued == 0 && queue.snapshot().rejected_queue_full == 0,
+        "a fresh own key drains to an empty queue"
+    );
+
+    // The face: cold-queue leftovers -> partial naming python-index, never an authoritative negative.
+    for index in 0..(REQUEST_DRAIN_BUDGET as u64 * 4) {
+        queue.request_open(&key(&format!("/w/G{index}.py")), 1);
+    }
+    let face = request_entry_readiness(queue.snapshot().queued);
+    assert_eq!(face.state, "partial", "cold entry must be partial");
+    assert_eq!(
+        face.missing,
+        vec!["python-index"],
+        "partial names the missing layer"
+    );
+    assert!(
+        !face.authoritative,
+        "partial must never read as an authoritative negative"
+    );
+    assert_eq!(
+        face.budget,
+        Some(request_freshen_budget()),
+        "the face names the freshen window"
+    );
+    let served: QueryResponse = face.clone().into();
+    assert!(
+        matches!(&served, QueryResponse::Readiness { state, authoritative: false, .. } if state == "partial"),
+        "the readiness response carries the same partial face"
+    );
+}
