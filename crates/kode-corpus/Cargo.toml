@@ -12,6 +12,10 @@ license.workspace = true
 
 [dependencies]
 kode-vfs = { path = "../kode-vfs" }
+# IDXRECON-16: the L2 signature classifier reuses the Rust track's own record
+# extractor (one definition for both tracks, no second hash).
+kode-parser = { path = "../kode-parser" }
+kode-index = { path = "../kode-index" }
 
 [lints]
 workspace = true

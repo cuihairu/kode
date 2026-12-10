@@ -16,6 +16,7 @@ pub mod encoding;
 pub mod enumerate;
 pub mod golden;
 pub mod index;
+pub mod signature;
 pub mod symbols;
 
 pub use encoding::{

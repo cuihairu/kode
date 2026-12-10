@@ -45,6 +45,9 @@ pub struct MethodSymbol {
     pub class: String,
     pub name: String,
     pub line: usize,
+    /// UTF-16 column of the method NAME (the TS `parsePythonFile` contract:
+    /// `def m` -> 4, `async def m` -> 14), so `def` <-> `async def` reads as
+    /// a signature change on both tracks.
     pub character: usize,
     pub is_async: bool,
     /// Decorator lines immediately above that `def` (including `@`, in source order).
@@ -157,7 +160,7 @@ pub fn parse_python_module(source: &str) -> PythonModule {
                 continue;
             }
             if let Some((_, class_name)) = &nearest_class {
-                let character = declaration_column(&masked_lines, statement.line);
+                let character = utf16_column(&statement.text, definition.name_start);
                 let method = MethodSymbol {
                     class: class_name.clone(),
                     name: definition.name.clone(),
@@ -254,6 +257,8 @@ struct ClassHeader {
 #[derive(Debug, PartialEq, Eq)]
 struct DefHeader {
     name: String,
+    /// Char offset of `name` in the logical statement text.
+    name_start: usize,
     is_async: bool,
 }
 
@@ -398,17 +403,6 @@ fn leading_indent(line: &[char]) -> usize {
     indent
 }
 
-fn declaration_column(lines: &[Vec<char>], line: usize) -> usize {
-    let Some(chars) = lines.get(line) else {
-        return 0;
-    };
-    let leading = chars
-        .iter()
-        .position(|ch| !ch.is_whitespace())
-        .unwrap_or(chars.len());
-    utf16_column(chars, leading)
-}
-
 fn trim_slice(chars: &[char]) -> &[char] {
     let start = chars
         .iter()
@@ -485,12 +479,13 @@ fn parse_def_header(text: &[char]) -> Option<DefHeader> {
         return None;
     }
     index = skip_whitespace(text, index);
+    let name_start = index;
     let (name, next) = identifier(text, index)?;
     index = skip_whitespace(text, next);
     if text.get(index) != Some(&'(') {
         return None;
     }
-    Some(DefHeader { name, is_async })
+    Some(DefHeader { name, name_start, is_async })
 }
 
 fn parse_imports(text: &[char]) -> Vec<ImportBinding> {
@@ -819,9 +814,9 @@ mod tests {
                 ))
                 .collect::<Vec<_>>(),
             [
-                ("Base", "base", 1, 4, false),
-                ("Avatar", "__init__", 5, 4, false),
-                ("Avatar", "run", 9, 4, true)
+                ("Base", "base", 1, 8, false),
+                ("Avatar", "__init__", 5, 8, false),
+                ("Avatar", "run", 9, 14, true)
             ]
         );
         assert_eq!(
@@ -968,7 +963,8 @@ mod tests {
         let module = parse_python_module(source);
         assert_eq!(module.methods.len(), 1);
         assert_eq!(module.methods[0].name, "运行");
-        assert_eq!(module.methods[0].character, 4);
+        // name column: 4 indentation + `def ` (one space)
+        assert_eq!(module.methods[0].character, 8);
         assert_eq!(module.attributes[0].name, "生命值");
         let line: Vec<char> = "😀self.hp = 1".chars().collect();
         assert_eq!(utf16_column(&line, 1), 2);
@@ -1000,7 +996,7 @@ mod tests {
         assert_eq!(module.classes.len(), 1);
         assert_eq!(module.methods.len(), 1);
         assert_eq!(module.methods[0].name, "m");
-        assert_eq!(module.methods[0].character, 1);
+        assert_eq!(module.methods[0].character, 5);
         assert_eq!(module.attributes[0].name, "hp");
         assert_eq!(module.attributes[0].line, 2);
         assert_eq!(module.attributes[0].character, 2);

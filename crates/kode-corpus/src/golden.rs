@@ -190,7 +190,7 @@ mod tests {
             rendered,
             "line_count=7\n\
              class=Avatar|Avatar|Base|3|7\n\
-             method=Avatar|__init__|4|4|0|\n\
+             method=Avatar|__init__|4|8|0|\n\
              attribute=Avatar|hp|5|8\n\
              import=T|pkg|Thing|0|1\n\
              import=os|os|-|1|0\n\

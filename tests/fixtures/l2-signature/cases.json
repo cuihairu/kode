@@ -1,0 +1,176 @@
+{
+ "cases": {
+  "py-identical": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "6808963444812295560"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "identical"
+  },
+  "py-body-write": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 120\n        self.mp = 50\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "2303701422912129517"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "body-only"
+  },
+  "py-body-reorder-lines": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(object):\n    # a comment line moves the body\n    def onLogin(self):\n        self.hp = 100\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "17972291704236223148"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-method-insert": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n    def onLogout(self):\n        pass\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "361696596584948128"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-method-rename": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(object):\n    def onEnter(self):\n        self.hp = 100\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "5824552163292474683"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-base-change": {
+   "file": "scripts/base/Avatar.py",
+   "before": "class Avatar(object):\n    def onLogin(self):\n        self.hp = 100\n",
+   "after": "class Avatar(Entity):\n    def onLogin(self):\n        self.hp = 100\n",
+   "verdict": null,
+   "fnv": [
+    "6808963444812295560",
+    "16831937348606251388"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-import-change": {
+   "file": "scripts/base/Combat.py",
+   "before": "import Math\n\nclass Combat(object):\n    def attack(self):\n        Math.floor(1)\n",
+   "after": "import Math\nimport time\n\nclass Combat(object):\n    def attack(self):\n        time.time()\n",
+   "verdict": null,
+   "fnv": [
+    "15922670234017538574",
+    "7028991408359254811"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-two-classes-body": {
+   "file": "scripts/base/Combat.py",
+   "before": "class Combat(object):\n    def attack(self):\n        return 1\n\nclass Spell(object):\n    def cast(self):\n        return 2\n",
+   "after": "class Combat(object):\n    def attack(self):\n        return 3\n\nclass Spell(object):\n    def cast(self):\n        return 4\n",
+   "verdict": null,
+   "fnv": [
+    "7599108851620196137",
+    "5047262432373525101"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "body-only"
+  },
+  "py-two-classes-drop": {
+   "file": "scripts/base/Combat.py",
+   "before": "class Combat(object):\n    def attack(self):\n        return 1\n\nclass Spell(object):\n    def cast(self):\n        return 2\n",
+   "after": "class Combat(object):\n    def attack(self):\n        return 1\n",
+   "verdict": null,
+   "fnv": [
+    "7599108851620196137",
+    "529849519730507748"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "py-async-flip": {
+   "file": "scripts/base/Combat.py",
+   "before": "class Combat(object):\n    def attack(self):\n        return 1\n",
+   "after": "class Combat(object):\n    async def attack(self):\n        return 1\n",
+   "verdict": null,
+   "fnv": [
+    "529849519730507748",
+    "8136460056548175320"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "signature"
+  },
+  "def-property-type": {
+   "file": "scripts/entity_defs/Avatar.def",
+   "before": "<root>\n  <Properties>\n    <hp>\n      <Type> INT32 </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "after": "<root>\n  <Properties>\n    <hp>\n      <Type> FLOAT </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "verdict": null,
+   "fnv": [
+    "4449954320371832791",
+    "40338117553190145"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "changed"
+  },
+  "def-identical": {
+   "file": "scripts/entity_defs/Avatar.def",
+   "before": "<root>\n  <Properties>\n    <hp>\n      <Type> INT32 </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "after": "<root>\n  <Properties>\n    <hp>\n      <Type> INT32 </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "verdict": null,
+   "fnv": [
+    "4449954320371832791",
+    "4449954320371832791"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "identical"
+  },
+  "def-whitespace": {
+   "file": "scripts/entity_defs/Avatar.def",
+   "before": "<root>\n  <Properties>\n    <hp>\n      <Type> INT32 </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "after": "<root>\n  <Properties>\n    <hp>\n      <Type>   INT32   </Type>\n    </hp>\n  </Properties>\n</root>\n",
+   "verdict": null,
+   "fnv": [
+    "4449954320371832791",
+    "16871601472165224279"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "changed"
+  },
+  "entities-add": {
+   "file": "scripts/entities.xml",
+   "before": "<root>\n  <Avatar/>\n</root>\n",
+   "after": "<root>\n  <Avatar/>\n  <Monster/>\n</root>\n",
+   "verdict": null,
+   "fnv": [
+    "5299609767935803796",
+    "7755207292199644913"
+   ],
+   "gateSource": "src/backend/pythonClassIndex.ts",
+   "tsVerdict": "changed"
+  }
+ },
+ "tsGate": {
+  "source": "src/backend/pythonClassIndex.ts",
+  "sha256": "bdc4fa744271bfe813351ade3c01b0720e808dcee6867ae4ad8c0c483a9014da"
+ }
+}
