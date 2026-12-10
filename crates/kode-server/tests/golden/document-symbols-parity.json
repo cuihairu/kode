@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 59,
-  "symbolCount": 532,
+  "symbolCount": 537,
   "files": [
     {
       "file": "templates/assets/scripts/entity_defs/Account.def",
@@ -17,7 +17,7 @@
               "character": 1
             },
             "end": {
-              "line": 20,
+              "line": 28,
               "character": 14
             }
           },
@@ -109,45 +109,18 @@
                 }
               },
               "children": []
-            }
-          ]
-        },
-        {
-          "name": "ClientMethods",
-          "detail": "",
-          "kind": "Class",
-          "range": {
-            "start": {
-              "line": 22,
-              "character": 1
             },
-            "end": {
-              "line": 25,
-              "character": 17
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 22,
-              "character": 1
-            },
-            "end": {
-              "line": 22,
-              "character": 16
-            }
-          },
-          "children": [
             {
-              "name": "onLoginOK",
+              "name": "raceDrill",
               "detail": "",
-              "kind": "Method",
+              "kind": "Field",
               "range": {
                 "start": {
                   "line": 23,
                   "character": 2
                 },
                 "end": {
-                  "line": 24,
+                  "line": 27,
                   "character": 14
                 }
               },
@@ -166,26 +139,131 @@
           ]
         },
         {
+          "name": "ClientMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 30,
+              "character": 1
+            },
+            "end": {
+              "line": 45,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 30,
+              "character": 1
+            },
+            "end": {
+              "line": 30,
+              "character": 16
+            }
+          },
+          "children": [
+            {
+              "name": "onLoginOK",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 31,
+                  "character": 2
+                },
+                "end": {
+                  "line": 32,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 31,
+                  "character": 2
+                },
+                "end": {
+                  "line": 31,
+                  "character": 13
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onRaceDrillReceipt",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 35,
+                  "character": 2
+                },
+                "end": {
+                  "line": 37,
+                  "character": 23
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 35,
+                  "character": 2
+                },
+                "end": {
+                  "line": 35,
+                  "character": 22
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onRaceDrillState",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 41,
+                  "character": 2
+                },
+                "end": {
+                  "line": 44,
+                  "character": 21
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 41,
+                  "character": 2
+                },
+                "end": {
+                  "line": 41,
+                  "character": 20
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
           "name": "BaseMethods",
           "detail": "",
           "kind": "Class",
           "range": {
             "start": {
-              "line": 27,
+              "line": 47,
               "character": 1
             },
             "end": {
-              "line": 40,
+              "line": 76,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 27,
+              "line": 47,
               "character": 1
             },
             "end": {
-              "line": 27,
+              "line": 47,
               "character": 14
             }
           },
@@ -196,21 +274,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 28,
+                  "line": 48,
                   "character": 2
                 },
                 "end": {
-                  "line": 33,
+                  "line": 53,
                   "character": 20
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 28,
+                  "line": 48,
                   "character": 2
                 },
                 "end": {
-                  "line": 28,
+                  "line": 48,
                   "character": 19
                 }
               },
@@ -222,21 +300,73 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 36,
+                  "line": 56,
                   "character": 2
                 },
                 "end": {
-                  "line": 39,
+                  "line": 59,
                   "character": 20
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 36,
+                  "line": 56,
                   "character": 2
                 },
                 "end": {
-                  "line": 36,
+                  "line": 56,
+                  "character": 19
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqRaceDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 70,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 64,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqRaceDrillAck",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 72,
+                  "character": 2
+                },
+                "end": {
+                  "line": 75,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 72,
+                  "character": 2
+                },
+                "end": {
+                  "line": 72,
                   "character": 19
                 }
               },
@@ -250,21 +380,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 42,
+              "line": 78,
               "character": 1
             },
             "end": {
-              "line": 43,
+              "line": 79,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 42,
+              "line": 78,
               "character": 1
             },
             "end": {
-              "line": 42,
+              "line": 78,
               "character": 14
             }
           },

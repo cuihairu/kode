@@ -263,13 +263,13 @@ suite('demo-asset:Space.py 裸名 list 写链(真实夹具)', () => {
 
 // 2026-11-29:DEMO-GAME-036 跨服演武 custodian 计时器信箱(Account.py)。
 // `self._arenaTimer` 初始化 None,delTimer 前经 `if self._arenaTimer is
-// not None:` 读。TS 引擎在条件使用位收窄(narrowed=true 空集),Rust 的
-// not_none_guard 仍要求 `self` 与 `.` 间留白(self_flow.rs 已钉 COV-1
-// 分歧,修复属独立批)——对拍深等面豁免(见
+// not None:` 读。两侧在条件使用位都给出未收窄 None 基线;分支体内 TS 收窄
+// 成空集而 Rust 保持基线(Rust 的 not_none_guard 未命中,见 self_flow.rs
+// COV-1,修复属独立批)——对拍深等面仍豁免(见
 // selfAttributeFlowRustParity.test.ts PRECISION_MOVED_FIXTURE_USAGES),
 // 两侧真面在此逐位钉死,夹具位移即红(重探后改行)。
 suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹具)', () => {
-  it('条件使用位:TS 收窄空集 vs Rust 基线 None 面,分支内两侧同为 None 基线', async () => {
+  it('条件使用位两侧同为 None 基线;分支内 TS 收窄空集 vs Rust 基线', async () => {
     const text = readFileSync(
       join(DEMO_ASSETS_ROOT, 'scripts', 'base', 'Account.py'),
       'utf8'
@@ -279,28 +279,34 @@ suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹
       // 2026-12-01:夹具顶部新增 `import functools`(邮件收件人回调骑 partial),
       // 全部行号 +1;两侧真面重探同形(收窄空集 / 未收窄基线)。
       // 2026-12-02:onLogonAttempt 停记 password(安全批),其下全部行号 +2。
-      // Rust 条件使用位(0 基行 185,`if self._arenaTimer is not None:`,
-      // probe 解除武装分支;reload 分支 0 基行 203 同形)
-      // → 未收窄基线:None 型 + None 注解(__init__ 初始化)
-      const condFace = await inferSelfAttributeFlowFromRust(lines, 187, '_arenaTimer', 'precision:demo-arenatimer');
-      expect(condFace, 'rust cond@187').not.toBeNull();
+      // 2026-12-11:DEMO-GAME-069 竞速演练(82392aae6)在 raceDrill 段增行,
+      // 再 +305(探针解除武装分支 187→492,reload 分支 203→508)。
+      // Rust 条件使用位(0 基行 492,`if self._arenaTimer is not None:`,
+      // probe 解除武装分支;reload 分支 0 基行 508 同形)
+      // → 未收窄基线:None 型 + None 注解(__init__ 初始化)。
+      // 2026-12-11:both engines report the un-narrowed baseline at the guard
+      // line (the TS positive-non-None guard narrows only the block body).
+      const condFace = await inferSelfAttributeFlowFromRust(lines, 492, '_arenaTimer', 'precision:demo-arenatimer');
+      expect(condFace, 'rust cond@492').not.toBeNull();
       expect(condFace?.types).toEqual(['None']);
       expect(condFace?.annotation).toBe('None');
       expect(condFace?.narrowed).toBe(false);
-      // TS 同位:收窄空集(narrowed=true,正型集空)
-      const tsCond = inferSelfAttributeFlow(lines, 187, '_arenaTimer', undefined, 'precision:demo-arenatimer');
-      expect(tsCond?.types).toEqual([]);
-      expect(tsCond?.annotation).toBeNull();
-      expect(tsCond?.narrowed).toBe(true);
-      // 分支内读点(0 基行 186,`self.delTimer(self._arenaTimer)`)两侧一致
-      const rustIn = await inferSelfAttributeFlowFromRust(lines, 188, '_arenaTimer', 'precision:demo-arenatimer');
-      const tsIn = inferSelfAttributeFlow(lines, 188, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      const tsCond = inferSelfAttributeFlow(lines, 492, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      expect(tsCond?.types).toEqual(['None']);
+      expect(tsCond?.annotation).toBe('None');
+      expect(tsCond?.narrowed).toBe(false);
+      // Block body (0-based line 493, `self.delTimer(self._arenaTimer)`): TS
+      // drops None inside the `is not None` block (narrowed empty set); Rust
+      // keeps the un-narrowed baseline there (known divergence, pytest pin).
+      const rustIn = await inferSelfAttributeFlowFromRust(lines, 493, '_arenaTimer', 'precision:demo-arenatimer');
+      const tsIn = inferSelfAttributeFlow(lines, 493, '_arenaTimer', undefined, 'precision:demo-arenatimer');
       expect(rustIn?.types).toEqual(['None']);
       expect(rustIn?.annotation).toBe('None');
       expect(rustIn?.narrowed).toBe(false);
-      expect(tsIn?.types).toEqual(['None']);
-      expect(tsIn?.annotation).toBe('None');
-      expect(tsIn?.narrowed).toBe(false);
+      expect(rustIn?.hasNone).toBe(true);
+      expect(tsIn?.types).toEqual([]);
+      expect(tsIn?.annotation).toBeNull();
+      expect(tsIn?.narrowed).toBe(true);
     });
   });
 });

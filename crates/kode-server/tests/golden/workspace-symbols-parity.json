@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 30,
-  "symbolCount": 379,
-  "probeCount": 446,
-  "hitCount": 2243,
-  "universeCount": 733,
+  "symbolCount": 384,
+  "probeCount": 451,
+  "hitCount": 2260,
+  "universeCount": 738,
   "probes": [
     {
       "prefix": "",
@@ -70,7 +70,25 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 24
+          "line": 32
+        },
+        {
+          "symbolName": "onRaceDrillReceipt",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 36
+        },
+        {
+          "symbolName": "onRaceDrillState",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 42
         },
         {
           "symbolName": "onSpawn",
@@ -91,13 +109,40 @@
           "line": 17
         },
         {
+          "symbolName": "raceDrill",
+          "kind": "property",
+          "section": null,
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 24
+        },
+        {
           "symbolName": "reqCreateAvatar",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 29
+          "line": 49
+        },
+        {
+          "symbolName": "reqRaceDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqRaceDrillAck",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 73
         },
         {
           "symbolName": "reqSelectAvatar",
@@ -106,7 +151,7 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 37
+          "line": 57
         },
         {
           "symbolName": "value",
@@ -10266,7 +10311,25 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 24
+          "line": 32
+        },
+        {
+          "symbolName": "onRaceDrillReceipt",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 36
+        },
+        {
+          "symbolName": "onRaceDrillState",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 42
         },
         {
           "symbolName": "onSpawn",
@@ -12932,7 +12995,7 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 24
+          "line": 32
         }
       ]
     },
@@ -13567,6 +13630,34 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 52
+        }
+      ]
+    },
+    {
+      "prefix": "onRaceDrillReceipt",
+      "hits": [
+        {
+          "symbolName": "onRaceDrillReceipt",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "prefix": "onRaceDrillState",
+      "hits": [
+        {
+          "symbolName": "onRaceDrillState",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 42
         }
       ]
     },
@@ -15112,6 +15203,15 @@
       "prefix": "ra",
       "hits": [
         {
+          "symbolName": "raceDrill",
+          "kind": "property",
+          "section": null,
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 24
+        },
+        {
           "symbolName": "race",
           "kind": "property",
           "section": null,
@@ -15189,6 +15289,15 @@
       "prefix": "race",
       "hits": [
         {
+          "symbolName": "raceDrill",
+          "kind": "property",
+          "section": null,
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 24
+        },
+        {
           "symbolName": "race",
           "kind": "property",
           "section": null,
@@ -15205,6 +15314,20 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 73
+        }
+      ]
+    },
+    {
+      "prefix": "raceDrill",
+      "hits": [
+        {
+          "symbolName": "raceDrill",
+          "kind": "property",
+          "section": null,
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 24
         }
       ]
     },
@@ -15297,7 +15420,25 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 29
+          "line": 49
+        },
+        {
+          "symbolName": "reqRaceDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqRaceDrillAck",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 73
         },
         {
           "symbolName": "reqSelectAvatar",
@@ -15306,7 +15447,7 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 37
+          "line": 57
         },
         {
           "symbolName": "reqActivityDrill",
@@ -18351,7 +18492,7 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 29
+          "line": 49
         }
       ]
     },
@@ -19504,6 +19645,43 @@
       ]
     },
     {
+      "prefix": "reqRaceDrill",
+      "hits": [
+        {
+          "symbolName": "reqRaceDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqRaceDrillAck",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "prefix": "reqRaceDrillAck",
+      "hits": [
+        {
+          "symbolName": "reqRaceDrillAck",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Account",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
+          "defFile": "templates/assets/scripts/entity_defs/Account.def",
+          "line": 73
+        }
+      ]
+    },
+    {
       "prefix": "reqRadarPing",
       "hits": [
         {
@@ -20091,7 +20269,7 @@
           "rootName": "Account",
           "rootDefFile": "templates/assets/scripts/entity_defs/Account.def",
           "defFile": "templates/assets/scripts/entity_defs/Account.def",
-          "line": 37
+          "line": 57
         }
       ]
     },

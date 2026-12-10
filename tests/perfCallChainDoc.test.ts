@@ -745,7 +745,9 @@ const ANCHORS: Array<[string, number, string]> = [
   // (setEnabled 176→202,invalidateAll 195→222,出处随 baseline 锁步)。
   ['src/backend/diagnosticScheduler.ts', 259, 'requestQueued'],
   ['src/backend/diagnosticScheduler.ts', 296, 'flushQueued'],
-  ['src/hoverBudget.ts', 59, 'raceWithBudget'],
+  // 2026-12-11 (IDXRECON-17): hoverBudget gained the interactive index freshen
+  // budget (+14 above raceWithBudget) -- re-probed 59->73.
+  ['src/hoverBudget.ts', 73, 'raceWithBudget'],
   ['src/backend/documentStore.ts', 155, 'getDocumentLines'],
   // 2026-11-15:RUST-031 降级明示面——pythonClassIndex.ts 模块级降级警示块 +31
   // (657→688,543 打点注释同段),onDocumentChanged/asyncDocumentParse 两 catch
@@ -784,14 +786,18 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-10 (IDXRECON-14/15 rebase): parse-target-direct + version-graph
   // batches reshaped the composition-root region (non-uniform) — re-probed
   // 1539->1594, 2636->2721, 2820->2905; baseline section 7 citations follow.
-  ['src/backend/pythonClassIndex.ts', 1594, 'ensureCompositionRoots'],
+  // 2026-12-11 (IDXRECON-16/17 contract batches): readiness contract tail reshaped
+  // pythonClassIndex (non-uniform, composition-roots wait block above the def) --
+  // re-probed 1594->660 joinWait, 2721->2726 resolveClassBase, 2905->2923 ①②;
+  // baseline section 7 citations follow.
+  ['src/backend/pythonClassIndex.ts', 660, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2721, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2726, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -799,7 +805,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2905, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2923, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

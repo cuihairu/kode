@@ -261,9 +261,14 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
 
   it('S2 入场:reqCreateAvatar 走查如实停在引擎边界(createEntityLocally/giveClientTo 非静态 RPC)', () => {
     const result = walk('base', 'Account', 'reqCreateAvatar');
-    expect(result.steps.map(step => step.kind)).toEqual(['local-frame']);
+    // DEMO-GAME-069: the race drill calls the module-local _race_trace
+    // (stderr drill line) before the engine boundary -- one more local frame,
+    // same depth (call-source order).
+    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame']);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1]);
     expect(result.steps[0].role).toBe('base');
     expect(result.steps[0].label).toContain('Account.reqCreateAvatar');
+    expect(result.steps[1].label).toContain('_race_trace');
     expect(result.truncated).toBe(false);
     // 解析面不虚构:该帧没有任何 async-send 边(引擎驱动的建实体/交接不走静态边)
     const frameEdges = edgesFrom('base', 'Account', 'reqCreateAvatar');

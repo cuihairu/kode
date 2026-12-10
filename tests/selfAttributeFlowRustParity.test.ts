@@ -287,8 +287,9 @@ const PRECISION_MOVED_FIXTURE_USAGES = new Set([
   // Both guard sites (probe disarm + reload disarm) carry the same shape.
   // 2026-12-01: fixture gained `import functools` at the top (+1 every line).
   // 2026-12-02: onLogonAttempt stopped logging password (+2 every line).
-  'Account.py@187:_arenaTimer',
-  'Account.py@203:_arenaTimer',
+  // 2026-12-11: DEMO-GAME-069 race drill grew the raceDrill section (+305).
+  'Account.py@493:_arenaTimer',
+  'Account.py@509:_arenaTimer',
   // DEMO-GAME-049: Space.setupDungeon writes `self.dungeonLoot = {` with a
   // multi-line dict literal. Rust (ruff AST, whole Assign node) traces dict;
   // the frozen TS line-based flow engine cannot reassemble the multi-line

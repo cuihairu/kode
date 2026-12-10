@@ -113,6 +113,8 @@
 > 2026-12-09(def 属性文字 l10n):completion.ts item.detail 拆两行(+2),§7.3 CP 出处 provideCompletionItems 1187→1244(与 ANCHORS 锁步)。
 > 2026-12-09(runtime serialization 车道锚点追补):pythonDefinition.ts 层0 接收者段闸 962→**1193**、等待点 B withInteractiveScanBudget 1088→**857**(文件顶部 import 块净增长 + pythonClassIndex.ts 附近插入使两锚此前后倒挂,按注释文本身份重探而非行数算术)、pythonClassIndex.ts ①② 两段查询 1964→**1991**(三锚真位重探);另 §7.1~7.4 图内出处逐一对拍真位:languageServices 五打点 242/315/409/157/1025→**244/317/411/159/1038**、extension.ts 582/694、hover.ts provideHover 320→**330**、pythonDefinition.ts provideDefinition 322→**380**(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 
+> 2026-12-11 (IDXRECON-16/17 contract batches): the readiness contract tail reshaped pythonClassIndex non-uniformly — §7.1 RA1 raceWithBudget 59→**73**, §7.2 CB2 resolveClassBase 2721→**2726**, PR5 两段 2905→**2923**, WAITC ensureCompositionRoots joinWait 1594/1624→**660/1629**, all re-probed by symbol identity (与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
+
 ### 7.1 Hover(Python → 实体标注 → 同步回退)
 
 ```mermaid
@@ -128,7 +130,7 @@ flowchart TD
   D1{"def 声明行方法名?"}
   D2{"self.段.方法?<br/>(receiverSections 开)"}
   D3{"self.属性?<br/>(builtinProperties 开)"}
-  RA1["raceWithBudget('hover:def-method', …, 2500ms)<br/>hoverBudget.ts:59"]
+  RA1["raceWithBudget('hover:def-method', …, 2500ms)<br/>hoverBudget.ts:73"]
   RA2["raceWithBudget('hover:receiver-call', …, 2500ms)"]
   RA3["raceWithBudget('hover:builtin-property', …, 2500ms)"]
   RS1["resolveDefMethodAnnotation → def 索引<br/>(形参个数/注解类型闸)"]
@@ -181,7 +183,7 @@ flowchart TD
   L1["层1 entity-def 属性子探<br/>resolvePropertyDefinitionForClass / resolvePropertyDefinition"]
   SCAN["indexScheduler 队列(首扫在途时)"]
   TY["findCustomTypeDeclarationInfo 自定义类型声明"]
-  MRO["PR5 两段方法解析(backend/pythonClassIndex.ts:2905)<br/>① 静态类 MRO 命中仅记录——不提前返回<br/>(同一 mixin 可被多实体组合,静态命中只是候选之一)<br/>② 组合根 MRO + .def 声明 mixin:每根先精确类身份<br/>再 def mixin;多根命中全保留,provider 出 Location 列表"]
+  MRO["PR5 两段方法解析(backend/pythonClassIndex.ts:2923)<br/>① 静态类 MRO 命中仅记录——不提前返回<br/>(同一 mixin 可被多实体组合,静态命中只是候选之一)<br/>② 组合根 MRO + .def 声明 mixin:每根先精确类身份<br/>再 def mixin;多根命中全保留,provider 出 Location 列表"]
   PASS2["pass2:①② 均落空才等全量收敛重查<br/>(ensureScanned,PR5 主路径首查不等这里)<br/>③ 反向形态:子类 MRO 反查 enclosing(精确身份)"]
   SHD["kode2 shadow 对拍腿:shadowCompareDefinition<br/>languageProviders/navigation.ts:47(fire-and-forget,不改返回值)"]
   END2["operation.end(hit|miss) → Location 或 Location 列表或 null"]
@@ -204,7 +206,7 @@ flowchart TD
   AD2 -.->|对拍| SHD
 
   WAITB("等待点 B:withInteractiveScanBudget 1s(首扫兜底最后一跳)<br/>languageProviders/pythonDefinition.ts:950,属性探针增量索引未命中才等;命中直返不经过这里")
-  WAITC("等待点 C:ensureCompositionRoots joinWait<br/>组合根未就绪时等待构建(backend/pythonClassIndex.ts:1594,打点 :1624)")
+  WAITC("等待点 C:ensureCompositionRoots joinWait<br/>组合根未就绪时等待构建(backend/pythonClassIndex.ts:660,打点 :1629)")
   WAITD("等待点 D:pass2 await ensureScanned<br/>①② 均落空才等全量收敛——PR5 主路径首查不等这里")
   L1 -.->|等待| WAITB
   MRO -.->|等待| WAITC

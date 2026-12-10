@@ -522,8 +522,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 347,
-          "class_line": 13,
+          "class_end_line": 682,
+          "class_line": 32,
           "facet": "base",
           "file": "scripts/base/Account.py"
         },
@@ -641,7 +641,7 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 5370,
+          "class_end_line": 5378,
           "class_line": 170,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
