@@ -177,3 +177,49 @@ COLD0 f12=1695ms / pyOnly=4576ms 为**首扫风暴期**（queue 578→178 递减
 验收两项均达标：**hoverTimeouts 预算超时记录归零（definition/composition 双层 0 条）**、
 **partial 语义等价断言绿**。warm/风暴不劣化、invMro 维持 0。判定 = 保留 P3 成果，
 残留「冷启动风暴期首扫 L3 缺失烧满单窗」移交 IDXRECON-14/15。
+
+## P3 · IDXRECON-13 门闩退役 + IndexScheduler keyed 合并（2026-12-10，bundle 重建后实测）
+
+改动面：`stagedRequests`（Map+Promise 幂等标记）/ `closeReloads`（Map+Promise）/
+`scanRetryInFlight`（布尔守卫）**三个门闩全部退役**，统一收进 `IndexScheduler`
+keyed 单例：`load:<file>` / `reload:<file>` / `retry:<file>`（transient：落地即从
+keyed 表剔除，防 Map 无界增长；失败/取消不缓存，后续请求可恢复）。新增
+`inflightKeys(prefix)` / `inflightExact(key)` / `cancelKeyed(prefix, match)` 三个面。
+retry 口径等价保留：真实提交结果定去留、MAX_SCAN_RETRY_ATTEMPTS=3 上限、
+退避 `SCAN_RETRY_BACKOFF_MS × attempts`、**合并/取消的任务不计失败**（body 未跑 =
+中性轮，登记保持由下一次查询再试）。
+
+### 真机 A/B（tests/perf/navburst-p3-gate-retire.log）
+
+|  | P3-12 轮 | P3-13 实测 | 判 |
+|---|---|---|---|
+| hoverTimeouts | stage:target-file=273/250、stage:imports=774/250 | **仅 stage:target-file=250/250**（imports 层记录消失） | ✅ 善 |
+| COLD f12（第 2~10 次） | 152~353ms | 75~438ms | ✅ 量级 |
+| WARM f12 | 31~161ms | 35~78ms |  改善 |
+| STORM f12 最差 | 201ms | 189ms | ✅ 改善 |
+| invMro | 0 | 0（PASS） | ✅ |
+| COLD0 首发 | 1695ms | 1664ms | ➖ 冷启动首扫残留（移交 IDXRECON-14/15，不变式外） |
+
+### 等价断言面（验收三处全绿）
+
+- **cov-pythonIndexes:486**「分块全部失败:登记待补 + 重试整块再被取消则保持登记」
+  （RejectFullReindexScheduler 注入面照旧命中 retry: BackgroundFull 任务）；
+- **cov-pythonIndexes:511**「解析失败有界重试,3 次后放弃且旧索引保留」；
+- **gapArms:482**「import 加载中取消 → 1361 早退,partial=true」**等价迁移后复活**：
+  749d26c8 的 fastpath（索引收敛且目标已缓存 → 需解析整体跳过）让该臂成为
+  unreachable——夹具显式让全仓扫描不收敛（.py 发现挂起），补载必然进入，
+  helper.py 解析触发取消，臂原样走通（此前标记的「既有失败」根因即此，非 flaky）。
+- 门闩读数口径等价迁移：gapArms 5 处（1027 已缓存不建单例 / 900 守卫 retry: 单例 /
+  1041 落地剔除 / stageClassNameFiles 空表）、cov-pythonIndexes 3 处
+  （stagedRequests.has → keyedTasks 读数）、idxAuditKR26to29 F 例（干净关闭不登
+  reload: 单例）、memberAccessNavigation（重复关闭只一个 reload: 单例；补 pump 
+  一次 tick 计数 loadFile——body 现在经调度器泵送）。
+- 邻套件全绿：pythonIndexPr5 / pythonIndexStageRequestCap /
+  entityMappingInitialScanRetry / entityMappingObjectNegativeCache / scanProgress /
+  pythonClassIndexSlotSeparation（34 例）+ 上述 7  116 例；tsc / eslint 绿。
+
+### 结论与阶段判定
+
+验收全绿，真机 warm/storm 不劣化且改善（imports 超时层记录消失 = 合并去重生效），
+判定 = 保留。残留仍是冷启动首扫 COLD0 ~1.6s（L3 未收敛烧满单窗），移交
+IDXRECON-14（扫描分块让路）+ IDXRECON-15（总验收）。

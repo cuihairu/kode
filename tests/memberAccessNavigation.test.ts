@@ -403,7 +403,7 @@ describe('Alt+<- 关闭重载不得堵住交互查询', () => {
     await index.findClassesByName('RepeatedClose');
     const anyIndex = index as unknown as {
       loadFile: (filePath: string, version: number) => Promise<boolean>;
-      closeReloads: Map<string, Promise<void>>;
+      scheduler: { getStatus(): { keyedTasks: Record<string, string> } };
     };
     let loads = 0;
     let release = (): void => undefined;
@@ -417,8 +417,17 @@ describe('Alt+<- 关闭重载不得堵住交互查询', () => {
     (document as unknown as { isDirty: boolean }).isDirty = true;
     index.onDocumentClosed(document);
     index.onDocumentClosed(document);
+    // IDXRECON-13: the reload is a scheduler keyed singleton now -- its body
+    // starts on the pump (microtask), so let one task tick pass before counting
+    // loadFile invocations.
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(loads, '重复 Alt+<- 不得再链一个 loadFile').toBe(1);
-    expect(anyIndex.closeReloads.size).toBe(1);
+    // IDXRECON-13: one in-flight reload per file = the scheduler's keyed
+    // reload:<file> singleton (was closeReloads.size = 1; transient record
+    // drops on settle, so read it while the reload is still pending)
+    const reloadKeys = Object.keys(anyIndex.scheduler.getStatus().keyedTasks)
+      .filter(key => key.startsWith('reload:'));
+    expect(reloadKeys).toEqual([`reload:${file}`]);
     release();
   });
 });

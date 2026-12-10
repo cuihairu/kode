@@ -19,7 +19,7 @@ import { patternGlob } from './helpers/findPattern';
 //
 // 记录的死臂(不以真实 fs/公共 API 强测,附证据):
 //   * line 900 col 30(schedulePendingScanRetry `if (files.length === 0) return` 的
-//     空文件 return):不可达。line 898 已 `if (this.scanRetryInFlight ||
+//     空文件 return):不可达。旧 line 898 的 in-flight 布尔守卫已退役(IDXRECON-13 进 keyed 单例),
 //     this.pendingScanRetries.size === 0) return`;files 是紧接其后由同一 Map
 //     同步 `[...keys()]` 派生的数组,两行之间无任何 await/外部写入口,
 //     size===0 ⟺ files.length===0,第二个守卫恒为假。守卫求值(col 4)本身可达,
@@ -84,16 +84,17 @@ type ClassIndexInternals = PythonClassIndex & {
   documents: Map<string, unknown>;
   fileCache: Map<string, { version: number; parsed: { classes: Array<{ name: string }>; imports?: Map<string, unknown>; instanceAssignments: unknown[] } }>;
   byName: Map<string, Array<{ filePath: string }>>;
-  stagedRequests: Map<string, unknown>;
   pendingScanRetries: Map<string, number>;
   rootsMap: { roots: string[]; defMixins: Map<string, string[]> } | null;
   scheduler: IndexScheduler;
   scanGeneration: number;
   scanCompletedGeneration: number;
-  scanRetryInFlight: boolean;
   ensureScanned(): Promise<void>;
 };
 
+/** IDXRECON-13 keyed singletons: in-flight load:/retry: key list (replaces the staged-requests Map / in-flight boolean) */
+const inflightKeys = (index: PythonClassIndex): string[] =>
+  Object.keys((index as unknown as { scheduler: IndexScheduler }).scheduler.getStatus().keyedTasks);
 const asInternals = (index: PythonClassIndex): ClassIndexInternals => index as ClassIndexInternals;
 
 const cleanups: Array<() => void> = [];
@@ -222,7 +223,8 @@ describe('pythonClassIndex 缺口臂:removeRoot / unindexFile / loadFileOnDemand
     const file = '/ghost/cached.py';
     internals.updateFile(file, 'class Cached:\n\tpass\n', 1);
     await internals.loadFileOnDemand(file);
-    expect(internals.stagedRequests.has(file)).toBe(false);
+    // IDXRECON-13: a cached file must not create a load: keyed singleton (in-flight-table reading)
+    expect(inflightKeys(index).some(key => key.endsWith('cached.py'))).toBe(false);
   });
 
   it('ensureScanned 完成代触发待补重试调度 → 900 守卫求值(空文件 return 真分支不可达)', async () => {
@@ -235,9 +237,9 @@ describe('pythonClassIndex 缺口臂:removeRoot / unindexFile / loadFileOnDemand
     internals.scanGeneration = 0;
     internals.scanCompletedGeneration = 0;
     // ensureScanned 同步走「完成代」分支并调用 schedulePendingScanRetry:898/900
-    // 守卫同步求值,901 置 scanRetryInFlight(任务本身异步泵送)
+    // IDXRECON-13: schedulePendingScanRetry enqueues the retry: keyed singleton synchronously (body pumps asynchronously)
     const ensurePromise = internals.ensureScanned();
-    expect(internals.scanRetryInFlight).toBe(true);
+    expect(inflightKeys(index)).toContain('retry:/ghost/retry.py');
     await ensurePromise;
     // 不可读文件本次提交 false → 重试计数仍登记(1 或已推进到 2),未被误删
     expect([1, 2]).toContain(internals.pendingScanRetries.get('/ghost/retry.py'));
@@ -258,7 +260,8 @@ describe('pythonClassIndex 缺口臂:removeRoot / unindexFile / loadFileOnDemand
       run: async () => undefined
     });
     await pending;
-    expect(internals.stagedRequests.has(file)).toBe(false);
+    // IDXRECON-13: transient keyed singletons leave the table on settle (old in-flight-table clearing reading)
+    expect(inflightKeys(index).some(key => key.endsWith('x.py'))).toBe(false);
   });
 });
 
@@ -387,7 +390,7 @@ describe('pythonClassIndex 缺口臂:stageRequestFiles / stageClassNameFiles 取
     }) as typeof stubWorkspace.findFiles;
     await internals.stageClassNameFiles(['Hero'], clock.token);
     expect(ghostGlobSeen).toBe(true);
-    expect(internals.stagedRequests.size).toBe(0);
+    expect(inflightKeys(index)).toEqual([]);
   });
 
   it('stageClassNameFiles:首批发读即取消 → 1116 早退,第二批 9 号文件未读', async () => {
@@ -478,6 +481,18 @@ describe('pythonClassIndex 缺口臂:文档变更/异步解析失败与查询取
       'b.py': 'from helper import Thing\nclass Hero:\n\tdef run(self):\n\t\tself.ghost()\n',
       'helper.py': 'class Thing:\n\tpass\n'
     });
+    // 749d26c8 fastpath migration: with the index converged the whole on-demand
+    // staging is skipped (target + import loads never run, so the cancel arm has
+    // no trigger). This case pins the 'cancel during import staging -> early
+    // 1361 return' arm, so the fixture explicitly leaves the repo scan
+    // unconverged (.py discovery hangs) -- staging must enter and the helper.py
+    // parse triggers the cancel, the arm runs as before.
+    stubWorkspace.findFiles = (async (pattern?: unknown) => {
+      if (String(pattern ?? '').includes('*.py')) {
+        return new Promise<never>(() => undefined);
+      }
+      return [];
+    }) as typeof stubWorkspace.findFiles;
     const index = new PythonClassIndex();
     const clock = cancelableToken();
     parseState.impl = async (content, filePath, revision) => {

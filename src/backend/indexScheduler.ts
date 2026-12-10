@@ -262,7 +262,20 @@ export class IndexScheduler {
    * again re-enqueues — failure is never cached as permanent pending, later
    * requests can recover (④).
    */
-  ensureTask(key: string, factory: () => IndexTaskSpec): Promise<void> {
+  ensureTask(
+    key: string,
+    factory: () => IndexTaskSpec,
+    options?: {
+      /**
+       * IDXRECON-13: transient singletons (per-file load/reload/retry) drop
+       * their keyed record on settle -- only in-flight entries merge; a later
+       * call re-runs from scratch and the map does not grow with every file
+       * ever touched. Sticky (default) records keep the last terminal state
+       * for status queries (initial scan and the like).
+       */
+      transient?: boolean;
+    }
+  ): Promise<void> {
     const entry = this.keyed.get(key);
     if (entry && entry.promise && (entry.state === 'queued' || entry.state === 'running')) {
       return entry.promise;
@@ -276,12 +289,14 @@ export class IndexScheduler {
     this.keyed.set(key, record);
     void handle.wait.then(
       () => {
-        if (this.keyed.get(key) === record) { record.state = 'completed'; }
+        if (this.keyed.get(key) !== record) { return; }
+        record.state = 'completed';
+        if (options?.transient) { this.keyed.delete(key); }
       },
       () => {
-        if (this.keyed.get(key) === record) {
-          record.state = handle.state() === 'cancelled' ? 'cancelled' : 'failed';
-        }
+        if (this.keyed.get(key) !== record) { return; }
+        record.state = handle.state() === 'cancelled' ? 'cancelled' : 'failed';
+        if (options?.transient) { this.keyed.delete(key); }
       }
     );
     return handle.wait;
@@ -290,6 +305,62 @@ export class IndexScheduler {
   /** Whether a keyed task completed (convenience face for status queries) */
   isKeyedComplete(key: string): boolean {
     return this.keyed.get(key)?.state === 'completed';
+  }
+
+  /**
+   * IDXRECON-13: the in-flight promises of keyed singletons whose key starts
+   * with `prefix` (queued or running). Replaces the ad-hoc
+   * Map<path, Promise>-as-gate pattern (stagedRequests / closeReloads): the
+   * scheduler's keyed table is now the single registry of "one in-flight job
+   * per key", and aggregate drains (close-reload before a query) read it.
+   */
+  inflightKeys(prefix: string): Promise<void>[] {
+    const out: Promise<void>[] = [];
+    for (const [key, entry] of this.keyed) {
+      if (!key.startsWith(prefix)) { continue; }
+      if ((entry.state === 'queued' || entry.state === 'running') && entry.promise) {
+        out.push(entry.promise.catch(() => undefined));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * IDXRECON-13: the in-flight promise of one exact keyed singleton (per-file
+   * close-reload / load joins). Exact key match, not a prefix: `load:a.py`
+   * must not be confused with `load:a.py2`.
+   */
+  inflightExact(key: string): Promise<void>[] {
+    const entry = this.keyed.get(key);
+    if (entry && entry.promise && (entry.state === 'queued' || entry.state === 'running')) {
+      return [entry.promise.catch(() => undefined)];
+    }
+    return [];
+  }
+
+  /**
+   * IDXRECON-13: drop queued keyed singletons under `prefix` (running ones are
+   * never preempted and settle on their own). Used by removeRoot/invalidate
+   * bulk cleanup so a removed root's on-demand loads stop occupying the queue.
+   * In-flight reuse afterwards re-enqueues from scratch (failure/cancel is
+   * never cached as permanent).
+   */
+  cancelKeyed(prefix: string, reason = 'keyed-cancel', match?: (key: string) => boolean): number {
+    let dropped = 0;
+    for (const [key, entry] of [...this.keyed]) {
+      if (!key.startsWith(prefix)) { continue; }
+      if (match && !match(key)) { continue; }
+      if (entry.id === null) { continue; }
+      const task = this.tasks.get(entry.id);
+      if (task && task.state === 'queued') {
+        this.cancelQueued(task, reason);
+        dropped += 1;
+      }
+      if (this.keyed.get(key) === entry && (entry.state === 'cancelled' || entry.state === 'failed')) {
+        this.keyed.delete(key);
+      }
+    }
+    return dropped;
   }
 
   getStatus(): SchedulerStatus {

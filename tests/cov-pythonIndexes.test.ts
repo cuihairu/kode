@@ -114,9 +114,14 @@ const fullDoc = (fileName: string, text: string, version: number): vscode.TextDo
 // 私有面读取(既有用例同款 as 转型):重试登记表/在途请求/组合根内容缓存。
 type ClassIndexInternals = PythonClassIndex & {
   loadFile(filePath: string, version: number): Promise<boolean>;
-  stagedRequests: Map<string, Promise<void>>;
+  scheduler: IndexScheduler;
   pendingScanRetries: Map<string, number>;
   rootsContentCache: Map<string, unknown>;
+};
+/** IDXRECON-13 keyed 单例模型下的「在途单文件任务」key 列表(= scheduler keyedTasks: load:/retry: 等) */
+const inflightSingleFiles = (index: PythonClassIndex): string[] => {
+  const sched = (index as unknown as { scheduler: IndexScheduler }).scheduler;
+  return Object.keys(sched.getStatus().keyedTasks);
 };
 const asInternals = (index: PythonClassIndex): ClassIndexInternals => index as ClassIndexInternals;
 
@@ -549,11 +554,11 @@ describe('pythonClassIndex 覆盖补齐', () => {
     parseState.impl = async () => { throw new Error('worker down'); };
     expect(await internals.loadFile(paths['b.py'], -1)).toBe(false);
     expect(internals.pendingScanRetries.has(paths['b.py'])).toBe(true);
-    // c.py 在途单文件任务:入队即挂 staged(未完成)
+    // c.py 在途单文件任务:IDXRECON-13 = scheduler keyed load: 单例(未完成)
     const pendingFind = index.findEnclosingClass(paths['c.py'], 0);
-    expect(internals.stagedRequests.has(paths['c.py'])).toBe(true);
+    expect(inflightSingleFiles(index).some(key => key.endsWith('c.py'))).toBe(true);
     expect(index.removeRoot(root)).toBe(1);
-    expect(internals.stagedRequests.has(paths['c.py'])).toBe(false);
+    expect(inflightSingleFiles(index).some(key => key.endsWith('c.py'))).toBe(false);
     expect(internals.pendingScanRetries.has(paths['b.py'])).toBe(false);
     // 被摘除的任务照常跑完(解析仍失败 → null),不悬挂
     expect(await pendingFind).toBeNull();
@@ -709,10 +714,10 @@ describe('pythonClassIndex 覆盖补齐', () => {
     pointWorkspaceAt(rootDirOf(paths['x.py']));
     const index = new PythonClassIndex();
     const internals = asInternals(index);
-    // 同步连发两次(无 await 间隔):第一次入队即挂 staged,第二次命中 pending 合并
+    // 同步连发两次(无 await 间隔):第一次入队即挂 keyed 例,第二次命中合并
     const first = index.findEnclosingClass(paths['x.py'], 0);
     const second = index.findEnclosingClass(paths['x.py'], 0);
-    expect(internals.stagedRequests.has(paths['x.py'])).toBe(true);
+    expect(inflightSingleFiles(index).some(key => key.endsWith('x.py'))).toBe(true);
     const [r1, r2] = await Promise.all([first, second]);
     expect(r1?.name).toBe('X');
     expect(r2?.name).toBe('X');

@@ -657,8 +657,9 @@ export class PythonClassIndex {
       l4Missing: l4 === true ? null : 'composition-roots'
     };
   }
-  /** De-duplication of in-progress on-demand single-file parses (RequestLocal): concurrent requests for the same file merge into one queue entry */
-  private stagedRequests = new Map<string, Promise<void>>();
+  // IDXRECON-13: in-flight load/reload de-duplication and the close-reload
+  // bookkeeping live in IndexScheduler's keyed singletons (load:* / reload:*);
+  // the old stagedRequests / closeReloads Map+Promise gates are retired.
   /** Composition root derivation epoch: increments on each resetRoots (used to judge stability under concurrent derivation) */
   private rootsEpoch = 0;
   /** The whole-repo .py list from the most recent discovery task (in discovery order; shared by staging sorting and the scan) */
@@ -695,7 +696,6 @@ export class PythonClassIndex {
    */
   private pendingScanRetries = new Map<string, number>();
   /** Whether a chunk for the pending retry is already queued (prevents re-queueing on every query) */
-  private scanRetryInFlight = false;
   /** NAV-BURST-001: retry backoff base (ms); overridable by tests */
   static SCAN_RETRY_BACKOFF_MS = SCAN_RETRY_BACKOFF_MS;
   /** NAV-BURST-001: earliest Date.now() at which the next pending-retry round may be booked */
@@ -722,8 +722,8 @@ export class PythonClassIndex {
    * second jump behind up to 64 file loads with no log line at all.
    */
   private static readonly REQUEST_STAGE_BUDGET_MS = 250;
-  /** In-flight promise for the reload from disk after a document closes (one per file; queries wait at most the cap above) */
-  private closeReloads = new Map<string, Promise<void>>();
+  // (close reloads: scheduler keyed `reload:<file>` singletons; queries wait
+  // on the in-flight set with the same CLOSE_RELOAD_QUERY_BUDGET_MS cap)
   /**
    * SCAN-RESUME-001: full-scan checkpoint controller (optional; the wiring
    * layer injects the index-cache directory). A checkpoint is written when a
@@ -789,7 +789,7 @@ export class PythonClassIndex {
     return `files=${this.fileCache.size} mro=${this.mroCache.size} ` +
       `scan=${this.scanGeneration}/${this.scanCompletedGeneration}${this.scanPromise ? '/running' : ''} ` +
       `epoch=${this.rootsEpoch} roots=${this.rootsMap ? (this.rootsStale ? 'stale' : 'ready') : this.rootsPromise ? 'deriving' : 'none'} ` +
-      `reload=${this.closeReloads.size} staged=${this.stagedRequests.size} ` +
+      `reload=${this.scheduler.inflightKeys('reload:').length} staged=${this.scheduler.inflightKeys('load:').length} ` +
       `queue=${sched.queued}${sched.running ? `+running:${sched.running.kind}` : ''}`;
   }
 
@@ -1019,7 +1019,7 @@ export class PythonClassIndex {
     }
     this.scanGeneration += 1;
     if (filePath) { this.bumpMroFileEpoch(filePath); } else { this.clearMro(); }
-    this.stagedRequests.clear();
+    this.scheduler.cancelKeyed('load:', 'index-invalidated');
     this.indexVersions.mro += 1;
     if (filePath) {
       this.revisions.set(filePath, (this.revisions.get(filePath) ?? 0) + 1);
@@ -1074,9 +1074,8 @@ export class PythonClassIndex {
     for (const key of [...this.rootsContentCache.keys()]) {
       if (underRoot(key)) { this.rootsContentCache.delete(key); }
     }
-    for (const key of [...this.stagedRequests.keys()]) {
-      if (underRoot(key)) { this.stagedRequests.delete(key); }
-    }
+    this.scheduler.cancelKeyed('load:', 'root-removed',
+      key => underRoot(key.slice('load:'.length)));
     for (const key of [...this.pendingScanRetries.keys()]) {
       if (underRoot(key)) { this.pendingScanRetries.delete(key); }
     }
@@ -1226,11 +1225,18 @@ export class PythonClassIndex {
     }
     // One reload per file: repeated Alt+<- round trips must not chain another
     // loadFile behind an already-pending reload -- that queue was the stall.
-    if (this.closeReloads.has(document.fileName)) { return; }
-    const pending = this.loadFile(document.fileName, -1)
-      .then(() => undefined, () => undefined)
-      .finally(() => { this.closeReloads.delete(document.fileName); });
-    this.closeReloads.set(document.fileName, pending);
+    // IDXRECON-13: the "one in-flight reload per file" gate is the scheduler's
+    // keyed table now (an already-queued/running `reload:<file>` singleton is
+    // reused), replacing the closeReloads Map+boolean idempotent marker.
+    void this.scheduler
+      .ensureTask(`reload:${document.fileName}`, () => ({
+        kind: 'single-file-update',
+        priority: IndexTaskPriority.RequestLocal,
+        filePath: document.fileName,
+        version: this.revisions.get(document.fileName) ?? 0,
+        run: async () => { await this.loadFile(document.fileName, -1); }
+      }), { transient: true })
+      .catch(() => undefined);
   }
 
   private updateFile(filePath: string, content: string, version: number): void {
@@ -1841,11 +1847,16 @@ export class PythonClassIndex {
     // seconds until the reload drained, with the queued requests then bursting
     // at once. The reload keeps converging in the background; a later query
     // sees its result.
-    if (this.closeReloads.size > 0) {
-      const reloads = [...this.closeReloads.values()];
-      await raceWithBudget('close-reload:query',
-        Promise.all(reloads).then(() => true),
-        PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS);
+    // IDXRECON-13: close-reload bookkeeping = the scheduler's keyed reload:*
+    // singletons (in-flight only). The bounded wait is unchanged: the reload
+    // converges in the background and a later query sees its result.
+    {
+      const reloads = this.scheduler.inflightKeys('reload:');
+      if (reloads.length > 0) {
+        await raceWithBudget('close-reload:query',
+          Promise.all(reloads).then(() => true),
+          PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS);
+      }
     }
     if (this.scanCompletedGeneration === this.scanGeneration) {
       // The scan generation is complete, but files left behind by a failed chunk may still be pending: retry them in a targeted way (no whole-repo rescan)
@@ -1880,66 +1891,54 @@ export class PythonClassIndex {
    * is kept and the next query tries again.
    */
   private schedulePendingScanRetry(): void {
-    if (this.scanRetryInFlight || this.pendingScanRetries.size === 0) { return; }
+    if (this.pendingScanRetries.size === 0) { return; }
     // NAV-BURST-001: honour the backoff booked by a previous failing round
     if (Date.now() < this.scanRetryNotBefore) { return; }
-    const files = [...this.pendingScanRetries.keys()];
-    if (files.length === 0) { return; }
-    this.scanRetryInFlight = true;
+    // IDXRECON-13: retry/load de-duplication is the scheduler's keyed singleton
+    // table -- `retry:<file>` / `load:<file>` keys replace the old in-flight
+    // boolean guard and the staged-requests Map. Re-entrant scheduling merges
+    // into the in-flight singleton (and an enqueue-level same-file same-version
+    // load merges too); a merged/cancelled task does not run its body, so its
+    // round is neutral -- the registration is kept and a later query retries
+    // (no failure counted for work that never ran).
+    //
     // NAV-BURST-001: one single-file task per file instead of one monolithic
-    // full-reindex chunk. The scheduler is single-concurrency and never
-    // preempts a running task, so the old chunk blocked every F12 of a rapid
-    // round-trip burst until all pending files were reloaded. Per-file tasks
-    // let interactive work slot in between files, and carrying filePath/version
-    // lets them merge with (or yield to) on-demand loads of the same file.
+    // full-reindex chunk -- the scheduler is single-concurrency and never
+    // preempts a running task, so a monolithic chunk blocked every F12 of a
+    // rapid round-trip burst until all pending files were reloaded.
     //
     // Commit result per file: the registry holds both chunk-left-behind files
     // and files whose parse failed while the old index survived -- the latter
     // always has a fileCache value, so "present in the table" is not success;
     // only this retry really committing content counts.
-    let maxAttempts = 0;
-    const rounds = files.map(file => {
-      let ran = false;
-      let committed = false;
-      const handle = this.scheduler.enqueue({
-        kind: 'single-file-update',
-        priority: IndexTaskPriority.BackgroundFull,
-        filePath: file,
-        version: this.revisions.get(file) ?? 0,
-        run: async () => {
-          ran = true;
-          committed = await this.loadFile(file, -1);
-        }
-      });
-      return handle.wait.then(
-        () => {
-          if (!ran) { return; } // merged into another load of the same file: neutral round
-          if (committed) {
-            this.pendingScanRetries.delete(file);
-            return;
+    for (const file of [...this.pendingScanRetries.keys()]) {
+      void this.scheduler
+        .ensureTask(`retry:${file}`, () => ({
+          kind: 'single-file-update',
+          priority: IndexTaskPriority.BackgroundFull,
+          filePath: file,
+          version: this.revisions.get(file) ?? 0,
+          run: async () => {
+            const committed = await this.loadFile(file, -1);
+            if (committed) {
+              this.pendingScanRetries.delete(file);
+              return;
+            }
+            const attempts = (this.pendingScanRetries.get(file) ?? 1) + 1;
+            if (attempts >= MAX_SCAN_RETRY_ATTEMPTS) {
+              this.pendingScanRetries.delete(file);
+              jumpLog('info', () =>
+                `py 待补解析重试 ${MAX_SCAN_RETRY_ATTEMPTS} 次仍未成功,放弃: ${file}`);
+            } else {
+              this.pendingScanRetries.set(file, attempts);
+              this.scanRetryNotBefore = Date.now() + PythonClassIndex.SCAN_RETRY_BACKOFF_MS * attempts;
+            }
           }
-          const attempts = (this.pendingScanRetries.get(file) ?? 1) + 1;
-          if (attempts >= MAX_SCAN_RETRY_ATTEMPTS) {
-            this.pendingScanRetries.delete(file);
-            jumpLog('info', () =>
-              `py 待补解析重试 ${MAX_SCAN_RETRY_ATTEMPTS} 次仍未成功,放弃: ${file}`);
-          } else {
-            this.pendingScanRetries.set(file, attempts);
-            maxAttempts = Math.max(maxAttempts, attempts);
-          }
-        },
-        () => undefined // cancelled / stale-dropped: keep the registration, a later query retries
-      );
-    });
-    void Promise.all(rounds).finally(() => {
-      this.scanRetryInFlight = false;
-      if (maxAttempts > 0) {
-        this.scanRetryNotBefore = Date.now() + PythonClassIndex.SCAN_RETRY_BACKOFF_MS * maxAttempts;
-      }
-    });
+        }), { transient: true })
+        .catch(() => undefined); // cancelled / stale-dropped: keep the registration, a later query retries
+    }
   }
 
-  /** First-scan coordination: the scheduler's keyed discovery task -> chunked background parse tasks (interactive tasks may preempt between tasks) */
   private async runScheduledScan(scanGeneration: number): Promise<void> {
     const scanMetrics = startLanguageServiceOperation('python-index-scan', {
       indexGeneration: this.generation
@@ -2204,22 +2203,19 @@ export class PythonClassIndex {
     if (this.fileCache.has(filePath)) {
       return Promise.resolve();
     }
-    const pending = this.stagedRequests.get(filePath);
-    if (pending) {
-      return pending;
-    }
-    const task = this.scheduler.enqueue({
-      kind: 'single-file-update',
-      priority: IndexTaskPriority.RequestLocal,
-      filePath,
-      version: this.revisions.get(filePath) ?? 0,
-      run: async () => { await this.loadFile(filePath, -1); }
-    });
-    const done = task.wait
-      .catch(() => undefined)
-      .then(() => { this.stagedRequests.delete(filePath); });
-    this.stagedRequests.set(filePath, done);
-    return done;
+    // IDXRECON-13: in-flight de-duplication lives in the scheduler's keyed
+    // table (one job per key), not an ad-hoc Map<path, Promise>. The key starts
+    // with 'load:' so removeRoot/invalidate bulk cleanup can cancel queued
+    // loads under a root through cancelKeyed('load:').
+    return this.scheduler
+      .ensureTask(`load:${filePath}`, () => ({
+        kind: 'single-file-update',
+        priority: IndexTaskPriority.RequestLocal,
+        filePath,
+        version: this.revisions.get(filePath) ?? 0,
+        run: async () => { await this.loadFile(filePath, -1); }
+      }), { transient: true })
+      .catch(() => undefined);
   }
 
   /**
@@ -2252,11 +2248,11 @@ export class PythonClassIndex {
     // class index; loading it on demand in parallel would race that reload and
     // can leave the runtime class missing for the second jump. Wait for the
     // booked reload before deciding the file is cacheable.
-    const closeReload = this.closeReloads.get(filePath);
-    if (closeReload) {
+    const closeReloads = this.scheduler.inflightExact(`reload:${filePath}`);
+    if (closeReloads.length > 0) {
       jumpLog('debug', () => `按需解析等待关闭重载(有上限): ${base}`);
       await raceWithBudget('stage:close-reload',
-        closeReload.then(() => true),
+        Promise.all(closeReloads).then(() => true),
         PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS, token);
       if (token?.isCancellationRequested) { return; }
     }
@@ -2399,7 +2395,6 @@ export class PythonClassIndex {
       // repeatedly wash away the derived state.
       if ((this.revisions.get(filePath) ?? 0) === revision) {
         const wasIndexed = this.fileCache.has(filePath);
-        this.stagedRequests.delete(filePath);
         if (wasIndexed) {
           this.unindexFile(filePath, { invalidateNames: true }); this.fileCache.delete(filePath);
           this.fileOrder.delete(filePath);
@@ -2425,7 +2420,6 @@ export class PythonClassIndex {
       // chunk failure, bounded at MAX_SCAN_RETRY_ATTEMPTS, with an existing
       // count left unreset so repeated crashes cannot bypass the cap), and later
       // queries fill it in through schedulePendingScanRetry.
-      this.stagedRequests.delete(filePath);
       if (!this.pendingScanRetries.has(filePath)) {
         this.pendingScanRetries.set(filePath, 1);
       }
@@ -2544,7 +2538,6 @@ export class PythonClassIndex {
         document.fileName, document.getText(), document.version ?? -1, revision
       );
     } catch (error) {
-      this.stagedRequests.delete(document.fileName);
       if (!this.pendingScanRetries.has(document.fileName)) {
         this.pendingScanRetries.set(document.fileName, 1);
       }

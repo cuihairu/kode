@@ -226,10 +226,10 @@ describe('KR-AUD-28 关闭单个文档不触发全仓重发现/重解析', () =>
       const [child] = await index.findClassesByName('Child');
       const anyIndex = index as unknown as {
         mroCache: Map<string, unknown>;
-        closeReloads: Map<string, Promise<void>>;
         fileCache: Map<string, unknown>;
         mroClasses: (cls: unknown) => unknown[];
         loadFile: (filePath: string, version: number) => Promise<boolean>;
+        scheduler: { getStatus(): { keyedTasks: Record<string, string> } };
       };
       anyIndex.mroClasses(child);
       const mroBefore = anyIndex.mroCache.size;
@@ -241,7 +241,10 @@ describe('KR-AUD-28 关闭单个文档不触发全仓重发现/重解析', () =>
         { fileName: files[0], languageId: 'python' });
       (doc as unknown as { isDirty: boolean }).isDirty = false;
       index.onDocumentClosed(doc);
-      expect(anyIndex.closeReloads.size, '干净文档关闭不得登记阻塞重载').toBe(0);
+      // IDXRECON-13: clean close books no reload: keyed singleton (was closeReloads.size = 0)
+      const reloadKeys = () => Object.keys(anyIndex.scheduler.getStatus().keyedTasks)
+        .filter(key => key.startsWith('reload:'));
+      expect(reloadKeys(), '干净文档关闭不得登记阻塞重载').toEqual([]);
       expect(anyIndex.fileCache.has(files[0])).toBe(true);
       expect(anyIndex.mroCache.size, '干净文档关闭不得清 mroCache').toBe(mroBefore);
       await index.findClassesByName('Child');
