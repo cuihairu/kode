@@ -108,6 +108,9 @@ def column_type(declared):
     """(kind, form) a column with no observable content, or whose content is
     bytes rather than text (columns other than the TEXT_ID_COLUMNS), takes
     from its type."""
+    if isinstance(declared, tuple):
+        # an already-read type (the adapter's probe output)
+        return declared
     base = declared.split("(")[0].replace(" unsigned", "")
     if base in BLOB_TYPES:
         return ("hex", "t")
@@ -169,7 +172,8 @@ def source(tag, label=None, singleton_tables=None):
 def _child_base(schema, table):
     """Deepest schema table `table` is a child of (tbl_A_b_c -> tbl_A_b):
     only a row with a `parentID` is someone's child."""
-    if "parentID" not in schema[table]["columns"]:
+    info = schema[table]
+    if "parentID" not in (info["columns"] if isinstance(info, dict) else info):
         return None
     bases = [t for t in schema if table.startswith(t + "_")]
     return max(bases, key=len) if bases else None
@@ -182,7 +186,8 @@ def classify(schema, singleton_tables=None):
     singleton_tables = SINGLETON_TABLES if singleton_tables is None else singleton_tables
     roles = {}
     for table in schema:
-        columns = set(schema[table]["columns"])
+        info = schema[table]
+        columns = set(info["columns"] if isinstance(info, dict) else info)
         if table == SERVERLOG_TABLE:
             roles[table] = "serverlog"
         elif table in (ENTITYLOG_TABLE, EMAIL_VERIFICATION_TABLE):
@@ -207,10 +212,24 @@ def classify(schema, singleton_tables=None):
             roles[table] = "linked"
         else:
             roles[table] = "plain"
-    for table, role in roles.items():
+    # a child's own children after it (tbl_Avatar_skillSlots' list after it)
+    for table, role in sorted(roles.items(), key=lambda item: (item[0].count("_"), item[0])):
         if role == "child":
+            # a field table (tbl_Avatar_skillSlots under tbl_Avatar): read as
+            # it stands, its rows the entity's; the adapter reads which field
+            # still owns a list (read_children, its rows)
+            if _under_the_entity(roles, table) and not {
+                    "sm_ownerDbid", "sm_ownerId"} & _columns(schema, table) and \
+                    not _edge_named(schema, table):
+                roles[table] = "plain"
+                continue
             # a child of a child sits under the deepest id-keyed ancestor
             base = _child_base(schema, table)
+            if base is not None and roles.get(base) == "plain" and _under_the_entity(roles, base):
+                # a list of a field row read as it stands: it follows that
+                # row, not the entity
+                roles[table] = {"table": "child", "base": base}
+                continue
             while _role(roles, base) in ("plain", "drop"):
                 base = _child_base(schema, base)
                 if base is None:
@@ -222,9 +241,43 @@ def classify(schema, singleton_tables=None):
     return roles
 
 
+def _columns(schema, table):
+    info = schema[table]
+    return set(info["columns"] if isinstance(info, dict) else info)
+
+
+def _edge_named(schema, table):
+    """A three-part name under an entity (tbl_Avatar_bag) -- an edge row of
+    its plane, unless the data reads it as a field row (read_children)."""
+    parts = table.split("_")
+    return len(parts) == 3 and "_".join(parts[:2]) in schema
+
+
+def _under_the_entity(roles, table):
+    """A table read as it stands (plain) under an entity (a field table,
+    tbl_Avatar_skillSlots): its rows are the entity's, its list's are its
+    own."""
+    parts = table.split("_")
+    return len(parts) > 2 and _role(roles, "_".join(parts[:2])) in ("entity", "linked", "scoped")
+
+
+def _field_of(roles, table):
+    """The entity a field table sits under (tbl_Avatar_skillSlots ->
+    tbl_Avatar), or None for a table read as it stands on its own."""
+    if table in roles and _role(roles, table) != "plain" or not _under_the_entity(roles, table):
+        return None
+    return "_".join(table.split("_")[:2])
+
+
 def _role(roles, table):
     role = roles[table]
     return role["table"] if isinstance(role, dict) else role
+
+
+def _edge(roles, table):
+    parts = table.split("_")
+    base = "_".join(parts[:2]) if len(parts) == 3 else None
+    return base if base in roles and _role(roles, base) == "entity" else None
 
 
 def int_len(digits):
@@ -306,7 +359,7 @@ def check_fresh_ids(plan, roles):
                              "integer (an id column must map every row)")
 
 
-def plan_merge(schema, rows, destination, sources=None, column_types=None):
+def plan_merge(schema, rows, destination, sources=None, column_types=None, roles=None):
     """Return the merge plan.
 
     schema:  {table: {"columns": [...], "create": sql, "primary": [...]}}
@@ -317,6 +370,9 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
              the tags of `rows` are used.
     column_types: probe_columns() output ({table: {column: (kind, form)}});
              when omitted every value is read as text-form hex.
+    roles:   a classification the caller holds over these (the adapter's:
+             a field table read as its entity's, a list as its child); when
+             omitted classify() each source.
     stats[table]["nextId"] is the destination's AUTO_INCREMENT as the caller
     read it. schema[table] may carry "types" {column: COLUMN_TYPE}.
     Returns {"rows" (the typed copy it read), "roles", "sources", "remaps", "rowGraph",
@@ -325,20 +381,28 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
              "autoIncrement",
              "warnings", "checks", "serverlog", "statements"}
     """
+    # a bare column list stands for its table's info (a field table the
+    # schema did not describe: its columns are what it carries); an info
+    # is read, not held: its "columns" is a list, never a column of it
+    schema = {table: ({"columns": list(info)} if not isinstance(info, dict)
+                      else info)
+              for table, info in schema.items()}
     tags = list(rows)
     if destination not in tags:
         raise MergeError(f"destination {destination} is not among the sources")
     if sources is None:
         sources = [source(t) for t in tags]
-    class_roles = {spec["tag"]: classify(schema, spec.get("singleton_tables") or [])
-                   for spec in sources}
-    # a family is a world row of a group when any group classifies it so
-    # (a group may declare a table one it did not boot: --singleton tbl_Activity)
-    roles = {table: class_roles[destination][table] for table in schema}
-    for tag, tag_roles in class_roles.items():
-        for table, role in tag_roles.items():
-            if roles[table] == "singleton" and role != "singleton":
-                roles[table] = role
+    if roles is None:
+        class_roles = {spec["tag"]: classify(schema, spec.get("singleton_tables") or [])
+                       for spec in sources}
+        # a family is a world row of a group when any group classifies it so
+        # (a group may declare a table one it did not boot: --singleton tbl_Activity)
+        roles = {table: class_roles[destination][table] for table in schema}
+        for tag, tag_roles in class_roles.items():
+            for table, role in tag_roles.items():
+                if _role(roles, table) == "singleton" and role not in ("singleton", "child") \
+                        and not isinstance(role, dict):
+                    roles[table] = role
     order = [destination] + [t for t in tags if t != destination]
     if sources[0]["tag"] != destination:
         raise MergeError("the destination must be the first source (it is band 0)")
@@ -380,6 +444,8 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
         # one so the adapter reads a text-spelled id (X'7') as the number 7
         # (a byte form packs a short column's value in its bytes)
         def stub(declared):
+            if not isinstance(declared, str):
+                return tuple(declared)
             return ("hex", "i") if declared else ("text", "t")
         column_types = {t: {c: stub(info.get("types", {}).get(c, "")) for c in info["columns"]}
                         for t, info in schema.items()}
@@ -401,10 +467,18 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                              "is a number and is read from its bytes")
     # rows with an id of their own (children carry theirs in child_remaps)
     id_tables = [t for t in schema if _role(roles, t) in ("entity", "linked", "scoped")]
-    remaps = {t: {} for t in id_tables}
+    # a world's own rows band beside the destination's too (merge_children
+    # numbers them); a world's entity (tbl_Avatar) is plane_base's own
+    band_tables = id_tables + [t for t in schema if _role(roles, t) == "singleton"]
+    remaps = {t: {} for t in band_tables}
     # every id of the destination's band taken there, a group's rows read
     # in turn (a source row already banded names its own id: not a clash)
     fresh = {t: set() for t in schema}
+    # A world row's own table (tbl_Activity) holds no id space: its rows
+    # band with its numbers, beside the destination's (merge_children
+    # numbers them; a by_number read of them names the row of that number)
+    by_number = {t: {}
+                 for t in schema if _role(roles, t) == "singleton"}
     # One id space per group: the rows of one avatar (its items, its tasks)
     # are named by the numbers of the avatar's own rows (an avatar's 1, an
     # item 1), so a number must be one row's in a group. A row banded by
@@ -417,6 +491,8 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
             plane_base[table] = f"tbl_{table.split('_')[1]}"
         else:
             plane_base[table] = table
+    for table in band_tables:
+        plane_base.setdefault(table, table)
 
     # One id space per group, each table, each group's rows read in turn: a
     # row of a plane holds a number there (its own table's rows name it by
@@ -425,10 +501,16 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     # that); a row this merge bands must not be banded onto one already
     # held, and a row it leaves as it stood names a number of its own.
     taken_plane = {tag: {} for tag in tags}
-    for table in id_tables:
+    fields = {t for t in schema if _field_of(roles, t)}
+    id_tables.extend(sorted(fields))
+    for table in band_tables:
         # an avatar's account row carries the avatar's id: a group's avatar
         # rows claim the plane's numbers, its account rows follow them
         ent_table = AVATAR_TABLE if table == ACCOUNT_TABLE else table
+        # a graph row's own edge table (tbl_Avatar_bag of tbl_Avatar) holds
+        # its number, beside the plane's row, not an id space of its own
+        if _edge(roles, table) is not None:
+            continue
         for tag in order:
             types = column_types.get(table, {})
             id_type = types.get("id")
@@ -441,20 +523,22 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
             # it (an avatar row and an account row of one number share a
             # world id)
             holders = {}
-            for row in rows[tag].get(ent_table, []) or []:
-                old = row["id"] if type(row["id"]) is int else id_value(row["id"], ent_type)
-                number = old % ID_MODULUS
-                if old in seen:
-                    raise MergeError(f"{tag}.{ent_table} id {old} appears twice")
-                # a sibling scoped table's rows on the plane name a row of
-                # this one by its group-local number
-                holder = next((other for other, other_rows in plane.items()
-                               if other != ent_table and number in other_rows.get("n", ())), ent_table)
-                if holder != ent_table:
-                    raise MergeError(f"{tag}.{ent_table} id {old} collides with a row of "
-                                     f"{holder} in one group (they share one id space)")
-                holders.setdefault(number, []).append(old)
-                seen.add(old)
+            if table not in by_number and not _edge(roles, table) and \
+                    (tag == destination or table == ent_table):
+                for row in rows[tag].get(ent_table, []) or []:
+                    old = row["id"] if type(row["id"]) is int else id_value(row["id"], ent_type)
+                    number = old % ID_MODULUS
+                    if old in seen:
+                        raise MergeError(f"{tag}.{ent_table} id {old} appears twice")
+                    # a sibling scoped table's rows on the plane name a row of
+                    # this one by its group-local number
+                    holder = next((other for other, other_rows in plane.items()
+                                   if other != ent_table and number in other_rows.get("n", ())), ent_table)
+                    if holder != ent_table:
+                        raise MergeError(f"{tag}.{ent_table} id {old} collides with a row of "
+                                         f"{holder} in one group (they share one id space)")
+                    holders.setdefault(number, []).append(old)
+                    seen.add(old)
             # A number is one row's: two rows of one number refuse each other
             # -- unless a kept row holds it and a row of another band sits
             # beside it, which goes a number on (folds), its rows moved along.
@@ -463,6 +547,7 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
             typed = {number: [o for o in olds if o >= ID_STRIDE]
                      for number, olds in holders.items()}
             world_of = {}
+            world_by_number = {}
             folds = []
             for number, olds in sorted(holders.items()):
                 olds.sort(key=lambda o: o < ID_MODULUS or o >= ID_MODULUS + ID_STRIDE)
@@ -537,13 +622,21 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                     raise MergeError(f"{tag}.{table} id {old} -> {new} collides with a row of "
                                      f"its plane ({table}) in one group (they share one id space)")
                 # a row banded onto the number of a kept row's world row
-                if number in numbers and not kept:
+                if number in numbers and not kept and table not in by_number:
                     raise MergeError(f"{tag}.{table} id {old} -> {new} collides with a row of "
                                      f"its plane ({table}) in one group (they share one id space)")
                 ids.add(new)
                 numbers.add(number)
+                if table in by_number:
+                    by_number[table][(tag, old)] = new
                 world_of[number] = new
                 world_of[old % ID_STRIDE] = new
+                # rows of one plane name each other by their world ids (an
+                # avatar job and its avatar), not by avatar numbers: a kept
+                # band-1 row is the one its group's other rows follow
+                if ID_MODULUS <= old < ID_MODULUS + ID_STRIDE and \
+                        (table == ent_table or table == AVATAR_TABLE):
+                    world_by_number.setdefault(number, new)
                 remaps[table][(tag, old)] = new
                 # the world id the destination's band holds for the group's
                 # row (the destination's own id is a number as it stands; a
@@ -558,7 +651,8 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                 if held is None:
                     continue
                 remaps[table][(tag, old)] = remaps[table][(tag, held)]
-            if ACCOUNT_TABLE not in schema or (table == ent_table and tag == destination):
+            if ACCOUNT_TABLE not in schema or (table == ent_table and tag == destination) \
+                    or table in by_number:
                 continue
             # An account row either stands on a row of the group's entity
             # table (an avatar row, an entity row's own account) or was
@@ -584,6 +678,10 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                                     if (tag, o) in remaps[table]), None)
                     new = (own_row if len(holders[old % ID_MODULUS]) > 1 and own_row is not None
                            else world_of[old % ID_STRIDE])
+                    # its own earlier merge's row: this row is that world
+                    # row's (a kept band-1 row keeps its account half's id)
+                    if ID_MODULUS <= new < ID_MODULUS + ID_STRIDE:
+                        new = world_by_number.setdefault(new % ID_STRIDE, new)
                     remaps[table][(tag, old)] = new
                     continue
                 if not banded(tag, old, table):
@@ -629,8 +727,12 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     # reference names must be the one the target row keeps -- the
     # destination's own, a source's world id.
     world = {table: {(tag, old): new
-                     for (tag, old), new in remaps[table].items()} for table in id_tables}
+                     for (tag, old), new in remaps.get(table, {}).items()} for table in id_tables}
 
+    # The field tables read as they stand (tbl_Avatar_skillSlots under
+    # tbl_Avatar): their rows are the entity's, their ids stand in the
+    # plane's set beside its own number (they share no numbering: a slot
+    # row is 14, not "the 14th avatar").
     # Every child table; plan_merge does not merge them itself: their ids
     # follow the rows their parents are found in once the plan is applied, so
     # the adapter derives them in merge_children().
@@ -687,8 +789,11 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
             # the destination's world row is the world: another group's copy
             # would be a second row of the same world (its children follow
             # whichever row they hang under, merge_children)
+            members = by_number.get(table, {})
             for row in rows[destination].get(table, []):
                 new_row = dict(row)
+                if (destination, row["id"]) in members:
+                    new_row["id"] = str(members[(destination, row["id"])])
                 if row.get("sm_autoLoad") not in (None, 0, "0", b"", "X''"):
                     new_row["sm_autoLoad"] = "0"
                     autoload_reset += 1
@@ -754,6 +859,19 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
         raise MergeError(f"{destination}.{SERVERLOG_TABLE} holds more than one server group")
     warnings.append(f"sm_autoLoad reset to 0 on {autoload_reset} rows: the merged rows replay "
                     "through reqSelectAvatar (bots) or the clients' own select, not a boot wave")
+    def _world_planes(tag):
+        # a table read against the world's own entity (tbl_Activity rows):
+        # the rows the merge took, as its plane's (a world's own entity has
+        # no planes of its own: a row of it is kept beside the world's)
+        found = {}
+        for table, members in by_number.items():
+            # the destination's own world row keeps its id (band 0)
+            by_table = {new for (group, old), new in members.items() if group == tag
+                        and (tag != destination or old < ID_STRIDE)}
+            numbers = {old % ID_STRIDE for (group, old) in members if group == tag}
+            if by_table:
+                found[table] = {"w": by_table, "n": numbers}
+        return found
     return {
         "rows": rows,
         "roles": roles,
@@ -762,6 +880,11 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
         # the group ordinal each row was banded by: merge_children numbers
         # rows by it and a child names its parent's row id in parentID
         "groupBand": group_band,
+        # per group: its plane's (tbl_Avatar's) id tables -> the world ids
+        # and numbers the merge took there (a world's own entity took none)
+        "taken": {tag: {**taken_plane.get(tag, {}),
+                        **(_world_planes(tag) if tag in taken_plane else {})}
+                  for tag in tags},
         # a plane's scoped rows (tbl_Item under tbl_Avatar): parent number ->
         # row id, so a child names the row its parent became
         "rowGraph": row_graph,

@@ -5,7 +5,6 @@
  */
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -15,9 +14,13 @@ fs.copyFileSync(path.join(__dirname, '..', 'scripts', 'lib', 'merge-server-db.py
 // the children follow the group that owns their parent row, so the adapter
 // derives them (merge_children); the source block is read out of it here.
 const adapterSource = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'merge-server-db.py'), 'utf8');
-const childrenSource = adapterSource.slice(adapterSource.indexOf('def merge_children('),
+const childrenSource = adapterSource.slice(adapterSource.indexOf('def plane(table):'),
   adapterSource.indexOf('def verify(mysql, dest, plan):'));
 const childrenPath = path.join(TEMP, 'children.py');
+// the field-table rule (a list follows its field row, not the entity) is
+// read the same way
+const readChildrenSource = adapterSource.slice(adapterSource.indexOf('def plane(table):'),
+  adapterSource.indexOf('def merge_children('));
 // the fixture copies go with the run (a failed run must not leave them)
 afterAll(() => fs.rmSync(TEMP, { recursive: true, force: true }));
 fs.writeFileSync(childrenPath, childrenSource);
@@ -79,12 +82,30 @@ const runner = (mode: 'plan' | 'full' = 'plan'): string => [
   'p = importlib.util.module_from_spec(spec)',
   'spec.loader.exec_module(p)',
   `CHILDREN_SRC = ${JSON.stringify(childrenPath)}`,
-  'data = json.loads(sys.argv[1])',
+  `READ_CHILDREN_SRC = ${JSON.stringify(readChildrenSource)}`,
+  // the adapter's helpers below are no import of the planner's: bound here
+  'def _plane(table):',
+  '    parts = table.split("_")',
+  '    return f"{parts[0]}_{parts[1]}" if table.startswith("tbl_") and len(parts) > 2 else table',
+  'ns_rc = {"planner": p, "os": __import__("os")}',
+  'exec(compile(READ_CHILDREN_SRC, "read_children.py", "exec"), ns_rc)',
+  'def _read_children(schema, roles, rows):',
+  '    ns_rc["read_children"](schema, {"roles": roles, "rows": rows})',
+  '    return roles',
+  'data = json.load(sys.stdin)',
   'try:',
-  '    ns = {"__name__": "child_merger", "importlib": importlib, "os": __import__("os"), "sys": sys}',
-  '    exec(compile(open(CHILDREN_SRC).read(), "children.py", "exec"), ns)',
   '    tags = data["tags"]',
-  '    plan = p.plan_merge(data["schema"], data["rows"], tags[0], [p.source(t) for t in tags])',
+  '    roles = {}',
+  '    if data.get("extra"):',
+  '        data["schema"].update(data["extra"])',
+  '        roles = _read_children(data["schema"], p.classify(data["schema"], ["tbl_Activity"]), data["rows"])',
+  '    ns = {"__name__": "child_merger", "importlib": importlib, "os": __import__("os"), "sys": sys}',
+  // the children block's plane() is the adapter's (read from its source)
+  '    ns["plane"] = _plane',
+  '    exec(compile(open(CHILDREN_SRC).read(), "children.py", "exec"), ns)',
+  '    plan = p.plan_merge(data["schema"], data["rows"], tags[0], [p.source(t) for t in tags],',
+  '                         roles=roles or None)',
+  '    p.GroupBand = plan["groupBand"]',
   '    data["rows"] = plan["rows"]',
   '    children, orphans = ns["merge_children"](p, data["schema"], data["rows"], tags[0], tags, plan)',
   '    plan["statements"] = plan["statements"] + children',
@@ -98,12 +119,27 @@ const runner = (mode: 'plan' | 'full' = 'plan'): string => [
   'json.dump({k: plan[k] for k in ("warnings", "serverlog", "statements")} | {"checks": checks}, sys.stdout)',
 ].join('\n');
 
-/** Run plan_merge(rows, destination, source(tag)...); a MergeError comes back as its text. */
-function runPlan(groups: Record<string, unknown>, tags: string[], mode: 'plan' | 'full' = 'plan'): Plan | string {
-  const res = spawnSync(python, ['-c', runner(mode), JSON.stringify({ schema: SCHEMA, rows: groups, tags })],
-    { encoding: 'utf8', timeout: 60000 });
+/** An extra table's columns (its rows, the dump's hex ids, are a group's). */
+type FieldList = string[];
+/**
+ * Run plan_merge(rows, destination, source(tag)...) with extra tables (the
+ * adapter's read_children classifies them first, as the live merge does); a
+ * MergeError comes back as its text.
+ */
+function runPlan(groups: Record<string, unknown>, tags: string[], mode: 'plan' | 'full' = 'plan',
+  extra: Record<string, FieldList> = {}): Plan | string {
+  // the extra tables are the schema's too (read_children classifies them)
+  const schema = { ...SCHEMA };
+  const extraSchema = Object.fromEntries(Object.entries(extra).map(([table, columns]) => [table, {
+    columns, create: create(table, columns), types: types(columns) }]));
+  Object.assign(schema, extraSchema);
+  // the payload goes in on stdin: an id keeps its value as typed (the dump
+  // spells one X'..', a command line would read the quote away)
+  const payload = JSON.stringify({ schema, rows: groups, tags, extra: extraSchema });
+  const res = spawnSync(python, ['-c', runner(mode)], { encoding: 'utf8', timeout: 60000, input: payload });
   expect(res.error, String(res.error)).toBeUndefined();
   const out = res.stdout.trim();
+  if (!out.startsWith('REFUSED:') && !out.startsWith('{')) return `${out}\n${res.stderr}`;
 
   return out.startsWith('REFUSED:') ? out.slice('REFUSED:'.length) : JSON.parse(out) as Plan;
 }
@@ -378,7 +414,33 @@ describe('merge-server-db planner (DEMO-GAME-042)', () => {
     // the source's own rows are not the destination's (no orphan keeps them)
     expect(out.orphans).toEqual([]);
   });
-
+  it('hangs a field list under its field row, under the entity', () => {
+    // tbl_Avatar_skillSlots holds one row per avatar (ids of its own, not the
+    // avatar's); its slot_list names those ids. Read as avatar children, the
+    // 14th slot row would be another avatar (no avatar 14); read under the
+    // field table's root, each list row follows the group of its field row
+    const plan = runPlan({
+      a: group(101, 1, 'HeroA', 'alice'),
+      b: { ...group(202, 14, 'HeroB', 'bob'),
+        tbl_Avatar_skillSlots: [{ id: '14', parentID: '14', sm_autoLoad: '0', sm_count: '1' }],
+        tbl_Avatar_skillSlots_slot_list: [{ id: '14', parentID: '14', sm_autoLoad: '0', sm_value: '1' }] }
+    }, ['a', 'b'], 'plan', {
+      tbl_Avatar_skillSlots: ['id', 'parentID', 'sm_autoLoad', 'sm_count'],
+      tbl_Avatar_skillSlots_slot_list: ['id', 'parentID', 'sm_autoLoad', 'sm_value']
+    });
+    expect(typeof plan, String(plan)).toBe('object');
+    expect((plan as Plan).warnings.filter(warning => warning.includes('no tbl_Avatar row'))).toEqual([]);
+    const slots = (plan as Plan).statements.filter(statement => statement.table === 'tbl_Avatar_skillSlots');
+    expect(slots.map(statement => [statement.tag, ...statement.args])).toEqual([
+      ['b', 14, 14, '0', '1']]);
+    const lists = (plan as Plan).statements.filter(statement => statement.table === 'tbl_Avatar_skillSlots_slot_list');
+    // the list row names the field row by its b-table id (field rows keep
+    // theirs, in the plane's set beside the avatar's own), its own id its
+    // own serial (the engine's bigint id column: carried as the dump spells
+    // it, not live bigint metadata)
+    expect(lists.map(statement => [statement.tag, ...statement.args.map(String)])).toEqual([
+      ['b', '14', '14', '0', '1']]);
+  });
   it('refuses a third group: the id bands cover two groups', () => {
     const result = runPlan({
       a: group(1, 1, 'A', 'a'),

@@ -127,7 +127,10 @@ class Mysql:
         columns = schema["columns"]
         expr = ", ".join(f"IF(`{c}` IS NULL, 'NULL', CONCAT(\"X'\", HEX(`{c}`), \"'\"))"
                          for c in columns)
-        rows = self.query(f"SELECT {expr} FROM `{table}`", database)
+        # by id: a parent row precedes its children (merge_children reads
+        # them in this order)
+        order = " ORDER BY id" if "id" in columns else ""
+        rows = self.query(f"SELECT {expr} FROM `{table}`{order}", database)
         return [dict(zip(columns, values)) for values in rows]
 
     def next_ids(self, database, tables):
@@ -310,7 +313,67 @@ def backup_sql(mysql, database, path, mysqldump_bin):
         raise SystemExit(f"mysqldump failed: {done.stderr.decode(errors='replace').strip()}")
 
 
-def merge_children(planner, schema, rows, destination, order, plan):
+def plane(table):
+    """The entity a table hangs under: tbl_Avatar_bag -> tbl_Avatar."""
+    parts = table.split("_")
+    return f"{parts[0]}_{parts[1]}" if table.startswith("tbl_") and len(parts) > 2 else table
+
+
+def _field_owns(rows, field, table):
+    """Whether a list's rows name the field's ids (tbl_Avatar_skillSlots'
+    slot_list: one row per field row, its id) -- or only its entity's."""
+    ids = set()
+    parents = set()
+    for group in (rows or {}).values():
+        ids.update(str(row["id"]) for row in group.get(field) or [])
+        parents.update(str(row["parentID"]) for row in group.get(table) or [])
+    return bool(parents & ids)
+
+
+def read_children(schema, plan):
+    """Child tables read under their entity, but whose parentID names a
+    field table's row, not the entity's: tbl_<base>_<field> rows
+    (tbl_Avatar_skillSlots, one per avatar) hold ids of their own, and
+    tbl_<base>_<field>_<list> (tbl_Avatar_skillSlots_slot_list) hangs under
+    one of them by that id -- read under the entity, they would name
+    avatars. The field table keeps its rows (its id is no entity's: it is
+    read as it stands), the list is the entity's child and follows the
+    field row; made up front (the destination's tables carry them)."""
+    roles = plan["roles"]
+    made = []
+    for table in sorted(schema):
+        if "parentID" not in (schema[table]["columns"] if isinstance(schema[table], dict) else schema[table]):
+            continue
+        # names carry _ of their own (skillSlots_slot_list): a prefix
+        # match, the longest field table first
+        fields = [f for f in schema if table.startswith(f + "_") and f.count("_") >= 2]
+        if not fields:
+            continue
+        field = max(fields, key=len)
+        # tbl_A_b_c_d's field is of tbl_A_b_c: its entity is the field's
+        # plane (tbl_Avatar)
+        entity = plane(field) if plane(field) != field else None
+        if entity is None:
+            continue
+        # a field table (classify's name rule): its list follows the field
+        # row when the field holds one of its ids in `rows` -- a field the
+        # rows do not read so is an edge row of its plane (tbl_Avatar_bag)
+        field_role = roles.get(field)
+        if not isinstance(field_role, dict) or field_role["base"] not in (field, entity):
+            roles[table] = {"table": "child", "base": field}
+            roles[field] = "plain"
+            made.append(table)
+            continue
+        if not _field_owns(plan.get("rows"), field, table):
+            roles[table] = {"table": "child", "base": entity}
+            continue
+        roles[field] = "plain"
+        roles[table] = {"table": "child", "base": field}
+        made.append(table)
+    return made
+
+
+def merge_children(planner, schema, rows, destination, order, plan, plane=plane):
     """Child ids of every group, appended to the plan's copy statements: each
     child row follows the group that owns its parent row, whatever order the
     raw INSERTs are applied in.
@@ -346,6 +409,9 @@ def merge_children(planner, schema, rows, destination, order, plan):
     remaps = plan["remaps"]
     column_types = plan["column_types"]
     group_band = plan["groupBand"]
+    # the merge read one entity plane at a time, each with its own taken
+    # plane (a plane's row holds its number beside another plane's)
+    taken = plan.get("taken") or {}
     statements = []
     orphans = []
 
@@ -354,6 +420,8 @@ def merge_children(planner, schema, rows, destination, order, plan):
     def base_of(table):
         if table.endswith("_children"):
             return table[:-len("_children")]
+        # a classified table hangs under its own base, not the one its name
+        # reads (a field table's list under the field row)
         role = roles.get(table)
         if isinstance(role, dict):
             return role["base"]
@@ -362,9 +430,19 @@ def merge_children(planner, schema, rows, destination, order, plan):
         parts = table.split("_")
         return "_".join(parts[:-1]) if len(parts) > 2 else None
 
+    # a classification's role for a table ("plain" for a field table)
+    def role_of(table):
+        role = roles.get(table)
+        return role["table"] if isinstance(role, dict) else role
+
     def is_world(base):
+        # a table read against the world's entity (tbl_Activity rows under
+        # tbl_Avatar's own took none), or one whose plane took no rows; an
+        # edge table's rows are a graph row's own (tbl_Avatar_bag)
+        if planner._edge(roles, base) is not None:
+            return False
         role = roles.get(base)
-        return role == "singleton" or (
+        return base in world or role == "singleton" or (
             isinstance(role, str) and "parentID" not in schema[base]["columns"] and not remaps.get(base))
 
     # an id column value as its number (plan_merge typed every row: numbers
@@ -377,24 +455,28 @@ def merge_children(planner, schema, rows, destination, order, plan):
         type_name = types.get(column) if isinstance(types, dict) else None
         return planner.id_value(value, type_name)
 
-    # the base table of a manager plane: tbl_Avatar_bag hangs under tbl_Avatar
-    def plane(table):
-        parts = table.split("_")
-        return f"{parts[0]}_{parts[1]}" if table.startswith("tbl_") and len(parts) > 2 else table
-
     # a group's rows in a table; a world base is copied once, from the
     # destination's rows alone (its source rows are dropped)
     def kept(table, tag):
-        if tag in (None, destination) and is_world(table):
+        if tag in (None, destination) and is_world(plane(table)):
             return list(rows[destination].get(table) or [])
         return list(rows[tag].get(table) or [])
 
     def id_map(table, tag):
         return remaps.get(table) if isinstance(remaps.get(table), dict) else {}
 
+    # the destination's own rows of a scoped table: the merge re-inserts
+    # them as they are (its source rows are banded)
+    def kept_by_destination(table):
+        return bool(rows[destination].get(table))
+
     # group -> its own parent number -> (the id the parent's row has now,
     # the band it is numbered in)
     def mapped(owner, group, old):
+        # a table read as it stands (a field row) keeps its id: it is no
+        # entity's number
+        if role_of(owner) == "plain":
+            return old
         return id_map(owner, group).get((group, old), old)
 
     def parents_of(base, group):
@@ -403,14 +485,28 @@ def merge_children(planner, schema, rows, destination, order, plan):
         # holds every id a child names as its graph id
         plane_base = plane(base)
         edges = plan.get("rowGraph", {}).get(group, {}).get(plane_base, {})
-        band = 0 if is_world(base) else group_band[group]
+        band = 0 if is_world(plane_base) else group_band[group]
         owner = owner_of[base]
         types = column_types.get(plane_base, {})
         owner_types = column_types.get(owner, {}) if owner else {}
         found = {}
-        for row in kept(plane_base, group):
-            old = id_number(types, "id", row["id"])
-            found[old] = (mapped(plane_base, group, old), band)
+        # a world's rows are one set: its second group's world row of a
+        # number is banded beside the destination's (its edge rows follow it)
+        shared = kept_ids(plane_base)
+        world_ids = set()
+        # the field tables under the entity (tbl_Avatar_skillSlots) come
+        # last: a number they share with an entity row is theirs (the
+        # list rows name the field row)
+        for table in ancestors(base):
+            for row in kept(table, group):
+                old = id_number(column_types.get(table, {}), "id", row["id"])
+                found[old] = (mapped(table, group, old), band)
+                if table != plane_base:
+                    continue
+                if is_world(base) and group != destination and \
+                        not in_band(group, old, table) and \
+                        (planner.ID_MODULUS + old % planner.ID_STRIDE) not in shared:
+                    world_ids.add(old)
         for parent, node in edges.items():
             found[parent] = (node, group_band[group])
         if owner:
@@ -419,8 +515,19 @@ def merge_children(planner, schema, rows, destination, order, plan):
             owner_group = destination if owner == destination else group
             for row in kept(owner, owner_group):
                 old = id_number(owner_types, "id", row["id"])
-                found[old] = (mapped(owner, owner_group, old), group_band[owner_group])
-        return found
+                new = mapped(owner, owner_group, old)
+                found[old] = (new, group_band[owner_group])
+        # a child of a row that is in no group follows the row the
+        # destination kept that carries its number (a band-1 row of an
+        # earlier merge, named by that id as it stands)
+        if owner:
+            held = kept_ids(owner)
+            for row in rows[destination].get(owner) or []:
+                old = id_number(owner_types, "id", row["id"])
+                new = mapped(owner, destination, old)
+                if new in held:
+                    found.setdefault(old % planner.ID_STRIDE, (new, group_band[destination]))
+        return found, world_ids
 
     # the base's owner: its child by name when it is one (a manager's row
     # under its owner, tbl_Activity), else the first word of its name
@@ -431,7 +538,33 @@ def merge_children(planner, schema, rows, destination, order, plan):
         if parent and parent in schema:
             owner_of[table] = parent
         else:
-            owner_of[table] = table.split("_")[1] if table.startswith("tbl_") and table.count("_") > 1 else None
+            owner_of[table] = plane(table) if plane(table) != table else None
+
+    # a world row's own entity (tbl_Avatar), copied once with its child
+    # tables: the merge took its rows (taken) and banded each group's beside
+    # the destination's, so its children of a source group are banded too
+    world = set()
+    for group, planes in taken.items():
+        if group == destination:
+            continue
+        for table, rows_of in planes.items():
+            if "id" in schema[table]["columns"] and rows_of.get("w"):
+                world.add(plane(table))
+
+    # the destination's rows of an entity (a world's), as ids
+    # an id another merge placed in its group's band (plan_merge's banded:
+    # an account keeps any band's, an entity row its own)
+    def in_band(group, value, table):
+        band = getattr(planner, "GroupBand", group_band)
+        if group == destination:
+            return False
+        if table in (planner.ACCOUNT_TABLE, "tbl_Account"):
+            return planner.ID_MODULUS <= value < 2 * planner.ID_MODULUS
+        return value >= band[group] * planner.ID_STRIDE
+
+    def kept_ids(entity):
+        return {id_number(column_types.get(entity, {}), "id", row["id"])
+                for row in rows[destination].get(entity) or []}
 
     children = {}
     for table in schema:
@@ -439,11 +572,20 @@ def merge_children(planner, schema, rows, destination, order, plan):
         if base and base in schema and {"id", "parentID"} <= set(schema[table]["columns"]):
             children.setdefault(base, []).append(table)
 
-    for base in sorted(children):
+    # the plane's tables read with its entity rows: the base and the
+    # field tables it hangs under (tbl_Avatar_skillSlots under tbl_Avatar)
+    def ancestors(base):
+        chain = [base]
+        while owner_of.get(chain[-1]) in schema and owner_of[chain[-1]] not in chain:
+            chain.append(owner_of[chain[-1]])
+        return chain
+
+    # a child comes once its base's own rows are read (a slot under
+    # tbl_Avatar_skillSlots reads after it, not with tbl_Avatar)
+    # (outermost first) and by name, so a child follows the row a same-id
+    # sibling set it under
+    for base in sorted(children, key=lambda t: (owner_of.get(t) is not None, len(t.split("_")), t)):
         base_types = column_types.get(plane(base), column_types.get(base, {}))
-        base_rows = {old for group in order for old in
-                     (id_number(column_types.get(owner, {}), "id", row["id"])
-                      for owner in (base, owner_of[base]) if owner for row in rows[group].get(owner) or [])}
         found_parents = {}
         for table in sorted(children[base]):
             columns = schema[table]["columns"]
@@ -451,38 +593,81 @@ def merge_children(planner, schema, rows, destination, order, plan):
             # an engine child's id and parentID are bigint(20) unsigned, typed
             # as its base's id (a one-byte dump literal is its own number)
             parent_types = {**base_types, "parentID": base_types.get("id")}
-            # a scoped child's id is its own (its owner numbered it); only
-            # an entity's own id table holds no child rows, so only there
-            # must a child's number move to its band
-            keep_ids = scoped or bool(remaps.get(base))
+            # a field table read as it stands (tbl_Avatar_skillSlots) numbered
+            # its list's rows itself (one row per field row's number), so the
+            # list keeps them; a scoped child's id is its own (its owner
+            # numbered it), and a world singleton's rows are cleared and
+            # re-inserted as they are (keep_ids, below); only an entity's own
+            # id table holds no child rows, so only there must the others'
+            # numbers move to its band (an edge row, tbl_Avatar_bag, beside
+            # its avatar)
+            field = owner_of.get(base) is not None and role_of(base) not in (
+                "entity", "linked", "scoped")
+            # a list of a field row read as it stands (tbl_Avatar_skillSlots_slot_list
+            # under tbl_Avatar_skillSlots) hangs under the field row's own
+            # number
+            # an edge row (tbl_Avatar_bag) moves: only an entity's child
+            field_base = base_of(base) if role_of(base) not in (
+                "entity", "linked", "scoped") else None
+            under_field = field_base is not None and field_base != base and role_of(field_base) == "plain"
+            keep_ids = field or under_field or is_world(base) or (scoped and kept_by_destination(table))
             # the destination's children follow their own parents: a world
             # base's source rows are dropped, so only the destination's are
             # kept under it; source groups bring their children in
             for group in ([destination] if is_world(base) else order):
                 if not is_world(base) and group == destination:
                     continue
-                parents = parents_of(base, group)
+                parents, world_ids = parents_of(base, group)
                 found_parents.update(parents)
                 ids = set()
+                # world ids a second group's world rows stand on now
+                new_world = set()
                 for row in rows[group].get(table) or []:
                     tag = group
                     # a parent row is somewhere under the plane: its own
-                    # table, its owner, or a sibling scoped table
+                    # table, its owner, or a sibling scoped table; a world's
+                    # second group names a plane row of its number, or one
+                    # banded beside the destination's
                     key = id_number(parent_types, "parentID", row["parentID"])
+                    if key not in parents and not in_band(group, key, plane(base)):
+                        parents[key] = parents.get(planner.ID_MODULUS + key % planner.ID_STRIDE, (None, None))
                     if key not in parents and key in found_parents:
                         parents[key] = found_parents[key]
                     new_parent, band = parents.get(key, (None, None))
+                    if keep_ids and base in schema and key in {
+                            id_number(column_types.get(base, {}), "id", r["id"])
+                            for r in rows[group].get(base) or []}:
+                        # the list's parent is its field row (no entity's
+                        # number): the field row keeps its id
+                        new_parent, band = key, group_band[group]
                     if new_parent is None:
                         orphans.append(f"{group}.{table} id={row['id']} parentID={row['parentID']} "
                                        f"(no {base} row of group {group})")
                         continue
                     new = id_number(parent_types, "id", row["id"])
-                    clash = new in ids if is_world(base) else \
-                        new in ids or (not scoped and new in base_rows)
-                    if clash or not 0 < new <= planner.MAX_ENTITY_ID:
-                        raise planner.MergeError(f"{group}.{table} id {row['id']} -> {new} collides "
-                                                 f"with another row")
-                    ids.add(new)
+                    if base in world_ids:
+                        # an edge row of a second group's world row: its id
+                        # is its group's (a bag under the avatar) and steps
+                        # over the destination's edge ids of its new band
+                        new = planner.ID_MODULUS + new % planner.ID_STRIDE
+                        while new in ids or new in new_world:
+                            new += 1
+                        new_world.add(new)
+                    elif keep_ids:
+                        # the list's own serial (under a field table read as
+                        # it stands) or a world base's re-inserted row: it
+                        # may name a row (its parent, a field row), never
+                        # stand on another child's id
+                        if new in ids or not 0 < new <= planner.MAX_ENTITY_ID:
+                            raise planner.MergeError(f"{group}.{table} id {row['id']} -> {new} collides "
+                                                     f"with another row")
+                        ids.add(new)
+                    else:
+                        # an entity's child's number moves to its band
+                        if new in ids or not 0 < new <= planner.MAX_ENTITY_ID:
+                            raise planner.MergeError(f"{group}.{table} id {row['id']} -> {new} collides "
+                                                     f"with another row")
+                        ids.add(new)
                     merged = dict(row)
                     merged["id"] = str(new)
                     merged["parentID"] = str(new_parent)
@@ -625,18 +810,26 @@ def main():
         # its table's kind: its content is a number the table still holds
         # rows under, not the group-local part of one.
         for table in schemas:
-            if table not in holder and schemas[table]["nextId"].get(tag):
+            if schemas[table]["nextId"].get(tag):
                 probe = planner.probe_columns({table: schemas[table]}, mysql, tag)[table]
                 probe["id"] = (column_types[table]["id"][0], probe["id"][1])
                 # the planner reads a group's id by the types its dict carries
                 schemas[table] = {**schemas[table], "types": {
                     c: "int" if probe[c][0] == "hex" else "" for c in probe}}
                 column_types[table] = probe
-    plan = planner.plan_merge(schemas, rows, args.dest, sources, column_types)
+    # child tables read under their own rows (a field table, its list):
+    # classified before the plan reads them
+    typed = {"roles": planner.classify(schemas, args.singleton), "rows": rows,
+             "column_types": column_types}
+    read_children(schemas, typed)
+    plan = planner.plan_merge(schemas, rows, args.dest, sources, column_types, typed["roles"])
+    # the adapter's band test, as plan_merge's: a row another merge placed
+    # in its group's band (an account keeps any band's, an entity row its own)
+    planner.GroupBand = plan["groupBand"]
     planner.check_fresh_ids(plan, plan["roles"])
     # the planner's typed copy of the rows: its own rows are left as dumped
     plan["child_statements"], orphans = merge_children(
-        planner, schemas, plan["rows"], args.dest, args.source, plan)
+        planner, schemas, plan["rows"], args.dest, args.source, plan, plane)
     plan["warnings"] = [w for w in plan["warnings"] if not w.startswith("sm_autoLoad")] + \
         orphans + [w for w in plan["warnings"] if w.startswith("sm_autoLoad")]
     plan["schema_columns"] = {table: info["columns"] for table, info in schemas.items()}
