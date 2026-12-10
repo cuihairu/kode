@@ -3264,6 +3264,7 @@
     "query:fixture:seed": "QUERY_SEED=1 vitest run tests/queryReadinessContract.test.ts",
     "lint": "eslint src",
     "l2:fixture:seed": "L2_SEED=1 vitest run tests/l2SignatureParity.test.ts",
+    "roots:fixture:seed": "ROOTS_SEED=1 vitest run tests/rootsFingerprintParity.test.ts",
     "test": "vitest run && pnpm clean && pnpm compile && tsc -p tsconfig.mocha.json && node ./out/test/runTest.js",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",

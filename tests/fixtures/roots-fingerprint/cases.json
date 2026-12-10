@@ -1,0 +1,64 @@
+{
+ "algorithm": "fnv1a64-len-fold",
+ "cases": {
+  "empty": {
+   "token": "bridge-none",
+   "inputs": [],
+   "fingerprint": "1d856a9a05bd6548"
+  },
+  "single-def-utf8": {
+   "token": "bridge-1",
+   "inputs": [
+    {
+     "path": "scripts/entity_defs/Avatar.def",
+     "content": "<root>\r\n  <!-- 生命值 -->\r\n</root>\r\n",
+     "hash": "2133129c659e819c"
+    }
+   ],
+   "fingerprint": "44a0024cb63d63f6"
+  },
+  "two-defs": {
+   "token": "bridge-2",
+   "inputs": [
+    {
+     "path": "scripts/entity_defs/types.xml",
+     "content": "<root>\n  <ITEM_INFO>FIXED_DICT</ITEM_INFO>\n</root>\n",
+     "hash": "e8bbe1042fb2db86"
+    },
+    {
+     "path": "scripts/entity_defs/Avatar.def",
+     "content": "<root>\n  <Properties />\n</root>\n",
+     "hash": "133fadb7beb93484"
+    }
+   ],
+   "fingerprint": "69ec8c20f3794e9b"
+  },
+  "same-content-two-paths": {
+   "token": "bridge-3",
+   "inputs": [
+    {
+     "path": "scripts/entity_defs/A.def",
+     "content": "<root />",
+     "hash": "4b51b3c4c90b0750"
+    },
+    {
+     "path": "scripts/entity_defs/B.def",
+     "content": "<root />",
+     "hash": "4b51b3c4c90b0750"
+    }
+   ],
+   "fingerprint": "7ef82ca9c4146230"
+  },
+  "path-with-newline": {
+   "token": "bridge-4",
+   "inputs": [
+    {
+     "path": "scripts/odd\nname.def",
+     "content": "<root>\n</root>",
+     "hash": "606978275cf39134"
+    }
+   ],
+   "fingerprint": "68354453fe44aba6"
+  }
+ }
+}

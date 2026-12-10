@@ -46,6 +46,7 @@ pub mod references;
 pub mod return_annotations;
 pub mod role_misuse;
 pub mod root_lifecycle;
+pub mod roots_fingerprint;
 pub mod rpc;
 pub mod rpc_arg_count;
 pub mod ruff_format;

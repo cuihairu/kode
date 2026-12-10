@@ -23,6 +23,7 @@ import {
 } from './scanProgress';
 import { INTERACTIVE_INDEX_WAIT_MS, raceWithBudget } from '../hoverBudget';
 import { readinessFace, type ReadinessFace, type ReadinessState } from './queryReadinessContract';
+import { metadataFileHash, rootsInputFingerprint } from './rootsFingerprint';
 import { jumpLog, jumpTimeStart } from '../navigationLog';
 import { getSharedFileTextCache } from './sharedFileTextCache';
 import { indexLog } from './indexLog';
@@ -844,9 +845,9 @@ export class PythonClassIndex {
    * content), else 'none' before any file landed.
    */
   private versionGraphRootsFingerprint(): string {
-    if (this.rootsLandedFingerprint) { return PythonClassIndex.fnv1a(this.rootsLandedFingerprint); }
-    if (this.fileCache.size === 0) { return 'none'; }
-    return PythonClassIndex.fnv1a(`${this.assignmentsToken()}##${this.metadataFingerprint()}`);
+    if (this.rootsLandedFingerprint) { return this.rootsLandedFingerprint; }
+    if (this.fileCache.size === 0 && this.rootsContentCache.size === 0) { return 'none'; }
+    return this.rootsInputFingerprint();
   }
 
   /** PR4 dependency graph access face (invalidation-plan forensics / tests) */
@@ -1186,7 +1187,6 @@ export class PythonClassIndex {
       this.rootsPromise = null;
       this.rootsStale = false;
       this.rootsLandedFingerprint = null;
-      this.rootsLandedAssignments = null;
       this.rootsLandedMetaHashes.clear();
       this.rootsDirtyMetaFiles.clear();
       this.rootsAssignmentsDirty = false;
@@ -1519,66 +1519,81 @@ export class PythonClassIndex {
   }
 
   /**
-   * IDXRECON-08: 单个元数据文件的当前内容哈希。打开缓冲直读;盘上文件按
-   * mtime+size 中 rootsContentCache 零读,失配才真读(读回写缓存)。
-   * 读不到(删件/权限)= null = 「与落地时不同」。
+   * IDXRECON-08: per-file content hash of one derivation input: the open buffer
+   * is hashed in place; a disk file hits rootsContentCache via mtime+size with
+   * zero reads and is only read on a miss (the read is written back).
+   * Unreadable (deleted / permission) = null = "differs from the landing".
+   * IDXRECON-18: both tracks call the same FNV-1a 64 function (the Rust
+   * ParseCache formula in `backend/rootsFingerprint.ts`), never a local copy.
    */
   private async metadataFileHash(filePath: string): Promise<string | null> {
     const document = vscode.workspace.textDocuments?.find(doc => doc.fileName === filePath)
       ?? this.documents.get(filePath);
-    if (document) { return PythonClassIndex.fnv1a(document.getText()); }
+    if (document) { return metadataFileHash(document.getText()); }
     try {
       const stat = await fs.promises.stat(filePath);
       const cached = this.rootsContentCache.get(filePath);
       if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-        return PythonClassIndex.fnv1a(cached.content);
+        return metadataFileHash(cached.content);
       }
       const content = await fs.promises.readFile(filePath, 'utf8');
       this.rootsContentCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, content });
-      return PythonClassIndex.fnv1a(content);
+      return metadataFileHash(content);
     } catch {
       return null;
     }
   }
 
   /**
-   * IDXRECON-08: stale 复用判定——自上次落地以来动过的输入是否其实没变。
-   * 赋值桥:整表 token 对比(O(赋值文件数),无 IO);元数据:只逐个核 dirty
-   * 集合(通常 1 个文件的 stat/哈希)。全未变 = 重算复用旧快照。
+   * IDXRECON-08 stale reuse check: whether any derivation input touched since
+   * the last landing actually changed. The assignment bridge is a whole-table
+   * token compare (O(assignment files), no IO); metadata only re-checks the
+   * dirty set (usually one file's stat / hash). Nothing changed = reuse the
+   * old snapshot with zero recomputation.
+   *
+   * IDXRECON-18: the dirty bookkeeping is not maintained per reset reason but
+   * derived from the landing record: a bridge reset (any `.py` edit) counts
+   * only when the bridge token itself moved, so a pure `.py` edit storm over
+   * non-assignment code re-derives zero times on both tracks (the Rust
+   * ParseCache re-parses the changed file only, its key unchanged). The
+   * metadata face hashes the dirty files plus every recorded input that is no
+   * longer in the content cache (removed = landed without it).
    */
   private async rootsInputsUnchangedSinceLanding(): Promise<boolean> {
-    if (this.rootsAssignmentsDirty && this.assignmentsToken() !== this.rootsLandedAssignments) {
+    // A null record can never match: a landing never runs without recording
+    // the bridge it saw (a hard-cleared record means the snapshot is void).
+    if (this.rootsLandedAssignments === null || this.assignmentsToken() !== this.rootsLandedAssignments) {
       return false;
     }
-    for (const file of this.rootsDirtyMetaFiles) {
+    const landed = this.rootsLandedMetaHashes;
+    const candidates = new Set<string>(this.rootsDirtyMetaFiles);
+    for (const file of landed.keys()) {
+      if (!this.rootsContentCache.has(file)) { candidates.add(file); }
+    }
+    for (const file of candidates) {
       const hash = await this.metadataFileHash(file);
-      if (hash === null || hash !== this.rootsLandedMetaHashes.get(file)) { return false; }
+      if (hash === null || hash !== landed.get(file)) { return false; }
     }
     return true;
   }
 
   /**
-   * IDXRECON-08: 数据内容指纹 = 读入缓存内 entities.xml/.def/types.xml 的
-   * (路径, 内容) 集合。与赋值桥 token 一起构成完整派生输入指纹。无读盘/无 IO
-   * (内容本就在 rootsContentCache 里,stat 校验只发生在真读时)。
+   * IDXRECON-08/18: derivation input fingerprint, the one FNV-1a 64 value the
+   * version graph shows (L4 `fp=`) and the stale-reuse decision of both tracks
+   * rests on. Input = the assignment bridge token + every derivation input
+   * (path, content hash) sorted, each hashed with the shared function -- the
+   * same bytes give the same value on the Rust track. No disk IO and no
+   * re-derivation of the content hashes: they are recorded at the landing
+   * (`rootsLandedMetaHashes`); the live face hashes the content cache and is
+   * only read before any landing (the version graph's 'none' window).
    */
-  /** IDXRECON-08: FNV-1a 32bit(与 Rust ParseCache VFS-011 同口径,IDXRECON-18 双轨互证) */
-  private static fnv1a(text: string): string {
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193) >>> 0;
-    }
-    return hash.toString(16).padStart(8, '0');
-  }
-
-  private metadataFingerprint(): string {
-    const items: string[] = [];
+  private rootsInputFingerprint(): string {
+    if (this.rootsLandedFingerprint) { return this.rootsLandedFingerprint; }
+    const live = new Map<string, string>();
     for (const [file, entry] of this.rootsContentCache) {
-      if (!/\.(xml|def)$/i.test(file)) { continue; }
-      items.push(`${file}#${PythonClassIndex.fnv1a(entry.content)}`);
+      if (/\.(xml|def)$/i.test(file)) { live.set(file, metadataFileHash(entry.content)); }
     }
-    return items.sort().join('|');
+    return rootsInputFingerprint(this.assignmentsToken(), [...live.entries()]);
   }
 
   /**
@@ -1868,14 +1883,18 @@ export class PythonClassIndex {
     // 查询指纹比对失配即纠正(KR-AUD-26「随后真实重推必须能纠正」的实现面)
     this.rootsStale = markStale;
     this.rootsLandedAssignments = assignmentsAtLanding;
-    this.rootsLandedFingerprint = `${assignmentsAtLanding}##${this.metadataFingerprint()}`;
-    // 落地即记录元数据逐文件哈希(供 stale 增量比对);dirty 标记清零
+    // Landing records the per-file hash of every metadata input (for the stale
+    // incremental compare); dirty flags are cleared
     this.rootsLandedMetaHashes.clear();
     for (const [file, entry] of this.rootsContentCache) {
       if (/\.(xml|def)$/i.test(file)) {
-        this.rootsLandedMetaHashes.set(file, PythonClassIndex.fnv1a(entry.content));
+        this.rootsLandedMetaHashes.set(file, metadataFileHash(entry.content));
       }
     }
+    // IDXRECON-18: one FNV-1a 64 over the landed inputs; the stale-reuse
+    // decision over dirty files is what must agree with the Rust track, and
+    // every reuse keeps this value (no landing happened).
+    this.rootsLandedFingerprint = rootsInputFingerprint(assignmentsAtLanding, [...this.rootsLandedMetaHashes]);
     this.rootsDirtyMetaFiles.clear();
     this.rootsAssignmentsDirty = false;
     this.compositionRootsLanded += 1;

@@ -16,6 +16,7 @@ import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { patternGlob } from './helpers/findPattern';
 import { makeTextDocument } from './helpers/vscodeStub';
 import { PythonClassIndex } from '../src/backend/pythonClassIndex';
+import { rootsInputFingerprint } from '../src/backend/rootsFingerprint';
 import { getActiveOperationCounts } from '../src/languageServiceMetrics';
 
 type SwrInternals = {
@@ -25,6 +26,7 @@ type SwrInternals = {
   rootsPromise: Promise<void> | null;
   rootsStale: boolean;
   rootsLandedFingerprint: string | null;
+  rootsLandedMetaHashes: Map<string, string>;
   rootsLandedAssignments: string | null;
   compositionRootsLanded: number;
   compositionRootReuses: number;
@@ -151,6 +153,14 @@ describe('IDXRECON-08 合根输入指纹:未变零重算,变了才重推', () =>
       }
       expect(internals.compositionRootsLanded, '纯 py 暴 0 次重推').toBe(landedBefore);
       expect(internals.compositionRootReuses, '风暴期查询全部走复用').toBeGreaterThanOrEqual(5);
+      // IDXRECON-18 honest boundary: a non-assignment .py edit soft-resets the
+      // bridge, and these queries are answered by the fresh-snapshot path
+      // without becoming stale; the fingerprint (landed token + landed
+      // metadata hashes) is unchanged, so they are the same "no input moved"
+      // outcome the Rust ParseCache gives (unchanged key -> no re-parse).
+      expect(internals.compositionRootFingerprintReuses, '无 stale 可判,指纹复用只在 stale 路径计数').toBe(0);
+      expect(internals.rootsLandedFingerprint).toBe(
+        rootsInputFingerprint(internals.rootsLandedAssignments ?? '', [...internals.rootsLandedMetaHashes]));
       expect(index.getIndexVersion('compositionRoots'), '版本轴不动(未失效)').toBe(version);
     } finally {
       stubWorkspace.findFiles = undefined as unknown as typeof stubWorkspace.findFiles;
