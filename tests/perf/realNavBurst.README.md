@@ -41,6 +41,19 @@ hoverTimeouts 预算超时层、逐请求决策日志）。
 - `scripts/common/inst/Inst*.py`（`KODE_NAV_ASSIGN` 个赋值桥）+ `scripts/base/gen/Gen*.py`
   （`KODE_NAV_FILES` 个灌量，`generate-perf-assets.mjs` 生成）。
 
+## 本机/CI 跑法
+
+- **Linux（含 CI）**：需要显示，无头 CI 用 `xvfb-run -a` 包一层：
+  `xvfb-run -a pnpm run test:navburst`。runner 在 `DISPLAY` 缺失时直接报错
+  （不静默兜底）；Linux 打包版 `code` 以 `--no-sandbox` 启动。
+- **VS Code 解析**：优先 `KODE_VSCODE_EXE` / Windows 本机安装路径；都没有则
+  按**宿主平台**下载 `KODE_VSCODE_VERSION`（默认 1.141.0），缓存到
+  `~/.vscode-test`，后续跑次直接复用（冷机首跑有一次 300MB 级下载）。
+- **扩展须先编译**：runner 用 `extensionDevelopmentPath=仓库根`，入口是
+  `out/extension.js`，先 `pnpm run compile`（或 `npx tsc -p ./`）。
+- 小规模冒烟（约 1 分钟）：`KODE_NAV_FILES=300 KODE_NAV_ASSIGN=60 KODE_NAV_BURST=3`。
+- 源码级钉：`tests/realNavBurstRunner.test.ts`（平台探测/缓存/display 闸/环境位透传/退出码合同/README 表）。
+
 ## 测试场景（suite 内三相）
 
 1. **COLD**：工作区刚打开、首扫未收敛，20ms 间隔连续循环 ×`KODE_NAV_BURST`；

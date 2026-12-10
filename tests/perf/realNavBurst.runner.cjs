@@ -8,8 +8,20 @@
  * realNavBurst.suite.cjs, then prints the measured F12 latencies.
  * No user interaction, no VSIX install, repeatable.
  *
- * Env: KODE_NAV_FILES (default 2000), KODE_NAV_BURST (default 10),
- *      KODE_VSCODE_EXE (override local VS Code path), KODE_NAV_KEEP=1 keeps fixture.
+ * Env: KODE_NAV_FILES (default 2000), KODE_NAV_ASSIGN (default 300),
+ *      KODE_NAV_BURST (default 10), KODE_NAV_JUMPLOG (0 = off),
+ *      KODE_NAV_CODELENS (0 = off), KODE_NAV_KEEP=1 keeps fixture,
+ *      KODE_VSCODE_EXE (override local VS Code path), KODE_VSCODE_VERSION (download fallback).
+ *
+ * Real-machine pitfalls built in (see realNavBurst.README.md):
+ *  - ELECTRON_RUN_AS_NODE / NODE_OPTIONS are stripped before launch, otherwise
+ *    Code.exe starts in node mode and extensionHost/shared-process die with code 5;
+ *  - the local install is reused when present (Windows install path or
+ *    KODE_VSCODE_EXE); otherwise the matching standalone build is downloaded for
+ *    the HOST platform (win32-x64 on Windows, linux-x64 on CI) and reused across
+ *    runs so a cold machine need not finish the download inside the test timeout;
+ *  - in a virtual (Xvfb) session the packaged code binary is started with
+ *    --no-sandbox (it refuses the setuid sandbox there).
  */
 const fs = require('fs');
 const os = require('os');
@@ -24,6 +36,7 @@ const BURST = Number(process.env.KODE_NAV_BURST || '10');
 const TMP = path.join(os.tmpdir(), 'kode-nav-real');
 const ROOT = path.join(TMP, 'large');
 const OUT = path.join(TMP, 'result.json');
+const VSC_VERSION = process.env.KODE_VSCODE_VERSION || '1.141.0';
 const USER_DATA = path.join(TMP, 'user-data');
 const EXT_DIR = path.join(TMP, 'extensions');
 
@@ -148,14 +161,21 @@ async function main() {
     if (fs.existsSync(local)) {
       exe = local;
     } else {
-      const version = process.env.KODE_VSCODE_VERSION || '1.141.0';
-      console.log(`[NAV-REAL] resolving standalone VS Code ${version} ...`);
-      exe = await downloadAndUnzipVSCode({ version, platform: 'win32-x64' });
+      // Host platform, not a hard-coded win32: the same runner also serves the
+      // Linux CI leg. @vscode/test-electron keeps the download cache between
+      // runs (~/.vscode-test) and reports progress, so a cold download is visible.
+      console.log(`[NAV-REAL] resolving standalone VS Code ${VSC_VERSION} for ${process.platform}-${process.arch} ...`);
+      exe = await downloadAndUnzipVSCode({ version: VSC_VERSION, cachePath: path.join(os.homedir(), '.vscode-test') });
     }
   }
   if (!fs.existsSync(exe)) { throw new Error('VS Code exe not found: ' + exe); }
 
   console.log('[NAV-REAL] launching real extension host: ' + exe);
+  // The Linux packaged binary needs a display (CI leg: Xvfb) and is launched
+  // with --no-sandbox below (it refuses the setuid sandbox there).
+  if (process.platform === 'linux' && !process.env.DISPLAY) {
+    throw new Error('DISPLAY is not set: start Xvfb first (e.g. xvfb-run -a pnpm run test:navburst)');
+  }
   await runTests({
     vscodeExecutablePath: exe,
     reuseMachineInstall: false,
@@ -165,7 +185,8 @@ async function main() {
       KODE_NAV_ROOT: ROOT,
       KODE_NAV_OUT: OUT,
       KODE_NAV_BURST: String(BURST),
-      KODE_NAV_JUMPLOG: process.env.KODE_NAV_JUMPLOG || '1'
+      KODE_NAV_JUMPLOG: process.env.KODE_NAV_JUMPLOG || '1',
+      KODE_NAV_CODELENS: process.env.KODE_NAV_CODELENS || '1'
     },
     launchArgs: [
       ROOT,

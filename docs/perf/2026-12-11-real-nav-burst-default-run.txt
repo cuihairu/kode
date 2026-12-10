@@ -1,0 +1,510 @@
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /home/cui/.cache/kode-tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /home/cui/.cache/kode-tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /home/cui/.cache/kode-tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /home/cui/.cache/kode-tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /home/cui/.cache/kode-tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /home/cui/.cache/kode-tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /home/cui/.cache/kode-tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[443424:1211/013158.297558:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[443424:1211/013158.313500:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[443424:1211/013158.313640:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[443424:1211/013158.317143:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[90m[main 2026-12-10T17:31:58.430Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-10T17:31:58.483Z][0m StorageMainService: creating application shared storage
+[443424:1211/013158.596510:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[90m[main 2026-12-10T17:31:58.596Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-10T17:31:58.597Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-10T17:31:58.651Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-10T17:31:58.653Z][0m update#setState disabled
+[90m[main 2026-12-10T17:31:58.654Z][0m update#ctor - updates are disabled by the environment
+[443424:1211/013158.666696:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-10T17:31:59.846Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-10T17:32:00.444Z][0m [AgentHost:stderr] (node:443519) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 443632.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=1b146853-9ad4-486c-8b3c-b0ffb086afd1 requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=1b146853-9ad4-486c-8b3c-b0ffb086afd1 durationMs=781
+[AgentHost:renderer] Protocol connection established; clientId=1b146853-9ad4-486c-8b3c-b0ffb086afd1
+Started initializing default profile extensions in extensions installation folder. file:///home/cui/.cache/kode-tmp/kode-nav-real/extensions
+Completed initializing default profile extensions in extensions installation folder. file:///home/cui/.cache/kode-tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[kode-trace] activate enter v0.2.1 commit=087791b0559cac7e44bad269ac3bcfaf6917bf5a host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+(node:443632) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+Unknown channel: agentHostClientProxy
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[NAV-REAL] workspace ready root=/home/cui/.cache/kode-tmp/kode-nav-real/large line=6 col=22
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Settings Sync: Account status changed from uninitialized to unavailable
+[NAV-REAL] PYCOLD python-chain=2119ms loc=null
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] COLD 0 f12=1805ms pyOnly=258ms ->Avatar.py close=28ms ->(none) invMro=0 pw[in=578,q=0]
+[NAV-REAL]   COLD0 log [kode-jump][info] 定义请求进入 Avatar.py:7:23 v1
+[NAV-REAL]   COLD0 log [kode-jump][debug] 前置事件层结束: 1ms → miss
+[NAV-REAL]   COLD0 log [kode-jump][info] 分层定义链开始 Avatar.py:7:23
+[NAV-REAL]   COLD0 log [kode-jump][info] 索引健康快照 files=1 mro=1 scan=0/-1/running epoch=0 roots=ready reload=0 staged=1 queue=578+running:non-interactive
+[NAV-REAL]   COLD0 log [kode-jump][debug] 查询就绪态探询 mro-chains: l3=missing l4=ready 1000ms
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行="equipInfo.getItemID()"
+[NAV-REAL]   COLD0 log [kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST
+[NAV-REAL]   COLD0 log [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 249ms cached=false
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析目标文件不可读, 降级为 miss: ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 250ms byName=0, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 250ms hit=false
+[NAV-REAL]   COLD0 log [kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)
+[NAV-REAL]   COLD0 log [kode-jump][info] 定义请求进入 Avatar.py:7:23 v1
+[NAV-REAL]   COLD0 log [kode-jump][debug] 前置事件层结束: 0ms → miss
+[NAV-REAL]   COLD0 log [kode-jump][info] 分层定义链开始 Avatar.py:7:23
+[NAV-REAL]   COLD0 log [kode-jump][info] 索引健康快照 files=1 mro=1 scan=0/-1/running epoch=0 roots=ready reload=0 staged=1 queue=578+running:non-interactive
+[NAV-REAL]   COLD0 log [kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行="equipInfo.getItemID()"
+[NAV-REAL]   COLD0 log [kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST
+[NAV-REAL]   COLD0 log [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析进入 Avatar.py (F12 分段预算 250ms)
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析目标文件 Avatar.py 0ms cached=true
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析 import Avatar.py 0ms targets=0
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   COLD0 log [kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析结束 Avatar.py 2ms
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 250ms cached=false
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按需解析目标文件不可读, 降级为 miss: ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 250ms byName=0, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   COLD0 log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 250ms hit=false
+[NAV-REAL]   COLD0 log [kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)
+[NAV-REAL]   COLD0 log [kode-jump][debug] 查询就绪态探询 mro-chains: l3=missing l4=ready 179ms
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 1 f12=249ms pyOnly=262ms ->item_base.py close=36ms ->(none) invMro=0 pw[in=576,q=0]
+[NAV-REAL] COLD 2 f12=139ms pyOnly=112ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=574,q=0]
+[NAV-REAL] COLD 3 f12=141ms pyOnly=103ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=571,q=0]
+[NAV-REAL] COLD 4 f12=109ms pyOnly=109ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=568,q=0]
+[NAV-REAL] COLD 5 f12=119ms pyOnly=95ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=565,q=0]
+[NAV-REAL] COLD 6 f12=113ms pyOnly=106ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=562,q=0]
+[NAV-REAL] COLD 7 f12=117ms pyOnly=107ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=560,q=0]
+[NAV-REAL] COLD 8 f12=115ms pyOnly=103ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=557,q=0]
+[NAV-REAL] COLD 9 f12=126ms pyOnly=95ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=554,q=0]
+[NAV-REAL] TRACE 0 wall=51ms chain=50ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=105 mro=2 scan=0/-1/running epoch=2 roots=stale reload=0 staged=0 queue=553
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=103ms chain=103ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=448 mro=2 scan=0/-1/running epoch=218 roots=stale reload=0 staged=0 queue=467
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=83ms chain=83ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=764 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=388
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=162ms chain=163ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=1080 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=309
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=106ms chain=106ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=1464 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=213
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=228ms pyOnly=109ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=111ms pyOnly=93ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=115ms pyOnly=94ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=117ms pyOnly=85ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=109ms pyOnly=96ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=104ms pyOnly=90ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 6 f12=109ms pyOnly=92ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 7 f12=102ms pyOnly=81ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 8 f12=104ms pyOnly=93ms ->item_base.py close=16ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 9 f12=108ms pyOnly=83ms ->item_base.py close=16ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[178,38,101,170,36,99,174,38,151,65] after=item_base.py
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[131,101,68,159,205,65,35,162,66,36] after=item_base.py
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZTBhYjNkN2UtMmM2MS00ZjY2LTg5Y2YtODA4NWUwMTA5YzQ2" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[145,202,72,41,26,203,67,37,155,72] after=item_base.py
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-10T17:32:24.620Z][0m Extension host with pid 443632 exited with code: 0, signal: unknown.
+Exit code:   0
+
+===== NAV-REAL RESULT =====
+activationMs   : 1
+PYCOLD chain   : 2119 ms
+COLD f12/pyOnly: 0:1805/258 1:249/262 2:139/112 3:141/103 4:109/109 5:119/95 6:113/106 7:117/107 8:115/103 9:126/95 | worst 1805
+COLD invMro    : 0,0,0,0,0,0,0,0,0,0
+COLD afterF    : Avatar.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:228/109 1:111/93 2:115/94 3:117/85 4:109/96 5:104/90 6:109/92 7:102/81 8:104/93 9:108/83 | worst 228
+WARM invMro    : 0,0,0,0,0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0,0,0,0,0
+SLOW coldCycles #0 f12=1805ms close=28ms logs:
+    [kode-jump][info] 定义请求进入 Avatar.py:7:23 v1
+    [kode-jump][debug] 前置事件层结束: 1ms → miss
+    [kode-jump][info] 分层定义链开始 Avatar.py:7:23
+    [kode-jump][info] 索引健康快照 files=1 mro=1 scan=0/-1/running epoch=0 roots=ready reload=0 staged=1 queue=578+running:non-interactive
+    [kode-jump][debug] 查询就绪态探询 mro-chains: l3=missing l4=ready 1000ms
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] onClientEnabled → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退][段闸 BaseMethods] useEquip → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行="equipInfo.getItemID()"
+    [kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST
+    [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+    [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 249ms cached=false
+    [kode-jump][debug] 按需解析目标文件不可读, 降级为 miss: ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 250ms byName=0, preferred=ITEM_INFO_IMPL.py
+    [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 250ms hit=false
+    [kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)
+    [kode-jump][info] 定义请求进入 Avatar.py:7:23 v1
+    [kode-jump][debug] 前置事件层结束: 0ms → miss
+    [kode-jump][info] 分层定义链开始 Avatar.py:7:23
+    [kode-jump][info] 索引健康快照 files=1 mro=1 scan=0/-1/running epoch=0 roots=ready reload=0 staged=1 queue=578+running:non-interactive
+    [kode-jump][info] F12 /home/cui/.cache/kode-tmp/kode-nav-real/large/scripts/base/Avatar.py:7:23 行="equipInfo.getItemID()"
+    [kode-jump][info] member-access 层: equipInfo.getItemID(接收者=equipInfo)
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST
+    [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+    [kode-jump][debug] 按需解析进入 Avatar.py (F12 分段预算 250ms)
+    [kode-jump][debug] 按需解析目标文件 Avatar.py 0ms cached=true
+    [kode-jump][debug] 按需解析 import Avatar.py 0ms targets=0
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退] onClientEnabled → miss
+    [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+    [kode-jump][debug] def 方法[文件级+全局回退] useEquip → miss
+    [kode-jump][debug] 按需解析结束 Avatar.py 2ms
+    [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 250ms cached=false
+    [kode-jump][debug] 按需解析目标文件不可读, 降级为 miss: ITEM_INFO_IMPL.py
+    [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 250ms byName=0, preferred=ITEM_INFO_IMPL.py
+    [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 250ms hit=false
+    [kode-jump][info] member-access 落空: equipInfo.getItemID(无同名实体/类方法)
+    [kode-jump][debug] 查询就绪态探询 mro-chains: l3=missing l4=ready 179ms
+hoverTimeouts  : stage:target-file=250/250 stage:target-file=249/250 stage:target-file=250/250 stage:imports=249/250
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=51ms chain=50ms invMro=0 loc=item_base.py
+    health: files=105 mro=2 scan=0/-1/running epoch=2 roots=stale reload=0 staged=0 queue=553
+TRACE 1 wall=103ms chain=103ms invMro=0 loc=item_base.py
+    health: files=448 mro=2 scan=0/-1/running epoch=218 roots=stale reload=0 staged=0 queue=467
+TRACE 2 wall=83ms chain=83ms invMro=0 loc=item_base.py
+    health: files=764 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=388
+TRACE 3 wall=162ms chain=163ms invMro=0 loc=item_base.py
+    health: files=1080 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=309
+TRACE 4 wall=106ms chain=106ms invMro=0 loc=item_base.py
+    health: files=1464 mro=2 scan=0/-1/running epoch=302 roots=stale reload=0 staged=0 queue=213
+STORM 0 f12(ms) : 178, 38, 101, 170, 36, 99, 174, 38, 151, 65 | after item_base.py
+STORM 1 f12(ms) : 131, 101, 68, 159, 205, 65, 35, 162, 66, 36 | after item_base.py
+STORM 2 f12(ms) : 145, 202, 72, 41, 26, 203, 67, 37, 155, 72 | after item_base.py
+error          : null
+===========================
+
+[NAV-REAL] SLOWEST = 1805 ms => REPRODUCED
