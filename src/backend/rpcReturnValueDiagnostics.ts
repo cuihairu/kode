@@ -79,14 +79,6 @@ const RETURN_KEYWORD = /\breturn\b/;
 /** The .def sections an exposed remote method can live in */
 const RPC_SECTIONS = new Set(['BaseMethods', 'CellMethods', 'ClientMethods']);
 
-interface Statement {
-  /** Masked statement text (comments/strings blanked, offsets preserved) */
-  text: string;
-  line: number;
-  endLine: number;
-  indent: number;
-}
-
 interface Frame {
   name: string;
   indent: number;
