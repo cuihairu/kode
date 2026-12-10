@@ -45,8 +45,8 @@ describe('引擎仓子树剔除(ENGINE-LIB-SCAN-005 刀2)', () => {
     stubWorkspace.findFiles = originalFindFiles;
     stubWorkspace.workspaceFolders = [];
     configurationOverrides.clear();
-    resetEngineSubtreeExclusionCache();
     resetScanRootCache();
+    resetEngineSubtreeExclusionCache();
     for (const root of roots.splice(0)) {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -102,6 +102,23 @@ describe('引擎仓子树剔除(ENGINE-LIB-SCAN-005 刀2)', () => {
     const defs = await findFilesAcrossRoots('**/*.def', null);
     expect(defs).toHaveLength(0);
     expect(resolveEngineSubtreeExclusions()).toHaveLength(1);
+  });
+
+  // IDXRECON-15: the listing memo must not change what a re-probe finds
+  it('目录清单记忆:引擎仓一旦探到,TTL 内复探仍剔(IDXRECON-15)', () => {
+    const root = makeRoot('kode-engex-memo-');
+    const assets = path.join(root, 'assets');
+    const engineChild = path.join(assets, 'scripts', 'kbe-engine');
+    makeEngineTree(engineChild);
+
+    setWorkspace(root);
+    configurationOverrides.set('kbengine', { assetsRoot: assets });
+    const first = resolveEngineSubtreeExclusions();
+    expect(first).toHaveLength(1);
+    // re-probe after a reset hits a cold exclusion cache; the tree is the same
+    resetEngineSubtreeExclusionCache();
+    const second = resolveEngineSubtreeExclusions();
+    expect(second).toEqual(first);
   });
 
   it('无引擎标记=零剔除:普通目录与项目自有 Lib 不受影响', async () => {

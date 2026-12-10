@@ -13,7 +13,7 @@ import { fixedDictChainRootType, fixedDictSubscriptContextAt, resolveFixedDictSu
 import { implBindingsForDocument, resolveCreateObjFromDictInputBindings, resolveCreateObjFromDictInputReceiver } from '../backend/createObjFromDictInput';
 import { extractModuleIntConstantBindings, findKbeSpaceDataCallAtPosition, type KbeSpaceDataCall } from '../backend/spaceDataIndexCore';
 import { getSpaceDataIndex, isSpaceDataIndexEnabled, type SpaceDataFamilySite, type SpaceDataIndex } from '../spaceDataIndex';
-import { jumpLog, jumpTimeStart } from '../navigationLog';
+import { jumpLog, jumpTimeStart, bootTrace } from '../navigationLog';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import { getPythonReceiverCallAtPosition, type PythonReceiverCall, getPythonSelfAccessAtPosition, getPythonMemberAccessAtPosition, type PythonMemberAccess } from '../backend/pythonLanguageUtils';
 import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTarget } from '../backend/entityCreateCallSites';
@@ -333,6 +333,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     token?: vscode.CancellationToken
   ): Promise<vscode.Location | vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
+bootTrace('entry');
     jumpLog('info', () =>
       `定义请求进入 ${path.basename(document.fileName)}:${position.line + 1}:${position.character + 1} ` +
       `v${document.version}${document.isClosed ? ' [已关闭文档]' : ''}${token?.isCancellationRequested ? ' [已取消]' : ''}`);
@@ -345,8 +346,14 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     const eventLocation = await eventDefinitionAt(document, position, this.entityMappingManager);
     jumpLog('debug', () => `前置事件层结束: ${eventStartedAt()}ms → ${eventLocation ? 'hit' : 'miss'}`);
     if (token?.isCancellationRequested) { return null; }
-    if (eventLocation) return eventLocation;
-    return (await this.provideDefinitionTraced(document, position, token)).location;
+    if (eventLocation) { bootTrace('exit'); return eventLocation; }
+    const traced = await this.provideDefinitionTraced(document, position, token);
+    jumpLog('info', () => `定义请求返回 ${path.basename(document.fileName)}:${position.line + 1}:` +
+      `${position.character + 1} ${traced.location ? 'hit' : 'miss'}`);
+    // IDXRECON-15: paired with the entry mark -- what lies between two
+    // marks is the in-chain share of a press, the rest is the framework.
+    bootTrace('exit');
+    return traced.location;
   }
 
   /**
@@ -1394,16 +1401,28 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       propertyHit = await runPropertyProbes('');
       if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
       if (!propertyHit) {
-        // incremental miss and the first scan may still be running -> an interactive-budget fallback wait (1s, cancellable by token)
-        // then re-query once; only when still a miss is it judged a miss. When the first scan is already complete the wait returns immediately,
-        // zero extra cost — the timeout gate is kept but is no longer the normal 5s delay.
+        // IDXRECON-15: the full scan runs on the single-slot scheduler; a
+        // targeted glob fired mid-scan queues at its true cost (measured
+        // 0.5-1s once the first press is ~1.3s in). So one probe before the
+        // scan lands yields to the scan instead; token waiters keep the old
+        // path (cancellation must reach the probe chain directly).
         const managerWithScan = manager as EntityMappingManager & {
+          isInitialScanComplete?: () => boolean;
           waitForInitialScan?: () => Promise<void>;
         };
-        if (managerWithScan.waitForInitialScan) {
-          const ready = await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token);
-          if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
-          if (ready) { propertyHit = await runPropertyProbes(' retry'); }
+        if (!token && managerWithScan.isInitialScanComplete?.() === false && managerWithScan.waitForInitialScan) {
+          if (await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token)) {
+            propertyHit = await runPropertyProbes('');
+          }
+        } else {
+          // incremental miss and the first scan may still be running -> an interactive-budget fallback wait (1s, cancellable by token)
+          // then re-query once; only when still a miss is it judged a miss. When the first scan is already complete the wait returns immediately,
+          // zero extra cost — the timeout gate is kept but is no longer the normal 5s delay.
+          if (managerWithScan.waitForInitialScan) {
+            const ready = await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token);
+            if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
+            if (ready) { propertyHit = await runPropertyProbes(' retry'); }
+          }
         }
       }
       if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }

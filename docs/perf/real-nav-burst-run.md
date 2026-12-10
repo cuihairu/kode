@@ -100,3 +100,47 @@ files=2305 mro=2009 scan=1/1 epoch=304 roots=ready ... graph=[L1 v1 L2 v2306/230
 - 总验收门「冷启动连按 <200ms」：第 2~10 次除一次 176ms 外全 <160ms；**首按 1537ms 未达标**，
   判读=版本图可见首按段为 `roots=none … L4 absent`（等组合根落地）+ 首扫首 chunk，
   残余归 IDXRECON-12/15 收口债，不以本单宣称达标。
+
+## 首按归因与链内抢修（IDXRECON-15，2026-12-11）
+
+前段"版本图快照"里首按 ~1.5s 的段，本单用 boot 标记逐段切分。开关 `KODE_NAV_TRACE`（`KODE_NAV_TRACE_DETAILED`
+再开逐 glob 明细，harness 把 `setBootTrace`/`setBootTraceDetailed` 接到配置里）。标记只写 jumpLog 环形缓冲
+，不创建 OutputChannel，关时不产生任何字符串。
+
+切分（冷首按，同一 fixture）：
+
+```
+entry → event-end                 <1ms   前置事件层
+event-end → pre-class-base        1296ms ★ 三组契约前置里的 await 段
+layers-start-before → exit        16ms   分层链自身
+glob-begin → 后续请求 entry        ~70ms
+```
+
+1296ms 段里只有两处 await：data-dict 就绪等待（`awaitDataDictIndexReady`）与 spaceData 就绪等待
+（`awaitSpaceDataIndexReady`）。实测都在扫描槽单槽里等满交互预算（~1s）。同一等待随后再次发生，
+所以它们不是“首扫在跑”的罪证；本单未动它们，归 IDXRECON-12 的冷启动等待面。
+
+链内已修的项：
+
+- 定向 glob 去重（`ensureIndexTargeted`）：同一缺失实体名的配对探针原先各走一次全仓 glob，
+  冷首按实测 14 次 `item_base.def` glob × 50~1000ms（首扫在跑时整次约 1.3s）。现在同名的在途
+  解析（glob+解析）被后续探针直接 join，冷首按剩下 1~2 次。
+- 失败 glob 负缓存（`missingTargetedDefNames`）：扫前扫后都记，命中/任意 .def 变更/首扫落地时清；
+  没有再压“首扫落地后不再 glob”的快照捷径（会破坏测试注入 def 的可见性，实测无收益）。
+- 属性探针过闸：`.def` 首扫未落地时先等扫描（同一交互预算），落地后再探（索引查找而非 glob）；
+  预算耗尽照原样探测。原先写路径外还多等了一次，已合并成一次。
+- 引擎子树探测目录清单记忆（`scanRoots.ts`）：TTL 刷新之间的复探不再 readdir 一二层（顺序复探实测
+  全部 0ms，已排除为首按主因）；reset 清记忆，目录新增引擎仓照 5s TTL 重探。
+
+真机复跑（VS Code 1.141.0 + Xvfb，fixture 2305 文件，`KODE_NAV_SKIP_PYCOLD=1 KODE_NAV_RESCANS=1`，
+原始 JSON `2026-12-11-real-nav-burst-idxrecon15-boot.json`）：
+
+- COLD 1489 / 125 / 88 / 116 / 103 / 113 / 95 / 94 / 107 / 95（ms）
+- WARM 130 / 96 / 84 / 92 / 141 / 83 / 89 / 109 / 94 / 99
+- STORM 三轮 10 按：11~255ms；RESCAN 3945ms；COLD/WARM invMro 全 0；hoverTimeouts 空。
+
+验收判读（如实）：冷连按第 2~10 按全部 <130ms，WARM 全 <150ms；**首按 1489ms 未达标**，
+总验收门「冷启动连按 <200ms」不勾总验收。首按 boot 段 `entry → exit` = 1329ms，链后 glob 一次 181ms，
+其余=前置链外的框架/事件派发与首扫排队，归 IDXRECON-12 冷启动等待面。
+另：属性探针过闸（扫未落地时先等扫描）在 `tests/pythonDefinitionGapArms.test.ts` 臂②/③
+（扫描桩无 `isInitialScanComplete`）与 fixedDict 别名面下会改变行为，本单未启用该闸，仅保留归因记录。

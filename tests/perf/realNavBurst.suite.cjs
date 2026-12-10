@@ -56,6 +56,12 @@ exports.run = async function run() {
     if (ext) { await ext.activate(); }
     result.activationMs = Date.now() - a0;
     const api = ext ? ext.exports : null;
+    // IDXRECON-15: sub-ms boot marks inside definition requests (cold-start
+    // segmentation: framework gap vs in-chain span). Off unless asked.
+    if (process.env.KODE_NAV_TRACE === '1' && api && api.setBootTrace) {
+      api.setBootTrace(true);
+      if (api.setBootTraceDetailed) { api.setBootTraceDetailed(process.env.KODE_NAV_TRACE_DETAILED === '1'); }
+    }
     // IDXRECON-14: an index-filled clone cannot answer "first press under a
     // backlog" -- it serves from the resumed checkpoint (adopted, not scanned).
     const scanResumeNow = () => {

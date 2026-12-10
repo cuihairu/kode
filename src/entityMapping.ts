@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { jumpLog, jumpTimeStart } from './navigationLog';
+import { bootTrace, isBootTraceDetailed, jumpLog, jumpTimeStart } from './navigationLog';
 import { INTERACTIVE_INDEX_WAIT_MS, logLayerTiming, raceWithBudget } from './hoverBudget';
 import { startLanguageServiceOperation } from './languageServiceMetrics';
 import { ensureConfigDerivedScanRoot } from './configDerive';
@@ -294,6 +294,15 @@ export class EntityMappingManager {
    * Real .def add/remove/edit is cleared by watchDefFiles (including this set and the index);after an edit the next jump rescans.
    */
   private missingOwnerPaths = new Set<string>();
+  /**
+   * Negative cache: entity names whose targeted "<name>.def" glob found no
+   * file. Without the full scan (initialScanCompleted is false) the miss could
+   * not be published to missingOwnerPaths, so every edge query re-globbed the
+   * workspace -- at cold start 14 globs x 70-250ms (IDXRECON-15 attribution).
+   * Only a failed glob is cached (a hit needs a real index); any hit and every
+   * .def change clear it.
+   */
+  private missingTargetedDefNames = new Set<string>();
   /** Negative cache:object-level queries confirmed "class name not in any .def index (including ownerName backtracking)" */
   private missingClassNames = new Set<string>();
   /** Full .def scan handle from construction time (object-level probes wait on it, avoiding a repeated full walk within one jump) */
@@ -305,6 +314,8 @@ export class EntityMappingManager {
    * clears on .def changes and does not self-heal).
    */
   private initialScanCompleted = false;
+  /** IDXRECON-15: in-flight targeted "<name>.def" resolutions, shared by paired probes */
+  private inflightTargetedGlobs = new Map<string, Promise<EntityMappingIndex | undefined>>();
   /**
    * Whether the first scan's real scan failed (audit finding :182):a keyed task, constrained by the single-slot scheduler, only
    * starts the scan and yields its seat (running tasks cannot be preempted;only then can first-scan chunks run ahead), so a real-scan
@@ -440,7 +451,10 @@ export class EntityMappingManager {
     // then runs as bounded background tasks so RequestLocal can run between them.
     const scanPromise = new Promise<void>(resolve => {
       setImmediate(() => {
-        void this.launchInitialScanViaScheduler().then(
+        // IDXRECON-15: stale targeted misses drop when the scan lands.
+        const launch = this.launchInitialScanViaScheduler();
+        void launch.then(() => this.missingTargetedDefNames.clear(), () => undefined);
+        void launch.then(
           () => { this.initialScanCompleted = true; resolve(); },
           () => {
             // Real scan failure:the completion bit is not set (the negative cache must not publish from a partial snapshot),nor is it
@@ -526,6 +540,7 @@ export class EntityMappingManager {
     }
     this.refreshExternalRootWatchers();
     this.missingOwnerPaths.clear();
+    this.missingTargetedDefNames.clear();
     this.missingClassNames.clear();
     this.rootAddsPendingRescan = true;
     await this.scanEntityMappings().catch(() => undefined);
@@ -533,6 +548,7 @@ export class EntityMappingManager {
       await this.scanEntityMappings().catch(() => undefined);
     }
     this.missingOwnerPaths.clear();
+    this.missingTargetedDefNames.clear();
     this.missingClassNames.clear();
     this.feedPythonDefIndex();
   }
@@ -1537,6 +1553,7 @@ export class EntityMappingManager {
     // changed/removed <Arg> whose key would otherwise go stale.
     this.allPythonMethodHits.clear();
     this.missingOwnerPaths.clear();
+    this.missingTargetedDefNames.clear();
     this.missingClassNames.clear();
     if (changeKind !== 'delete') {
       // Targeted re-parse of the changed file itself (its cache entry was removed, so it always truly parses); once re-parses settle,
@@ -1600,6 +1617,7 @@ export class EntityMappingManager {
       }
     }
     this.missingOwnerPaths.clear();
+    this.missingTargetedDefNames.clear();
     this.missingClassNames.clear();
     getSemanticIndex().removeRoot(rootPath);
   }
@@ -3644,7 +3662,32 @@ export class EntityMappingManager {
     if (direct) {
       return direct;
     }
+    // A failed targeted glob is cached (see missingTargetedDefNames); a full
+    // scan finishing later re-checks through ensureIndex's mappingIndexes path.
+    if (this.missingTargetedDefNames.has(entityName)) {
+      return undefined;
+    }
+    // IDXRECON-15: same-named probes join the one in-flight glob+parse
+    // (a paired probe of a missing name used to walk the workspace again).
+    const globKey = entityName;
+    const inflightGlob = this.inflightTargetedGlobs.get(globKey);
+    if (inflightGlob) {
+      return inflightGlob;
+    }
+    const resolution = this.resolveTargetedDef(entityName, token, callerPythonFile);
+    this.inflightTargetedGlobs.set(globKey, resolution);
+    try {
+      return await resolution;
+    } finally {
+      this.inflightTargetedGlobs.delete(globKey);
+    }
+  }
+
+  private async resolveTargetedDef(entityName: string, token: vscode.CancellationToken | undefined, callerPythonFile: string | undefined): Promise<EntityMappingIndex | undefined> {
+    const globStartedAt = Date.now();
+    bootTrace(`glob-begin ${entityName}`);
     const defFiles = await findFilesAcrossRoots(`**/${entityName}.def`, null, token);
+    if (isBootTraceDetailed()) { bootTrace(`targeted-glob ${entityName} ${Date.now() - globStartedAt}ms n=${defFiles.length}`); }
     if (token?.isCancellationRequested) return undefined;
     const defFileName = `${entityName}.def`;
     const matchesDefShape = (uri: vscode.Uri): boolean => {
@@ -3664,8 +3707,13 @@ export class EntityMappingManager {
       : undefined)
       ?? defFiles.find(matchesDefShape);
     if (!defFile) {
+      // A cancelled glob says nothing about the tree: do not cache it.
+      if (!token?.isCancellationRequested) {
+        this.missingTargetedDefNames.add(entityName);
+      }
       return undefined;
     }
+    this.missingTargetedDefNames.delete(entityName);
     const targetedStartedAt = Date.now();
     await this.parseDefFile(entityName, defFile.fsPath);
     const elapsedMs = Date.now() - targetedStartedAt;

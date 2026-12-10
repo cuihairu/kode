@@ -553,37 +553,55 @@ let engineExclusionCache: { key: string; expiresAt: number; roots: string[] } | 
 /** test reset: clear the engine-subtree exclusion cache (including the key, so the next call re-probes the disk) */
 export function resetEngineSubtreeExclusionCache(): void {
   engineExclusionCache = null;
+  embeddedEngineProbeMemo.clear();
 }
 
 /**
  * scan roots embedding an engine repo as a child (ENGINE-LIB-SCAN-005 blade 2): the user layout = opening an upper directory containing
  * the engine repo + assets; the engine repo is a workspace **child**, so findEngineRoot searching upward finds nothing;
  * probe the first/second-level subdirectories of each scan root with hasEngineTreeMarker (disk probing only once per cache-refresh round).
+ *
+ * Listing memo (IDXRECON-15): drops repeat readdirSync of the first/second
+ * level between TTL refreshes (re-probes measured 0-1ms, kept out of the
+ * targeted-glob path). Directory set changes are picked up at the next
+ * refresh (5s TTL or key switch), so an engine repo appearing in a new tree
+ * level is seen then, not instantly; the marker check stays one stat per
+ * listed directory. Cleared on key switch and test reset.
  */
+const embeddedEngineProbeMemo = new Map<string, string[]>();
+
 function probeEmbeddedEngineRoots(root: string): string[] {
   const found: string[] = [];
-  try {
-    for (const level1 of fs.readdirSync(root, { withFileTypes: true })) {
-      if (!level1.isDirectory() || ENGINE_PROBE_SKIP_DIRS.has(level1.name)) {
-        continue;
+  const subdirs = (dir: string): string[] => {
+    const cached = embeddedEngineProbeMemo.get(dir);
+    if (cached) { return cached; }
+    const names: string[] = [];
+    try {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory() && !ENGINE_PROBE_SKIP_DIRS.has(entry.name)) {
+          names.push(entry.name);
+        }
       }
-      const dir1 = path.join(root, level1.name);
+    } catch {
+      // unreadable = nothing to probe beneath it; not memoised so a later
+      // readable probe is not poisoned
+      return [];
+    }
+    embeddedEngineProbeMemo.set(dir, names);
+    return names;
+  };
+  try {
+    for (const level1 of subdirs(root)) {
+      const dir1 = path.join(root, level1);
       if (hasEngineTreeMarker(dir1, probe => fs.existsSync(probe))) {
         found.push(dir1);
         continue;
       }
-      try {
-        for (const level2 of fs.readdirSync(dir1, { withFileTypes: true })) {
-          if (!level2.isDirectory() || ENGINE_PROBE_SKIP_DIRS.has(level2.name)) {
-            continue;
-          }
-          const dir2 = path.join(dir1, level2.name);
-          if (hasEngineTreeMarker(dir2, probe => fs.existsSync(probe))) {
-            found.push(dir2);
-          }
+      for (const level2 of subdirs(dir1)) {
+        const dir2 = path.join(dir1, level2);
+        if (hasEngineTreeMarker(dir2, probe => fs.existsSync(probe))) {
+          found.push(dir2);
         }
-      } catch {
-        // a first-level subdirectory unreadable = nothing embedded beneath it to probe, skip
       }
     }
   } catch {
@@ -626,6 +644,11 @@ export function resolveEngineSubtreeExclusions(): string[] {
     for (const embedded of probeEmbeddedEngineRoots(root)) {
       push(embedded);
     }
+  }
+  // a key switch (roots / setting change) means the probed trees may differ:
+  // drop the listing memo so the new root set is probed on disk
+  if (engineExclusionCache && engineExclusionCache.key !== key) {
+    embeddedEngineProbeMemo.clear();
   }
   engineExclusionCache = { key, expiresAt: now + 5000, roots: exclusions };
   return exclusions;

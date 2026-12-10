@@ -58,6 +58,35 @@ export function jumpLog(level: JumpLogLevel, message: string | (() => string)): 
   logNavigation(line);
 }
 
+/**
+ * Boot-phase trace marks (IDXRECON-15 cold-start attribution): OFF unless the
+ * harness enables them (realNavBurst passes KODE_NAV_TRACE=1). Lines carry a sub-ms monotonic stamp so the gap
+ * between two definition requests (framework / command layer) and the in-chain
+ * span read off directly at cold start, where every press is slow.
+ */
+let bootTraceEnabled = false;
+
+export function setBootTraceEnabled(enabled: boolean): void {
+  bootTraceEnabled = enabled;
+}
+
+/** Coarse marks (ms + label) always kept; detailed one-liners only when detailed jumps are on */
+let bootTraceDetailed = false;
+
+export function setBootTraceDetailed(enabled: boolean): void {
+  bootTraceDetailed = enabled;
+}
+
+export function isBootTraceDetailed(): boolean {
+  return bootTraceEnabled && bootTraceDetailed;
+}
+
+export function bootTrace(mark: string): void {
+  if (!bootTraceEnabled) { return; }
+  recentLines.push(`[kode-jump][boot] ${mark} t=${performance.now().toFixed(1)}`);
+  if (recentLines.length > RECENT_LIMIT) { recentLines.shift(); }
+}
+
 /** Timer: const done = jumpTimeStart(); ... done() -> milliseconds; zero cost when off */
 export function jumpTimeStart(): () => number {
   if (!jumpLogEnabled) {

@@ -14,7 +14,7 @@ import { resolveActiveProfile } from './activeProfile';
 import { ensureActiveProfileEngineRoot } from './engineRootAutoFill';
 
 
-import { clearRecentJumpLogs, getRecentJumpLogs, isJumpLogEnabled, setJumpLogEnabled } from './navigationLog';
+import { clearRecentJumpLogs, getRecentJumpLogs, isJumpLogEnabled, setJumpLogEnabled, setBootTraceEnabled, setBootTraceDetailed } from './navigationLog';
 import { clearRecentHoverTimeouts, getRecentHoverTimeouts } from './hoverBudget';
 import { setAnnotationSourceLogEnabled } from './backend/annotationSourceLog';
 import { activateInfrastructure } from './activate/infrastructure';
@@ -1996,6 +1996,9 @@ export function activate(context: vscode.ExtensionContext) {
     getRecentHoverTimeouts,
     clearRecentHoverTimeouts,
     getIndexHealth: () => pythonClassIndex.getHealthSnapshot(),
+    // IDXRECON-15: boot-phase marks on/off (harness attribution; off by default)
+    setBootTrace: (enabled: boolean) => setBootTraceEnabled(enabled === true),
+    setBootTraceDetailed: (enabled: boolean) => setBootTraceDetailed(enabled === true),
     // IDXRECON-14: the realNavBurst backlog A/B -- resetForRescan() drops the
     // index (checkpoint included) and waitForIndexScan() settles the re-scan.
     rescanForTests: () => { pythonClassIndex.resetForRescan(); return pythonClassIndex.waitForInitialScan(); },

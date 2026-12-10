@@ -74,9 +74,15 @@ describe('realNavBurst runner(IDXRECON-01)', () => {
 		expect(suite).toContain('missing: true');
 	});
 
+	it('TRACE phase: boot marks passthrough (IDXRECON-15 cold attribution)', () => {
+		expect(runner).toContain(`KODE_NAV_TRACE: process.env.KODE_NAV_TRACE || ''`);
+		expect(suite).toContain('api.setBootTrace(true)');
+	});
+
 	it('README lists the full env table', () => {
 		for (const name of ['KODE_NAV_FILES', 'KODE_NAV_ASSIGN', 'KODE_NAV_BURST', 'KODE_NAV_JUMPLOG',
 			'KODE_NAV_CODELENS', 'KODE_NAV_INVMRO_MAX', 'KODE_NAV_RESCANS', 'KODE_NAV_SKIP_PYCOLD',
+			'KODE_NAV_TRACE', 'KODE_NAV_TRACE_DETAILED',
 			'KODE_NAV_KEEP', 'KODE_VSCODE_EXE']) {
 			expect(readme).toContain(name);
 		}

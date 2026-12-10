@@ -28,6 +28,8 @@ hoverTimeouts 预算超时层、逐请求决策日志）。
 | `KODE_NAV_INVMRO_MAX` | 1008 | invalidateMroForFile 单请求调用数上限（IDXRECON-02 锚；探针实测基线 1008，旧的 148 是 jumpLog 环形缓冲截断低估；重构后必须 `=0`） |
 | `KODE_NAV_RESCANS` | 0 | `N` = COLD 前强制 N 轮全量重扫（`resetForRescan`），造出扫描积压做 IDXRECON-14 的 A/B；构建缺该导出时记 `missing` 并继续 |
 | `KODE_NAV_SKIP_PYCOLD` | — | `1` = 跳过 PYCOLD 探询（否则探询会先把积压吃掉，首按测不到） |
+| `KODE_NAV_TRACE` | — | `1` = 打开定义请求入口/返回的 `[kode-jump][boot]` 标记（IDXRECON-15 冷启动归因：两标记之间 = 链内耗时） |
+| `KODE_NAV_TRACE_DETAILED` | — | `1` = 另记每次定向 `.def` glob 的耗时（`targeted-glob <名> <ms> n=<命中数>`） |
 | `KODE_NAV_KEEP` | — | `1` = 保留临时 fixture 目录（`%TEMP%/kode-nav-real`） |
 | `KODE_VSCODE_EXE` | 自动 | 覆盖本机 VS Code 可执行路径 |
 | `KODE_VSCODE_VERSION` | 1.141.0 | 本机 VS Code 缺失时的独立下载版本 |
