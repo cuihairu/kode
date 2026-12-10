@@ -71,6 +71,11 @@ SECT_BOARD_MAX = 10                # posted-definition cap of one board
 QUEST_DRILL_POLL_SECS = 2.0        # poll tick while legs are in flight
 QUEST_DRILL_TRIES = 300            # cap before the honest GAVE UP line
 
+# Race drill (DEMO-GAME-069): account-side settle tick while the drill
+# avatar's row, DB column and restore read are read back
+RACE_DRILL_SECS = 1.0              # poll tick
+RACE_DRILL_TRIES = 120             # cap before the honest GAVE UP line
+
 # NPC interaction (DEMO-GAME-035)
 NPC_TALK_RANGE = 5.0               # max distance for reqTalkNpc / reqTakeNpcOffer
 NPC_WALK_SPEED = 2.0               # reqWalkToNpc velocity (server-side walk)

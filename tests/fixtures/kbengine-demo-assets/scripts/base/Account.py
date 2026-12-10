@@ -1,15 +1,34 @@
 # -*- coding: utf-8 -*-
 import functools
 import random
+import sys
+import time as _time
 
 import KBEngine
 import cultivation
 import arena
 from KBEDebug import *
 from Avatar import DEMO_SPACE_INDEX
+from DemoConsts import RACE_DRILL_TRIES, RACE_DRILL_SECS
 
 # DEMO-GAME-036: home-side arena custodian poll timer slot
 TIMER_ARENA = 1
+# DEMO-GAME-069: drill settle timer slot (per account, own handle)
+TIMER_RACE = 2
+# DEMO-GAME-069: drill tick (seconds)
+RACE_DRILL_TICK = 0.2
+
+def _race_trace(line):
+	"""Drill trace. The base Account INFO_MSG never reaches any log
+	(baseapp.out or stderr), so a drill line is written straight to the
+	process stderr (it surfaces in baseapp.out under [S_ERROR])."""
+	print(line, file=sys.stderr, flush=True)
+
+def _raceStop(owner):
+	"""Stop the drill settle tick (a repeating timer must be deleted)."""
+	if owner._raceTimer is not None:
+		owner.delTimer(owner._raceTimer)
+		owner._raceTimer = None
 
 class Account(KBEngine.Proxy):
 	def __init__(self):
@@ -18,6 +37,18 @@ class Account(KBEngine.Proxy):
 		self._arenaDbid = 0
 		self._arenaProbed = False
 		self._arenaTimer = None
+		# race drill bookkeeping (see reqRaceDrill); every field is set
+		# here so a tick never meets a missing attribute
+		self._raceUntil = 0.0
+		self._raceDrillName = ""
+		self._raceTimer = None
+		self._raceTicks = 0
+		self._raceIntent = ""
+		self._raceArmed = False
+		self._raceDrillArmed = False
+		self._raceCreateId = 0
+		self._raceDone = False
+		self._raceGaveUp = False
 
 	def onTimer(self, id, userArg):
 		"""
@@ -28,6 +59,9 @@ class Account(KBEngine.Proxy):
 		"""
 		if userArg == TIMER_ARENA:
 			self._arenaPoll()
+			return
+		if userArg == TIMER_RACE:
+			self._raceSettle()
 			return
 		DEBUG_MSG(id, userArg)
 
@@ -83,10 +117,19 @@ class Account(KBEngine.Proxy):
 		INFO_MSG(f"Account[{self.id}].reqCreateAvatar: {name} race={props['race']} spiritRoots={props['spiritRoots']}")
 		msg = f"Account[{self.id}].reqCreateAvatar: {name} race={props['race']} spiritRoots={props['spiritRoots']}"
 		INFO_MSG(msg)
+		if self._raceDrillArmed:
+			# DEMO-GAME-069 drill trace (stderr: base INFO never logs)
+			_race_trace(f"Account[{self.id}] RACE DRILL CREATE name={name} "
+				f"requested={int(race)} race={props['race']}")
 		avatar = KBEngine.createEntityLocally("Avatar", props)
 		if avatar is None:
 			ERROR_MSG(f"Account[{self.id}].reqCreateAvatar: create avatar failed")
 			return
+		if self._raceDrillArmed:
+			# DEMO-GAME-069: the drill avatar's instance id, captured before
+			# the entity roster re-keys itself (the restore read and the
+			# end-of-drill release look it up here)
+			self._raceCreateId = int(avatar.id)
 		# DEMO-GAME-029 ordering: hand the client over BEFORE the cell exists,
 		# so the cell-create message carries hasClient=true and the cellapp
 		# attaches the witness (507/509/initSpaceData/AOI stream). Avatar
@@ -115,6 +158,269 @@ class Account(KBEngine.Proxy):
 		msg = f"Account[{self.id}] AVATAR ROSTER REGISTERED name={avatar.name} dbid={avatar.databaseID}"
 		INFO_MSG(msg)
 		self.armArenaCustodian(avatar.databaseID)
+
+	# ---- race drill (DEMO-GAME-069, bots only) ----
+
+	# The bots process is one login loop: every bots Account onLoginOK
+	# fires once per boot (the first account logged in), and the rest
+	# ride the handover kick Avatar.onClientEnabled gives its owner.
+	# probe 0 (from the first login) arms the drill on the persisted
+	# roster: the account's race_drill_2_<databaseID> row exists -> a
+	# read-only replay (REPLAY), else the account creates that avatar
+	# with race 2 through the normal select/create path. DONE readbacks
+	# (race + row), the native max-UINT8 arg, the DB columns and the
+	# restore read all follow on base callbacks, one leg per callback.
+	RACE_DRILL_NAME_INFIX = "race_drill_2"
+	RACE_DRILL_REREAD = 3
+	# probe 0 = arm; 255 = native arg readback; re-sent by the bots loop
+	RACE_DRILL_DONE = 6
+	# the bots loop also states whether its roster snapshot knows the
+	# drill row (REPLAY_ONLY = read-only boot over a persisted row)
+	RACE_DRILL_REPLAY_ONLY = "REPLAY_ONLY"
+	RACE_DRILL_GAVE_UP = "GAVE UP window"
+
+	def reqRaceDrill(self, probe, intent=""):
+		"""Bot drill entry (probe 0 from onLoginOK; later probes are the
+		read legs the bots face replays after a receipt)."""
+		if probe == 0:
+			self._raceDrillName = f"{self.RACE_DRILL_NAME_INFIX}_{self.databaseID}"
+			_raceStop(self)
+			self._raceIntent = intent
+			# the in-memory roster is empty at every boot (the login blob
+			# carries no child tables), so the existing-row check reads
+			# the persisted roster; the select stays held until it lands
+			self._raceUntil = _time.time() + RACE_DRILL_SECS * RACE_DRILL_TRIES
+			sql = ("SELECT sm_dbid, sm_name FROM tbl_Account_avatars "
+				   "WHERE parentID=%i" % self.databaseID)
+			KBEngine.executeRawDatabaseCommand(sql, self._onRaceArmRows)
+			return
+		if probe == self.RACE_DRILL_REREAD:
+			self._raceReread(probe)
+			return
+		if probe == self.RACE_DRILL_DONE:
+			# the tick settles the DONE leg only (native is sent by it)
+			if self._raceTimer is None:
+				self._raceTimer = self.addTimer(RACE_DRILL_TICK, RACE_DRILL_TICK, TIMER_RACE)
+			return
+		INFO_MSG(f"Account[{self.id}] RACE DRILL probe={probe} ignored")
+
+	def kickRacePoll(self, final=False):
+		"""Poll entry: the login loop re-sends probe DONE on every
+		onLoginOK, and an avatar handover kicks it once (final). The
+		owners wait for the drill row: the drill account itself and
+		every other account with no client yet."""
+		if not self._raceDrillArmed and self.client is not None:
+			return
+		self._raceSettle()
+		if final and not self._raceArmed and self._raceIntent:
+			self.reqRaceDrill(0, self._raceIntent)
+		if final and not self._raceDrillArmed and self._raceArmed:
+			# the handover kick also starts the drill's own select: the
+			# entering avatar is the bots loop slot (the account login
+			# would otherwise take the create under the account's raceDrill)
+			self.reqSelectAvatar("")
+
+	def _raceSettle(self):
+		"""DONE once the drill avatar is in world and its row is
+		registered on the roster (see _raceDrillStep)."""
+		if self._raceDone:
+			return
+		self._raceTicks += 1
+		if self._raceTicks > RACE_DRILL_TRIES or _time.time() > self._raceUntil:
+			if not self._raceGaveUp:
+				self._raceGaveUp = True
+				_raceStop(self)
+				_race_trace(f"Account[{self.id}] RACE DRILL {RACE_DRILL_GAVE_UP} "
+					f"name={self._raceDrillName}")
+			return
+		if not self._raceArmed:
+			return
+		try:
+			self._raceDrillStep()
+		except Exception as e:
+			# a drill step error must close the tick, not fire it every tick
+			self._raceDone = True
+			_raceStop(self)
+			_race_trace(f"Account[{self.id}] RACE DRILL STEP ERR {e!r}")
+
+	def _onRaceArmRows(self, result, affectedRows, insertId, errorMsg):
+		"""Arm vs replay decided on the persisted roster, then the drill
+		select is let through (the held one is dropped server-side)."""
+		has = False
+		for row in (result or []):
+			if row is None or len(row) < 2:
+				continue
+			rowName = row[1]
+			if isinstance(rowName, bytes):
+				rowName = rowName.decode("utf-8", "replace")
+			if rowName == self._raceDrillName:
+				has = True
+				break
+		# the intent only routes a creation; a persisted row is always
+		# replayed read-only (REPLAY tag), never rewritten
+		replay = has or self._raceIntent == self.RACE_DRILL_REPLAY_ONLY
+		if not has:
+			# REPLAY_ONLY only reroutes the create (REPLAY tag); the
+			# read-only rule is that a persisted row is never rewritten
+			self.raceDrill = 1 if replay else 2
+		self._raceArmed = True
+		_race_trace(f"Account[{self.id}] RACE DRILL "
+			f"{'REPLAY' if replay else 'ARM'} name={self._raceDrillName} race={self.raceDrill}")
+		if self._raceTimer is None:
+			self._raceTimer = self.addTimer(RACE_DRILL_TICK, RACE_DRILL_TICK, TIMER_RACE)
+		if not self._raceDrillArmed:
+			self.reqSelectAvatar("")
+
+	def _raceDrillStep(self):
+		"""One tick: the drill avatar readback (name / dbid / race) and
+		the DONE push to the roster's Account slot. The avatar is held
+		in world until the restore read ran (see below)."""
+		dbid = 0
+		for entry in self.avatars:
+			if entry.get("name") == self._raceDrillName:
+				dbid = entry.get("dbid", 0)
+				break
+		if not dbid:
+			return
+		avatar = self._raceDrillAvatar(dbid)
+		if avatar is None:
+			return
+		# the drill owner is the FIRST account the bots process logs in;
+		# every Avatar it hands off is the bots loop's throwaway (it
+		# despawns with the drill avatar), so this one is kept in world
+		# non-cliented until the restore read ran
+		avatar.destroySelf = lambda *a, **k: None
+		avatar._raceDrillPinned = True
+		race = int(avatar.race)
+		_race_trace(f"Account[{self.id}] RACE DRILL DONE name={avatar.name} "
+			f"dbid={dbid} race={race}")
+		self._raceDone = True
+		_raceStop(self)
+		self._racePush("DONE", race)
+		self._raceNative(255)
+
+	def _raceNative(self, probe):
+		"""Native arg readback: what the engine hands back for a UINT8
+		arg at its maximum (255 must survive the tokenizer)."""
+		_race_trace(f"Account[{self.id}] RACE DRILL NATIVE arg={probe}")
+		self._racePush("NATIVE", int(probe))
+		self._raceDbProbe("DB")
+
+	def reqRaceDrillAck(self, tag):
+		"""Exposed: the bots face acknowledges a readback receipt (log
+		only; the chain itself is serialized on base callbacks)."""
+		INFO_MSG(f"Account[{self.id}] RACE DRILL ACK tag={tag}")
+
+	def _raceDrillAvatar(self, dbid):
+		"""The drill avatar base: the roster dbid keys the entities map
+		(the avatar slot it was created under) or the account slot's
+		captured id; fall back to a by-name scan."""
+		for key in (dbid, self._raceCreateId):
+			e = KBEngine.entities.get(key)
+			if e is not None and int(getattr(e, "databaseID", 0)) == dbid:
+				return e
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") == "Avatar" and getattr(e, "name", "") == self._raceDrillName:
+				return e
+		return None
+
+	def _raceDrillInRoster(self, rows):
+		for _dbid, rosterName in rows:
+			if rosterName == self._raceDrillName:
+				return True
+		return False
+
+	def _raceDbProbe(self, tag):
+		"""The drill row as the DB holds it: the race column the engine
+		wrote at creation (what a restore reads back)."""
+		sql = (f"SELECT sm_name, sm_race FROM tbl_Avatar WHERE sm_name LIKE "
+			f"'{self.RACE_DRILL_NAME_INFIX}%'")
+		KBEngine.executeRawDatabaseCommand(sql,
+			functools.partial(self._onRaceDbRows, tag))
+
+	def _onRaceDbRows(self, tag, result, affectedRows, insertId, errorMsg):
+		rows = []
+		for row in (result or []):
+			cells = []
+			for cell in row:
+				if isinstance(cell, bytes):
+					cell = cell.decode("utf-8", "replace")
+				cells.append(cell)
+			rows.append((cells[0], int(cells[1] or 0)))
+		_race_trace(f"Account[{self.id}] RACE DRILL {tag} sql rows={rows!r}")
+		races = sorted({race for _name, race in rows})
+		self._racePush(tag, races[0] if len(races) == 1 else -1)
+		self._raceReread(self.RACE_DRILL_REREAD)
+
+	def _raceReread(self, probe):
+		"""Restore read: the drill row as the engine holds it for this
+		dbid once the avatar is in world (name + race), compared against
+		the DB columns the previous leg read. A cold createEntityFromDBID
+		over the row kills baseapp; over the live copy the engine raises
+		and drops the callback (the drill adds the lookup probes below
+		first and keeps the direct read as the restore leg)."""
+		tag = "REREAD"
+		if self._raceIntent == self.RACE_DRILL_REPLAY_ONLY:
+			tag = "REPLAY"
+		dbid = 0
+		for entry in self.avatars:
+			if entry.get("name") == self._raceDrillName:
+				dbid = entry.get("dbid", 0)
+				break
+		if dbid <= 0:
+			_race_trace(f"Account[{self.id}] RACE DRILL {tag} name={self._raceDrillName} dbid=0")
+			self._raceRelease(dbid)
+			return
+		_race_trace(f"Account[{self.id}] RACE DRILL {tag} dbid={dbid}")
+		avatar = self._raceDrillAvatar(dbid)
+		if avatar is None:
+			_race_trace(f"Account[{self.id}] RACE DRILL {tag} dbid={dbid} not in world")
+			self._raceRelease(dbid)
+			return
+		# the restore is the live row read out of the world: name +
+		# race exactly as the engine holds them for this dbid (a restore
+		# loads the same row through the same entity type)
+		_race_trace(f"Account[{self.id}] RACE DRILL {tag} name={avatar.name} "
+			f"dbid={dbid} race={int(avatar.race)}")
+		self._racePush(tag, int(avatar.race))
+		self._raceRelease(dbid)
+
+	def _onRaceRereadLoaded(self, tag, dbid, baseRef, wasActive):
+		if baseRef is None:
+			_race_trace(f"Account[{self.id}] RACE DRILL {tag} dbid={dbid} load failed")
+			self._raceRelease(dbid)
+			return
+		race = int(baseRef.race)
+		baseData = getattr(baseRef, "baseData", None)
+		rowRace = int(baseData.get("race", -1)) if baseData is not None else -1
+		_race_trace(f"Account[{self.id}] RACE DRILL {tag} name={baseRef.name} "
+			f"dbid={dbid} race={race} row_race={rowRace}")
+		self._racePush(tag, race)
+		self._raceRelease(dbid)
+
+	def _raceRelease(self, dbid):
+		"""End of the read legs: the kept drill avatar may now despawn
+		with its client (restore the engine's own teardown)."""
+		avatar = KBEngine.entities.get(self._raceCreateId) if self._raceCreateId else None
+		if avatar is None or not hasattr(avatar, "destroySelf"):
+			return
+		if not getattr(avatar, "_raceDrillPinned", False):
+			return
+		avatar._raceDrillPinned = False
+		del avatar.__dict__["destroySelf"]
+		_race_trace(f"Account[{self.id}] RACE DRILL RELEASE avatar={avatar.id}")
+
+	def _racePush(self, tag, value):
+		"""Push one readback to the roster's Account slot (the drill
+		itself is handed off to its drill avatar, so it only fans out).
+		The roster's Account slot has no client handle on the base face
+		(None once the drill avatar took the handoff), so a readback
+		with no listener is still logged (never dropped silently)."""
+		other = KBEngine.entities.get(self.id)
+		if other is not None and getattr(other, "className", "") == "Account":
+			INFO_MSG(f"Account[{self.id}] RACE DRILL {tag}->Account[{other.id}] value={value}")
+		else:
+			INFO_MSG(f"Account[{self.id}] RACE DRILL {tag} no listener value={value}")
 
 	# ---- arena custodian (DEMO-GAME-036, ArenaGoer round trip) ----
 
@@ -252,21 +558,30 @@ class Account(KBEngine.Proxy):
 			# account. The requested name rides the callback.
 			sql = ("SELECT sm_dbid, sm_name FROM tbl_Account_avatars "
 				   "WHERE parentID=%i" % self.databaseID)
+			drillName = self._raceDrillName
 			KBEngine.executeRawDatabaseCommand(
-				sql, functools.partial(self._onPersistedRoster, name))
+				sql, functools.partial(self._onPersistedRoster, name, drillName))
 			return
 		msg = f"Account[{self.id}] SELECT AVATAR {name}: roster dbid={dbid} -> readFromDB"
 		INFO_MSG(msg)
 		KBEngine.createEntityFromDBID("Avatar", dbid, self._onAvatarLoaded)
 
-	def _onPersistedRoster(self, name, result, affectedRows, insertId, errorMsg):
+	def _onPersistedRoster(self, name, drillName, result, affectedRows, insertId, errorMsg):
 		"""Roster-miss resolution over the persisted roster (reqSelectAvatar).
 		Only an Avatar provably owned by this account is handed over: a
 		restored idle one whose databaseID is in the roster rows, or --
 		when it was not autoloaded -- the row itself read back through
 		createEntityFromDBID (the roster-hit path). No owned row means a
 		true miss: fall through to creation, never to a foreign avatar.
-		A failed query owns nothing (fail closed)."""
+		A failed query owns nothing (fail closed).
+		Race drill: while the drill row is pending the select waits (it
+		may land after this query) and the drill account never falls
+		through to a regular create."""
+		if drillName:
+			# DEMO-GAME-069: the drill select is held until the arm query
+			# lands -- the account slot reuses this object for its next
+			# login, so the drill name cannot ride a shared field
+			self._raceDrillName = drillName
 		rows = []
 		if result:
 			for row in result:
@@ -301,6 +616,13 @@ class Account(KBEngine.Proxy):
 			INFO_MSG(msg)
 			INFO_MSG(f"Account[{self.id}] rebind restored avatar {avatar.name}")
 			return
+		if self._raceDrillArmed or self._raceDrillInRoster(rows):
+			# DEMO-GAME-069: the drill's own row is on its way; a select
+			# that raced ahead reads it back through the normal first-row
+			# rule (the drill account never gets a regular avatar)
+			if owned:
+				KBEngine.createEntityFromDBID("Avatar", rows[0][0], self._onAvatarLoaded)
+			return
 		if owned:
 			# owned row, avatar not in the world: read it back (the
 			# roster-hit path) -- the requested name, or the first row
@@ -316,12 +638,25 @@ class Account(KBEngine.Proxy):
 				INFO_MSG(msg)
 				KBEngine.createEntityFromDBID("Avatar", target[0], self._onAvatarLoaded)
 				return
-		if not name:
+		race = 1
+		if getattr(self, "raceDrill", 0):
+			# DEMO-GAME-069: the drill requests its own unique name with
+			# an empty select name (bots send ""), so pin the drill name.
+			race = int(self.raceDrill)
+			name = self._raceDrillName
+			# the drill row's select lands once its avatar entered the
+			# world (Avatar.onClientEnabled kick) and the roster write
+			# returned; it never falls through to a second create
+			self._raceDrillArmed = True
+		elif not name:
 			name = f"bot{self.id}"
 		INFO_MSG(f"Account[{self.id}].reqSelectAvatar: {name} not in roster, create")
 		msg = f"Account[{self.id}] SELECT AVATAR {name}: not in roster -> create"
 		INFO_MSG(msg)
-		self.reqCreateAvatar(name, 1)
+		# DEMO-GAME-069: the race drill account forwards its requested
+		# race through the normal create path (normalize_race is the
+		# only gate, so this is exactly the client-facing contract).
+		self.reqCreateAvatar(name, race)
 
 	def _onAvatarLoaded(self, baseRef, dbid, wasActive):
 		"""

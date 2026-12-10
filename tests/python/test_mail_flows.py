@@ -991,6 +991,18 @@ class AccountSelectFlowTests(HarnessTestCase):
         self.account.giveClientTo = lambda avatar: self.given.append(avatar)
         self.account.reqCreateAvatar = lambda name, race: self.created.append((name, race))
         self.created = []
+        # race drill state a real __init__ sets (DEMO-GAME-069); a held
+        # drill select skips the regular create
+        self.account._raceDrillArmed = False
+        self.account._raceDrillName = ""
+
+    def test_held_drill_select_skips_the_regular_create(self):
+        # DEMO-GAME-069: the drill account keeps its select held (no
+        # regular avatar); the drill creates its own named row instead
+        self.account._raceDrillArmed = True
+        self.account.reqSelectAvatar("")
+        self.h.engine.drain()
+        self.assertEqual(self.created, [])
 
     def test_select_hands_over_only_an_owned_restored_avatar(self):
         owned = FakeAvatar(1, 55, "alice")

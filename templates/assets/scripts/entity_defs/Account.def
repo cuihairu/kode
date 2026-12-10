@@ -18,11 +18,31 @@
 			<Flags> BASE </Flags>
 			<Persistent> true </Persistent>
 		</avatars>
+		<!-- DEMO-GAME-069 race drill: set by the bot before a roster miss
+		     so the drill account creates a named avatar with this race;
+		     0 = drill off (the normal create path passes 1). -->
+		<raceDrill>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</raceDrill>
 	</Properties>
 
 	<ClientMethods>
 		<onLoginOK>
 		</onLoginOK>
+		<!-- Race drill (DEMO-GAME-069): native arg readback of what the
+		     engine gave reqRaceDrill before any normalization. -->
+		<onRaceDrillReceipt>
+			<Arg> UINT8 </Arg>
+		</onRaceDrillReceipt>
+		<!-- Race drill readback leg (DEMO-GAME-069): tag = DONE / NATIVE /
+		     DB / REREAD / REPLAY, race = the readback (-1 = DB
+		     rows disagree). -->
+		<onRaceDrillState>
+			<Arg> STRING </Arg>
+			<Arg> INT32 </Arg>
+		</onRaceDrillState>
 	</ClientMethods>
 
 	<BaseMethods>
@@ -38,6 +58,22 @@
 			<Exposed> true </Exposed>
 			<Arg> STRING </Arg>
 		</reqSelectAvatar>
+		<!-- Race drill (DEMO-GAME-069, bots only): read back the race that
+		     landed on the freshly created avatar, a second read for the
+		     restart-persistence anchor, and a native-read accept probe
+		     whose RPC arg passes 255 through the engine tokenizer. -->
+		<reqRaceDrill>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+			<!-- ARM = the bots boot may write the drill row; REPLAY_ONLY =
+			     a read-only boot over a persisted drill row. -->
+			<Arg> STRING </Arg>
+		</reqRaceDrill>
+		<!-- Race drill read-leg ack: the bots face confirms receipt. -->
+		<reqRaceDrillAck>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqRaceDrillAck>
 	</BaseMethods>
 
 	<CellMethods>

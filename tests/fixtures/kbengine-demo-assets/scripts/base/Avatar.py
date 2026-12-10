@@ -2432,6 +2432,14 @@ class Avatar(KBEngine.Proxy):
 		# client handles (a crashed boot leaves stale persisted bits).
 		self._friendRosterRefreshOnLogin()
 		self._friendOnlineBit(1)
+		# DEMO-GAME-069 race drill: the capture client is the login loop
+		# (its Account.onLoginOK is the only dispatched hook), so the
+		# owner account keeps the drill row selectable through the
+		# handover and the drill avatar's own handover is the enter
+		# marker that drives the DONE leg.
+		owner = getattr(self, "account", None)
+		if owner is not None and getattr(owner, "className", "") == "Account":
+			owner.kickRacePoll(final=True)
 
 	def onRadarPush(self, x, z, attackerId):
 		"""
