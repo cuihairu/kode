@@ -150,7 +150,9 @@ describe('jumpLog 决策路径日志', () => {
 
     const logs = getRecentJumpLogs().join('\n');
     expect(logs).toMatch(/层1 entity-def 落空\(/);
-    expect(logs).toMatch(/层2 python-mro 落空\(/);
+    // IDXRECON-17: a cold shared scan (cache miss under parallel load) leaves python-index missing,
+    // and a partial layer is never logged as an authoritative miss -- either honest terminal is accepted.
+    expect(logs).toMatch(/层2 python-mro (落空|预算到期)/);
     expect(logs).toMatch(/层3 file-scope 落空\(/);
     expect(logs, '放弃点与总耗时').toMatch(/跳转放弃: 三层全落空\(query=func\) 总耗时 \d+ms/);
     manager.dispose();

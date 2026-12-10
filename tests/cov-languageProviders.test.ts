@@ -647,7 +647,9 @@ describe('PythonDefinitionProvider mro 层终态(覆盖率)', () => {
 
   it('零候选 + partial:记 partial,继续后续层兜底', async () => {
     const traced = await mroProvider({
-      candidates: [], partial: true
+      candidates: [],
+      partial: true,
+      readiness: { state: 'partial', missing: ['python-index'], reason: null, authoritative: false, budget: null }
     }).provideDefinitionTraced(methodDoc(), METHOD_DECL_POS);
     expect(traced.layers).toContainEqual(
       expect.objectContaining({ layer: 'python-mro', status: 'partial' })

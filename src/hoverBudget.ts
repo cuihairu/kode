@@ -1,4 +1,5 @@
 import type { LogHubLike } from './backend/logHub';
+import type { ReadinessBudget } from './backend/queryReadinessContract';
 import type * as vscode from 'vscode';
 
 // hover/async layer budget gate (2026-10-22 user order "hover spins loading forever without a result"):
@@ -13,6 +14,19 @@ export const INITIAL_SCAN_TIMEOUT_MS = 5000;
 
 /** Cold navigation may wait briefly for shared indexes; later requests reuse them. */
 export const INTERACTIVE_INDEX_WAIT_MS = 1000;
+
+/** IDXRECON-17 request-entry freshen: count bound (entries) + wall bound (ms) of the bounded catch-up. */
+export const INTERACTIVE_INDEX_FRESHEN_MAX_REQUESTS = 16;
+export const INTERACTIVE_INDEX_FRESHEN_BUDGET_MS = 4;
+
+/**
+ * The request-entry freshen window, the TS twin of Rust `index_queue`'s
+ * `REQUEST_DRAIN_BUDGET` / `REQUEST_DRAIN_BUDGET_MS` (both feed the shared
+ * readiness contract; the Rust contract test pins the two pairs equal).
+ */
+export function interactiveIndexFreshenBudget(): ReadinessBudget {
+  return { maxRequests: INTERACTIVE_INDEX_FRESHEN_MAX_REQUESTS, budgetMs: INTERACTIVE_INDEX_FRESHEN_BUDGET_MS };
+}
 
 export interface HoverTimeoutRecord {
   layer: string;

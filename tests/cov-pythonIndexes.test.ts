@@ -603,7 +603,10 @@ describe('pythonClassIndex 覆盖补齐', () => {
     const index = new PythonClassIndex();
     expect(await index.findEnclosingClass(paths['plain.py'], 0)).toBeNull();
     const resolution = await index.resolveSelfMethodResolution(paths['plain.py'], 0, 'anything');
-    expect(resolution).toEqual({ candidates: [], partial: false });
+    // IDXRECON-17: the answer carries the shared readiness face; an early return searched no layer.
+    expect(resolution.candidates).toEqual([]);
+    expect(resolution.readiness.state).toBe('partial');
+    expect(resolution.partial).toBe(!resolution.readiness.authoritative);
     expect(getRecentJumpLogs().some(line => line.includes('光标不在任何类内'))).toBe(true);
   });
 
@@ -713,7 +716,6 @@ describe('pythonClassIndex 覆盖补齐', () => {
     const paths = makeRoot({ 'x.py': 'class X:\n    pass\n' });
     pointWorkspaceAt(rootDirOf(paths['x.py']));
     const index = new PythonClassIndex();
-    const internals = asInternals(index);
     // 同步连发两次(无 await 间隔):第一次入队即挂 keyed 例,第二次命中合并
     const first = index.findEnclosingClass(paths['x.py'], 0);
     const second = index.findEnclosingClass(paths['x.py'], 0);

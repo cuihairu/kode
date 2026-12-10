@@ -22,6 +22,7 @@ import {
   type ScanChunkCommit
 } from './scanProgress';
 import { INTERACTIVE_INDEX_WAIT_MS, raceWithBudget } from '../hoverBudget';
+import { readinessFace, type ReadinessFace, type ReadinessState } from './queryReadinessContract';
 import { jumpLog, jumpTimeStart } from '../navigationLog';
 import { getSharedFileTextCache } from './sharedFileTextCache';
 import { indexLog } from './indexLog';
@@ -192,10 +193,13 @@ export interface PythonMethodLocation {
  * and ③ the reverse descendants not fully searched) -- the consumer must not
  * publish an authoritative negative verdict of "a complete enumeration found
  * nothing" on that basis; only partial=false is the fully-searched criterion.
+ * IDXRECON-17: `readiness` is the shared ready/partial face (same shape as the
+ * Rust `semantics/query` answer); `partial === !readiness.authoritative`.
  */
 export interface SelfMethodResolution {
   readonly candidates: PythonMethodLocation[];
   readonly partial: boolean;
+  readonly readiness: ReadinessFace;
 }
 
 // ---------------------------------------------------------------------------
@@ -211,8 +215,11 @@ export interface SelfMethodResolution {
 /** 查询依赖层命名:L3 = 全仓类索引(python-index,③ 反向后代口径);L4 = 组合根 */
 export type IndexReadinessLayer = 'python-index' | 'composition-roots';
 
-export interface IndexLayerReadiness {
-  readonly state: 'ready' | 'partial';
+/**
+ * IDXRECON-17: the readiness face of the shared contract
+ * (`queryReadinessContract.ts`), with the layer names typed to this index.
+ */
+export interface IndexLayerReadiness extends Omit<ReadinessFace, 'missing'> {
   /** partial 时缺哪层(显式声明);ready 时为空 */
   readonly missing: readonly IndexReadinessLayer[];
 }
@@ -412,7 +419,7 @@ export class PythonClassIndex {
   /** IDXRECON-12: 就绪态变更订阅方(partial↔ready 翻转广播) */
   private readinessListeners = new Set<() => void>();
   /** IDXRECON-12: 上次广播的就绪态(仅翻转才发通知,不发逐文件噪声);构造态=partial(两层皆缺) */
-  private lastNotifiedReadiness: 'ready' | 'partial' = 'partial';
+  private lastNotifiedReadiness: ReadinessState = 'partial';
   private revisions = new Map<string, number>();
   private generation = 0;
   private scanGeneration = 0;
@@ -566,12 +573,10 @@ export class PythonClassIndex {
    * 新鲜度由 IDXRECON-15 版本图另行声明。
    */
   readinessFor(needs?: { compositionRoots?: boolean; pythonIndex?: boolean }): IndexLayerReadiness {
-    const needRoots = needs?.compositionRoots ?? true;
-    const needScan = needs?.pythonIndex ?? true;
-    const missing: IndexReadinessLayer[] = [];
-    if (needRoots && this.rootsMap === null) { missing.push('composition-roots'); }
-    if (needScan && this.scanCompletedGeneration !== this.scanGeneration) { missing.push('python-index'); }
-    return missing.length > 0 ? { state: 'partial', missing } : { state: 'ready', missing: [] };
+    return readinessFace(new Map<IndexReadinessLayer, boolean | null>([
+      ['python-index', this.scanCompletedGeneration === this.scanGeneration],
+      ['composition-roots', this.rootsMap !== null]
+    ]), { needs }) as IndexLayerReadiness;
   }
 
   /**
@@ -2848,6 +2853,19 @@ export class PythonClassIndex {
    * an empty set as an authoritative negative verdict of a complete
    * enumeration.
    */
+  /**
+   * IDXRECON-17: attach the shared readiness face to a query answer. The layers
+   * that were not searched this round (cancelled / early return) are `null` =
+   * missing; `partial` stays `!readiness.authoritative` (IDE-IDX-018).
+   */
+  private selfResolution(
+    candidates: PythonMethodLocation[],
+    layers: ReadonlyMap<IndexReadinessLayer, boolean | null>
+  ): SelfMethodResolution {
+    const readiness = readinessFace(layers);
+    return { candidates, partial: !readiness.authoritative, readiness };
+  }
+
   async resolveSelfMethodResolution(
     filePath: string,
     line: number,
@@ -2857,7 +2875,7 @@ export class PythonClassIndex {
     /** Budget (ms) for composition roots / full readiness; tests inject a small budget to reproduce the timeout path deterministically */
     budgetMs: number = INTERACTIVE_INDEX_WAIT_MS
   ): Promise<SelfMethodResolution> {
-    if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+    if (token?.isCancellationRequested) { return this.selfResolution([], new Map([['python-index', null], ['composition-roots', null]])); }
     const queryTimer = jumpTimeStart();
     jumpLog('info', () => `py 查询 ${path.basename(filePath)}:${line + 1} 方法=${methodName}`);
     // INDEX-DISCIPLINE-001 ②: as with resolveClassBase -- the query face goes through on-demand parsing.
@@ -2869,13 +2887,13 @@ export class PythonClassIndex {
     // files, with the full scan filling in the background.
     this.scheduleBackgroundScan();
     const enclosing = await this.findEnclosingClass(filePath, line);
-    if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+    if (token?.isCancellationRequested) { return this.selfResolution([], new Map([['python-index', null], ['composition-roots', null]])); }
     if (!enclosing) {
       jumpLog('info', () => 'py 查询落空: 光标不在任何类内(或文件未入索引)');
-      return { candidates: [], partial: false };
+      return this.selfResolution([], new Map([['python-index', this.scanCompletedGeneration === this.scanGeneration], ['composition-roots', this.rootsMap !== null]]));
     }
     await this.stageRequestFiles(filePath, token);
-    if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+    if (token?.isCancellationRequested) { return this.selfResolution([], new Map([['python-index', null], ['composition-roots', null]])); }
     const seen = new Set<string>();
     const push = (loc: PythonMethodLocation | null, out: PythonMethodLocation[]): void => {
       if (!loc) {
@@ -2957,14 +2975,14 @@ export class PythonClassIndex {
       // IDE-IDX-018: ②③ were not fully searched, so the result must be marked
       // partial -- the consumer must not publish this empty set / static subset
       // as an authoritative negative verdict of a complete enumeration.
-      return { candidates: out, partial: true };
+      return this.selfResolution(out, new Map([['python-index', null], ['composition-roots', false]]));
     }
     const scope = [...this.rootsByScope.keys()].filter(root => filePath.startsWith(root + path.sep))
       .sort((left, right) => right.length - left.length)[0];
     const composition = scope ? this.rootsByScope.get(scope) : undefined;
     const rootNames = composition?.roots ?? [];
     for (const rootName of rootNames) {
-      if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+      if (token?.isCancellationRequested) { return this.selfResolution([], new Map([['python-index', null], ['composition-roots', null]])); }
       // 根名经当前赋值桥归一到类名(SWR stale 快照的根名可能停留在归一前的
       // 实例符号,resolveRootClassName 幂等自愈;组合根标注用归一后的名字——
       // 用户视角的组合根就是类名,与 rootsContaining 同口径)
@@ -2998,20 +3016,20 @@ export class PythonClassIndex {
     // no second budget window here (the old serial double wait stacked 2×).
     // The full scan over budget: ①② came back empty on the first query and the
     // second-pass query never ran -- the enumeration is incomplete, so mark partial too.
-    if (!scanReady) { return { candidates: [], partial: true }; }
+    if (!scanReady) { return this.selfResolution([], new Map([['python-index', false], ['composition-roots', true]])); }
     }
     // IDXRECON-12: ①② hit while L3 (python-index) is still missing = ③ reverse
     // descendants were never searched this round, so the enumeration is
     // incomplete -- return the hits as usual but label partial (IDE-IDX-018:
     // a partial set must never be read as an authoritative complete set). With
     // both layers ready the old verdict stands (partial=false).
-    if (out.length > 0) { return { candidates: out, partial: !scanReady }; }
+    if (out.length > 0) { return this.selfResolution(out, new Map([['python-index', scanReady], ['composition-roots', true]])); }
 
     // Reverse lookup uses exact class identities as well, so unrelated same-name
     // classes in another role/package cannot become sibling mixin providers.
     const descendants: Array<{ order: number; sub: PythonClassDef }> = [];
     for (const defs of this.byName.values()) {
-      if (token?.isCancellationRequested) { return { candidates: [], partial: true }; }
+      if (token?.isCancellationRequested) { return this.selfResolution([], new Map([['python-index', null], ['composition-roots', null]])); }
       for (const sub of defs) {
         if (!this.compatibleContext(sub, enclosing)) { continue; }
         if (this.mroClasses(sub).some(cls => this.classKey(cls) === this.classKey(enclosing))) {
@@ -3036,7 +3054,7 @@ export class PythonClassIndex {
     } else {
       jumpLog('info', () => `py 落空: 静态类/组合根/反向后代均无 ${methodName}(${queryTimer()}ms)`);
     }
-    return { candidates: out, partial: false };
+    return this.selfResolution(out, new Map([['python-index', true], ['composition-roots', true]]));
   }
 
   /** Compatibility entry: the candidate array only (tests / older call faces); use resolveSelfMethodResolution when the partial state is needed */

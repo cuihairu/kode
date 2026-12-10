@@ -133,11 +133,11 @@ describe('IDXRECON-12 readinessFor:needs → ready|partial(缺哪层显式)', ()
       const index = new PythonClassIndex();
       const probe = asProbe(index);
       await index.rootsContaining('Avatar');
-      expect(probe.readinessFor()).toEqual({ state: 'ready', missing: [] });
+      expect(probe.readinessFor()).toEqual({ state: 'ready', missing: [], reason: null, authoritative: true, budget: null });
       // 软失效(P2 SWR):旧快照保留供答 → 就绪态仍 ready(stale 不等于缺层)
       index.invalidate(paths['Avatar.def'], 'change');
       expect(probe.rootsMap, 'SWR:旧值保留').not.toBeNull();
-      expect(probe.readinessFor(), 'stale 供答 = 就绪').toEqual({ state: 'ready', missing: [] });
+      expect(probe.readinessFor(), 'stale 供答 = 就绪').toEqual({ state: 'ready', missing: [], reason: null, authoritative: true, budget: null });
     } finally {
       resetStub();
       cleanup();
@@ -161,6 +161,8 @@ describe('IDXRECON-12 预算堆叠消除:②③等待共享单预算窗口', () 
       expect(elapsed, '等待确已发生(不是零等待早退)').toBeGreaterThanOrEqual(250);
       // 提示面口径:就绪层先用——①静态链照常给出,缺层只少链(不落空不冒充全量)
       expect(Array.isArray(chains)).toBe(true);
+      // IDXRECON-17: the budget-waiting arm (two hung layers) records no hover-budget timeout either.
+      expect(getRecentHoverTimeouts(), '双臂等待不入 hover-budget 超时记录').toEqual([]);
     } finally {
       resetStub();
       cleanup();

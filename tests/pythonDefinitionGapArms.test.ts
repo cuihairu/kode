@@ -389,7 +389,11 @@ describe('pythonDefinition 缺口臂:python-mro 层', () => {
 
   it('mro 预算到期 → partial 记录(L953)', async () => {
     const index = {
-      resolveSelfMethodResolution: async () => ({ candidates: [], partial: true })
+      resolveSelfMethodResolution: async () => ({
+        candidates: [],
+        partial: true,
+        readiness: { state: 'partial', missing: ['python-index'], reason: null, authoritative: false, budget: null }
+      })
     } as never as PythonClassIndex;
     const provider = new PythonDefinitionProvider(makeManager() as never, index);
     const { text, position } = posOf(selfCall);

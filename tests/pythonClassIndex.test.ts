@@ -179,7 +179,18 @@ describe('loadFileOnDemand(按需单文件缓存)', () => {
       await expect(index.resolveClassBase(doc, 'A', 1, cancelled)).resolves.toBeNull();
       // resolveSelfMethodResolution:首个 token 检查即返回 partial 空候选
       const res = await index.resolveSelfMethodResolution(file, 0, 'run', undefined, cancelled);
-      expect(res).toEqual({ candidates: [], partial: true });
+      // IDXRECON-17: cancelled = no layer searched; the answer carries the shared readiness face.
+      expect(res).toEqual({
+        candidates: [],
+        partial: true,
+        readiness: {
+          state: 'partial',
+          missing: ['python-index', 'composition-roots'],
+          reason: null,
+          authoritative: false,
+          budget: null
+        }
+      });
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -204,7 +215,18 @@ describe('loadFileOnDemand(按需单文件缓存)', () => {
       const pending2 = index.resolveSelfMethodResolution(file, 0, 'run', undefined, token);
       cancelled = true;
       const res = await pending2;
-      expect(res).toEqual({ candidates: [], partial: true });
+      // IDXRECON-17: cancelled = no layer searched; the answer carries the shared readiness face.
+      expect(res).toEqual({
+        candidates: [],
+        partial: true,
+        readiness: {
+          state: 'partial',
+          missing: ['python-index', 'composition-roots'],
+          reason: null,
+          authoritative: false,
+          budget: null
+        }
+      });
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

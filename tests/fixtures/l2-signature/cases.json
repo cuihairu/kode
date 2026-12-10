@@ -171,6 +171,6 @@
  },
  "tsGate": {
   "source": "src/backend/pythonClassIndex.ts",
-  "sha256": "bdc4fa744271bfe813351ade3c01b0720e808dcee6867ae4ad8c0c483a9014da"
+  "sha256": "b9399d61321c425ecd50fb54664b101e5eb04610550bda5ffaf6a900f4496644"
  }
 }

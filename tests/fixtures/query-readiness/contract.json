@@ -1,0 +1,510 @@
+{
+ "cases": {
+  "probe-cold-start": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": false
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-scan-only-missing": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-roots-only-missing": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true,
+    "composition-roots": false
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-ready": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "answer": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-needs-roots-only": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": false
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-needs-scan-only": {
+   "needs": {
+    "compositionRoots": false,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-stale-snapshot-ready": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "answer": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-cancelled-not-searched": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": null,
+    "composition-roots": null
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "probe-degraded-service-absent": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {},
+   "degraded": "service-absent",
+   "budget": null,
+   "face": {
+    "state": "degraded",
+    "missing": [],
+    "reason": "service-absent",
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "answer-cancelled": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": null,
+    "composition-roots": null
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index",
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "answer-roots-timeout": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true,
+    "composition-roots": false
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "composition-roots"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "answer-scan-timeout": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "answer-static-only-scan-missing": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": null
+   },
+   "rust": null
+  },
+  "answer-ready": {
+   "needs": {
+    "compositionRoots": true,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true,
+    "composition-roots": true
+   },
+   "degraded": null,
+   "budget": null,
+   "face": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "answer": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": null
+   },
+   "rust": null
+  },
+  "budget-ingest-leftover": {
+   "needs": {
+    "compositionRoots": false,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": false
+   },
+   "degraded": null,
+   "budget": {
+    "maxRequests": 16,
+    "budgetMs": 4
+   },
+   "count": 4,
+   "face": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": {
+     "maxRequests": 16,
+     "budgetMs": 4
+    }
+   },
+   "answer": {
+    "state": "partial",
+    "missing": [
+     "python-index"
+    ],
+    "reason": null,
+    "authoritative": false,
+    "budget": {
+     "maxRequests": 16,
+     "budgetMs": 4
+    }
+   },
+   "rust": null
+  },
+  "budget-ingest-settled": {
+   "needs": {
+    "compositionRoots": false,
+    "pythonIndex": true
+   },
+   "layers": {
+    "python-index": true
+   },
+   "degraded": null,
+   "budget": {
+    "maxRequests": 16,
+    "budgetMs": 4
+   },
+   "count": 0,
+   "face": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": {
+     "maxRequests": 16,
+     "budgetMs": 4
+    }
+   },
+   "answer": {
+    "state": "ready",
+    "missing": [],
+    "reason": null,
+    "authoritative": true,
+    "budget": {
+     "maxRequests": 16,
+     "budgetMs": 4
+    }
+   },
+   "rust": null
+  }
+ },
+ "tsSource": {
+  "sources": [
+   "src/backend/queryReadinessContract.ts",
+   "src/backend/pythonClassIndex.ts",
+   "src/hoverBudget.ts"
+  ],
+  "sha256": "97ec531c2107c4d2306561a24e93f3a21d18a17f79b129c9328c77b36e05fb5f"
+ }
+}

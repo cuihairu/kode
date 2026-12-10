@@ -49,6 +49,20 @@ pub const REQUEST_DRAIN_BUDGET: usize = 16;
 /// an interactive request pays at most this much on unrelated catch-up, leaving the remainder to idle slices.
 pub const REQUEST_DRAIN_BUDGET_MS: u64 = 4;
 
+/// IDXRECON-17: the request-entry freshen readiness face. A request entry first takes its own file's
+/// buffered events, freshens its key, then catches up at most [`REQUEST_DRAIN_BUDGET`] entries within
+/// [`REQUEST_DRAIN_BUDGET_MS`] -- leftover entries mean the python corpus is still being refilled, so the
+/// answer is `partial` (missing `python-index`; never an authoritative negative) and says which window
+/// bounded it. Idle slices carry the remainder; the next request re-reads this.
+pub fn request_entry_readiness(leftover: u64) -> crate::query_contract::ReadinessFace {
+    crate::query_contract::ReadinessFace::fold(
+        &[("python-index", Some(leftover == 0))],
+        crate::query_contract::ReadinessNeeds::of(Some(true), Some(false)),
+        None,
+        Some(crate::query_contract::request_freshen_budget()),
+    )
+}
+
 /// RESP-001: idle-tick large-slice wall-clock cap (ms). Idle catch-up can push harder but stays bounded likewise
 /// (the 64-entry count is kept as the upper bound).
 pub const IDLE_SLICE_BUDGET_MS: u64 = 16;
@@ -840,6 +854,43 @@ mod tests {
         assert_eq!(q.pump_budgeted(16), 1);
         let snap = q.snapshot();
         assert_eq!((snap.queued, snap.executed), (0, 1));
+    }
+
+    #[test]
+    fn request_entry_readiness_follows_the_drain_leftover() {
+        let mut q = test_queue();
+        // One request entry: freshen its own key + drain up to REQUEST_DRAIN_BUDGET entries.
+        let own = key(1, "/w/Open.py");
+        q.request_open(&own, 1);
+        for i in 0..(REQUEST_DRAIN_BUDGET as u32 + 4) {
+            q.request_open(&key(1, &format!("/w/F{i}.py")), 1);
+        }
+        q.freshen(&identity_of(&own));
+        q.pump_budgeted_until(
+            REQUEST_DRAIN_BUDGET,
+            Instant::now() + Duration::from_millis(REQUEST_DRAIN_BUDGET_MS),
+        );
+        let leftover = q.snapshot().queued;
+        assert_eq!(
+            leftover as usize, 4,
+            "own key freshened + one budgeted drain"
+        );
+        let face = request_entry_readiness(leftover);
+        assert_eq!(face.state, "partial");
+        assert_eq!(face.missing, vec!["python-index"]);
+        assert!(
+            !face.authoritative,
+            "leftover ingest is never an authoritative negative"
+        );
+        assert_eq!(
+            face.budget.map(|b| (b.max_requests, b.budget_ms)),
+            Some((REQUEST_DRAIN_BUDGET, REQUEST_DRAIN_BUDGET_MS))
+        );
+        // Idle slices carry the remainder; the next entry then reads ready.
+        q.pump_budgeted(16);
+        let ready = request_entry_readiness(q.snapshot().queued);
+        assert_eq!(ready.state, "ready");
+        assert!(ready.authoritative && ready.missing.is_empty());
     }
 
     #[test]

@@ -39,6 +39,7 @@ pub mod python_callgraph;
 pub mod python_lexical_mask;
 pub mod python_method_calls;
 pub mod python_process;
+pub mod query_contract;
 pub mod readonly_write;
 pub mod receiver_none;
 pub mod references;

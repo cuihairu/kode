@@ -1637,7 +1637,9 @@ bootTrace('entry');
           token
         );
         const resolved = resolution.candidates;
-        const partialNote = resolution.partial ? ' (partial: budget expired)' : '';
+        // IDXRECON-17: the note names the missing layers (same readiness face as the Rust query track).
+        const partialNote = resolution.partial
+          ? ` (partial: ${resolution.readiness?.missing?.join(', ') || 'budget expired'})` : '';
         const candidates = declaredMethodName ? resolved.filter(candidate =>
           candidate.filePath !== document.fileName || candidate.line !== position.line) : resolved;
         if (candidates.length === 1) {

@@ -14,7 +14,8 @@
 //! - `entitySnapshot` → `entitySnapshot` (snapshot view, key face);
 //! - `invalidate` → `invalidate` (invalidated document uri list);
 //! - `typeAt` → `unavailable` (type resolution unwired, honest degradation, no guessing);
-//! - `ping` → `ping{available}` (service health face).
+//! - `readiness` → `readiness` (IDXRECON-17: the shared ready/partial/degraded face, the
+//!   same shape as the TS `PythonClassIndex.readinessFor`; service absent = `degraded`);
 //!
 //! Positional queries (exprKind/bindingAt) get `source` from the caller (full document text, already read from disk by TS);
 //! the engine does not re-read disk. Document identity: uri is the contract key; the root mapping is given at engine
@@ -26,6 +27,8 @@ use serde::{Deserialize, Serialize};
 use kode_python::ParsedAst;
 use kode_vfs::store::{DocumentKey, RootId};
 use kode_vfs::uri::CanonicalUri;
+
+use crate::query_contract::{ReadinessBudget, ReadinessFace, ReadinessNeeds};
 
 use super::deps::DependencyGraph;
 use super::expr::{collect_assign_events, expr_kind_at, local_binding_at, ExprKind};
@@ -63,6 +66,13 @@ pub enum QueryRequest {
     Invalidate { uri: String },
     /// Service health (degradation-face probe).
     Ping,
+    /// IDXRECON-17: the readiness face for the declared needs (`null`/absent = needed).
+    Readiness {
+        #[serde(default, rename = "pythonIndex")]
+        python_index: Option<bool>,
+        #[serde(default, rename = "compositionRoots")]
+        composition_roots: Option<bool>,
+    },
 }
 
 /// Expression source view (serde; mirrors the [`ExprKind`] core type).
@@ -152,6 +162,14 @@ pub enum QueryResponse {
     /// Missing-service degradation (unwired/service absent → this value, no error).
     Unavailable {
         reason: String,
+    },
+    /// IDXRECON-17: the readiness face (TS `IndexLayerReadiness`).
+    Readiness {
+        state: String,
+        missing: Vec<String>,
+        reason: Option<String>,
+        authoritative: bool,
+        budget: Option<ReadinessBudget>,
     },
 }
 
@@ -303,6 +321,25 @@ impl SemanticQueryService for ContractEngine {
             QueryRequest::Ping => QueryResponse::Ping {
                 available: self.available(),
             },
+            QueryRequest::Readiness {
+                python_index,
+                composition_roots,
+            } => {
+                if !self.available() {
+                    return ReadinessFace::service_absent().into();
+                }
+                // The contract engine holds no ingest view of its own: what it can answer is
+                // reported per layer (the def store backs the composition roots), the rest is
+                // `partial` with the layer named -- never an unearned `ready`.
+                let defs = self.defs.is_some();
+                ReadinessFace::fold(
+                    &[("python-index", None), ("composition-roots", Some(defs))],
+                    ReadinessNeeds::of(*python_index, *composition_roots),
+                    None,
+                    None,
+                )
+                .into()
+            }
         }
     }
 }
@@ -583,6 +620,78 @@ mod tests {
                 None
             ),
             QueryResponse::EntitySnapshot(None)
+        );
+    }
+
+    #[test]
+    fn readiness_degrades_without_service_and_names_missing_layers() {
+        let absent = ContractEngine::new(RootId(1));
+        let v = serde_json::to_value(absent.query(
+            &QueryRequest::Readiness {
+                python_index: None,
+                composition_roots: None,
+            },
+            None,
+        ))
+        .unwrap();
+        assert_eq!(v["kind"], "readiness");
+        assert_eq!(v["data"]["state"], "degraded");
+        assert_eq!(v["data"]["reason"], "service-absent");
+        assert_eq!(v["data"]["authoritative"], false);
+
+        let wired = ContractEngine::new(RootId(1)).with_defs(SnapshotStore::new());
+        let roots_only = wired.query(
+            &QueryRequest::Readiness {
+                python_index: Some(false),
+                composition_roots: None,
+            },
+            None,
+        );
+        assert!(
+            matches!(roots_only, QueryResponse::Readiness { ref state, authoritative: true, .. } if state == "ready")
+        );
+        let both = wired.query(
+            &QueryRequest::Readiness {
+                python_index: None,
+                composition_roots: None,
+            },
+            None,
+        );
+        match both {
+            QueryResponse::Readiness {
+                state,
+                missing,
+                authoritative,
+                ..
+            } => {
+                assert_eq!(state, "partial");
+                assert_eq!(missing, vec!["python-index".to_string()]);
+                assert!(!authoritative);
+            }
+            other => panic!("expected Readiness, got {other:?}"),
+        }
+        // Request face: absent needs = every layer needed (serde default).
+        let params_face = serde_json::from_value::<QueryRequest>(
+            serde_json::json!({"kind": "readiness", "params": {}}),
+        )
+        .unwrap();
+        assert_eq!(
+            params_face,
+            QueryRequest::Readiness {
+                python_index: None,
+                composition_roots: None
+            }
+        );
+        let camel = serde_json::from_value::<QueryRequest>(serde_json::json!({
+            "kind": "readiness", "params": {"pythonIndex": false, "compositionRoots": true}
+        }))
+        .unwrap();
+        assert_eq!(
+            camel,
+            QueryRequest::Readiness {
+                python_index: Some(false),
+                composition_roots: Some(true)
+            }
         );
     }
 }
