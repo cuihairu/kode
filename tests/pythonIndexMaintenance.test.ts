@@ -97,14 +97,19 @@ describe('Python index maintenance', () => {
     const index = new PythonClassIndex() as unknown as ClassIndexInternals & {
       stageRequestFiles(file: string, token: unknown): Promise<void>;
       loadFileOnDemand(file: string): Promise<void>;
+      loadFileNow(file: string): Promise<void>;
     };
     try {
       index.updateFile(importer, source, 1);
+      // IDXRECON-14: imports are parsed in place (loadFileNow) unless a running
+      // chunk already reads them; both faces count as one queued unit here.
       let queued = 0;
-      index.loadFileOnDemand = async () => {
+      const countAndCancel = async () => {
         queued += 1;
         if (queued === 8) { token.isCancellationRequested = true; }
       };
+      index.loadFileOnDemand = countAndCancel;
+      index.loadFileNow = countAndCancel;
       await index.stageRequestFiles(importer, token);
       expect(queued).toBe(8);
     } finally {

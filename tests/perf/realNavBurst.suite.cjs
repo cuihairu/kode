@@ -62,6 +62,33 @@ exports.run = async function run() {
       try { return api && api.getScanResumeStatsForTests ? api.getScanResumeStatsForTests() : null; } catch { return null; }
     };
     result.scanResume = scanResumeNow();
+    // IDXRECON-14 backlog leg: KODE_NAV_RESCANS=N (with KODE_NAV_BACKLOG_OFF=1 on
+    // the no-backlog control run) resets the index and settles a full re-scan;
+    // the rescans array carries each round's duration and resume stats.
+    const rescans = [];
+    for (let round = 0; round < Number(process.env.KODE_NAV_RESCANS || '0'); round += 1) {
+      const t0 = now();
+      if (!api || !api.resetForRescan || !api.waitForIndexScan) {
+        // A pre-IDXRECON-14 build has no reset hook: record the absence (the
+        // control leg of an A/B) instead of aborting the run.
+        rescans.push({ round, ms: 0, resume: null, health: '', missing: true });
+        say(`RESCAN ${round} missing (activate exports lack resetForRescan)`);
+        break;
+      }
+      api.resetForRescan();
+      await api.waitForIndexScan();
+      // waitForInitialScan resolves together with the last chunk's commit, but
+      // the terminal pump (slot release, drained settle) runs on a later
+      // microtask; settle it here so the phase boundary is not the next F12.
+      await new Promise(resolve => setTimeout(resolve, 200));
+      rescans.push({
+        round, ms: Math.round(now() - t0),
+        resume: api.getScanResumeStatsForTests ? api.getScanResumeStatsForTests() : null,
+        health: api.getIndexHealth ? api.getIndexHealth() : ''
+      });
+      say(`RESCAN ${round} ${rescans[round].ms}ms resume=${JSON.stringify(rescans[round].resume)} ${rescans[round].health}`);
+    }
+    result.rescans = rescans;
     const gauge = () => {
       try { return api && api.pendingWork ? api.pendingWork() : null; } catch { return null; }
     };

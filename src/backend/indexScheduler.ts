@@ -391,6 +391,22 @@ export class IndexScheduler {
     };
   }
 
+  // IDXRECON-14: file paths whose chunk is executing right now. A re-scan
+  // chunk reads its files inside its own run(); an interactive request must not
+  // read the same file in place concurrently (double read, racing commits), it
+  // queues a load behind the chunk instead.
+  private readonly readingFiles = new Set<string>();
+
+  /** Marks `files` as being read by the current task until the returned function runs */
+  markReading(files: readonly string[]): () => void {
+    for (const file of files) { this.readingFiles.add(file); }
+    return () => { for (const file of files) { this.readingFiles.delete(file); } };
+  }
+
+  isReading(file: string): boolean {
+    return this.readingFiles.has(file);
+  }
+
   /** Cancels all queued tasks (running ones are not interrupted); used for bulk cleanup before dispose */
   cancelQueuedTasks(reason = 'scheduler-reset'): number {
     const ids = [...this.queueOrder];

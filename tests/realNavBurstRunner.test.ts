@@ -67,9 +67,17 @@ describe('realNavBurst runner(IDXRECON-01)', () => {
 		expect(row).toMatch(/\| 1008 \|/);
 	});
 
+	it('RESCAN phase: backlog A/B passthrough, missing export is recorded not fatal (IDXRECON-14)', () => {
+		expect(runner).toContain(`KODE_NAV_RESCANS: process.env.KODE_NAV_RESCANS || ''`);
+		expect(runner).toContain(`KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || ''`);
+		expect(suite).toContain('api.resetForRescan()');
+		expect(suite).toContain('missing: true');
+	});
+
 	it('README lists the full env table', () => {
 		for (const name of ['KODE_NAV_FILES', 'KODE_NAV_ASSIGN', 'KODE_NAV_BURST', 'KODE_NAV_JUMPLOG',
-			'KODE_NAV_CODELENS', 'KODE_NAV_INVMRO_MAX', 'KODE_NAV_KEEP', 'KODE_VSCODE_EXE']) {
+			'KODE_NAV_CODELENS', 'KODE_NAV_INVMRO_MAX', 'KODE_NAV_RESCANS', 'KODE_NAV_SKIP_PYCOLD',
+			'KODE_NAV_KEEP', 'KODE_VSCODE_EXE']) {
 			expect(readme).toContain(name);
 		}
 	});

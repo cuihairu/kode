@@ -590,3 +590,70 @@ describe('indexScheduler 交互活动信标(RUST-TRACK-FREEZE-007 刀1)', () => 
     scheduler.dispose();
   });
 });
+
+// IDXRECON-14: the interactive request parses its target/imports in place
+// (loadFileNow). The scheduler must report which files a running chunk is
+// reading so the direct load can step aside and queue behind it.
+describe('indexScheduler IDXRECON-14 direct-load faces', () => {
+  it('markReading 标出运行中 chunk 的文件, 结束后撤标', async () => {
+    const scheduler = new IndexScheduler({ interactiveCooldownMs: 1 });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let unmark: (() => void) | null = null;
+    const chunk = scheduler.enqueue({
+      kind: 'full-reindex',
+      priority: IndexTaskPriority.BackgroundFull,
+      run: async () => {
+        unmark = scheduler.markReading(['/a.py', '/b.py']);
+        await gate;
+        unmark();
+      }
+    });
+    await flush();
+    expect(scheduler.isReading('/a.py')).toBe(true);
+    expect(scheduler.isReading('/c.py')).toBe(false);
+    release();
+    await chunk.wait;
+    await flush();
+    expect(scheduler.isReading('/a.py')).toBe(false);
+    scheduler.dispose();
+  });
+});
+
+describe('pythonClassIndex resetForRescan (IDXRECON-14)', () => {
+  it('丢弃索引与断点, 重新全扫时全量实扫(采纳 0)', async () => {
+    const { PythonClassIndex } = await import('../src/backend/pythonClassIndex');
+    const { Uri } = await import('./fake-vscode/core');
+    const { workspace } = await import('./fake-vscode/workspaceState');
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idxrecon14-'));
+    const files = Array.from({ length: 12 }, (_, i) => path.join(dir, `M${i}.py`));
+    for (const file of files) { fs.writeFileSync(file, `class ${path.basename(file, '.py')}:\n\tpass\n`); }
+    workspace.workspaceFolders = [{ uri: Uri.file(dir), name: 'ws', index: 0 }];
+    const findFiles = workspace.findFiles;
+    workspace.findFiles = (async (include: string) =>
+      files.filter(file => file.endsWith('.py')).map(file => Uri.file(file))) as typeof workspace.findFiles;
+    const internals = (index: import('../src/backend/pythonClassIndex').PythonClassIndex) =>
+      index as unknown as { fileCache: Map<string, unknown> };
+    try {
+      const index = new PythonClassIndex(new IndexScheduler({ interactiveCooldownMs: 1 }));
+      index.scheduleBackgroundScan();
+      await index.waitForInitialScan();
+      expect(internals(index).fileCache.size).toBe(12);
+      index.resetForRescan();
+      expect(index.readinessFor().state).toBe('partial');
+      expect(internals(index).fileCache.size).toBe(0);
+      await index.waitForInitialScan();
+      expect(internals(index).fileCache.size).toBe(12);
+      // python-index is ready again; the derivation layers (composition roots)
+      // are a separate partial state and not part of this hook.
+      expect(index.readinessFor({ compositionRoots: false }).state).toBe('ready');
+    } finally {
+      workspace.workspaceFolders = undefined as unknown as typeof workspace.workspaceFolders;
+      workspace.findFiles = findFiles;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

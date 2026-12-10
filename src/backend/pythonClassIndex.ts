@@ -1104,6 +1104,18 @@ export class PythonClassIndex {
   }
 
   /**
+   * IDXRECON-14 re-scan hook (harness / acceptance face): a full-generation
+   * invalidation that keeps the discovered file list -- re-discovery of an
+   * unchanged tree would only repeat the same walk and race the backlog
+   * measurement -- and re-parses every file through the scheduler instead of
+   * adopting it from the checkpoint.
+   */
+  resetForRescan(): void {
+    this.scanCompletedGeneration = this.scanGeneration;
+    this.invalidate();
+  }
+
+  /**
    * Reset the composition-root derivation state + explicit version increment
    * (every reset path funnels through here, for easy assertion).
    *
@@ -2086,8 +2098,10 @@ export class PythonClassIndex {
             if (yieldMs > 0) {
               await new Promise<void>(resolve => setTimeout(resolve, yieldMs));
             }
+            const unmarkReading = this.scheduler.markReading(batch);
             const results = await Promise.all(batch.map(file =>
-              this.loadFile(file, -1).then(committed => (committed ? file : null), () => null)));
+              this.loadFile(file, -1).then(committed => (committed ? file : null), () => null)))
+              .finally(unmarkReading);
             pyProgress.step(results.filter(file => file !== null).length);
             // SCAN-RESUME-001: this chunk's committed files land in the
             // checkpoint (the fingerprint is stat-ed against the disk; a write
@@ -2232,6 +2246,26 @@ export class PythonClassIndex {
   }
 
   /**
+   * IDXRECON-14: the target file of an interactive request is parsed in place
+   * instead of queueing behind the scan backlog. The scheduler is
+   * single-concurrency and never preempts a running task, so on-demand loads
+   * only run between background chunks; under a 2k-file re-scan every F12
+   * spent its whole stage budget (250ms, recorded as a stage:target-file
+   * timeout) waiting for a slot. The read+parse is pure CPU on a tiny file
+   * (no IO wait), so running it directly neither starves nor reorders the
+   * scan: the one cost is that it delays the running chunk's pump by the parse
+   * time. The scheduler's load:<file> singleton is drained before the direct
+   * path, so no stale queued load later re-commits the file.
+   */
+  private async loadFileNow(filePath: string): Promise<void> {
+    if (this.fileCache.has(filePath)) { return; }
+    // A running chunk is reading this file right now: queue behind it instead.
+    if (this.scheduler.isReading(filePath)) { return this.loadFileOnDemand(filePath); }
+    this.scheduler.cancelKeyed(`load:${filePath}`, 'direct-load');
+    await this.loadFile(filePath, -1).catch(() => undefined);
+  }
+
+  /**
    * On-demand single-file parse of the files a request needs (②): enqueued at
    * RequestLocal priority, ahead of the background full chunks; concurrent
    * requests for the same file merge into one queue entry (the scheduler merges
@@ -2340,8 +2374,10 @@ export class PythonClassIndex {
     // Phase 1: the target file. On budget expiry continue with whatever is cached;
     // the queued load is not cancelled and converges in the background.
     if (!this.fileCache.has(filePath)) {
+      // IDXRECON-14: the target is what this press is waiting on; parsing it
+      // directly avoids the scan queue (see loadFileNow).
       await raceWithBudget('stage:target-file',
-        this.loadFileOnDemand(filePath).then(() => true),
+        this.loadFileNow(filePath).then(() => true),
         PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
     }
     if (token?.isCancellationRequested) { return; }
@@ -2370,10 +2406,16 @@ export class PythonClassIndex {
     // with hundreds of imports must not hold F12 for hundreds of budgets).
     const missingImports = importTargets.filter(target => !this.fileCache.has(target));
     if (missingImports.length > 0) {
+      // IDXRECON-14: the imports this file names are as important as the file
+      // itself, so the interactive request parses them in place too (siblings
+      // below stay queued: they are a heuristic pre-fill, not a dependency).
+      // Unknown candidates (staging probes that do not exist) cost a stat and
+      // are skipped, so a batch that only skips never waits for the scan slot.
       const loadImports = async (): Promise<void> => {
         for (let offset = 0; offset < missingImports.length; offset += 8) {
           if (token?.isCancellationRequested) { return; }
-          await Promise.all(missingImports.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
+          await Promise.all(missingImports.slice(offset, offset + 8).map(target =>
+            this.loadFileNow(target)));
         }
       };
       await raceWithBudget('stage:imports',

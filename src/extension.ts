@@ -1996,6 +1996,10 @@ export function activate(context: vscode.ExtensionContext) {
     getRecentHoverTimeouts,
     clearRecentHoverTimeouts,
     getIndexHealth: () => pythonClassIndex.getHealthSnapshot(),
+    // IDXRECON-14: the realNavBurst backlog A/B -- resetForRescan() drops the
+    // index (checkpoint included) and waitForIndexScan() settles the re-scan.
+    resetForRescan: () => pythonClassIndex.resetForRescan(),
+    waitForIndexScan: () => pythonClassIndex.waitForInitialScan(),
     // IDXRECON-02: invalidation-storm counter (invalidateMroForFile total).
     // The real-machine case reads the delta around one cold request; baseline
     // 148/request must become 0 after the L3 redesign (design doc §6).

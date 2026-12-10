@@ -12,6 +12,7 @@
  *      KODE_NAV_BURST (default 10), KODE_NAV_JUMPLOG (0 = off),
  *      KODE_NAV_CODELENS (0 = off), KODE_NAV_KEEP=1 keeps fixture,
  *      KODE_NAV_INVMRO_MAX (invMro per-request ceiling, default 1008),
+ *      KODE_NAV_RESCANS=N forces N full re-scans before COLD (IDXRECON-14 backlog A/B),
  *      KODE_NAV_SKIP_PYCOLD=1 skips the PYCOLD probe (keeps the scan backlog for the first press),
  *      KODE_VSCODE_EXE (override local VS Code path), KODE_VSCODE_VERSION (download fallback).
  *
@@ -189,7 +190,8 @@ async function main() {
       KODE_NAV_BURST: String(BURST),
       KODE_NAV_JUMPLOG: process.env.KODE_NAV_JUMPLOG || '1',
       KODE_NAV_CODELENS: process.env.KODE_NAV_CODELENS || '1',
-      KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || ''
+      KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || '',
+      KODE_NAV_RESCANS: process.env.KODE_NAV_RESCANS || ''
     },
     launchArgs: [
       ROOT,
@@ -210,6 +212,9 @@ async function main() {
   console.log('afterColdQueue :', JSON.stringify(result.afterColdQueue),
     '| scanResume after COLD', JSON.stringify(result.scanResumeAfterCold));
   console.log('PYCOLD chain   :', result.pyColdMs, 'ms');
+  for (const r of result.rescans || []) {
+    console.log(`RESCAN ${r.round}     : ${r.ms}ms resume=${JSON.stringify(r.resume)}`);
+  }
   console.log('COLD f12/pyOnly:', fmt(result.coldCycles), '| worst', worst(result.coldCycles));
   console.log('COLD invMro    :', (result.coldCycles || []).map((r) => r.invMro).join(','));
   console.log('COLD afterF    :', (result.coldCycles || []).map((r) => r.afterF).join(','));

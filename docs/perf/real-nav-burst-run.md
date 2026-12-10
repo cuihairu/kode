@@ -50,3 +50,29 @@
   （runner 源码即 1008，本次把 README 表的 148 改回同口径并加源码钉 `tests/realNavBurstRunner.test.ts`）。
 - TRACE 期 index 健康快照显示首扫仍在推进（queue 553→465→373→268→169），但 python 链单次 42~122ms——首按慢不在 MRO 失效面。
 - 首按 1686ms 与上表 1805ms 同源（冷首扫 + L3 就绪预算），不变。
+
+## 扫描积压期 F12 分段超时（IDXRECON-14，2026-12-11）
+
+根因（A/B 实测）：`IndexScheduler` 单并发且不抢占，`loadFileOnDemand` 的 RequestLocal 任务只能在
+两次后台 chunk（`SCAN_CHUNK_SIZE=4`）之间执行；2000+ 文件的（重）扫描期间，F12 的目标文件/import
+预挂载整段烧掉 250ms 预算（`stage:target-file` / `stage:imports` 超时），而扫描积压根本不在
+IndexScheduler 队列里（`staged=` 只计 `load:` 键），健康快照 `queue=0` 看不出来。
+修法：交互请求就地解析目标文件与其 import（`loadFileNow`），运行中 chunk 正读的文件让位排队
+（`scheduler.markReading/isReading` 防双读），不存在的候选只 stat 不排队。
+
+A/B（fixture 1:1，VS Code 1.141.0 + Xvfb，直接启动同参；`BURST=6 KODE_NAV_SKIP_PYCOLD=1 KODE_NAV_RESCANS=1`，
+rescan 构建每轮先 `resetForRescan` 造 4k 文件积压后 COLD；pre 构建无该导出，用同一进程冷启动作对照，两轮）：
+
+| 轮 | 构建 | COLD F12 (ms) | WARM F12 (ms) |
+|---|---|---|---|
+| ab1 | pre | 1982 / 409 / 145 / 106 / 103 / 106 | 163 / 135 / 175 / 113 / 134 / 97 |
+| ab1 | post | 1443 / 122 / 103 / 100 / 90 / 95 | 155 / 135 / 85 / 103 / 95 / 101 |
+| ab2 | pre | 2069 / 358 / 161 / 118 / 125 / 135 | 159 / 88 / 92 / 99 / 125 / 113 |
+| ab2 | post | 1444 / 136 / 108 / 103 / 111 / 116 | 244 / 129 / 78 / 93 / 94 / 97 |
+
+- 积压期首按 1.4s→~100ms；pre 冷启动第 2 按仍 358~409ms（首个 chunk 在跑时目标排队等满预算）。
+- COLD #0（~1.4s）与 post 同值：已由首扫与组合根派生决定，积压不再是首按主因。
+- 默认规模复跑（`KODE_NAV_RESCANS=1 KODE_NAV_SKIP_PYCOLD=1`）：原始输出
+  `2026-12-11-real-nav-burst-idxrecon14-run.txt`；RESCAN 4498ms；COLD 1604 / 147 / 119 / 140 / 149 / 129 / 110 / 113 / 97 / 116，
+  WARM 158 / 114 / 108 / 104 / 100 / 106 / 102 / 107 / 106 / 93，invMro max 0（PASS），退出码 2（首按 >1000ms）。
+- 未覆盖：首按 ~1.6s 的残余（首扫 + 组合根派生 + L3 就绪预算）不在本单范围，仍归 IDXRECON-12 跟踪。
