@@ -822,6 +822,13 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`Show Engine SPI Implementation Info`
 - 作用：显示所点引擎 SPI 镜标题(身份与触发时机);引擎侧调用点在引擎源码仓,无源码可跳
 
+### `kbengine.python.showEntityCreateMiss`
+
+- 标题：`Show Unregistered Entity Info`
+- 作用：创建实体镜(CREATE-SITE-001)未注册支的点击目标——`KBEngine.createEntity(...)` 族调用点的 `entityType` 字符串字面量匹配不到任何已注册实体时,镜渲染「创建实体 <名字> · 未注册」且不带跳转目标;点击它解释未命中原因(`entity_defs` 下无 `<名字>.def`,`scripts/{base,cell,client}` 下无 `<名字>.py`,entities.xml 亦未注册),而不是给一个点不动的死跳
+- 入口：镜点击(未注册支携带该命令);命令面板亦列出,无快捷键绑定
+- 边界：只读解释;不打开文件、不写盘
+
 ### `kbengine.compatibility.check`
 
 - 标题：`Check Engine Compatibility`

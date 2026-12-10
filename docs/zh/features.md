@@ -486,6 +486,7 @@
 | `kbengine.codeLens.engineSpi` | `true` | 引擎经 `getEntryScript()` 以 SPI 模式调用的入口模块级函数标引擎 SPI 镜（KODE-CFG-012 36 方法表,标题带触发时机;组件角色由配置派生定,普通函数与表外方法不出镜） |
 | ~~`kbengine.codeLens.fileModifiedTime`~~ | 退役 | 2026-11-25 并入热更状态镜(mtime 段挂首行状态点尾部) |
 | `kbengine.codeLens.mroChain` | `true` | mixin 链执行序镜：Python 方法 `def` 声明行显示「链 N: A → B → C」（所在类/组合根 MRO 上定义该方法的全部类按序排列=遍历与 super() 接力的运行时执行序；≥2 定义者才出镜；点击按位次跳全部落点） |
+| `kbengine.codeLens.entityCreate` | `true` | 创建实体调用点镜（CREATE-SITE-001）：`KBEngine.createEntity(...)` 族 API 的 `entityType` 字符串字面量显示「创建实体 Swim → Swim.def:1」——优先 .def 声明,其次实体脚本 `class Swim(...)` 行;未注册的名字显示「创建实体 <名字> · 未注册」且不带跳转目标,点击它解释未命中原因,而不是给死跳 |
 | `kbengine.inlayHints.typeData` | `true` | `self.<属性>` 访问处内联显示 def 声明的 types.xml 数据类型;`self.base/cell/client` RPC 调用点内联显示 def 已声明的形参类型;数组 `<of>` 元素类型在 `for ... in self.<属性>` 目标与下标赋值局部变量后内联显示 |
 | `kbengine.inlayHints.defParams` | `true` | entity 脚本区块内 def 未标注形参内联 def 声明的 `<Arg>` 类型;声明 `<ReturnType>` 时内联 `-> 类型` |
 | `kbengine.inlayHints.defProps` | `true` | 整行注释锚 `# kode:props-from-def` 行尾内联渲染该实体 def 根级属性只读清单(名+类型;悬停给声明出处) |

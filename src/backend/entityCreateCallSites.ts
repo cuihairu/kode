@@ -93,7 +93,7 @@ export function findEntityCreateCallSites(source: string): EntityCreateCallSite[
   // accepting any call match (a call inside a docstring is not a call site).
   let inString: string | null = null;
   let tripleString = false;
-  let codeMask = new Array<boolean>(text.length).fill(true);
+  const codeMask = new Array<boolean>(text.length).fill(true);
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (inString) {

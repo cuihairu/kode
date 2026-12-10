@@ -905,6 +905,13 @@ The flow graph panel supports:
 - Title: `Show Engine SPI Implementation Info`
 - Purpose: show the engine-SPI lens title (identity and trigger timing) of the clicked marker; the engine-side call sites live in the engine checkout, so there is no source to navigate to
 
+### `kbengine.python.showEntityCreateMiss`
+
+- Title: `Show Unregistered Entity Info`
+- Purpose: click target of the entity-create CodeLens's miss arm (CREATE-SITE-001) — when the `entityType` string literal of a `KBEngine.createEntity(...)` family call matches no registered entity, the lens renders `创建实体 <name> · 未注册` with no jump target, and clicking it explains the miss (which name was unresolved, and that registration is needed in `entities.xml` / an `.def` root) instead of offering a dead jump
+- Entries: CodeLens click (the miss marker carries the command); also listed in the command palette with no key binding
+- Boundary: read-only explanation; no file is opened and nothing is written
+
 ### `kbengine.compatibility.check`
 
 - Title: `Check Engine Compatibility`

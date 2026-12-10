@@ -112,17 +112,23 @@
 23 docs/.vitepress/theme/langAutoRedirect.ts
 50 plugins/wireshark-kbengine/src/lib.rs
 3 scripts/generate-api-docs.mjs
+2 src/activate/languageServices.ts
 19 src/backend/debugConfigBootstrap.ts
+1 src/backend/entityCreateCallSites.ts
+191 src/backend/pythonClassIndex.ts
 10 src/configVisualizerPanelHtml.ts
 4 src/databaseManagementWebViewHtml.ts
 1 src/defCallChainProvider.ts
 18 src/entityDependencyWebViewHtml.ts
 3 src/entityFlowWebView.ts
+1 src/extension.ts
 1 src/flowSwimlanePanel.ts
 4 src/generated/apiDocs.ts
 12 src/generated/flagDomains.ts
 4 src/generated/protocolTypes.ts
 9 src/hotReloadHistoryView.ts
+2 src/languageProviders/codeLens.ts
+2 src/languageProviders/pythonDefinition.ts
 1 src/logErrorScan.ts
 9 src/logWebView.ts
 11 src/monitoringWebViewHtml.ts
@@ -235,6 +241,7 @@
 32 tests/completionGapArms.test.ts
 6 tests/componentStatusPanel.test.ts
 18 tests/compositionRoots.test.ts
+25 tests/compositionRootsSwr.test.ts
 11 tests/configCompletion.test.ts
 12 tests/configContract.test.ts
 25 tests/configContractDiagnostics.test.ts
@@ -270,7 +277,7 @@
 86 tests/cov-languageProviders.test.ts
 64 tests/cov-longtail.test.ts
 3 tests/cov-parserWorkerSide.test.ts
-56 tests/cov-pythonIndexes.test.ts
+57 tests/cov-pythonIndexes.test.ts
 6 tests/cov-smallBranches.test.ts
 51 tests/covDiagnosticsFindings.test.ts
 53 tests/covExtensionCommands.test.ts
@@ -425,6 +432,7 @@
 6 tests/entitiesXmlAnalysis.test.ts
 15 tests/entityAnnotationType.test.ts
 18 tests/entityBuiltinProperties.test.ts
+9 tests/entityCreateCallSites.test.ts
 6 tests/entityCreateCommands.test.ts
 34 tests/entityCreateWizard.test.ts
 10 tests/entityDependency.test.ts
@@ -485,7 +493,7 @@
 7 tests/extensionWarmup.test.ts
 27 tests/extensionWorkspaceGate.test.ts
 9 tests/fake-vscode/commandRegistry.ts
-90 tests/fake-vscode/core.ts
+94 tests/fake-vscode/core.ts
 5 tests/fake-vscode/extensionsState.ts
 8 tests/fake-vscode/l10n.ts
 7 tests/fake-vscode/languages.ts
@@ -829,7 +837,7 @@
 9 tests/managedDir.test.ts
 3 tests/managedDirExclusions.test.ts
 19 tests/manifestI18n.test.ts
-7 tests/memberAccessNavigation.test.ts
+8 tests/memberAccessNavigation.test.ts
 44 tests/messageTable.test.ts
 5 tests/messageTableEntity.test.ts
 4 tests/messageTableExport.test.ts
@@ -846,7 +854,9 @@
 4 tests/monitoringWebViewGaps.test.ts
 6 tests/monitoringWebViewRedesign.test.ts
 12 tests/monitoringWebViewToolbar.test.ts
+8 tests/mroCacheBounds.test.ts
 31 tests/mroChainLens.test.ts
+8 tests/mroRedesign.equivalence.test.ts
 17 tests/nativeBinary.test.ts
 9 tests/navPathCompletion.test.ts
 19 tests/navigationLayoutMatrix.test.ts
@@ -875,6 +885,7 @@
 8 tests/perf/hotReloadSegmentBounds.test.ts
 41 tests/perf/hotReloadSegmentBounds.ts
 44 tests/perf/hotReloadWatchHttpSoak.bench.ts
+2 tests/perf/navRoundTrip.repro.test.ts
 5 tests/perf/perfBaseline.test.ts
 10 tests/perf/perfBaseline.ts
 37 tests/perf/providerIsolation.bench.ts
@@ -962,7 +973,7 @@
 16 tests/pythonBaseChain.test.ts
 18 tests/pythonCallGraphRust.test.ts
 77 tests/pythonClassIndex.test.ts
-48 tests/pythonClassIndexGapArms.test.ts
+49 tests/pythonClassIndexGapArms.test.ts
 10 tests/pythonClassIndexParseFailure.test.ts
 12 tests/pythonClassIndexSlotSeparation.test.ts
 10 tests/pythonCompletionColdRefresh.test.ts
@@ -982,7 +993,8 @@
 6 tests/pythonLiteralTypes.test.ts
 14 tests/pythonLocalReturnTypeRust.test.ts
 7 tests/pythonMethodCallQueries.test.ts
-8 tests/pythonMixinNavigation.test.ts
+10 tests/pythonMixinNavigation.test.ts
+8 tests/pythonMroDependencyCascade.test.ts
 22 tests/pythonParserWorkerGauge.test.ts
 42 tests/pythonParserWorkerHost.test.ts
 18 tests/pythonProvidersInternals.test.ts
@@ -1006,6 +1018,7 @@
 8 tests/pythonTestDiscovery.test.ts
 11 tests/pythonTestRunner.test.ts
 40 tests/pythonTypeStubs.test.ts
+18 tests/queryReadiness.test.ts
 8 tests/quickActionConfig.test.ts
 47 tests/quickActionManager.test.ts
 13 tests/quickActionRunners.test.ts

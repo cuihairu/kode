@@ -197,7 +197,8 @@ describe('extension activate 装配', () => {
     // registration (three stub states, click runs kbengine.infer.run, registered
     // with the inferPipeline lifecycle, last in registration order);
     // user_type serialization contract lens (codeLens.userTypeSerialization) adds one more
-    expect(languagesRegistry.codeLensRegistrations).toHaveLength(14);
+    // CREATE-SITE-001: the entity-create call-site lens (codeLens.entityCreate) adds one more
+    expect(languagesRegistry.codeLensRegistrations).toHaveLength(15);
     // 批154:python 侧 types.xml 数据类型 inlay hints 一份注册;内建属性行内
     // `: <type>` inlay 另一份独立注册(2026-10-21 形态升级单,独立开关);
     // 任务2(2026-10-27)def 定义点形参 inlay 再一份独立注册;
@@ -902,11 +903,14 @@ describe('extension activate 装配', () => {
       // 该镜配置不敏感且无 emitter,恒 0);RUST-400 .def 指纹镜不订阅配置
       // 变更(配置无关),计数不动,前置为注册序首;IDE-UX-014 stub-state
       // lens (registration order last) refreshes only on kbengine.infer.enabled
-      // flips, which this fake event does not affect, so its count stays 0
-      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
+      // flips, which this fake event does not affect, so its count stays 0;
+      // CREATE-SITE-001 adds the config-sensitive entity-create call-site lens
+      // right after the MRO-chain lens, so it fires once like the other
+      // kbengine.codeLens.* lens chains
+      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
       // 外层 guard:不影响 kbengine 段时不 fire(计数不动)
       workspaceEvents.configurationChanged.fire({ affectsConfiguration: () => false });
-      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
+      expect(lensFires.map(read => read())).toEqual([0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0]);
 
       // 打开文档事件:def 文档触发校验
       const openedDef = makeTextDocument(BAD_DEF, { fileName: path.join(root, 'Opened.def') });
