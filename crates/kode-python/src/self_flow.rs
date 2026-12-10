@@ -488,6 +488,11 @@ pub(crate) enum RhsShape {
     SelfAttr(String),
     /// local bare name (the nearest write site chain within the method domain)
     Local(String),
+    /// OR-UNION (2026-12-10 user report: `x = self.a or self.b` inferred
+    /// nothing; "even for different types it should be `A | B`"): `a or b`
+    /// alternatives as an ordered operand list. `and` is not a union
+    /// (conjunctive narrowing is not modeled) and stays `Unknown`.
+    Or(Vec<RhsShape>),
     Unknown,
 }
 
@@ -1182,6 +1187,12 @@ fn rhs_shape(expr: &ast::Expr) -> RhsShape {
         ast::Expr::Name(n) => RhsShape::Local(n.id.to_string()),
         ast::Expr::Await(aw) => rhs_shape(&aw.value),
         ast::Expr::Named(n) => rhs_shape(&n.value),
+        // OR-UNION (2026-12-10): `a or b` (and chained `a or b or c`) records every
+        // operand as a candidate shape; the value type is the union across operands.
+        // `and` is conjunctive (not a union) and stays Unknown below.
+        ast::Expr::BoolOp(b) if b.op == ast::BoolOp::Or => {
+            RhsShape::Or(b.values.iter().map(rhs_shape).collect())
+        }
         _ => RhsShape::Unknown,
     }
 }
@@ -2323,6 +2334,28 @@ pub(crate) fn resolve_shape(
             depth,
             visited,
         ),
+        // OR-UNION: every operand resolves independently (each with its own
+        // visited set copy semantics per branch — reentrancy across siblings is
+        // allowed, only true cycles inside one branch are cut); the value type
+        // is the union across operands (TypeSet dedupes equal atoms).
+        RhsShape::Or(operands) => {
+            let mut out = TypeSet::new();
+            for operand in operands {
+                out.extend(
+                    resolve_shape(
+                        state,
+                        operand,
+                        flow_line,
+                        class_start,
+                        method_start,
+                        depth + 1,
+                        visited,
+                    )
+                    .into_iter(),
+                );
+            }
+            out
+        }
         RhsShape::Unknown => TypeSet::new(),
     }
 }

@@ -345,8 +345,10 @@ fn resolve_flow_val(
 }
 
 /// The nearest write point's RHS -> face answer. A call form takes the
-/// annotation directly; an alias chain recurses within the same domain; any
-/// other form (literal / attribute read / unknown) is honest empty.
+/// annotation directly; an alias chain recurses within the same domain;
+/// OR-UNION (2026-12-10, `x = self.a or self.b`) resolves every operand and
+/// unions the annotations (`A | B`); any other form (literal / attribute
+/// read / unknown) is honest empty.
 fn resolve_face_shape(
     fp: &FlowParse,
     state: &mut ResolveState,
@@ -355,7 +357,20 @@ fn resolve_face_shape(
     depth: usize,
     visited: &mut HashSet<(usize, usize, String)>,
 ) -> Option<LocalReturnFace> {
-    match &write.shape {
+    face_from_shape(fp, state, lines, write, &write.shape, depth, visited)
+}
+
+/// One RHS shape -> face (recursive over the OR-UNION operand list).
+fn face_from_shape(
+    fp: &FlowParse,
+    state: &mut ResolveState,
+    lines: &[Vec<u16>],
+    write: &BareWrite,
+    shape: &RhsShape,
+    depth: usize,
+    visited: &mut HashSet<(usize, usize, String)>,
+) -> Option<LocalReturnFace> {
+    match shape {
         RhsShape::Call(callee) => face_from_callee(fp, state, write, callee),
         RhsShape::Local(alias) => {
             // Alias chain: resolve the alias name's nearest write point under the same
@@ -367,6 +382,30 @@ fn resolve_face_shape(
             // (hovering x in `y = a(); x = y; y = b()` resolves y's a write
             // point, without swallowing the later b write point).
             face_scan(fp, state, lines, write.rhs_pos, alias, depth + 1, visited)
+        }
+        // OR-UNION: `a or b` (chained `a or b or c`) -- every operand resolves in
+        // turn; all operands must resolve (any miss is an honest empty, never a
+        // partial union, same honesty as the TS resolveExpr face); equal
+        // annotations dedupe (`int or int` -> `int`), differing ones join ` | `
+        // (`int or str` -> `int | str` -- the operands' type upper bound; the
+        // falsy-branch narrowing of `or` is not modeled).
+        RhsShape::Or(operands) => {
+            let mut annotations: Vec<String> = Vec::new();
+            let mut first_name: Option<String> = None;
+            for operand in operands {
+                let face = face_from_shape(fp, state, lines, write, operand, depth + 1, visited)?;
+                if !annotations.iter().any(|prev| *prev == face.annotation) {
+                    annotations.push(face.annotation);
+                }
+                if first_name.is_none() {
+                    first_name = Some(face.method_name);
+                }
+            }
+            Some(LocalReturnFace {
+                target: String::new(),
+                annotation: annotations.join(" | "),
+                method_name: first_name?,
+            })
         }
         _ => None,
     }
@@ -2556,5 +2595,70 @@ mod tests {
         // contrast with the def-atom pass-through arm of cov_module_level_callee_alias_call).
         let lines = ["class Widget:", "    pass", "ctor = Widget", "w = ctor()"];
         assert_eq!(face_is(&lines, 3, "w"), None, "实例化语义不应出注解面");
+    }
+
+    // ---- OR-UNION (2026-12-10 user report: `x = self.a or self.b` inferred
+    // nothing; "even for different types it should be `A | B`") ----
+
+    #[test]
+    fn or_same_annotation_dedupes_to_single() {
+        let lines = [
+            "def make_a() -> int:",
+            "    return 0",
+            "def make_b() -> int:",
+            "    return 0",
+            "v = make_a() or make_b()",
+        ];
+        assert_eq!(face_is(&lines, 4, "v").as_deref(), Some("int"), "同型 or 应去重为单型");
+    }
+
+    #[test]
+    fn or_different_annotations_union() {
+        let lines = [
+            "def make_a() -> int:",
+            "    return 0",
+            "def make_b() -> str:",
+            "    return ''",
+            "v = make_a() or make_b()",
+        ];
+        assert_eq!(
+            face_is(&lines, 4, "v").as_deref(),
+            Some("int | str"),
+            "异型 or 应联合为 A | B(用户令的 `| 多种类型`)"
+        );
+    }
+
+    #[test]
+    fn or_chained_three_operands_all_union() {
+        let lines = [
+            "def make_a() -> int:",
+            "    return 0",
+            "def make_b() -> int:",
+            "    return 0",
+            "def make_c() -> str:",
+            "    return ''",
+            "v = make_a() or make_b() or make_c()",
+        ];
+        assert_eq!(face_is(&lines, 6, "v").as_deref(), Some("int | str"));
+    }
+
+    #[test]
+    fn or_one_operand_unresolved_is_honest_empty() {
+        // all operands must resolve; one miss -> honest empty (never a partial union)
+        let lines = ["def make_a() -> int:", "    return 0", "v = make_a() or unknown_fn()"];
+        assert_eq!(face_is(&lines, 2, "v"), None, "一侧未解应整链诚实空(不产部分并集)");
+    }
+
+    #[test]
+    fn or_alias_and_call_operands_unite() {
+        let lines = [
+            "def make_a() -> int:",
+            "    return 0",
+            "def make_b() -> str:",
+            "    return ''",
+            "a = make_b()",
+            "v = make_a() or a",
+        ];
+        assert_eq!(face_is(&lines, 5, "v").as_deref(), Some("int | str"));
     }
 }

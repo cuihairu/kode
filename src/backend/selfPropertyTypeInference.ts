@@ -27,6 +27,14 @@
  * `| None` peeled via the injection face; `Dict[K, V]` text shape takes V). The get key may be absent (value may be None):
  * variable inference marks the value type and the reason notes the honesty face. A container annotation yielding no value
  * type (builtin `dict` / PY_DICT declares no key/value) → null, no guessing.
+ *
+ * OR-UNION (2026-12-10 user report: `init_funnedl_id = self.funnel_skin or self.funnel_id` — both operands are int
+ * yet nothing inferred; "even for different types it should be `A | B`"): a top-level `or` in an expression is split
+ * into operands (subscript binds tighter — the split happens before the subscript peel so `self.a or self.b[0]`
+ * stays `self.a or (self.b[0])`), each operand resolves through the same chain, and the annotations union
+ * (atoms deduped, joined ` | `). All operands must resolve — any miss is an honest null (never a partial union);
+ * one operand honestly Any degrades the whole union to Any. The union is the operands' type upper bound
+ * (Python's falsy-branch narrowing of `or` is not modeled).
  */
 import { PYTHON_TYPE_STUB_FALLBACK } from '../pythonTypeStubs';
 import type { PythonSelfAccess } from './pythonLanguageUtils';
@@ -90,6 +98,153 @@ export interface SelfPropertyResolved {
   rawTypeName?: string | null;
   /** Proven Python in-memory class for this Property's wire type. */
   runtimeTypeName?: string | null;
+}
+
+/**
+ * Split an expression on top-level `or` alternatives (OR-UNION, 2026-12-10): `a or b[0]` →
+ * [`a`, `b[0]`] (the subscript binds tighter — the split happens before the subscript peel);
+ * `or` inside strings / brackets / parens never splits (mis-split only under-infers, same
+ * honest contract as splitSubscripts). Returns null when there is no top-level `or` (the
+ * caller keeps the single-expression path) and also for empty alternatives (malformed,
+ * honest miss). Chained `a or b or c` yields all three.
+ */
+export function splitOrAlternatives(expr: string): string[] | null {
+  // Mask strings (length-preserving) so a quoted `or` never splits the expression
+  let masked = '';
+  let quote = '';
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (quote) {
+      masked += ' ';
+      if (ch === '\\') { i += 1; masked += ' '; } else if (ch === quote) { quote = ''; }
+      continue;
+    }
+    if (ch === '\'' || ch === '"') { quote = ch; masked += ' '; continue; }
+    masked += ch;
+  }
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  // token scan at depth zero: `or` as a whole word
+  for (let i = 0; i < masked.length; i += 1) {
+    const ch = masked[i];
+    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max(0, depth - 1); continue; }
+    if (depth !== 0) { continue; }
+    if (masked.startsWith('or', i)) {
+      const before = i === 0 ? ' ' : masked[i - 1];
+      const after = i + 2 < masked.length ? masked[i + 2] : ' ';
+      if (!/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(after)) {
+        parts.push(expr.slice(start, i).trim());
+        start = i + 2;
+        i += 1;
+      }
+    }
+  }
+  if (parts.length === 0) {
+    return null;
+  }
+  parts.push(expr.slice(start).trim());
+  if (parts.some(part => part.length === 0)) {
+    return null;
+  }
+  return parts;
+}
+
+/** OR-UNION atom merge: annotations split on top-level ` | ` (bracket-aware — `Dict[str, A | B]`
+ * keeps its inner `|`), atoms deduped first-seen order, re-joined ` | `
+ * (`int` ∪ `int` = `int`; `A | B` ∪ `int` = `A | B | int`). */
+function unionAnnotations(annotations: readonly string[]): string {
+  const atoms: string[] = [];
+  for (const annotation of annotations) {
+    for (const atom of splitTopLevelPipe(annotation)) {
+      if (!atoms.includes(atom)) {
+        atoms.push(atom);
+      }
+    }
+  }
+  return atoms.join(' | ');
+}
+
+/** split on top-level ` | ` only (paren/bracket/brace depth zero) */
+function splitTopLevelPipe(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max(0, depth - 1); continue; }
+    if (depth === 0 && ch === '|') {
+      const part = text.slice(start, i).trim();
+      if (part.length > 0) { parts.push(part); }
+      start = i + 1;
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail.length > 0) { parts.push(tail); }
+  return parts;
+}
+
+/** OR-UNION merge of per-alternative resolutions (all-alternatives-must-resolve honesty) */
+function mergeOrResolved(
+  arms: readonly SelfPropertyResolved[],
+  word: string
+): SelfPropertyResolved | null {
+  if (arms.length === 0) {
+    return null;
+  }
+  // one operand honestly Any degrades the whole union to Any (the value could be anything)
+  const anyArm = arms.find(arm => arm.annotation === PYTHON_TYPE_STUB_FALLBACK);
+  if (anyArm) {
+    return {
+      ...anyArm,
+      reason: anyArm.reason ?? 'or 表达式一侧类型未解析,并集整链回退 Any',
+      expr: word
+    };
+  }
+  const distinct = <T>(values: readonly (T | null | undefined)[]): T[] =>
+    values.filter((value): value is T => value != null).filter((value, index, all) => all.indexOf(value) === index);
+  const kinds = distinct(arms.map(arm => arm.kind));
+  const reasons = distinct(arms.map(arm => arm.reason));
+  const typeNames = distinct(arms.map(arm => arm.typeName ?? null));
+  const runtimeNames = distinct(arms.map(arm => arm.runtimeTypeName ?? null));
+  const valueNames = distinct(arms.map(arm => arm.valueTypeName ?? null));
+  return {
+    annotation: unionAnnotations(arms.map(arm => arm.annotation)),
+    reason: reasons.length > 0 ? reasons.join('；') : null,
+    kind: kinds.length === 1 ? kinds[0] : 'def-property',
+    ...(valueNames.length === 1 ? { valueTypeName: valueNames[0] } : {}),
+    propertyName: arms[0].propertyName,
+    defFile: arms[0].defFile,
+    defLine: arms[0].defLine,
+    expr: word,
+    ...(typeNames.length === 1 ? { typeName: typeNames[0] } : {}),
+    ...(runtimeNames.length === 1 ? { runtimeTypeName: runtimeNames[0] } : {})
+  };
+}
+
+/** Whole-expression outer parens: `(a or b)` → `a or b` (only when the closing paren wraps the
+ * entire string); `f(a or b)` / `(a or b)[0]` stay as-is (the paren is part of a larger primary). */
+function stripOuterParens(expr: string): string {
+  let trimmed = expr.trim();
+  while (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+    let depth = 0;
+    let wrapsAll = true;
+    for (let i = 0; i < trimmed.length; i += 1) {
+      const ch = trimmed[i];
+      if (ch === '(') { depth += 1; }
+      else if (ch === ')') {
+        depth -= 1;
+        if (depth === 0 && i < trimmed.length - 1) { wrapsAll = false; break; }
+      }
+    }
+    if (!wrapsAll || depth !== 0) {
+      break;
+    }
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
 }
 
 /** max variable-indirection depth (assignment/iteration target → chase its source one more level; cycle/long-chain guard) */
@@ -203,7 +358,26 @@ async function resolveExpr(
   if (depth > MAX_VAR_INDIRECTION) {
     return null;
   }
-  const { base, subscripts } = splitSubscripts(expr);
+  // OR-UNION (2026-12-10): `a or b[0]` splits before the subscript peel (subscript binds
+  // tighter) and each alternative resolves through the same chain; all must resolve —
+  // any miss is an honest null (never a partial union). Whole-expression outer parens are
+  // stripped first so `(a or b)` splits too (and `(a)` alone resolves as `a` below).
+  const stripped = stripOuterParens(expr);
+  const alternatives = splitOrAlternatives(stripped);
+  if (alternatives !== null) {
+    const arms: SelfPropertyResolved[] = [];
+    for (const alternative of alternatives) {
+      // alternatives run at the parent depth (they are parallel operands, not an
+      // extra variable indirection; real hops still consume depth in resolveBase)
+      const arm = await resolveExpr(alternative, depth, lines, searchLine, locator, annotate, resolveDictValue);
+      if (!arm) {
+        return null;
+      }
+      arms.push(arm);
+    }
+    return mergeOrResolved(arms, arms[0].expr);
+  }
+  const { base, subscripts } = splitSubscripts(stripped);
   if (!base) {
     return null;
   }

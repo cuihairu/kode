@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSelfPropertyAnnotation } from '../src/backend/selfPropertyTypeInference';
+import { resolveSelfPropertyAnnotation, splitOrAlternatives } from '../src/backend/selfPropertyTypeInference';
 import type { PythonSelfAccess } from '../src/backend/pythonLanguageUtils';
 
 // TYP-ARRAY:def 属性访问的类型推导与数组元素类型(2026-10-30 用户反馈
@@ -24,7 +24,9 @@ const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; de
   string_map: { typeName: 'STRING_MAP', line: 22, defFile: '/ws/scripts/entity_defs/Hero.def' },
   nested_map: { typeName: 'NESTED_MAP', line: 23, defFile: '/ws/scripts/entity_defs/Hero.def' },
   track_dict: { typeName: 'TRACK_DICT', line: 24, defFile: '/ws/scripts/entity_defs/Hero.def' },
-  py_map: { typeName: 'PY_DICT', line: 25, defFile: '/ws/scripts/entity_defs/Hero.def' }
+  py_map: { typeName: 'PY_DICT', line: 25, defFile: '/ws/scripts/entity_defs/Hero.def' },
+  funnel_skin: { typeName: 'int', line: 26, defFile: '/ws/scripts/entity_defs/Hero.def' },
+  funnel_id: { typeName: 'int', line: 27, defFile: '/ws/scripts/entity_defs/Hero.def' }
 };
 
 const locator = async (fullPath: string, _root: string) =>
@@ -358,5 +360,115 @@ describe('TYP-DICTGET dict.get() 赋值类型推导', () => {
   it('.get 后接成员(x = self.funnel_list.get(k).name)→ 不接管(子成员面另管)', async () => {
     const result = await run(['x = self.funnel_list.get(k).name'], 0, 'x', null, dictValue);
     expect(result).toBeNull();
+  });
+});
+
+// OR-UNION(2026-12-10 用户令:`init_funnedl_id = self.funnel_skin or self.funnel_id`
+// 两侧属性都是 int 为什么推不出类型;即使是不同的类型,也应该是 `A | B`)。
+// prove-red:修复前 resolveExpr 只认单表达式(splitSubscripts 前无 or 拆分),
+// or 表达式整段当 base 校验失败 → null;修复后按顶层 `or` 拆操作数分别推导再并类型。
+describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
+  it('两侧同型(int or int)→ 并集去重为 int', async () => {
+    const result = await run(
+      ['init_funnedl_id = self.funnel_skin or self.funnel_id'], 0, 'init_funnedl_id', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+    expect(result!.expr).toBe('init_funnedl_id');
+  });
+
+  it('两侧异型(EQUIP_TRACK_LIST | FUNNEL_LIST)→ `A | B` 联合', async () => {
+    const result = await run(
+      ['merged = self.equip_track_list or self.funnel_list'], 0, 'merged', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FixedArray[EQUIP_INFO] | FUNNEL_LIST');
+    expect(result!.expr).toBe('merged');
+  });
+
+  it('三元链(a or b or c)→ 全并', async () => {
+    const result = await run(
+      ['v = self.funnel_skin or self.funnel_id or self.single_attr'], 0, 'v', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('下标绑定更紧:or 拆分先于下标剥离(self.a or self.matrix[i] → 元素型)', async () => {
+    const result = await run(
+      ['v = self.equip_track_list or self.matrix[0]'], 0, 'v', null
+    );
+    expect(result).not.toBeNull();
+    // equip_track_list = FixedArray[EQUIP_INFO];matrix = FixedArray[FixedArray[EQUIP_INFO]] → [0] 剥一层 → FixedArray[EQUIP_INFO]
+    // 两臂同型 → 并集去重
+    expect(result!.annotation).toBe('FixedArray[EQUIP_INFO]');
+  });
+
+  it('外层括号整体包裹((a or b))→ 同样拆分', async () => {
+    const result = await run(
+      ['init_funnedl_id = (self.funnel_skin or self.funnel_id)'], 0, 'init_funnedl_id', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('字符串里的 or 不拆(quoted 或 in-string or 永不是拆分点)', async () => {
+    // quote 内的 or 无语义,真实两侧仅 self.funnel_skin 单臂可解 → 单臂不进 or 面
+    // (拆出 1 段 = splitOrAlternatives 不拆,走单表达式路径)
+    expect(splitOrAlternatives('self.a or "x or y"')).toEqual(['self.a', '"x or y"']);
+    // 括号内 or 不拆(splitOrAlternatives 只在 depth 0 拆)
+    expect(splitOrAlternatives('f(a or b)')).toBeNull();
+    expect(splitOrAlternatives('self.a[0 or 1]')).toBeNull();
+  });
+
+  it('一侧未解(unknown)→ 整链诚实 null(不产部分并集)', async () => {
+    const result = await run(
+      ['v = self.funnel_skin or self.unknown_attr'], 0, 'v', null
+    );
+    expect(result).toBeNull();
+  });
+
+  it('一侧 Any(注解缺失)→ 整并集降级 Any + reason', async () => {
+    const result = await run(
+      ['v = self.funnel_skin or self.missing_attr'], 0, 'v', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('Any');
+    // 降级臂带上自己的诚实 reason(类型名未注册)
+    expect(result!.reason).toBeTruthy();
+  });
+
+  it('字面量臂不归本面(self.funnel_skin or 0 → 诚实 null;字面量型在 Rust localReturnType 面)', async () => {
+    // 本面只解析 def 属性/变量链(注入的定位器/注解器);`0` 字面量的 ast_type_of_expr
+    // 归属 Rust localReturnType 面(该面有自己 的 or 用例)——本面不伪造字面量类型
+    const result = await run(
+      ['v = self.funnel_skin or 0'], 0, 'v', null
+    );
+    expect(result).toBeNull();
+  });
+
+  it('for 迭代源 or(self.a or self.matrix[0])取元素 → 元素并集', async () => {
+    const result = await run(
+      ['for x in (self.equip_track_list or self.matrix[0]):', '    pass'], 0, 'x', null
+    );
+    // equip_track_list 元素 EQUIP_INFO;matrix[0] 元素 EQUIP_INFO → 并集 EQUIP_INFO
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('EQUIP_INFO');
+  });
+
+  it('dict.get 调用臂与属性臂混并(FUNNEL | int)', async () => {
+    const result = await run(
+      ['v = self.funnel_list.get(id) or self.funnel_skin'], 0, 'v', null, dictValue
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FUNNEL | int');
+  });
+
+  it('or 内变量链臂(x = a or b;a/b 各有写点)→ 全链并', async () => {
+    const result = await run(
+      ['a = self.funnel_skin', 'b = self.funnel_id', 'v = a or b'], 2, 'v', null
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
   });
 });
