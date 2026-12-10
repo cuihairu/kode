@@ -674,7 +674,9 @@ const ANCHORS: Array<[string, number, string]> = [
   // import (+1) plus defDocumentShim helper and gap-2 fallback block (+20)
   // before the tier-0 gate -> three anchors re-probed 387/922/1278 ->
   // 408/943/1299; baseline file.ts citations re-locked in step.
-  ['src/languageProviders/pythonDefinition.ts', 408, 'provideDefinitionTracedImpl'],
+  // 2026-12-11 (IDXRECON-15 first-press def globs, e4481068): +7 above the
+  // entry -> 408/943/1299 -> 415/950/1306; baseline citations follow.
+  ['src/languageProviders/pythonDefinition.ts', 415, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
   // 再 +13(真位重探 5146/5252/7063,出处随 baseline 锁步)。
@@ -686,14 +688,14 @@ const ANCHORS: Array<[string, number, string]> = [
   // zero churn).
   // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
   // line above, tier-0 comment anchor 1228->1234; re-probed at HEAD.
-  ['src/languageProviders/pythonDefinition.ts', 1299, 'Tier-0 receiver-section gate'],
+  ['src/languageProviders/pythonDefinition.ts', 1306, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
   // (374/962)在其前不位移。出处随 baseline 锁步。
   // 2026-12-10 (IDXRECON P3): first-scan fallback probe re-anchored with the
   // health-log line shift; re-probed at HEAD (872->878).
-  ['src/languageProviders/pythonDefinition.ts', 943, 'withInteractiveScanBudget'],
+  ['src/languageProviders/pythonDefinition.ts', 950, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
