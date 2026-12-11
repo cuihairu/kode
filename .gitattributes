@@ -12,3 +12,6 @@ tests/fixtures/kbengine-tpl-scripts/interface/kbemain.py -text
 # normalized to LF by the rule above, while template blobs kept upstream CRLF
 # and only CI (plain checkout, no autocrlf) saw the mismatch. LF here too.
 templates/assets/** text eol=lf
+# shebang-bearing scripts imported by vitest: esbuild chokes on shebang+CRLF
+# (SyntaxError at import time), and Windows autocrlf checks out CRLF. Force LF.
+scripts/*.mjs text eol=lf

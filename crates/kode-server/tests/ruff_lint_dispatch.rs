@@ -88,6 +88,8 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     dir
 }
 
+// Windows 下两个消费方都是 #[cfg(unix)] 假 ruff 用例,常量同步门禁避免 clippy dead-code。
+#[cfg(unix)]
 const FAKE_DIAGS: &str = "[{\"code\":\"E902\",\"message\":\"io boom\",\"location\":{\"row\":1,\"column\":1},\"end_location\":{\"row\":1,\"column\":1},\"filename\":\"/w/b.py\",\"fix\":{\"applicability\":\"unsafe\",\"edits\":[],\"message\":\"m\"}},{\"code\":\"F841\",\"message\":\"unused x\",\"location\":{\"row\":2,\"column\":5},\"end_location\":{\"row\":2,\"column\":6},\"filename\":\"/w/a.py\",\"fix\":null}]";
 
 #[cfg(unix)]

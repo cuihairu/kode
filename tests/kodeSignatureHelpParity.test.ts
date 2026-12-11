@@ -1,6 +1,6 @@
 // kode2 Phase2 SignatureHelp 决策核对拍门禁(RUST-140 批 2):生产词法面
-// (getPythonCallAtPosition)+ 生产注解链(resolveEntityAnnotationType
-// workspaceRoot='' 语境)+ defParser 原语独立复算 Rust 侧 golden
+// (getPythonCallAtPosition)+ 生产注解链(resolveEntityArgType
+// workspaceRoot='' 语境,与 formatDefMethodParameter 同链)+ defParser 原语独立复算 Rust 侧 golden
 // (crates/kode-server/tests/golden/signature-help-parity.json)——解析决策
 // 链(owner 归属/继承链闭包/接收者段闸/打分破平)与签名四件(label/
 // 形参注解/documentation/声明落点)逐条重推,双向门禁。本文件只读
@@ -21,7 +21,7 @@ import {
   hasTruthyChildTag,
   parseDefDocument
 } from '../src/backend/defParser';
-import { resolveEntityAnnotationType } from '../src/definitionWorkspace';
+import { resolveEntityArgType } from '../src/definitionWorkspace';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GOLDEN_PATH = path.join(REPO_ROOT, 'crates/kode-server/tests/golden/signature-help-parity.json');
@@ -400,7 +400,7 @@ const formatParameter = (arg: string, index: number): string => {
   if (!trimmed) {
     return `arg${index + 1}`;
   }
-  const annotation = resolveEntityAnnotationType('', trimmed);
+  const annotation = resolveEntityArgType('', trimmed);
   // 三提示面不显 Any(production formatDefMethodParameter 同收口)。
   if (annotation === 'Any') {
     return `arg${index + 1}`;

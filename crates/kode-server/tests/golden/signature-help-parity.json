@@ -3361,10 +3361,10 @@
             "section": "CellMethods"
           },
           "help": {
-            "label": "def mailTakeItems(self, arg1: int, arg2)",
+            "label": "def mailTakeItems(self, arg1: int, arg2: FixedArray[Any])",
             "parameters": [
               "arg1: int",
-              "arg2"
+              "arg2: FixedArray[Any]"
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
@@ -3434,10 +3434,10 @@
             "section": "CellMethods"
           },
           "help": {
-            "label": "def mailGrantItems(self, arg1: int, arg2)",
+            "label": "def mailGrantItems(self, arg1: int, arg2: FixedArray[Any])",
             "parameters": [
               "arg1: int",
-              "arg2"
+              "arg2: FixedArray[Any]"
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
@@ -3831,10 +3831,10 @@
             "section": "CellMethods"
           },
           "help": {
-            "label": "def mailGrantItems(self, arg1: int, arg2)",
+            "label": "def mailGrantItems(self, arg1: int, arg2: FixedArray[Any])",
             "parameters": [
               "arg1: int",
-              "arg2"
+              "arg2: FixedArray[Any]"
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
