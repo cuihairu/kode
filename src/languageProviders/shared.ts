@@ -57,6 +57,10 @@ export function getLanguageFeatureConfig() {
     // KBEngine.createEntity("Swim", ...) family calls, showing the resolved def/script landing and
     // clicking through to it), an independent switch, on by default
     codeLensEntityCreate: config.get<boolean>('codeLens.entityCreate', true),
+    // CREATE-SITE-001 reverse face: references from an entity class declaration (python) or its
+    // entities.xml row to every KBEngine.<api>(entityType) call site; own independent switch,
+    // on by default (per-index-face policy: each new index surface gets its own default-on gate)
+    referencesEntityCreate: config.get<boolean>('references.entityCreate', true),
     // Each new entity-script feature gets its own independent switch (user order 2026-10-21: new features all need config switches,
     // on by default). builtinProperties governs builtin property hover + self. completion (the master gate for builtin-property
     // faces; inline inlays pass through it first); receiverSections governs receiver-section filtering

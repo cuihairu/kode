@@ -1,6 +1,6 @@
 // CREATE-SITE-001 验收(用户令 2026-12-10「KBEngine.createEntity("Swim",...) 第一个
 // 参数虽然是字符串,但应该对应到 class Swim(KBEngine.Entity),实现跳转和 codelens 提示」):
-// ①发现面=创建族 7 API 的 entityType 字面量提取(跨行/entityType= 关键字形参);
+// ①发现面=entityType 参数家族 9 API(7 创建 + deleteEntityByDBID/lookUpEntityByDBID)的 entityType 字面量提取(跨行/entityType= 关键字形参);
 // ②词法掩码=字符串/注释里的假调用不认、非字面量(变量/f-string)不猜;
 // ③落点解析=.def 优先、实体脚本 class 行次之、未注册如实 null;
 // ④CodeLens 面=命中带 command、未注册仅标题不带 command(不假跳)、开关关闭不出镜。
@@ -15,7 +15,7 @@ import {
   formatEntityCreateLensTitle,
   formatEntityCreateMissTitle,
   resolveEntityCreateTarget,
-  ENTITY_CREATION_APIS
+  ENTITY_TYPE_ARG_APIS
 } from '../src/backend/entityCreateCallSites';
 import { EntityCreateCodeLensProvider } from '../src/languageProviders';
 import { makeTextDocument, Uri } from './fake-vscode/core';
@@ -37,13 +37,15 @@ describe('findEntityCreateCallSites(创建族调用点发现)', () => {
       '    d = KBEngine.createEntityRemotely("Golem", position)',
       '    e = KBEngine.createEntityFromDBID("Swim", dbid)',
       '    f = KBEngine.createEntityAnywhereFromDBID("Swim", dbid)',
-      '    g = KBEngine.createEntityRemotelyFromDBID("Swim", dbid)'
+      '    g = KBEngine.createEntityRemotelyFromDBID("Swim", dbid)',
+      '    h = KBEngine.deleteEntityByDBID("Swim", dbid)',
+      '    i = KBEngine.lookUpEntityByDBID("Swim", dbid)'
     ].join('\n');
     const sites = findEntityCreateCallSites(source);
-    expect(sites).toHaveLength(7);
-    expect(sites.map(site => site.api)).toEqual([...ENTITY_CREATION_APIS]);
+    expect(sites).toHaveLength(9);
+    expect(sites.map(site => site.api)).toEqual([...ENTITY_TYPE_ARG_APIS]);
     expect(sites.map(site => site.entityType)).toEqual([
-      'Swim', 'Avatar', 'Monster', 'Golem', 'Swim', 'Swim', 'Swim'
+      'Swim', 'Avatar', 'Monster', 'Golem', 'Swim', 'Swim', 'Swim', 'Swim', 'Swim'
     ]);
     // literal position points at the opening quote of "Swim"
     const first = sites[0];

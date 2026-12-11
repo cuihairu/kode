@@ -1,6 +1,8 @@
 // CREATE-SITE-001 (user order 2026-12-10): entity-creation call-site index face.
 //
-// `KBEngine.createEntity("Swim", ...)` (and the whole creation family) takes the
+// `KBEngine.createEntity("Swim", ...)` (and the whole entityType-argument family —
+// the seven create APIs plus deleteEntityByDBID / lookUpEntityByDBID since the P0
+// extension, design doc system-call-index-coverage.md §3) takes the
 // entity TYPE NAME as its first argument — a string literal that semantically
 // points at `class Swim(KBEngine.Entity)` (plus its .def / entities.xml
 // registration). Before this face the literal was opaque text: no jump and no
@@ -11,19 +13,24 @@
 //   ② definition: entityType literal → .def declaration first, entity script
 //      class second (the same engine registration semantics as the class-base
 //      layer: entities.xml chain first, scripts/{base,cell,client}/<Name>.py
-//      fallback), honest null when nothing is registered (no fake jump).
+//      fallback), honest null when nothing is registered (no fake jump);
+//   ③ reverse references (task #70): collectEntityCreateCallSitesForType returns
+//      every workspace literal naming one entity type — the entity-class
+//      declaration face (Shift+F12 on `class Swim(...)`) and the entities.xml
+//      registration face both resolve through this one collector.
 //
 // Scope is deliberately narrow (same stance as collectCreationParamsKeys):
 // only the `KBEngine.<api>(` shape is recognized — `from KBEngine import
 // createEntity` call sites stay unknown (import aliasing would guess wrong),
 // and a non-literal entityType (variable/f-string) is never claimed.
-// The creation family's entityType slot is always the FIRST argument (verified
-// against kbeModuleIndex's CREATE-family signatures); the params slot differs
+// The entityType slot is always the FIRST argument (verified
+// against kbeModuleIndex's signatures for the whole family); the params slot differs
 // per API and is recorded but not interpreted here (createNamespaceTimeline's
 // params-key face owns that).
 //
-// Pure logic layer apart from the two definitionWorkspace resolution helpers;
-// no vscode runtime import beyond types.
+// Layers: the extraction/resolution core below is pure logic (no vscode runtime
+// import beyond types); collectEntityCreateSitesForType adds the reverse-reference
+// workspace scan on top (shared KBEngine-surface discovery + shared snapshot read).
 
 import type * as vscode from 'vscode';
 import * as fs from 'fs';
@@ -31,20 +38,29 @@ import {
   findEntityDefinitionFile,
   getEntityRuntimeProfile
 } from '../definitionWorkspace';
+import { findFilesForKbengineSurfaces } from '../scanRoots';
+import { PY_SCAN_EXCLUDE } from './pythonScanRules';
+import { readSharedFileSnapshot } from '../sharedFileSnapshot';
+import { normalizeFileIdentity } from './pathIdentity';
 
-/** The creation API names whose first argument is an entity type name (kbeModuleIndex CREATE family) */
-export const ENTITY_CREATION_APIS: readonly string[] = [
+/** The API names whose first argument is an entity type name (kbeModuleIndex CREATE family +
+ * deleteEntityByDBID/lookUpEntityByDBID — the entityType-literal family after CREATE-SITE-001's
+ * P0 extension, design doc system-call-index-coverage.md §3 P0: same literal→entity-definition
+ * mapping, only the semantic action differs). */
+export const ENTITY_TYPE_ARG_APIS: readonly string[] = [
   'createEntity',
   'createEntityLocally',
   'createEntityAnywhere',
   'createEntityRemotely',
   'createEntityFromDBID',
   'createEntityAnywhereFromDBID',
-  'createEntityRemotelyFromDBID'
+  'createEntityRemotelyFromDBID',
+  'deleteEntityByDBID',
+  'lookUpEntityByDBID'
 ];
 
 const CREATION_CALL_PATTERN = new RegExp(
-  `\\bKBEngine\\.(${ENTITY_CREATION_APIS.join('|')})\\s*\\(`,
+  `\\bKBEngine\\.(${ENTITY_TYPE_ARG_APIS.join('|')})\\s*\\(`,
   'g'
 );
 
@@ -255,3 +271,60 @@ export function formatEntityCreateMissTitle(entityType: string): string {
 
 /** Miss-mirror command id (click explains the miss instead of a dead jump) */
 export const ENTITY_CREATE_MISS_COMMAND = 'kbengine.python.showEntityCreateMiss';
+
+/** One workspace-wide entityType-literal call site resolved for the reverse-reference face */
+export interface EntityCreateTypeCallSite {
+  /** Platform path of the caller script */
+  filePath: string;
+  /** 0-based line of the entityType literal's opening quote */
+  line: number;
+  /** 0-based column of the entityType literal's opening quote */
+  character: number;
+  /** Highlight length of the literal including quotes */
+  length: number;
+  /** Which entityType-argument API was called */
+  api: string;
+}
+
+/** The python scan scope of the reverse-reference face (shared KBEngine-surface discovery) */
+const REVERSE_REFERENCE_GLOB = '**/*.py';
+
+/**
+ * Task #70 reverse references: every `KBEngine.<api>("<entityType>", ...)` literal in the
+ * workspace naming one entity type. Discovery goes through the shared KBEngine-surface entry
+ * (findFilesForKbengineSurfaces: anchor scan roots first, zero files honestly on a
+ * misconfigured workspace, bare-glob only for a genuine non-KBEngine repo); text reads go
+ * through the shared snapshot (open buffer first, disk backfill, zero openTextDocument).
+ * Cancellation is checked before every file; results are ordered deterministically
+ * (filePath → line → character).
+ */
+export async function collectEntityCreateCallSitesForType(
+  entityType: string,
+  token?: vscode.CancellationToken
+): Promise<EntityCreateTypeCallSite[]> {
+  const candidates = await findFilesForKbengineSurfaces(REVERSE_REFERENCE_GLOB, PY_SCAN_EXCLUDE, {
+    token
+  });
+  const sites: EntityCreateTypeCallSite[] = [];
+  for (const uri of candidates) {
+    if (token?.isCancellationRequested) { break; }
+    const snapshot = readSharedFileSnapshot(uri.fsPath);
+    if (!snapshot) { continue; } // unreadable file = absent contribution, no guessing
+    for (const site of findEntityCreateCallSites(snapshot.content)) {
+      if (site.entityType !== entityType) { continue; }
+      sites.push({
+        filePath: snapshot.fsPath,
+        line: site.line,
+        character: site.character,
+        length: site.length,
+        api: site.api
+      });
+    }
+  }
+  sites.sort((left, right) =>
+    normalizeFileIdentity(left.filePath).localeCompare(normalizeFileIdentity(right.filePath))
+    || left.line - right.line
+    || left.character - right.character
+  );
+  return sites;
+}

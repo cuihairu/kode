@@ -490,6 +490,7 @@
 | `kbengine.codeLens.mroChain` | `true` | mixin 链执行序镜：Python 方法 `def` 声明行显示「链 N: A → B → C」（所在类/组合根 MRO 上定义该方法的全部类按序排列=遍历与 super() 接力的运行时执行序；≥2 定义者才出镜；点击按位次跳全部落点） |
 | `kbengine.codeLens.entityCreate` | `true` | 创建实体调用点镜（CREATE-SITE-001）：`KBEngine.createEntity(...)` 族 API 的 `entityType` 字符串字面量显示「创建实体 Swim → Swim.def:1」——优先 .def 声明,其次实体脚本 `class Swim(...)` 行;未注册的名字显示「创建实体 <名字> · 未注册」且不带跳转目标,点击它解释未命中原因,而不是给死跳 |
 | `kbengine.inlayHints.typeData` | `true` | `self.<属性>` 访问处内联显示 def 声明的 types.xml 数据类型;`self.base/cell/client` RPC 调用点内联显示 def 已声明的形参类型;数组 `<of>` 元素类型在 `for ... in self.<属性>` 目标与下标赋值局部变量后内联显示 |
+| `kbengine.references.entityCreate` | `true` | 实体创建调用点反向引用(CREATE-SITE-001):光标停在实体类声明名(`class Swim(...)`)或 entities.xml 注册名上 → Shift+F12 列出工作区内 `entityType` 字面量同名的全部调用点(`KBEngine.<api>(entityType)` 参数家族,7 个创建 API 加 `deleteEntityByDBID` / `lookUpEntityByDBID`);空结果诚实交回常规链(src/languageProviders/references.ts、src/backend/entityCreateCallSites.ts) |
 | `kbengine.inlayHints.defParams` | `true` | entity 脚本区块内 def 未标注形参内联 def 声明的 `<Arg>` 类型;声明 `<ReturnType>` 时内联 `-> 类型` |
 | `kbengine.inlayHints.defProps` | `true` | 整行注释锚 `# kode:props-from-def` 行尾内联渲染该实体 def 根级属性只读清单(名+类型;悬停给声明出处) |
 | `kbengine.semanticTokens.enabled` | `false` | Python 结构符号语义 token(class/function/method/parameter 名,跨行 def 签名同收且形参 span 落各自所在行,装饰器 macro,declaration/async 修饰;决策核与 Rust golden 对拍同源)。默认关闭——Python 语义高亮通常由 Pylance 提供,RUST-148 冲突矩阵裁定前按需开启 |

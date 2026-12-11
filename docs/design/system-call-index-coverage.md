@@ -25,7 +25,7 @@
 
 | 调用面 | 参数 | 索引面 | 实现位置 |
 | --- | --- | --- | --- |
-| `KBEngine.createEntity` 族 7 个（createEntity / createEntityLocally / createEntityAnywhere / createEntityRemotely / FromDBID ×3） | entityType（第 1 参，字符串字面量） | ✅ F12 → .def 优先 / 实体脚本 `class <Name>` 次之；CodeLens「创建实体 Swim → Swim.def:1」；未注册「未注册」镜像 | CREATE-SITE-001，`src/backend/entityCreateCallSites.ts` |
+| `KBEngine.<api>(entityType)` 参数家族 9 个（7 个 createEntity* + deleteEntityByDBID / lookUpEntityByDBID） | entityType（第 1 参，字符串字面量） | ✅ F12 → .def 优先 / 实体脚本 `class <Name>` 次之；CodeLens「创建实体 Swim → Swim.def:1」；未注册「未注册」镜像；**反向引用（P0 后半，已落地）**：实体类声明名 / entities.xml 注册名 → Shift+F12 列全部同名 entityType 调用点 | CREATE-SITE-001，`src/backend/entityCreateCallSites.ts`（正向 + 反向收集器）、`src/languageProviders/references.ts`（两面接线，开关 `kbengine.references.entityCreate`） |
 | `KBEngine.createEntity*` 族 params 字典 | 字典键名 | ✅ 键 → .def 属性名核对（时序面 CREATE-06 + `collectCreationParamsKeys`） | `src/backend/createNamespaceTimeline.ts` |
 | `entity.fire`/`registerEvent`/`emitEvent`/`removeEvent`/`deregisterEvent`（实体事件总线） | eventName（标识符或字符串） | ✅ 注册↔触发双向事件索引（EventCallIndex） | `src/eventApi.ts`、`src/backend/eventIndexTypes.ts` |
 | `KBEngine.setSpaceData`/`getSpaceData`/`delSpaceData` | key（字符串） | ✅ spaceData 键族索引（KSEM-DATA-05/06，保护键 `_mapping` 检查） | `src/globalDataIndex.ts` 面、`src/backend/spaceDataProtectedKeyCheck.ts` |
@@ -34,12 +34,12 @@
 
 ## 3. 缺口归类（建议建立的索引面）
 
-### P0 — 与 CREATE-SITE-001 同面扩展（entityType 字面量第 1 参）
+### P0 — 与 CREATE-SITE-001 同面扩展（entityType 字面量第 1 参）✅ 已落地
 
 | API | 签名要点 | 为什么建 | 建法 |
 | --- | --- | --- | --- |
-| `KBEngine.deleteEntityByDBID(entityType, dbID, ...)` | entityType 第 1 参 | 与创建族同一「实体类型名」语义槽（kbeModuleIndex baseapp face `:444-461` 有文档、无 entityTypeHint 标记） | 发现器扩为 **实体类型名参数家族**（改名 `ENTITY_TYPE_ARG_APIS`），CodeLens 同文案；lint 同「未注册」 |
-| `KBEngine.lookUpEntityByDBID(entityType, dbID, callback, ...)` | entityType 第 1 参 | 同上（`:462-470`） | 同上 |
+| `KBEngine.deleteEntityByDBID(entityType, dbID, ...)` | entityType 第 1 参 | 与创建族同一「实体类型名」语义槽（kbeModuleIndex baseapp face `:444-461` 有文档、无 entityTypeHint 标记） | ✅ 已并入 `ENTITY_TYPE_ARG_APIS`（9 API），CodeLens/发现器同文案；lint 同「未注册」 |
+| `KBEngine.lookUpEntityByDBID(entityType, dbID, callback, ...)` | entityType 第 1 参 | 同上（`:462-470`） | ✅ 同上 |
 
 > 这两个与创建族的差异只在语义动作（删/查 vs 建）；字面量 → 实体定义的映射完全一致，成本是发现器加两个 API 名。
 
@@ -98,7 +98,7 @@ receiver 调用面（同 fixture）：`self.cell.*` 27 处、`self.base.*` 22 �
 
 ## 5. 排期建议（供用户挑选）
 
-1. **P0 批（半天内）**：deleteEntityByDBID / lookUpEntityByDBID 并入 entityType 参数家族
+1. **P0 批（半天内）** ✅：deleteEntityByDBID / lookUpEntityByDBID 并入 entityType 参数家族
    （发现器改名扩 API 列表 + 测试扩两臂）。
 2. **P1 批**：fireEvent 事件名 → 注册点索引（eventApi.ts 正则扩展 + 双向引用）；
    getComponent 组件名 → components/.def 跳转。
@@ -106,7 +106,8 @@ receiver 调用面（同 fixture）：`self.cell.*` 27 处、`self.base.*` 22 �
    dbInterfaceName 未配置警告 + createEntityFromDB 未知 API 警告。
 4. **P2 批**：addSpaceGeometryMapping 资源存在性 lint、scriptLogType 枚举 lint、urlopen 协议 lint。
 5. **并行**：task #69（self.cell/base/client 跳转目标进程 Python 实现）、
-   task #70 后半（实体定义 → 创建调用点反向引用）。
+   task #70 后半 ✅（实体定义 → 创建调用点反向引用：类声明 + entities.xml 注册名两面接线，
+   开关 `kbengine.references.entityCreate`）。
 
 ## 6. 边界立场（与 CREATE-SITE-001 一致）
 

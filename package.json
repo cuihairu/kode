@@ -2147,6 +2147,11 @@
             "default": true,
             "markdownDescription": "%kbengine.config.codeLens.entityCreate.description%"
           },
+          "kbengine.references.entityCreate": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%kbengine.config.references.entityCreate.description%"
+          },
           "kbengine.hover.apiDocs": {
             "type": "boolean",
             "default": true,

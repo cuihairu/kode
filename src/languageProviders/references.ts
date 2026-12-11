@@ -21,6 +21,7 @@ import { createSelectionRange } from './callHierarchy';
 import { cellScriptRoleAndEntity, collectCellDataDefUniverseWithCategory, fetchCellDataKeys } from '../backend/cellDataCompletion';
 import { cellDataKeyAccessAtPosition, isCellDataKeyInsideLineComment, scanCellDataKeyAccesses } from '../backend/cellDataKeyAccess';
 import { findEntityScriptFile, findDefinitionFileByCategory } from '../definitionWorkspace';
+import { collectEntityCreateCallSitesForType } from '../backend/entityCreateCallSites';
 import { buildDefProcessBreadcrumb } from '../backend/processOwnershipLens';
 import { serveDocumentSymbolsFromRust, serveReferencesFromRust, serveWorkspaceSymbolsFromRust } from '../backend/kodeCoreShadowFaces';
 import type { LspDocumentSymbolFace, ReferencesServeFace } from '../backend/kodeCoreShadowFaces';
@@ -96,6 +97,37 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
     // GLOBDATA-001: python document — when the landing position sits on a data dict key expression, return the same key family's
     // full write+read positions (including itself); not on a key or the index not assembled → hand back null (no .def face).
     if (document.languageId === 'python' || document.fileName.toLowerCase().endsWith('.py')) {
+      // CREATE-SITE-001 reverse face: references from an entity class declaration. When the cursor
+      // sits on the name of a `class <Name>(...)` declaration line, list every entityType-literal
+      // call site of the KBEngine.<api>(entityType) family whose literal matches <Name>.
+      // Non-class-name positions (and empty result) hand back to the chain below honestly.
+      if (getLanguageFeatureConfig().referencesEntityCreate) {
+        const classRange = document.getWordRangeAtPosition(position, /\w+/);
+        if (classRange) {
+          const className = document.getText(classRange);
+          const isClassDecl = looksLikeEntityName(className)
+            && new RegExp(`^class\\s+${className}\\b`).test(document.lineAt(position.line).text);
+          if (isClassDecl) {
+            const createSites = await collectEntityCreateCallSitesForType(className, token);
+            if (createSites.length > 0) {
+              const locations: vscode.Location[] = [];
+              if (context.includeDeclaration === true) {
+                locations.push(new vscode.Location(document.uri, classRange));
+              }
+              for (const site of createSites) {
+                locations.push(new vscode.Location(
+                  vscode.Uri.file(site.filePath),
+                  new vscode.Range(
+                    new vscode.Position(site.line, site.character),
+                    new vscode.Position(site.line, site.character + site.length)
+                  )
+                ));
+              }
+              return locations;
+            }
+          }
+        }
+      }
       const hit = await resolveDataDictSitesAtPosition(this.dataDictIndex, document, position, token);
       if (hit && !isKeyInsideLineComment(document.lineAt(position.line).text, hit.access.keyStart)) {
         return hit.sites.map(site =>
@@ -232,7 +264,7 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
         return null;
       }
       return this.provideEntitiesXmlReferences(
-        document, position, document.getText(range), context.includeDeclaration === true
+        document, position, document.getText(range), context.includeDeclaration === true, token
       );
     }
     // IDE-REF-006: references on an alias.xml alias declaration name — use
@@ -470,12 +502,16 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
    * registration (same assets root only) supplies the def declaration and the
    * registered owner script files; includeDeclaration prepends the cursor
    * document's registration-name range. Unresolved name -> honest null.
+   * CREATE-SITE-001 reverse face merges in every entityType-literal call site
+   * of the same name (deduped against the registration anchors by
+   * filePath + line + character).
    */
   private async provideEntitiesXmlReferences(
     document: vscode.TextDocument,
     position: vscode.Position,
     entityName: string,
-    includeDeclaration: boolean
+    includeDeclaration: boolean,
+    token?: vscode.CancellationToken
   ): Promise<vscode.Location[] | null> {
     const registration = await this.entityMappingManager.getResolvedEntityRegistration(
       document.fileName,
@@ -499,6 +535,24 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
       locations.push(
         new vscode.Location(vscode.Uri.file(pythonFile), new vscode.Position(0, 0))
       );
+    }
+    if (getLanguageFeatureConfig().referencesEntityCreate) {
+      const seen = new Set(locations.map(location =>
+        `${location.uri.fsPath}|${location.range.start.line}|${location.range.start.character}`
+      ));
+      const createSites = await collectEntityCreateCallSitesForType(entityName, token);
+      for (const site of createSites) {
+        const key = `${site.filePath}|${site.line}|${site.character}`;
+        if (seen.has(key)) { continue; }
+        seen.add(key);
+        locations.push(new vscode.Location(
+          vscode.Uri.file(site.filePath),
+          new vscode.Range(
+            new vscode.Position(site.line, site.character),
+            new vscode.Position(site.line, site.character + site.length)
+          )
+        ));
+      }
     }
     return locations;
   }
