@@ -165,7 +165,7 @@ fn rust_snapshot_matches_the_ts_golden_shape() {
                 matches!(cell.as_str(), Some("absent" | "stale" | "fresh")),
                 "rust {key} must be a known state, got {cell}"
             ),
-            k if k == "l5" => assert_eq!(graph.get("l5"), Some(&expected["l5"]), "rust {key}"),
+            "l5" => assert_eq!(graph.get("l5"), Some(&expected["l5"]), "rust {key}"),
             _ => assert_eq!(
                 cell.as_i64(),
                 Some(0),
