@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { findFilesAcrossRoots } from '../scanRoots';
 import { EntityMappingManager } from '../entityMapping';
-import { findDefinitionTextByCategory, getEntityCustomTypesSnapshot, getRegisteredCustomTypes, getRegisteredAliasTypes, getRegisteredEntities, getWorkspaceRootForDocument, resolveEntityAnnotationType, type CustomTypeInfo } from '../definitionWorkspace';
+import { findDefinitionTextByCategory, getEntityCustomTypesSnapshot, getRegisteredCustomTypes, getRegisteredAliasTypes, getRegisteredEntities, getWorkspaceRootForDocument, resolveEntityArgType, resolveEntityAnnotationType, type CustomTypeInfo } from '../definitionWorkspace';
 import { HOOK_CATEGORY_NAMES, KBENGINE_HOOKS } from '../hooks';
 import { cellDataKeyCompletionContext, cellScriptRoleAndEntity, collectCellDataDefUniverse, fetchCellDataKeys, type CellDataKeyCompletionContext } from '../backend/cellDataCompletion';
 import { fixedDictChainRootType, fixedDictSubscriptContextAt, resolveFixedDictSubscriptKey, resolveWireDictSubscriptKeyFromContainer, type FixedDictSubscriptChainContext } from '../backend/fixedDictSubscript';
@@ -114,7 +114,7 @@ export function formatDefMethodParameter(
     // has <Arg> but no <Type>: emit name only, no type
     return `arg${index + 1}`;
   }
-  const annotation = resolveEntityAnnotationType(workspaceRoot ?? '', trimmed);
+  const annotation = resolveEntityArgType(workspaceRoot ?? '', trimmed);
   // resolution chain broken/unknown (falls to Any) → no-hint degradation, name only (the three hint faces never show Any)
   if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
     return `arg${index + 1}`;

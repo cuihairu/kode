@@ -560,6 +560,47 @@ export function resolveAnnotationTypeWithReason(
   return { annotation, reason: `类型 ${trimmed} 未在 types.xml/alias.xml 解析到,回退 Any` };
 }
 
+/**
+ * def <Arg> sequence face: raw <Arg> text → Python annotation (ARRAY-ARG-INLAY).
+ * The inlay/signature faces consumed the raw <Arg> text as a bare type name through
+ * resolveTypeName, and an inline `<Arg> ARRAY <of>UINT8</of></Arg>` is not a bare
+ * name (the structured `<of>` chain is lost on the raw text) -> the slot fell to Any
+ * and emitted nothing. This entry recognizes the ARRAY container on the raw text
+ * (line breaks/tabs collapse into single spaces first; the engine stores the direct
+ * text, so multiple lines become a space-joined stream) and resolves the element
+ * annotation through the same chain as the property face. The container wrapper is
+ * FixedArray[T] (script::Sequence, fixedarray.h) -- the same surface as
+ * resolveStructureElement; a bare `ARRAY` without `<of>` honestly falls to
+ * `FixedArray[Any]` (same lossy face as the property chain), everything else hands
+ * back to the normal name resolution.
+ */
+export function resolveArgTypeAnnotation(
+  raw: string,
+  customTypes: readonly CustomTypeInfo[]
+): string {
+  const normalized = raw.replace(/\s+/g, ' ').trim();
+  if (/^ARRAY\b/.test(normalized)) {
+    const context = buildResolutionContext(customTypes);
+    const ofText = normalized.replace(/^ARRAY\s*/i, '');
+    const element = ofText.replace(/^<of>\s*/i, '').replace(/\s*<\/of>\s*$/i, '').trim();
+    if (element.length === 0) {
+      return `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]`;
+    }
+    try {
+      // nested ARRAY (`ARRAY <of> ARRAY <of>UINT8</of></of>`) recurses one layer per <of>,
+      // same as parseArgType/resolveStructureElement; the element type unknown honestly
+      // lands FixedArray[Any] (the wrapper is still true -- same face as the property chain)
+      const elementAnnotation = /^ARRAY\b/i.test(element)
+        ? resolveArgTypeAnnotation(element, customTypes)
+        : resolveTypeName(element, context);
+      return `FixedArray[${elementAnnotation}]`;
+    } catch {
+      return `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]`;
+    }
+  }
+  return resolveTypeName(normalized, buildResolutionContext(customTypes));
+}
+
 /** Registry resolution context (KSEM-STRUCT-08: same-name dedupe shares one source with stub emission — addDataType
  * keeps first-seen, types.xml registers first and alias.xml arrives later; the old rule used a by-name Map with last-wins,
  * so two sources with one name gave the stub plan and the editor different picks and the stub diverged from the editor; poisoned/external are independent per resolution) */

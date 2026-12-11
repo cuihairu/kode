@@ -945,7 +945,11 @@ function parseMethods(
         // dataType[] not found -> the engine aborts at startup. Empty direct text = not declared (empty-text
         // Args are dropped consistently in both places); the element form is not accepted (matching the engine
         // contract, so the parser does not accept a form the engine treats as fatal).
-        const argName = getElementText(argNode).trim();
+        // ARRAY-ARG-INLAY: the engine reads the DIRECT TEXT stream of <Arg> (entitydef.cpp:1625-1643
+        // + xml.cpp:121-127 getValStr concatenates every text node), so a multi-line
+        // `\n        ARRAY\n        <of> UINT8 </of>\n      ` is one space-joined type stream to
+        // the engine; collapse whitespace so the raw <Arg> text mirrors what the engine resolves
+        const argName = getElementText(argNode).replace(/\s+/g, ' ').trim();
         if (!argName) {
           continue;
         }
@@ -985,7 +989,7 @@ function parseArgType(argNode: DefElementNode, name: string): DefinitionArgType 
   if (!ofNode) {
     return { name };
   }
-  const ofName = getElementText(ofNode).trim();
+  const ofName = getElementText(ofNode).replace(/\s+/g, ' ').trim();
   if (!ofName) {
     return { name, ofType: { name: '' } };
   }

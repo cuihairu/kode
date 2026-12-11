@@ -35,6 +35,7 @@ import { extractInlineFixedDictTypes } from './backend/inlineFixedDictTypes';
 import {
   PYTHON_TYPE_STUB_FALLBACK,
   resolveAnnotationTypeWithReason,
+  resolveArgTypeAnnotation,
   resolveCustomTypePropertyAnnotation,
   resolveFixedDictMember,
   type ResolvedAnnotationWithReason
@@ -741,6 +742,70 @@ export function resolveEntityAnnotationTypeWithReason(
       metrics.end('ok');
       return { annotation: runtime.annotation, reason: null };
     }
+    metrics.end('ok');
+    return resolved;
+  } catch (error) {
+    metrics.end('error');
+    throw error;
+  }
+}
+
+/**
+ * The registry face of the custom-type snapshot used by resolveEntityAnnotationTypeWithReason,
+ * without a workspaceRoot -> an empty registry (builtin direct lookup only). This gives
+ * resolveEntityArgTypeWithReason a pure fallback path with no workspace context.
+ */
+function emptyRegistrySnapshot(): readonly CustomTypeInfo[] {
+  return [];
+}
+
+/**
+ * def <Arg> raw-text face (ARRAY-ARG-INLAY): raw `<Arg>` text -> Python annotation through the
+ * same registry/alias chain as resolveEntityAnnotationType, with the ARRAY container recognized
+ * on the raw text (`ARRAY <of>UINT8</of>` -> `FixedArray[int]`). The inlay faces consumed raw
+ * <Arg> text as a bare type name before, and an inline ARRAY <of> chain was lost on the text ->
+ * the slot fell to Any and emitted nothing; this entry restores the element type through the
+ * same resolution chain. The honest-fallback rule is unchanged: a broken chain still lands on
+ * Any (the caller skips the slot).
+ */
+export function resolveEntityArgType(
+  workspaceRoot: string,
+  raw: string
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return PYTHON_TYPE_STUB_FALLBACK;
+  }
+  if (!/^ARRAY\b/i.test(trimmed.replace(/\s+/g, ' '))) {
+    // Non-ARRAY raw text is the exact old chain (no behavior change for existing faces)
+    return resolveEntityAnnotationType(workspaceRoot, raw);
+  }
+  if (!workspaceRoot) {
+    return resolveArgTypeAnnotation(raw, emptyRegistrySnapshot());
+  }
+  const metrics = startLanguageServiceOperation('type-registry-query', { fileKind: 'types' });
+  try {
+    const aliasDiscoveryEnabled = vscode.workspace
+      .getConfiguration('kbengine')
+      .get<boolean>('types.aliasDiscovery', ALIAS_DISCOVERY_ENABLED_DEFAULT);
+    let snapshot = getSemanticIndex()
+      .getTypeRegistrySnapshot<CustomTypeInfo>(workspaceRoot, aliasDiscoveryEnabled);
+    const dependencies = getTypeRegistryDependencyPaths(workspaceRoot);
+    const openVersions = collectOpenDocumentVersions(dependencies);
+    if (snapshot && registrySnapshotStale(snapshot, openVersions)) {
+      snapshot = undefined;
+    }
+    if (!snapshot) {
+      const customTypes = getCustomTypeInfos(workspaceRoot);
+      snapshot = getSemanticIndex().storeTypeRegistrySnapshot(
+        workspaceRoot,
+        aliasDiscoveryEnabled,
+        customTypes,
+        dependencies,
+        openVersions
+      );
+    }
+    const resolved = resolveArgTypeAnnotation(raw, snapshot.entries);
     metrics.end('ok');
     return resolved;
   } catch (error) {

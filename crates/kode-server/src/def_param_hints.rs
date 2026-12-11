@@ -794,19 +794,64 @@ fn builtin_table_lookup(name: &str) -> Option<&'static str> {
     }
 }
 
-/// Isomorphic to resolveEntityAnnotationType(workspaceRoot='', raw): builtin
-/// direct lookup + engine aliases referenced by name; everything else falls to
-/// Any. Returns None = the production face emits Any (this slot is skipped).
+/// Isomorphic to resolveEntityArgType(workspaceRoot='', raw): builtin
+/// direct lookup + engine aliases referenced by name + the ARRAY container
+/// (`ARRAY <of>UINT8</of>` -> `FixedArray[int]`, the same wrapper surface as
+/// pythonTypeStubs.resolveStructureElement); everything else falls to Any.
+/// Returns None = the production face emits Any (this slot is skipped).
 pub fn resolve_annotation_direct(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed == "ALIAS" {
         return None;
     }
-    if let Some(builtin) = builtin_table_lookup(trimmed) {
+    // ARRAY-ARG-INLAY: line breaks/tabs collapse to single spaces (the engine
+    // stores the direct text of <Arg>, so multiple lines become one stream).
+    let normalized = trimmed.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.to_ascii_uppercase().starts_with("ARRAY") {
+        let rest = normalized[5..].trim();
+        let of_text = rest
+            .strip_prefix("<of>")
+            .or_else(|| rest.strip_prefix("<OF>"))
+            .map(|t| t.trim())
+            .unwrap_or("");
+        let element = of_text
+            .rsplit_once("</of>")
+            .map(|(head, _)| head.trim())
+            .unwrap_or_else(|| {
+                if of_text.is_empty() {
+                    ""
+                } else {
+                    of_text
+                }
+            });
+        if element.is_empty() {
+            // bare ARRAY (missing <of>): still an array, element type lossily Any --
+            // same honest face as pythonTypeStubs.resolveStructureElement
+            return Some(format!("FixedArray[{}]", "Any"));
+        }
+        // nested ARRAY (`ARRAY <of> ARRAY <of>UINT8</of></of>`) recurses one layer per <of>
+        if element.len() >= 5 && element[..5].eq_ignore_ascii_case("ARRAY") {
+            return resolve_annotation_direct(element).map(|a| format!("FixedArray[{}]", a));
+        }
+        let element_annotation = builtin_table_lookup(element)
+            .map(|a| a.to_string())
+            .or_else(|| {
+                if kbengine_type_alias(element) {
+                    Some(element.to_string())
+                } else {
+                    None
+                }
+            })
+            // element type unknown honestly lands FixedArray[Any] (the wrapper is
+            // still true -- same face as the property chain)
+            .unwrap_or_else(|| "Any".to_string());
+        return Some(format!("FixedArray[{}]", element_annotation));
+    }
+    if let Some(builtin) = builtin_table_lookup(&normalized) {
         return Some(builtin.to_string());
     }
-    if kbengine_type_alias(trimmed) {
-        return Some(trimmed.to_string());
+    if kbengine_type_alias(&normalized) {
+        return Some(normalized);
     }
     None
 }
@@ -1201,6 +1246,34 @@ fn probes() -> Vec<Probe> {
             Some("BOOL".to_string()),
         ),
         ("multiline_rich", 0, None, None),
+        // ARRAY-ARG-INLAY: the <Arg> ARRAY <of>…</of> chain renders
+        // FixedArray[T]; bare ARRAY (no <of>) honestly falls to Any (slot
+        // skipped, no fabricated hint)
+        (
+            "cell_multimethod",
+            0,
+            Some(vec![
+                "ARRAY <of> UINT8 </of>".to_string(),
+                "ARRAY".to_string(),
+                "STRING".to_string(),
+            ]),
+            None,
+        ),
+        (
+            "cell_multimethod",
+            1,
+            Some(vec![
+                "ARRAY <of> UNKNOWN_X </of>".to_string(),
+                "ARRAY<of>INT32</of>".to_string(),
+            ]),
+            None,
+        ),
+        (
+            "base_methods",
+            0,
+            Some(vec!["ARRAY <of> VECTOR3 </of>".to_string()]),
+            Some("BOOL".to_string()),
+        ),
     ] {
         probes.push(Probe::Items {
             corpus: corpus.into(),

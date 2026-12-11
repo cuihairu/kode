@@ -3,7 +3,7 @@ import type { EntityMappingManager } from './entityMapping';
 import { findPythonSelfPropertyAccesses, propertyAccessKey } from './backend/propertyCodeLens';
 import {
   getWorkspaceRootForDocument,
-  resolveEntityAnnotationType,
+  resolveEntityArgType, resolveEntityAnnotationType,
   resolveEntityAnnotationTypeWithReason,
   resolveEntityFixedDictMember,
   runtimeClassDisplayAnnotationForTypeName,
@@ -686,7 +686,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           continue;
         }
         // type and signature formatter use the same resolution chain; chain break/unknown (lands on Any) -> that position not shown
-        const annotation = resolveEntityAnnotationType(workspaceRoot ?? '', declared);
+        const annotation = resolveEntityArgType(workspaceRoot ?? '', declared);
         if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
           continue;
         }

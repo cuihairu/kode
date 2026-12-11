@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { EntityMappingManager, EntityMethodDefinitionLocation } from './entityMapping';
 import { inferMethodSectionFromPythonFile } from './entityMapping';
 import { parsePythonFile, pythonCodeLines } from './backend/pythonParser';
-import { resolveEntityAnnotationType, getWorkspaceRootForDocument } from './definitionWorkspace';
+import { resolveEntityArgType, resolveEntityAnnotationType, getWorkspaceRootForDocument } from './definitionWorkspace';
 import { PYTHON_TYPE_STUB_FALLBACK } from './pythonTypeStubs';
 
 // def function parameter inlays (definition site, user order 2026-10-27 task 2): inside entity script sections
@@ -256,8 +256,9 @@ export function buildDefParamInlayItems(
     if (!declared || param.hasAnnotation || param.isStar) {
       continue;
     }
-    // Types share the signature formatter's resolution chain; chain broken/unknown (falls to Any) -> that position emits nothing
-    const annotation = resolveEntityAnnotationType(workspaceRoot, declared);
+    // Types share the signature formatter's resolution chain; chain broken/unknown (falls to Any) -> that position emits nothing.
+    // ARRAY-ARG-INLAY: raw <Arg> text goes through the arg-sequence face (ARRAY <of> chain -> FixedArray[T])
+    const annotation = resolveEntityArgType(workspaceRoot, declared);
     if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
       continue;
     }
