@@ -15,7 +15,8 @@ import { resolveEntityBuiltinPropertyHit, resolveEntityComponentFaceFromPath, ty
 import { formatBuiltinPropertyHover, formatEntityDefMethodHover, formatEventStatsHover, formatFixedDictKeyHover, formatImplementedBySubscriptNoteHover, formatInferredReturnHover, formatSelfPropertyTypeHover } from '../backend/hoverMarkdown';
 import { apiDocDomainsForFace, formatApiDocHover, formatApiDocSupplement, getKbengineApiAccessAtPosition, getPythonCallbackDefinitionAtPosition, lookupApiDoc } from '../backend/pythonApiHoverDocs';
 import { currentHoverLanguageEnv, readHoverLanguageSetting, resolveHoverLanguage } from '../hoverLocale';
-import { hasLocalReturnCandidate, resolveLocalVariableReturnTypeFromSnapshot } from '../backend/pythonReturnTypeInference';
+import { hasLocalReturnCandidate, matchingAssignments, resolveLocalVariableReturnTypeFromSnapshot } from '../backend/pythonReturnTypeInference';
+import { inferDefReturnFromBody } from '../backend/functionReturnBodyInference';
 import { inferLocalReturnTypeFromRust } from '../backend/localReturnTypeRust';
 import { serveSignatureHelpFromRust } from '../backend/kodeCoreShadowFaces';
 import { flowVersionKeyForDocument } from '../flowVersionKey';
@@ -589,8 +590,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           }
           // miss/failure/kill switch -> existing TS chain (import binding path; cascade guessing removed)
           const stopInfer = timer?.start('annotation-query');
+          let tsResult: ReturnType<typeof resolveLocalVariableReturnTypeFromSnapshot>;
           try {
-            return resolveLocalVariableReturnTypeFromSnapshot(
+            tsResult = resolveLocalVariableReturnTypeFromSnapshot(
               docLines,
               position.line,
               word,
@@ -602,6 +604,44 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               }
             );
           } finally { stopInfer?.(); }
+          if (tsResult) {
+            return tsResult;
+          }
+          // DEF-RETURN-BODY (task #75): the annotation index only carries `->` signatures;
+          // when the callee has no annotation, infer the return type from its body return
+          // expressions (TYP-DICTGET / TYP-DICTVIEW / list-comp / tuple / arithmetic / multi-return).
+          const bodyManager = this.entityMappingManager;
+          const bodyRoot = getWorkspaceRootForDocument(document);
+          if (!bodyManager || !bodyRoot) {
+            return null;
+          }
+          const candidates = matchingAssignments(docLines, position.line, word);
+          for (const candidate of candidates) {
+            const bodyLocator: DefPropertyLocator = (fullPath, rootSymbol) =>
+              typeof bodyManager.resolvePropertyDefinitionInfo !== 'function'
+                ? Promise.resolve(null)
+                : bodyManager.resolvePropertyDefinitionInfo(document.fileName, fullPath, rootSymbol);
+            const bodyAnnotate = (raw: string) => resolveEntityAnnotationTypeWithReason(bodyRoot, raw);
+            const bodyDictValue = (containerAnnotation: string, keyLiteral?: string | null) => {
+              if (keyLiteral != null) {
+                const fieldType = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, keyLiteral, false);
+                if (fieldType !== null) {
+                  return fieldType;
+                }
+              }
+              const withNone = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, 'get', true);
+              return withNone !== null && withNone.endsWith(' | None')
+                ? withNone.slice(0, -' | None'.length)
+                : null;
+            };
+            const bodyInferred = await inferDefReturnFromBody(
+              docLines, candidate.methodName, bodyLocator, bodyAnnotate, bodyDictValue
+            );
+            if (bodyInferred && bodyInferred.annotation !== 'Any') {
+              return { target: word, annotation: bodyInferred.annotation, methodName: candidate.methodName };
+            }
+          }
+          return null;
         };
         return resolveInferred().then(inferred => {
           deadline.dispose();

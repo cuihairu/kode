@@ -478,3 +478,54 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
     expect(result!.annotation).toBe('int');
   });
 });
+
+// TYP-DICTVIEW (2026-12-11): strip `.values()/.keys()/.items()` call layer +
+// ValuesView/KeysView/ItemsView iteration element. User case: for equipInfo in
+// self.equipPlusList.values(): values() already infers ValuesView[TItemInfo], but
+// for-target equipInfo could not infer TItemInfo (takeElement only knew FixedArray/list).
+describe('TYP-DICTVIEW dict view 调用与迭代元素', () => {
+  it('for x in self.string_map.values() → x: EQUIP_INFO(ValuesView 剥元素)', async () => {
+    const result = await run(
+      ['for equipInfo in self.string_map.values():', '    pass'], 0, 'equipInfo', null, dictValue
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('EQUIP_INFO');
+    expect(result!.kind).toBe('element');
+    expect(result!.expr).toBe('equipInfo');
+  });
+
+  it('for k in self.string_map.keys() → k: str', async () => {
+    const result = await run(
+      ['for k in self.string_map.keys():', '    pass'], 0, 'k', null, dictValue
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('str');
+  });
+
+  it('for pair in self.string_map.items() → pair: tuple[str, EQUIP_INFO]', async () => {
+    const result = await run(
+      ['for pair in self.string_map.items():', '    pass'], 0, 'pair', null, dictValue
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('tuple[str, EQUIP_INFO]');
+  });
+
+  it('FIXED_DICT 值并的 .values()(TYP-DICTGET 注入面)→ ValuesView[FUNNEL]', async () => {
+    const result = await run(
+      ['for v in self.funnel_list.values():', '    pass'], 0, 'v', null, dictValue
+    );
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FUNNEL');
+  });
+
+  it('非 view 调用/带参调用不剥离(诚实 null)', async () => {
+    const withArgs = await run(
+      ['for v in self.string_map.values(1):', '    pass'], 0, 'v', null, dictValue
+    );
+    expect(withArgs).toBeNull();
+    const bare = await run(
+      ['v = self.string_map.values'], 0, 'v', null, dictValue
+    );
+    expect(bare).toBeNull();
+  });
+});

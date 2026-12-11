@@ -384,10 +384,18 @@ async function resolveExpr(
   // TYP-DICTGET: an `EXPR.get(...)` call shape first peels the call layer to resolve the container, then takes the
   // dict value type; the combined shape `self.a.get(x)[i]` peels subscripts via splitSubscripts and the get here,
   // composed in order with the existing subscript loop. A non-get call tail goes through resolveBase as usual.
+  // TYP-DICTVIEW: `EXPR.values()/keys()/items()` peels the same way and lands on the typing view annotation
+  // (ValuesView[X]/KeysView[X]/ItemsView[K,V]); a subsequent for-target / subscript then peels the element via takeElement.
   const getContainer = peelGetCall(base);
-  const baseResolved = getContainer !== null
-    ? await resolveDictGet(getContainer.container, getContainer.keyLiteral, depth, lines, searchLine, locator, annotate, resolveDictValue)
-    : await resolveBase(base, depth, lines, searchLine, locator, annotate, resolveDictValue);
+  const viewCall = getContainer === null ? peelDictViewCall(base) : null;
+  let baseResolved: SelfPropertyResolved | null;
+  if (getContainer !== null) {
+    baseResolved = await resolveDictGet(getContainer.container, getContainer.keyLiteral, depth, lines, searchLine, locator, annotate, resolveDictValue);
+  } else if (viewCall !== null) {
+    baseResolved = await resolveDictView(viewCall.container, viewCall.method, depth, lines, searchLine, locator, annotate, resolveDictValue);
+  } else {
+    baseResolved = await resolveBase(base, depth, lines, searchLine, locator, annotate, resolveDictValue);
+  }
   if (!baseResolved) {
     return null;
   }
@@ -503,6 +511,127 @@ function extractGetKeyLiteral(args: string): string | null {
 }
 
 /**
+ * `EXPR.values()/keys()/items()` call shape → the container expression EXPR + the view method name
+ * (TYP-DICTVIEW call-layer peel, same honesty contract as peelGetCall). Only a trailing `()` call of
+ * one of the three dict view methods counts; a bare attribute (`d.values` without call) is not peeled
+ * (the method face belongs to the FIXED_DICT_DICT_METHODS chain).
+ */
+function peelDictViewCall(expr: string): { container: string; method: 'values' | 'keys' | 'items' } | null {
+  if (!expr.endsWith(')')) {
+    return null;
+  }
+  let depth = 0;
+  for (let i = expr.length - 1; i >= 0; i -= 1) {
+    const ch = expr[i];
+    if (ch === ')') {
+      depth += 1;
+    } else if (ch === '(') {
+      depth -= 1;
+      if (depth === 0) {
+        // the call must take no arguments: the matched parens are empty
+        if (expr.slice(i + 1, -1).trim().length > 0) {
+          return null;
+        }
+        const head = expr.slice(0, i);
+        const methodMatch = /\.(values|keys|items)$/.exec(head);
+        if (!methodMatch) {
+          return null;
+        }
+        const method = methodMatch[1] as 'values' | 'keys' | 'items';
+        const container = head.slice(0, -`.${method}`.length).trimEnd();
+        if (container.length === 0) {
+          return null;
+        }
+        return { container, method };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * dict view call value face (TYP-DICTVIEW): `self.a.values()` → `ValuesView[V]`, `.keys()` → `KeysView[K]`,
+ * `.items()` → `ItemsView[K, V]`. The container resolves first via the existing chain; the view annotation is
+ * then derived from the container annotation (`Dict[K, V]` text takes K/V directly; a FIXED_DICT TypedDict
+ * name / runtime dict goes through the same injection face as TYP-DICTGET). Unrecognized container → null
+ * (honest, never fabricates a view type).
+ */
+async function resolveDictView(
+  containerExpr: string,
+  method: 'values' | 'keys' | 'items',
+  depth: number,
+  lines: readonly string[],
+  searchLine: number,
+  locator: DefPropertyLocator,
+  annotate: AnnotationResolver,
+  resolveDictValue?: DictValueResolver
+): Promise<SelfPropertyResolved | null> {
+  const container = await resolveExpr(
+    containerExpr, depth, lines, searchLine, locator, annotate, resolveDictValue
+  );
+  if (!container) {
+    return null;
+  }
+  const operationAnnotation = container.runtimeTypeName && container.typeName
+    ? annotate(container.typeName).annotation
+    : container.annotation;
+  const view = dictViewAnnotation(operationAnnotation, method, resolveDictValue);
+  if (!view) {
+    return null;
+  }
+  return {
+    annotation: view,
+    reason: container.reason ?? null,
+    kind: 'element',
+    propertyName: container.propertyName,
+    defFile: container.defFile,
+    defLine: container.defLine,
+    expr: container.expr
+  };
+}
+
+/** container annotation + view method → the typing view annotation; unrecognized → null (honest) */
+function dictViewAnnotation(
+  containerAnnotation: string,
+  method: 'values' | 'keys' | 'items',
+  resolveDictValue?: DictValueResolver
+): string | null {
+  const dictGeneric = /^Dict\[(.+)\]$/.exec(containerAnnotation.trim());
+  if (dictGeneric) {
+    const parts = splitTopLevelComma(dictGeneric[1]);
+    if (parts.length !== 2) {
+      return null;
+    }
+    const key = parts[0].trim();
+    const value = parts[1].trim();
+    if (method === 'keys') {
+      return key.length > 0 ? `KeysView[${key}]` : null;
+    }
+    if (method === 'values') {
+      return value.length > 0 ? `ValuesView[${value}]` : null;
+    }
+    return key.length > 0 && value.length > 0 ? `ItemsView[${key}, ${value}]` : null;
+  }
+  if (!resolveDictValue) {
+    return null;
+  }
+  // FIXED_DICT / runtime dict: reuse the TYP-DICTGET value face for the value union; the key face is the
+  // dict-literal key type (str — the engine's FIXED_DICT dict methods type keys as str, same as
+  // FIXED_DICT_DICT_METHODS). A miss stays null (honest).
+  const value = resolveDictValue(containerAnnotation.trim(), null);
+  if (!value) {
+    return null;
+  }
+  if (method === 'keys') {
+    return 'KeysView[str]';
+  }
+  if (method === 'values') {
+    return `ValuesView[${value}]`;
+  }
+  return `ItemsView[str, ${value}]`;
+}
+
+/**
  * .get(...) call value face (TYP-DICTGET; `funnel = self.funnel_list.get(id)` → funnel infers FUNNEL): the container
  * expression first resolves its annotation via the existing chain, and the container annotation yields the dict value
  * type (Dict[K, V] text takes V / a FIXED_DICT TypedDict name takes the value union via the injection face) → the
@@ -536,15 +665,18 @@ async function resolveDictGet(
   const operationAnnotation = container.runtimeTypeName && container.typeName
     ? annotate(container.typeName).annotation
     : container.annotation;
+  // A proven runtime class (implementedBy) means the Python side sees a real dict
+  // subclass: `.get()` may miss → `| None` tail (the same honesty face as the
+  // Dict[K,V] structural approximation). The value itself is resolved through the
+  // injection face either way (TypedDict name → value union / runtime dict member).
+  const hasRuntime = Boolean(container.runtimeTypeName);
   const runtimeDict = Boolean(container.runtimeTypeName && /^Dict\[/.test(operationAnnotation));
-  const value = !container.runtimeTypeName || runtimeDict
-    ? dictValueAnnotation(operationAnnotation, keyLiteral, resolveDictValue)
-    : null;
+  const value = dictValueAnnotation(operationAnnotation, keyLiteral, resolveDictValue);
   if (!value) {
     return null;
   }
   return {
-    annotation: runtimeDict ? `${value} | None` : value,
+    annotation: hasRuntime ? `${value} | None` : value,
     reason: value === PYTHON_TYPE_STUB_FALLBACK
       ? 'dict 值型解析为 Any,回退 Any(dict.get 键可能不存在,亦可能 None)'
       : 'dict.get 键可能不存在，返回值可能为 None',
@@ -670,26 +802,64 @@ function splitSubscripts(expr: string): { base: string; subscripts: number } {
   return { base: trimmed, subscripts: count };
 }
 
-/** container annotation → <of> element annotation; non-array (no FixedArray[X]/list[X] match) → null (not adopted) */
+/**
+ * container annotation → iteration element annotation. Containers:
+ * - `FixedArray[X]` / `list[X]` → X (ARRAY <of> face)
+ * - `ValuesView[X]` / `KeysView[X]` → X (dict view face; `for v in d.values()` / `for k in d.keys()`)
+ * - `ItemsView[K, V]` → `tuple[K, V]` (the `for k, v in d.items()` pair; a single target takes the pair whole)
+ * Non-container → null (not adopted, honest).
+ */
 function takeElement(
   container: SelfPropertyResolved,
   target: string
 ): SelfPropertyResolved | null {
   const arrayMatch = /^(?:FixedArray|list)\[(.+)\]$/.exec(container.annotation);
-  if (!arrayMatch) {
-    return null;
+  if (arrayMatch) {
+    const element = arrayMatch[1].trim();
+    const emptyOf = element === PYTHON_TYPE_STUB_FALLBACK;
+    return {
+      annotation: emptyOf ? PYTHON_TYPE_STUB_FALLBACK : element,
+      reason: emptyOf
+        ? 'ARRAY 缺 <of> 元素声明,元素型回退 Any'
+        : (container.reason ?? null),
+      kind: 'element',
+      propertyName: container.propertyName,
+      defFile: container.defFile,
+      defLine: container.defLine,
+      expr: target
+    };
   }
-  const element = arrayMatch[1].trim();
-  const emptyOf = element === PYTHON_TYPE_STUB_FALLBACK;
-  return {
-    annotation: emptyOf ? PYTHON_TYPE_STUB_FALLBACK : element,
-    reason: emptyOf
-      ? 'ARRAY 缺 <of> 元素声明,元素型回退 Any'
-      : (container.reason ?? null),
-    kind: 'element',
-    propertyName: container.propertyName,
-    defFile: container.defFile,
-    defLine: container.defLine,
-    expr: target
-  };
+  // dict view face (TYP-DICTGET family): ValuesView[X]/KeysView[X] iterate to X; ItemsView[K,V] iterates to tuple[K,V]
+  const simpleView = /^(?:ValuesView|KeysView)\[(.+)\]$/.exec(container.annotation);
+  if (simpleView) {
+    const element = simpleView[1].trim();
+    return {
+      annotation: element.length > 0 ? element : PYTHON_TYPE_STUB_FALLBACK,
+      reason: container.reason ?? null,
+      kind: 'element',
+      propertyName: container.propertyName,
+      defFile: container.defFile,
+      defLine: container.defLine,
+      expr: target
+    };
+  }
+  const itemsView = /^ItemsView\[(.+)\]$/.exec(container.annotation);
+  if (itemsView) {
+    const parts = splitTopLevelComma(itemsView[1]);
+    if (parts.length !== 2) {
+      return null;
+    }
+    const key = parts[0].trim();
+    const value = parts[1].trim();
+    return {
+      annotation: `tuple[${key}, ${value}]`,
+      reason: container.reason ?? null,
+      kind: 'element',
+      propertyName: container.propertyName,
+      defFile: container.defFile,
+      defLine: container.defLine,
+      expr: target
+    };
+  }
+  return null;
 }

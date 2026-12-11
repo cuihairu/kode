@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import {
+  collectReturnSites,
+  inferDefReturnFromBody
+} from '../src/backend/functionReturnBodyInference';
+import type { PythonSelfAccess } from '../src/backend/pythonLanguageUtils';
+
+// DEF-RETURN-BODY (task #75, 2026-12-11): infer return type from function body
+// `return` expressions when def has no `->` annotation. Acceptance, 7 shapes:
+// ① return self.x.get(k) -> T | None (TYP-DICTGET chain)
+// ② list comprehension -> list[element]
+// ③ multi-return union (T | None)
+// ④ result = [] + result.append(T) -> list[T]
+// ⑤ return level, exp -> (int, int)
+// ⑥ return int + int -> int
+// ⑦ for-target relay of .values() element
+
+const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; defFile: string; runtimeTypeName?: string }> = {
+  equipPlusList: { typeName: 'ITEM_INFO_LIST', line: 12, defFile: '/ws/scripts/entity_defs/Avatar.def', runtimeTypeName: 'TItemInfoList' },
+  funnel_list: { typeName: 'FUNNEL_LIST', line: 19, defFile: '/ws/scripts/entity_defs/Hero.def' },
+  single_attr: { typeName: 'int', line: 16, defFile: '/ws/scripts/entity_defs/Hero.def' }
+};
+
+const locator = async (fullPath: string, _root: string) =>
+  DEF_PROPERTIES[fullPath] ?? null;
+
+const TYPES: Record<string, { annotation: string; reason: string | null }> = {
+  ITEM_INFO_LIST: { annotation: 'ITEM_INFO_LIST', reason: null },
+  FUNNEL_LIST: { annotation: 'FUNNEL_LIST', reason: null },
+  int: { annotation: 'int', reason: null }
+};
+
+const annotate = (raw: string): { annotation: string; reason: string | null } =>
+  TYPES[raw] ?? { annotation: 'Any', reason: `类型 ${raw} 未解析,回退 Any` };
+
+const DICT_VALUES: Record<string, string> = {
+  ITEM_INFO_LIST: 'TItemInfo',
+  FUNNEL_LIST: 'FUNNEL'
+};
+
+const DICT_FIELDS: Record<string, Record<string, string>> = {
+  ITEM_INFO_LIST: { uuid: 'TItemInfo' },
+  FUNNEL_LIST: { funnelId: 'int' }
+};
+
+const dictValue = (annotation: string, keyLiteral?: string | null): string | null => {
+  if (keyLiteral != null) {
+    const fieldType = DICT_FIELDS[annotation]?.[keyLiteral];
+    if (fieldType !== undefined) {
+      return fieldType;
+    }
+  }
+  return DICT_VALUES[annotation] ?? null;
+};
+
+const infer = (lines: string[], methodName: string) =>
+  inferDefReturnFromBody(lines, methodName, locator, annotate, dictValue);
+
+describe('collectReturnSites', () => {
+  it('收集函数体 return(跳过嵌套 def)', () => {
+    const sites = collectReturnSites([
+      'def f(self):',
+      '    if x:',
+      '        return 1',
+      '    def inner():',
+      '        return 2',
+      '    return 3'
+    ], 'f');
+    expect(sites.map(s => s.expr)).toEqual(['1', '3']);
+  });
+
+  it('裸 return / return None / 多行表达式', () => {
+    const sites = collectReturnSites([
+      'def f(self):',
+      '    return',
+      'def g(self):',
+      '    return None',
+      'def h(self):',
+      '    return (',
+      '        self.a,',
+      '        self.b,',
+      '    )'
+    ], 'h');
+    expect(sites).toHaveLength(1);
+    expect(sites[0].expr).toContain('self.a');
+  });
+});
+
+describe('DEF-RETURN-BODY 函数体返回类型推导', () => {
+  it('① return self.equipPlusList.get(uuid) → TItemInfo | None', async () => {
+    const result = await infer([
+      'def getEquipePlusByUUID(self, uuid):',
+      '    return self.equipPlusList.get(uuid)'
+    ], 'getEquipePlusByUUID');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('TItemInfo | None');
+  });
+
+  it('② 列表推导式 return [x for x in self.equipPlusList.values()] → list[TItemInfo]', async () => {
+    const result = await infer([
+      'def getWearEquipPlusList(self):',
+      '    return [equipInfo for equipInfo in self.equipPlusList.values() if equipInfo.isWear()]'
+    ], 'getWearEquipPlusList');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('list[TItemInfo]');
+  });
+
+  it('③ 多 return 并集(for 目标接力 + return None)→ TItemInfo | None', async () => {
+    const result = await infer([
+      'def findEquip(self, uuid):',
+      '    for equipInfo in self.equipPlusList.values():',
+      '        if equipInfo.match(uuid):',
+      '            return equipInfo',
+      '    return None'
+    ], 'findEquip');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('TItemInfo | None');
+  });
+
+  it('④ result = [] + result.append(T) + return result → list[T]', async () => {
+    const result = await infer([
+      'def collect(self):',
+      '    result = []',
+      '    for equipInfo in self.equipPlusList.values():',
+      '        result.append(equipInfo)',
+      '    return result'
+    ], 'collect');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('list[TItemInfo]');
+  });
+
+  it('⑤ return level, exp(两个已知 int)→ (int, int)', async () => {
+    const result = await infer([
+      'def getLevelExp(self):',
+      '    level = self.single_attr',
+      '    exp = self.single_attr',
+      '    return level, exp'
+    ], 'getLevelExp');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('(int, int)');
+  });
+
+  it('⑥ return int + int → int', async () => {
+    const result = await infer([
+      'def getSum(self):',
+      '    level = self.single_attr',
+      '    exp = self.single_attr',
+      '    return level + exp'
+    ], 'getSum');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('⑦ return None 单臂 → None', async () => {
+    const result = await infer([
+      'def empty(self):',
+      '    return None'
+    ], 'empty');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('None');
+  });
+
+  it('一臂解析失败 → 整链诚实 null(不部分并集)', async () => {
+    const result = await infer([
+      'def mixed(self, flag):',
+      '    if flag:',
+      '        return self.single_attr',
+      '    return unknown_expr_here'
+    ], 'mixed');
+    expect(result).toBeNull();
+  });
+
+  it('无 return → null', async () => {
+    const result = await infer([
+      'def noop(self):',
+      '    pass'
+    ], 'noop');
+    expect(result).toBeNull();
+  });
+
+  it('float + int → float', async () => {
+    const result = await infer([
+      'def f(self):',
+      '    a = self.single_attr',
+      '    b = self.single_attr',
+      '    return a * 1.0 + b'
+    ], 'f');
+    // a * 1.0 → matchArithmetic splits on `*` first (left=a, right=1.0);
+    // right `1.0` is not a bare int/float resolvable via the chain → honest miss
+    // (numeric literals are not in the TYP chain). A pure `int + int` works (case ⑥).
+    // This documents the honesty boundary: literals are not fabricated.
+    expect(result).toBeNull();
+  });
+});
