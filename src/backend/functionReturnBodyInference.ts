@@ -26,6 +26,7 @@
  */
 import {
   resolveSelfPropertyAnnotation,
+  extractGetKeyLiteral,
   type AnnotationResolver,
   type DefPropertyLocator,
   type DictValueResolver,
@@ -293,9 +294,23 @@ async function resolveReturnExpr(
     }
   }
   // general expression chain (self.X / variables / .get / .values / subscripts)
-  return resolveExprViaChain(
+  const chained = await resolveExprViaChain(
     trimmed, lines, searchLine, locator, annotate, resolveDictValue, resolveRuntimeValueType
   );
+  if (chained !== null) {
+    return chained;
+  }
+  // form ⑦: parameter dict-usage reverse inference (bare NAME with no local write)
+  const access = matchDictAccess(trimmed);
+  if (access) {
+    const shape = await inferParamDictShape(
+      access.name, lines, locator, annotate, resolveDictValue, resolveRuntimeValueType
+    );
+    if (shape) {
+      return resolveParamDictAccess(access, shape);
+    }
+  }
+  return null;
 }
 
 /** run the shared TYP chain and return just the annotation (null = miss) */
@@ -512,6 +527,230 @@ function peelIterationElement(container: string): string | null {
     return `tuple[${parts[0].trim()}, ${parts[1].trim()}]`;
   }
   return null;
+}
+
+// Form ⑦ (parameter dict-usage reverse inference): a bare parameter name with no
+// local write — `mainData["x"]` / `mainData.get("index", 0)` — reverse-infers a dict
+// shape from body usages (`.get(k, literalDefault)` defaults and `name[k] = rhs`
+// writes). Only usage-backed value types are taken; a subscript read with no other
+// evidence is an honest miss (never a fabricated value type).
+const LITERAL_TYPE = /^\s*(-?\d+\.\d*|-\.\d+|\.\d+)(?:[eE][+-]?\d+)?\s*$/; // float
+const LITERAL_INT = /^\s*-?\d+\s*$/;
+const LITERAL_STR = /^\s*(?:'[^']*'|"[^"]*")\s*$/;
+const LITERAL_BOOL = /^\s*(?:True|False)\s*$/;
+
+/** Python literal text → type annotation; non-literal → null */
+function literalTypeName(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed === 'None') {
+    return 'None';
+  }
+  if (LITERAL_BOOL.test(trimmed)) {
+    return 'bool';
+  }
+  if (LITERAL_INT.test(trimmed)) {
+    return 'int';
+  }
+  if (LITERAL_TYPE.test(trimmed)) {
+    return 'float';
+  }
+  if (LITERAL_STR.test(trimmed)) {
+    return 'str';
+  }
+  return null;
+}
+
+interface DictAccess {
+  name: string;
+  kind: 'get' | 'subscript';
+  keyLiteral: string | null;
+  /** the `.get` default argument text (null = absent or subscript shape) */
+  defaultExpr: string | null;
+  hasDefault: boolean;
+}
+
+/**
+ * `NAME.get(...)` / `NAME[...]` where NAME is a bare identifier → the access
+ * parts. A `self.x` root or a member/call tail is not adopted (the self-property
+ * chain owns those).
+ */
+function matchDictAccess(expr: string): DictAccess | null {
+  const trimmed = expr.trim();
+  const sub = /^([A-Za-z_]\w*)\[(.+)\]$/.exec(trimmed);
+  if (sub) {
+    const keyRaw = sub[2].trim();
+    const keyLiteral = extractGetKeyLiteral(keyRaw);
+    return {
+      name: sub[1],
+      kind: 'subscript',
+      keyLiteral,
+      defaultExpr: null,
+      hasDefault: false
+    };
+  }
+  if (!trimmed.endsWith(')')) {
+    return null;
+  }
+  let depth = 0;
+  for (let i = trimmed.length - 1; i >= 0; i -= 1) {
+    const ch = trimmed[i];
+    if (ch === ')') {
+      depth += 1;
+    } else if (ch === '(') {
+      depth -= 1;
+      if (depth !== 0) {
+        continue;
+      }
+      const head = trimmed.slice(0, i);
+      if (!/\.get$/.test(head)) {
+        return null;
+      }
+      const name = head.slice(0, -'.get'.length).trimEnd();
+      if (!/^[A-Za-z_]\w*$/.test(name)) {
+        return null;
+      }
+      const args = trimmed.slice(i + 1, -1).trim();
+      const parts = splitTopLevelCommaList(args);
+      if (parts.length === 0 || parts.length > 2) {
+        return null;
+      }
+      const keyLiteral = extractGetKeyLiteral(parts[0] ?? '');
+      const hasDefault = parts.length === 2;
+      const defaultExpr = hasDefault ? (parts[1] ?? '').trim() : null;
+      return {
+        name,
+        kind: 'get',
+        keyLiteral,
+        defaultExpr,
+        hasDefault
+      };
+    }
+  }
+  return null;
+}
+
+interface ParamDictShape {
+  /** key literal → value type annotation (usage-backed only) */
+  fields: Map<string, string>;
+  /** union of all field value types (fallback for a non-literal / unknown key) */
+  valueUnion: string | null;
+}
+
+/**
+ * Reverse-infer a dict shape for `name` from body usages:
+ * - `name.get("k", LITERAL)` → field k := typeof(LITERAL) (the default is usage evidence);
+ * - `name["k"] = RHS` → field k := typeof(RHS) (literal or chain-resolvable);
+ * - `name.get("k")` / bare reads confirm dict-ness but add no value type.
+ * Empty map → no evidence (honest null at the caller).
+ */
+async function inferParamDictShape(
+  name: string,
+  lines: readonly string[],
+  locator: DefPropertyLocator,
+  annotate: AnnotationResolver,
+  resolveDictValue: DictValueResolver | undefined,
+  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined
+): Promise<ParamDictShape | null> {
+  const fields = new Map<string, string>();
+  const getCall = new RegExp(`\\b${name}\\.get\\s*\\(`);
+  const writePattern = new RegExp(
+    `^\\s*${name}\\[([^\\]]+)\\]\\s*=\\s*(?!=)(.+)$`
+  );
+  for (let i = 0; i < lines.length; i += 1) {
+    const text = lines[i] ?? '';
+    const getMatch = getCall.exec(text);
+    if (getMatch) {
+      const open = text.indexOf('(', getMatch.index + getMatch[0].length - 1);
+      let depth = 0;
+      let close = -1;
+      for (let j = open; j < text.length; j += 1) {
+        if (text[j] === '(') {
+          depth += 1;
+        } else if (text[j] === ')') {
+          depth -= 1;
+          if (depth === 0) {
+            close = j;
+            break;
+          }
+        }
+      }
+      if (open >= 0 && close > open) {
+        const parts = splitTopLevelCommaList(text.slice(open + 1, close));
+        if (parts.length === 2) {
+          const keyLiteral = extractGetKeyLiteral(parts[0] ?? '');
+          const defaultExpr = (parts[1] ?? '').trim();
+          if (keyLiteral !== null && defaultExpr.length > 0 && !fields.has(keyLiteral)) {
+            const lit = literalTypeName(defaultExpr);
+            const resolved = lit ?? await resolveReturnExpr(
+              defaultExpr, lines, i, locator, annotate, resolveDictValue, resolveRuntimeValueType, 1
+            );
+            if (resolved !== null) {
+              fields.set(keyLiteral, resolved);
+            }
+          }
+        }
+      }
+      continue;
+    }
+    const writeMatch = writePattern.exec(text);
+    if (writeMatch) {
+      const keyLiteral = extractGetKeyLiteral(writeMatch[1] ?? '');
+      const rhs = (writeMatch[2] ?? '').trim();
+      if (keyLiteral !== null && rhs.length > 0 && !fields.has(keyLiteral)) {
+        const lit = literalTypeName(rhs);
+        const resolved = lit ?? await resolveReturnExpr(
+          rhs, lines, i, locator, annotate, resolveDictValue, resolveRuntimeValueType, 1
+        );
+        if (resolved !== null) {
+          fields.set(keyLiteral, resolved);
+        }
+      }
+    }
+  }
+  if (fields.size === 0) {
+    return null;
+  }
+  const uniques: string[] = [];
+  for (const value of fields.values()) {
+    if (!uniques.includes(value)) {
+      uniques.push(value);
+    }
+  }
+  return { fields, valueUnion: uniques.join(' | ') };
+}
+
+/**
+ * Resolve one dict access against a reverse-inferred parameter shape.
+ * - `NAME.get(k)` / `NAME[k]` with a known key → the field type (`.get` without a
+ *   default honestly keeps an `| None` tail: the key may be absent);
+ * - `NAME.get(k, default)` with a known key → the field type;
+ * - unknown / non-literal key → the value union (`.get` without default adds `| None`);
+ * - no default and no key evidence → honest miss.
+ */
+function resolveParamDictAccess(
+  access: DictAccess,
+  shape: ParamDictShape
+): string | null {
+  const byKey = access.keyLiteral !== null ? shape.fields.get(access.keyLiteral) ?? null : null;
+  const fallback = shape.valueUnion;
+  if (access.kind === 'get' && access.hasDefault) {
+    // a default is present: the call never yields None; the key field type is the
+    // tightest evidence and the default itself is already folded into the shape
+    return byKey ?? fallback;
+  }
+  const base = byKey ?? fallback;
+  if (!base) {
+    return null;
+  }
+  if (access.kind === 'get') {
+    // .get without a default: the key may be absent → None arm is honest
+    return /(^|[|\s])None\b/.test(base) ? base : `${base} | None`;
+  }
+  // subscript read: the key must be present at runtime; no None tail
+  return base;
 }
 
 /**

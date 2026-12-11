@@ -13,7 +13,7 @@ import type { PythonSelfAccess } from '../src/backend/pythonLanguageUtils';
 // ④ result = [] + result.append(T) -> list[T]
 // ⑤ return level, exp -> (int, int)
 // ⑥ return int + int -> int
-// ⑦ for-target relay of .values() element
+// ⑦ parameter mainData["x"] / mainData.get("index", 0) reverse-infers a dict shape
 
 const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; defFile: string; runtimeTypeName?: string }> = {
   equipPlusList: { typeName: 'ITEM_INFO_LIST', line: 12, defFile: '/ws/scripts/entity_defs/Avatar.def', runtimeTypeName: 'TItemInfoList' },
@@ -190,5 +190,84 @@ describe('DEF-RETURN-BODY 函数体返回类型推导', () => {
     // (numeric literals are not in the TYP chain). A pure `int + int` works (case ⑥).
     // This documents the honesty boundary: literals are not fabricated.
     expect(result).toBeNull();
+  });
+
+  it('⑦ return mainData.get("index", 0) → int (literal default reverse-infers dict shape)', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    return mainData.get("index", 0)'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('⑦ return mainData["index"] with prior .get(k, default) evidence → int', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    idx = mainData.get("index", 0)',
+      '    return mainData["index"]'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('⑦ return mainData["name"] with write evidence mainData["name"] = "x" → str', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    mainData["name"] = "x"',
+      '    return mainData["name"]'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('str');
+  });
+
+  it('⑦ .get without default with key evidence → int | None', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    mainData["index"] = 5',
+      '    return mainData.get("index")'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int | None');
+  });
+
+  it('⑦ .get with default after write evidence → field type (no None tail)', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    mainData["index"] = 5',
+      '    return mainData.get("index", 0)'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('⑦ unknown key falls back to value union (get with default)', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    mainData["index"] = 5',
+      '    return mainData.get("other", 0)'
+    ], 'f');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+  });
+
+  it('⑦ return mainData["xxx"] with no type evidence → honest null', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    return mainData["xxx"]'
+    ], 'f');
+    expect(result).toBeNull();
+  });
+
+  it('⑦ a local assignment wins over param reverse-inference (chain first)', async () => {
+    const result = await infer([
+      'def f(self, mainData):',
+      '    mainData = self.funnel_list',
+      '    return mainData.get(id)'
+    ], 'f');
+    // TYP-DICTGET contract: no runtimeTypeName on funnel_list → bare value union
+    // (the "key may be missing" honesty lives in `reason`, matching the existing tests)
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FUNNEL');
   });
 });

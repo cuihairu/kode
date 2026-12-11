@@ -494,7 +494,7 @@ function peelGetCall(expr: string): { container: string; keyLiteral: string | nu
  * (honest fallback to the value union, never guesses a key). No string-awareness inside the literal (no escaped quotes
  * unescaped) — a malformed literal simply under-infers to null.
  */
-function extractGetKeyLiteral(args: string): string | null {
+export function extractGetKeyLiteral(args: string): string | null {
   const trimmed = args.trim();
   if (trimmed.length === 0 || trimmed.includes(',')) {
     return null;
