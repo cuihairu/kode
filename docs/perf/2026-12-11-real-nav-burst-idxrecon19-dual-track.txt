@@ -1,0 +1,2177 @@
+# IDXRECON-19 dual-track A/B -- realNavBurst raw output (2026-12-11)
+# env: KODE_NAV_SKIP_PYCOLD=1 KODE_NAV_RESCANS=1 KODE_NAV_BURST=6 KODE_NAV_KEEP=1, interleaved ts/rust x3, xvfb-run -a, VS Code 1.141.0
+# fixture 2305 files (2000 Gen + 300 Inst + 5 hand-written), rust = target/debug/kode-server (06:57 build)
+
+################ run ts-1
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:37:04.495Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:37:04.555Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:37:04.651Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:37:04.651Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:37:04.690Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:37:04.691Z][0m update#setState disabled
+[90m[main 2026-12-11T00:37:04.691Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:37:06.031Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:37:06.602Z][0m [AgentHost:stderr] (node:1685182) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1685280.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=cd71f76a-7684-47ef-b499-95e84c84b33d requestId=1
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+[RemoteAgentHostProtocol] Initialized: address=local clientId=cd71f76a-7684-47ef-b499-95e84c84b33d durationMs=836
+[AgentHost:renderer] Protocol connection established; clientId=cd71f76a-7684-47ef-b499-95e84c84b33d
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Settings Sync: Account status changed from uninitialized to unavailable
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+Unknown channel: agentHostClientProxy
+(node:1685280) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"ts","servingMode":"ts","clientAlive":false}
+[NAV-REAL] RESCAN 0 2130ms resume=null files=2305 mro=0 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0+running:non-interactive graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] COLD 0 f12=299ms pyOnly=118ms ->item_base.py close=50ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=133ms pyOnly=120ms ->item_base.py close=30ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=140ms pyOnly=104ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=135ms pyOnly=91ms ->item_base.py close=24ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=135ms pyOnly=93ms ->item_base.py close=26ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=108ms pyOnly=91ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=56ms chain=56ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0+running:non-interactive graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=86ms chain=86ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=66ms chain=65ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=71ms chain=71ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=62ms chain=63ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=229ms pyOnly=91ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=136ms pyOnly=88ms ->item_base.py close=16ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=98ms pyOnly=79ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=92ms pyOnly=70ms ->item_base.py close=26ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=98ms pyOnly=72ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=101ms pyOnly=76ms ->item_base.py close=25ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[158,28,97,193,34,148] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[123,217,68,31,184,95] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/MTk3YmU3ZDEtMGI0Ny00Y2E3LWEyZjgtMzg2NmM2OTVmOTM1" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[126,256,99,62,32,142] after=item_base.py in=0
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:37:25.930Z][0m Extension host with pid 1685280 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"ts","servingMode":"ts","clientAlive":false}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 2130ms resume=null
+COLD f12/pyOnly: 0:299/118 1:133/120 2:140/104 3:135/91 4:135/93 5:108/91 | worst 299
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:229/91 1:136/88 2:98/79 3:92/70 4:98/72 5:101/76 | worst 229
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=56ms chain=56ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0+running:non-interactive graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=86ms chain=86ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=66ms chain=65ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=71ms chain=71ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=62ms chain=63ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=305 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2338/2338/2338 L3(v2,miss=304) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 158, 28, 97, 193, 34, 148 | after item_base.py
+STORM 1 f12(ms) : 123, 217, 68, 31, 184, 95 | after item_base.py
+STORM 2 f12(ms) : 126, 256, 99, 62, 32, 142 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 299 ms => no stall
+EXIT=0
+
+################ run rust-1
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:37:26.783Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:37:26.840Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:37:26.950Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:37:26.950Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:37:26.991Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:37:26.992Z][0m update#setState disabled
+[90m[main 2026-12-11T00:37:26.992Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:37:28.218Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:37:28.845Z][0m [AgentHost:stderr] (node:1686097) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1686194.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=d4be7411-3d75-4932-975b-d3b137c41c6a requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=d4be7411-3d75-4932-975b-d3b137c41c6a durationMs=816
+[AgentHost:renderer] Protocol connection established; clientId=d4be7411-3d75-4932-975b-d3b137c41c6a
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Failed to create default profile extensions manifest in extensions installation folder. file:///tmp/kode-nav-real/extensions Unable to create file 'vscode-userdata:/tmp/kode-nav-real/extensions/extensions.json' that already exists when overwrite flag is not set
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Settings Sync: Account status changed from uninitialized to unavailable
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+(node:1686194) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+Unknown channel: agentHostClientProxy
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"rust","servingMode":"rust","clientAlive":true}
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] RESCAN 0 3602ms resume=null files=2305 mro=0 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 0 f12=258ms pyOnly=116ms ->item_base.py close=46ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=138ms pyOnly=120ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=143ms pyOnly=101ms ->item_base.py close=29ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=115ms pyOnly=84ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=116ms pyOnly=83ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=107ms pyOnly=85ms ->item_base.py close=25ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=32ms chain=32ms invMro=0 loc=item_base.py
+[NAV-REAL]   log [kode-jump][info] [rdv] 属性 equipPlusList → wire ITEMINFO_LIST
+[NAV-REAL]   log [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 13 个: item_base.py, __init__.py, item_base.py, __init__.py)
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+[NAV-REAL]   log [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 2ms cached=true
+[NAV-REAL]   log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   log [kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 22ms targets=14
+[NAV-REAL]   log [kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 22ms
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 22ms byName=1, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 22ms hit=true
+[NAV-REAL]   log [kode-jump][info] 定义请求返回 Avatar.py:7:23 hit
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=81ms chain=81ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=71ms chain=72ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=65ms chain=65ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=79ms chain=80ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=151ms pyOnly=78ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=111ms pyOnly=86ms ->item_base.py close=24ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=138ms pyOnly=92ms ->item_base.py close=29ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=102ms pyOnly=79ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=104ms pyOnly=88ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=100ms pyOnly=78ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[168,34,216,69,35,160] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[121,211,60,25,213,79] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/ZWNjOTEyN2YtODUyMi00MzFjLWI3YWQtNTQ3YjlkMDQzOTA4" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[114,93,163,26,96,123] after=item_base.py in=0
+[NAV-REAL] SERVE-FACE entities.xml Avatar (lands in Avatar.def) {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+[NAV-REAL] SERVE-FACE types.xml declaration ITEMINFO_LIST {"name":"types.xml declaration ITEMINFO_LIST","ms":2,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+[NAV-REAL] SERVE-FACE Avatar.def <Parent> word {"name":"Avatar.def <Parent> word","ms":1,"answered":true,"location":null}
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:37:49.354Z][0m Extension host with pid 1686194 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"rust","servingMode":"rust","clientAlive":true}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 3602ms resume=null
+COLD f12/pyOnly: 0:258/116 1:138/120 2:143/101 3:115/84 4:116/83 5:107/85 | worst 258
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:151/78 1:111/86 2:138/92 3:102/79 4:104/88 5:100/78 | worst 151
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+SERVE-FACE     : {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+SERVE-FACE     : {"name":"types.xml declaration ITEMINFO_LIST","ms":2,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+SERVE-FACE     : {"name":"Avatar.def <Parent> word","ms":1,"answered":true,"location":null}
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=32ms chain=32ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=81ms chain=81ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=71ms chain=72ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=65ms chain=65ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=79ms chain=80ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 168, 34, 216, 69, 35, 160 | after item_base.py
+STORM 1 f12(ms) : 121, 211, 60, 25, 213, 79 | after item_base.py
+STORM 2 f12(ms) : 114, 93, 163, 26, 96, 123 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 258 ms => no stall
+EXIT=0
+
+################ run ts-2
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:37:50.227Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:37:50.277Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:37:50.377Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:37:50.377Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:37:50.417Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:37:50.418Z][0m update#setState disabled
+[90m[main 2026-12-11T00:37:50.419Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:37:51.644Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:37:52.256Z][0m [AgentHost:stderr] (node:1687072) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1687170.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=a89f3676-0c28-4121-8309-d359a0c84bc1 requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=a89f3676-0c28-4121-8309-d359a0c84bc1 durationMs=849
+[AgentHost:renderer] Protocol connection established; clientId=a89f3676-0c28-4121-8309-d359a0c84bc1
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+Settings Sync: Account status changed from uninitialized to unavailable
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Unknown channel: agentHostClientProxy
+(node:1687170) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"ts","servingMode":"ts","clientAlive":false}
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] RESCAN 0 3374ms resume=null files=2305 mro=0 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 0 f12=250ms pyOnly=107ms ->item_base.py close=66ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=154ms pyOnly=101ms ->item_base.py close=28ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=125ms pyOnly=83ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=101ms pyOnly=87ms ->item_base.py close=24ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=115ms pyOnly=81ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=121ms pyOnly=89ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=37ms chain=37ms invMro=0 loc=item_base.py
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 13 个: item_base.py, __init__.py, item_base.py, __init__.py)
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+[NAV-REAL]   log [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true
+[NAV-REAL]   log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   log [kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 27ms targets=14
+[NAV-REAL]   log [kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 27ms
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 27ms byName=1, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 28ms hit=true
+[NAV-REAL]   log [kode-jump][info] 定义请求返回 Avatar.py:7:23 hit
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=90ms chain=90ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=74ms chain=74ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=72ms chain=72ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=157ms chain=157ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=158ms pyOnly=70ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=104ms pyOnly=76ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=94ms pyOnly=86ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=169ms pyOnly=84ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=109ms pyOnly=75ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=111ms pyOnly=84ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[168,34,172,87,55,41] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[126,204,64,27,94,122] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDhjNzVlZjYtY2VhOS00OGUxLTlhYWMtNmVlYzg0OGJhMjFj" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[122,214,57,28,144,57] after=item_base.py in=0
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:38:12.084Z][0m Extension host with pid 1687170 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"ts","servingMode":"ts","clientAlive":false}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 3374ms resume=null
+COLD f12/pyOnly: 0:250/107 1:154/101 2:125/83 3:101/87 4:115/81 5:121/89 | worst 250
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:158/70 1:104/76 2:94/86 3:169/84 4:109/75 5:111/84 | worst 169
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=37ms chain=37ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=90ms chain=90ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=74ms chain=74ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=72ms chain=72ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=157ms chain=157ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=341 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2346/2346/2346 L3(v2,miss=340) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 168, 34, 172, 87, 55, 41 | after item_base.py
+STORM 1 f12(ms) : 126, 204, 64, 27, 94, 122 | after item_base.py
+STORM 2 f12(ms) : 122, 214, 57, 28, 144, 57 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 250 ms => no stall
+EXIT=0
+
+################ run rust-2
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:38:12.914Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:38:12.966Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:38:13.069Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:38:13.070Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:38:13.111Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:38:13.112Z][0m update#setState disabled
+[90m[main 2026-12-11T00:38:13.112Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:38:14.402Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:38:15.041Z][0m [AgentHost:stderr] (node:1688079) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1688177.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=9f61f97c-2452-48bf-9333-ff59b082dfcb requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=9f61f97c-2452-48bf-9333-ff59b082dfcb durationMs=839
+[AgentHost:renderer] Protocol connection established; clientId=9f61f97c-2452-48bf-9333-ff59b082dfcb
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Settings Sync: Account status changed from uninitialized to unavailable
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+Unknown channel: agentHostClientProxy
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+(node:1688177) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"rust","servingMode":"rust","clientAlive":true}
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] RESCAN 0 3084ms resume=null files=2305 mro=0 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 0 f12=278ms pyOnly=116ms ->item_base.py close=46ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=118ms pyOnly=92ms ->item_base.py close=28ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=133ms pyOnly=93ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=120ms pyOnly=88ms ->item_base.py close=27ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=116ms pyOnly=85ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=111ms pyOnly=82ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=26ms chain=26ms invMro=0 loc=item_base.py
+[NAV-REAL]   log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   log [kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 15ms targets=14
+[NAV-REAL]   log [kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 16ms
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 16ms byName=1, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 16ms hit=true
+[NAV-REAL]   log [kode-jump][info] 定义请求返回 Avatar.py:7:23 hit
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=69ms chain=70ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=69ms chain=69ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=70ms chain=70ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=78ms chain=77ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=155ms pyOnly=78ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=108ms pyOnly=79ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=97ms pyOnly=74ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=151ms pyOnly=98ms ->item_base.py close=26ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=103ms pyOnly=64ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=102ms pyOnly=65ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[149,29,175,98,62,31] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[125,205,56,26,86,113] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/YmViZWRhMTMtMmFiMy00OTQ3LThiMTAtNjg3MzI5YTVjOWJm" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[120,243,100,70,35,212] after=item_base.py in=0
+[NAV-REAL] SERVE-FACE entities.xml Avatar (lands in Avatar.def) {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+[NAV-REAL] SERVE-FACE types.xml declaration ITEMINFO_LIST {"name":"types.xml declaration ITEMINFO_LIST","ms":1,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+[NAV-REAL] SERVE-FACE Avatar.def <Parent> word {"name":"Avatar.def <Parent> word","ms":1,"answered":true,"location":null}
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:38:34.622Z][0m Extension host with pid 1688177 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"rust","servingMode":"rust","clientAlive":true}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 3084ms resume=null
+COLD f12/pyOnly: 0:278/116 1:118/92 2:133/93 3:120/88 4:116/85 5:111/82 | worst 278
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:155/78 1:108/79 2:97/74 3:151/98 4:103/64 5:102/65 | worst 155
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+SERVE-FACE     : {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+SERVE-FACE     : {"name":"types.xml declaration ITEMINFO_LIST","ms":1,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+SERVE-FACE     : {"name":"Avatar.def <Parent> word","ms":1,"answered":true,"location":null}
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=26ms chain=26ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=69ms chain=70ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=69ms chain=69ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=70ms chain=70ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=78ms chain=77ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 149, 29, 175, 98, 62, 31 | after item_base.py
+STORM 1 f12(ms) : 125, 205, 56, 26, 86, 113 | after item_base.py
+STORM 2 f12(ms) : 120, 243, 100, 70, 35, 212 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 278 ms => no stall
+EXIT=0
+
+################ run ts-3
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:38:35.475Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:38:35.546Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:38:35.657Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:38:35.657Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:38:35.698Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:38:35.699Z][0m update#setState disabled
+[90m[main 2026-12-11T00:38:35.700Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:38:36.988Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:38:37.658Z][0m [AgentHost:stderr] (node:1689160) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1689262.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=f3e0c39c-c682-441c-add0-78fa73e2fd29 requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=f3e0c39c-c682-441c-add0-78fa73e2fd29 durationMs=848
+[AgentHost:renderer] Protocol connection established; clientId=f3e0c39c-c682-441c-add0-78fa73e2fd29
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+Settings Sync: Account status changed from uninitialized to unavailable
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+Unknown channel: agentHostClientProxy
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+(node:1689262) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"ts","servingMode":"ts","clientAlive":false}
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] RESCAN 0 3499ms resume=null files=2305 mro=0 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 0 f12=285ms pyOnly=114ms ->item_base.py close=47ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=146ms pyOnly=103ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=107ms pyOnly=89ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=124ms pyOnly=84ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=106ms pyOnly=80ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=114ms pyOnly=96ms ->item_base.py close=25ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=27ms chain=27ms invMro=0 loc=item_base.py
+[NAV-REAL]   log [kode-jump][info] [rdv] ITEM_INFO → runtime TItemInfo @ ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询进入 TItemInfo.getItemID preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (索引已收敛但有未入索引邻接 13 个: item_base.py, __init__.py, item_base.py, __init__.py)
+[NAV-REAL]   log [kode-jump][debug] 按需解析进入 ITEM_INFO_IMPL.py (F12 分段预算 250ms)
+[NAV-REAL]   log [kode-jump][debug] 按需解析目标文件 ITEM_INFO_IMPL.py 0ms cached=true
+[NAV-REAL]   log [kode-jump][debug] def 索引[文件级] Avatar.py → Avatar
+[NAV-REAL]   log [kode-jump][debug] 按需解析 import ITEM_INFO_IMPL.py 17ms targets=14
+[NAV-REAL]   log [kode-jump][debug] 按需解析结束 ITEM_INFO_IMPL.py 18ms
+[NAV-REAL]   log [kode-jump][debug] 按类层级查询 TItemInfo.getItemID: 18ms byName=1, preferred=ITEM_INFO_IMPL.py
+[NAV-REAL]   log [kode-jump][info] runtime dict value MRO TItemInfo.getItemID 18ms hit=true
+[NAV-REAL]   log [kode-jump][info] 定义请求返回 Avatar.py:7:23 hit
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=75ms chain=74ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=71ms chain=71ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=75ms chain=74ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=62ms chain=63ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=155ms pyOnly=86ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=147ms pyOnly=87ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=101ms pyOnly=87ms ->item_base.py close=20ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=101ms pyOnly=71ms ->item_base.py close=19ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=104ms pyOnly=70ms ->item_base.py close=17ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=103ms pyOnly=71ms ->item_base.py close=18ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[181,34,227,70,33,162] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[151,264,175,144,107,78] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NDdmNjEwOWEtZjQwYy00ZGY2LThjOWEtMWM5ZTA5NDg4NTM5" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[133,193,46,31,148,55] after=item_base.py in=0
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:38:57.800Z][0m Extension host with pid 1689262 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"ts","servingMode":"ts","clientAlive":false}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 3499ms resume=null
+COLD f12/pyOnly: 0:285/114 1:146/103 2:107/89 3:124/84 4:106/80 5:114/96 | worst 285
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:155/86 1:147/87 2:101/87 3:101/71 4:104/70 5:103/71 | worst 155
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=27ms chain=27ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=75ms chain=74ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=71ms chain=71ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=75ms chain=74ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=62ms chain=63ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=306 roots=none reload=0 staged=0 queue=0 graph=[L1 v1 L2 v2342/2342/2342 L3(v2,miss=305) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 181, 34, 227, 70, 33, 162 | after item_base.py
+STORM 1 f12(ms) : 151, 264, 175, 144, 107, 78 | after item_base.py
+STORM 2 f12(ms) : 133, 193, 46, 31, 148, 55 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 285 ms => no stall
+EXIT=0
+
+################ run rust-3
+[NAV-REAL] generating 2000+300 files ...
+small            7 files        0.6 KiB py-class=2 py-def=2 def-method=5 -> /tmp/kode-nav-real/small
+large         2005 files      194.7 KiB py-class=2001 py-def=4001 def-method=4 -> /tmp/kode-nav-real/large
+multi-root      18 files        1.5 KiB py-class=9 py-def=9 def-method=6 -> /tmp/kode-nav-real/multi-root
+big-py           5 files      754.0 KiB py-class=1 py-def=8000 def-method=8 -> /tmp/kode-nav-real/big-py
+def-heavy     1323 files      337.2 KiB py-class=0 py-def=0 def-method=7200 -> /tmp/kode-nav-real/def-heavy
+noise          406 files       38.8 KiB py-class=401 py-def=801 def-method=2 -> /tmp/kode-nav-real/noise
+adversarial      63 files        9.5 KiB py-class=54 py-def=54 def-method=0 -> /tmp/kode-nav-real/adversarial
+cpus=14 largeFiles=2000
+[NAV-REAL] resolving standalone VS Code 1.141.0 for linux-x64 ...
+- Resolving version...
+✔ Validated version: 1.141.0
+✔ Found existing install in /home/cui/.vscode-test/vscode-linux-x64-1.141.0
+[NAV-REAL] launching real extension host: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/code
+[90m[main 2026-12-11T00:38:58.649Z][0m [node-compile-cache] main: packaged cache inactive (status: disabled, configured: /home/cui/.vscode-test/vscode-linux-x64-1.141.0/resources/app/node-compile-cache/main, active: none)
+[90m[main 2026-12-11T00:38:58.696Z][0m StorageMainService: creating application shared storage
+[90m[main 2026-12-11T00:38:58.805Z][0m [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[90m[main 2026-12-11T00:38:58.805Z][0m [shared storage] Initializing fallback application storage (path: in-memory)
+[90m[main 2026-12-11T00:38:58.843Z][0m [shared storage] Fallback application storage initialized with 3 items
+[90m[main 2026-12-11T00:38:58.844Z][0m update#setState disabled
+[90m[main 2026-12-11T00:38:58.844Z][0m update#ctor - updates are disabled by the environment
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[90m[main 2026-12-11T00:39:00.140Z][0m AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[91m[main 2026-12-11T00:39:00.755Z][0m [AgentHost:stderr] (node:1690075) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 1690184.
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=255447bd-b8e8-47ff-a60a-f04e863c80a0 requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=255447bd-b8e8-47ff-a60a-f04e863c80a0 durationMs=871
+[AgentHost:renderer] Protocol connection established; clientId=255447bd-b8e8-47ff-a60a-f04e863c80a0
+Started initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Completed initializing default profile extensions in extensions installation folder. file:///tmp/kode-nav-real/extensions
+Loading development extension at /home/cui/workspaces/kode-cifix
+Extension 'github.copilot-chat' appears in product.json but enables LESS API proposals than the extension wants.
+package.json (LOSES): agentSessionsWorkspace
+agentsWindowConfiguration
+chatDebug
+chatHooks
+envIsConnectionMetered
+extensionsAny
+newSymbolNamesProvider
+interactive
+codeActionAI
+activeComment
+commentReveal
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+documentFiltersExclusive
+embeddings
+findTextInFiles
+findTextInFiles2
+languageModelToolSupportsModel
+findFiles2
+textSearchProvider
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+chatParticipantAdditions
+defaultChatParticipant
+contribSourceControlInputBoxMenu
+authLearnMore
+authIssuers
+testObserver
+aiTextSearchProvider
+chatParticipantPrivate
+chatProvider
+contribDebugCreateConfiguration
+chatReferenceDiagnostic
+textSearchProvider2
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelPricing
+inlineCompletionsAdditions
+chatStatusItem
+chatInputNotification
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+languageModelThinkingPart
+chatSessionsProvider
+devDeviceId
+contribEditorContentMenu
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+environmentPower
+terminalTitle
+toolInvocationApproveCombination
+chatSessionCustomizationProvider
+product.json (WINS): agentSessionsWorkspace
+agentsWindowConfiguration
+interactive
+terminalDataWriteEvent
+terminalExecuteCommandEvent
+terminalSelection
+terminalQuickFixProvider
+chatParticipantAdditions
+defaultChatParticipant
+embeddings
+chatProvider
+mappedEditsProvider
+aiRelatedInformation
+aiSettingsSearch
+codeActionAI
+findTextInFiles
+findTextInFiles2
+textSearchProvider
+textSearchProvider2
+activeComment
+commentReveal
+contribSourceControlInputBoxMenu
+contribCommentEditorActionsMenu
+contribCommentThreadAdditionalMenu
+contribCommentsViewThreadMenus
+contribChatEditorInlineGutterMenu
+extensionAffinity
+newSymbolNamesProvider
+findFiles2
+chatReferenceDiagnostic
+extensionsAny
+authLearnMore
+testObserver
+aiTextSearchProvider
+documentFiltersExclusive
+chatParticipantPrivate
+contribDebugCreateConfiguration
+inlineCompletionsAdditions
+chatReferenceBinaryData
+languageModelSystem
+languageModelCapabilities
+languageModelThinkingPart
+languageModelToolSupportsModel
+chatStatusItem
+taskProblemMatcherStatus
+contribLanguageModelToolSets
+textDocumentChangeReason
+resolvers
+taskExecutionTerminal
+dataChannels
+chatSessionsProvider
+chatSessionCustomizationProvider
+devDeviceId
+contribEditorContentMenu
+tokenInformation
+toolInvocationApproveCombination
+chatPromptFiles
+mcpServerDefinitions
+tabInputMultiDiff
+workspaceTrust
+chatHooks
+chatDebug
+envIsConnectionMetered
+environmentPower
+terminalTitle
+languageModelPricing
+chatInputNotification
+DELTA: authIssuers
+Proceeding with EXTRA proposals (authIssuers) because extension is in development mode. Still, this EXTENSION WILL BE BROKEN unless product.json is updated.
+Unknown channel: agentHostClientByokLm
+Unknown channel: agentHostClientProxy
+Unknown channel: agentHostClientProxy
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Settings Sync: Account status changed from uninitialized to unavailable
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[kode-trace] activate enter v0.2.1 commit=00f396dab233d7eeff79f3145c4500312261d81e host=linux arch=x64 ext=/home/cui/workspaces/kode-cifix
+[kode-trace] bin discover kode-mcp -> '/home/cui/workspaces/kode-cifix/target/debug/kode-mcp' rejected=none
+KBEngine Language Extension is now active!
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+Unknown channel: agentHostClientProxy
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+(node:1690184) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `exe --trace-deprecation ...` to show where the warning was created)
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[NAV-REAL] CORE track {"mode":"rust","servingMode":"rust","clientAlive":true}
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[NAV-REAL] RESCAN 0 3069ms resume=null files=2305 mro=0 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[NAV-REAL] workspace ready root=/tmp/kode-nav-real/large line=6 col=22
+[NAV-REAL] PYCOLD skipped (KODE_NAV_SKIP_PYCOLD=1: keep the backlog for the first press)
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] COLD 0 f12=285ms pyOnly=113ms ->item_base.py close=50ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 1 f12=145ms pyOnly=94ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 2 f12=115ms pyOnly=89ms ->item_base.py close=25ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 3 f12=127ms pyOnly=88ms ->item_base.py close=30ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 4 f12=120ms pyOnly=95ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] COLD 5 f12=110ms pyOnly=83ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] TRACE 0 wall=29ms chain=29ms invMro=0 loc=item_base.py
+[NAV-REAL]   log [kode-jump][info] 定义请求返回 Avatar.py:7:23 hit
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 1 wall=69ms chain=69ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 2 wall=69ms chain=68ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 3 wall=84ms chain=84ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] TRACE 4 wall=71ms chain=71ms invMro=0 loc=item_base.py
+[NAV-REAL]   health files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] WARM 0 f12=255ms pyOnly=96ms ->item_base.py close=22ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 1 f12=140ms pyOnly=78ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 2 f12=100ms pyOnly=81ms ->item_base.py close=21ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 3 f12=100ms pyOnly=82ms ->item_base.py close=23ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 4 f12=157ms pyOnly=65ms ->item_base.py close=29ms ->(none) invMro=0 pw[in=0,q=0]
+[NAV-REAL] WARM 5 f12=114ms pyOnly=79ms ->item_base.py close=24ms ->(none) invMro=0 pw[in=0,q=0]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 0 f12s=[169,33,222,65,33,161] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 1 f12s=[137,188,106,75,44,31] after=item_base.py in=0
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="local" conversationKey="vscode-chat-session://local/NjhjYTQ0NGEtZDJhMC00NTUwLWE5MWItOWY3YWYyN2M5Mjdi" modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[NAV-REAL] STORM 2 f12s=[125,211,63,28,162,67] after=item_base.py in=0
+[NAV-REAL] SERVE-FACE entities.xml Avatar (lands in Avatar.def) {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+[NAV-REAL] SERVE-FACE types.xml declaration ITEMINFO_LIST {"name":"types.xml declaration ITEMINFO_LIST","ms":1,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+[NAV-REAL] SERVE-FACE Avatar.def <Parent> word {"name":"Avatar.def <Parent> word","ms":0,"answered":true,"location":null}
+[NAV-REAL] DONE ok=true
+[90m[main 2026-12-11T00:39:20.588Z][0m Extension host with pid 1690184 exited with code: 0, signal: unknown.
+Exit code:   0
+===== NAV-REAL RESULT =====
+activationMs   : 0
+core track     : {"mode":"rust","servingMode":"rust","clientAlive":true}
+scanResume     : null (adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)
+afterColdQueue : {"diagnosticsQueued":0,"diagnosticsInFlight":0,"annotationUpdates":0,"caches":{"parsedDocuments":{"entries":8,"maxEntries":8,"bytes":822,"maxBytes":8388608},"databaseSchemas":{"entries":1,"capacity":32},"annotationIndex":{"entries":0,"ttlMs":3000}},"worker":{"running":0,"queued":0,"queuedBytes":0,"maxQueuedBytes":8388608,"peakQueuedBytes":0,"budgetRejects":0,"degradedFiles":[],"postedBytes":0,"maxPostedJobs":16,"maxPostedBytes":8388608},"annotationBuilds":{"running":0,"waiting":0,"cancelled":0},"indexTasksQueued":0,"schemaColdBuilds":0} | scanResume after COLD null
+PYCOLD chain   : undefined ms
+RESCAN 0     : 3069ms resume=null
+COLD f12/pyOnly: 0:285/113 1:145/94 2:115/89 3:127/88 4:120/95 5:110/83 | worst 285
+COLD invMro    : 0,0,0,0,0,0
+COLD afterF    : item_base.py,item_base.py,item_base.py,item_base.py,item_base.py,item_base.py
+WARM f12(ms)   : 0:255/96 1:140/78 2:100/81 3:100/82 4:157/65 5:114/79 | worst 255
+WARM invMro    : 0,0,0,0,0,0
+WARM queue     : 0,0,0,0,0,0
+SERVE-FACE     : {"name":"entities.xml Avatar (lands in Avatar.def)","ms":1,"answered":true,"location":null}
+SERVE-FACE     : {"name":"types.xml declaration ITEMINFO_LIST","ms":1,"answered":true,"location":"/tmp/kode-nav-real/large/scripts/entity_defs/Avatar.def"}
+SERVE-FACE     : {"name":"Avatar.def <Parent> word","ms":0,"answered":true,"location":null}
+STORM queue    : r0[] r1[] r2[]
+hoverTimeouts  : 
+invMro max     : 0 (baseline anchor 1008/request; PASS vs ceiling, IDXRECON-02)
+TRACE 0 wall=29ms chain=29ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 1 wall=69ms chain=69ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 2 wall=69ms chain=68ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 3 wall=84ms chain=84ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+TRACE 4 wall=71ms chain=71ms invMro=0 loc=item_base.py
+    health: files=2305 mro=1 scan=1/1 epoch=304 roots=none reload=0 staged=0 queue=0 graph=[L1 v0 L2 v2306/2306/2306 L3(v2,miss=303) L4 v1 fp=239826132041a314 absent L5 n/a]
+STORM 0 f12(ms) : 169, 33, 222, 65, 33, 161 | after item_base.py
+STORM 1 f12(ms) : 137, 188, 106, 75, 44, 31 | after item_base.py
+STORM 2 f12(ms) : 125, 211, 63, 28, 162, 67 | after item_base.py
+error          : null
+===========================
+[NAV-REAL] BOOT-MARKS = entries 0 / exits 0 PASS
+[NAV-REAL] SLOWEST = 285 ms => no stall
+EXIT=0
+

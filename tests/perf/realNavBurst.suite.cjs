@@ -51,11 +51,31 @@ exports.run = async function run() {
     await vscode.workspace.getConfiguration('kbengine').update(
       'jumpLog', jumpLogOn, vscode.ConfigurationTarget.Workspace);
 
+    // IDXRECON-19: pin the serving track BEFORE activation. runTests writes
+    // .vscode/settings.json but launches with an explicit folder, which does not
+    // apply workspace settings on its own; the user-level write under the
+    // isolated --user-data-dir reaches every workspace folder.
+    const wantedBackend = process.env.KODE_NAV_BACKEND;
+    if (wantedBackend) {
+      await vscode.workspace.getConfiguration('kbengine').update(
+        'core.backend', wantedBackend, vscode.ConfigurationTarget.Global);
+    }
+
     const ext = vscode.extensions.getExtension('cuihairu.kode-kbengine');
     const a0 = Date.now();
     if (ext) { await ext.activate(); }
     result.activationMs = Date.now() - a0;
     const api = ext ? ext.exports : null;
+    // Record what the EXTENSION sees (config read back + gate serving mode), not
+    // what the env asked for: a rust leg that silently fell back to ts must be
+    // visible in the evidence instead of passing as the Rust track.
+    const track = api && api.getCoreTrack ? api.getCoreTrack() : null;
+    result.track = track;
+    say('CORE track ' + JSON.stringify(track));
+    if (wantedBackend === 'rust' && (!track || track.servingMode !== 'rust')) {
+      throw new Error('KODE_NAV_BACKEND=rust but the extension serves ' +
+        JSON.stringify(track) + ' (missing kode-server binary or serverPath?)');
+    }
     // IDXRECON-15: sub-ms boot marks inside definition requests (cold-start
     // segmentation: framework gap vs in-chain span). Off unless asked.
     if (process.env.KODE_NAV_TRACE === '1' && api && api.setBootTrace) {
@@ -246,10 +266,62 @@ exports.run = async function run() {
         await sleep(30);
       }
       const done = await Promise.all(marks);
-      result.pressStorm.push({ round, f12s: done, after: activeBase() });
-      say(`STORM ${round} f12s=[${done.join(',')}] after=${activeBase()}`);
+      // Same gauge every other phase reads (without it STORM has no queue face).
+      const pw = gauge();
+      result.pressStorm.push({ round, f12s: done, after: activeBase(), queued: pw ? pw.indexTasksQueued : null });
+      say(`STORM ${round} f12s=[${done.join(',')}] after=${activeBase()} in=${pw && pw.indexTasksQueued}`);
       await focusCaller();
       await sleep(50);
+    }
+
+    // IDXRECON-19: the nav-burst jump lands on item_base.py inside the TS
+    // definition chain, ahead of every serve face (serveDefinitionFromRust only
+    // answers corpus .def / XML), so the track cannot move the numbers above.
+    // Probe the server directly instead: answered / landed / no landing / error,
+    // so a Rust track that never answers is visible, not silently read as ts.
+    // (types.xml: a declaration word and a `<Type>` value word; Avatar.def has
+    // no <Parent>, so its probe records the honest no landing.)
+    if (result.track && result.track.servingMode === 'rust' && api && api.probeCoreServer) {
+      const probes = [];
+      const entities = path.join(ROOT, 'scripts', 'entities.xml');
+      const types = path.join(ROOT, 'scripts', 'entity_defs', 'types.xml');
+      const avatarDef = path.join(ROOT, 'scripts', 'entity_defs', 'Avatar.def');
+      // At most one corpus file per kind: a second entities.xml makes the Rust
+      // entity landing ambiguous (same-name candidates > 1 -> null).
+      const texts = new Map();
+      const readRows = (file) => {
+        if (!texts.has(file)) { texts.set(file, fs.readFileSync(file, 'utf8').split('\n')); }
+        return texts.get(file);
+      };
+      if (fs.existsSync(entities)) {
+        probes.push(['entities.xml Avatar (lands in Avatar.def)', 'textDocument/definition', entities,
+          '<root><Avatar/></root>', 0, 7]);
+      }
+      if (fs.existsSync(types)) {
+        // Registry declaration word: the declaration line, or the corpus `Type`
+        // consumer site (observed: Avatar.def, the only item type consumer).
+        const rows = readRows(types);
+        const line = rows.findIndex((l) => l.trim() === '<ITEMINFO_LIST>');
+        probes.push(['types.xml declaration ITEMINFO_LIST', 'textDocument/definition', types, rows.join('\n'),
+          Math.max(0, line), 4]);
+      }
+      if (fs.existsSync(avatarDef)) {
+        const rows = readRows(avatarDef);
+        const parent = rows.findIndex((l) => /<\s*Parent\s*>/.test(l));
+        probes.push(['Avatar.def <Parent> word', 'textDocument/definition', avatarDef, rows.join('\n'),
+          Math.max(0, parent), parent >= 0 ? rows[parent].indexOf('>', rows[parent].indexOf('Parent')) + 2 : 0]);
+      }
+      result.serveFaces = [];
+      for (const [name, method, uri, text, line, character] of probes) {
+        let row;
+        try {
+          row = { name, ...(await api.probeCoreServer(method, uri, text, line, character)) };
+        } catch (e) {
+          row = { name, answered: false, error: String((e && e.message) || e) };
+        }
+        result.serveFaces.push(row);
+        say(`SERVE-FACE ${name} ${JSON.stringify(row)}`);
+      }
     }
 
     result.navEvents = events.slice(-60);

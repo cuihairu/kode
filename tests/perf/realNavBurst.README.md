@@ -15,6 +15,9 @@ pnpm run test:navburst
 `2` = **复现卡顿**（最慢 >1000ms，判定 REPRODUCED），`1` = 运行错误。
 结尾打印 COLD / WARM / STORM 三相数字表（f12/pyOnly 耗时、队列积压、
 hoverTimeouts 预算超时层、逐请求决策日志）。
+钉了 `KODE_NAV_BACKEND` 时另打印 `core track`（扩展侧读回的模式与解答轨）、rust 腿的
+`SERVE-FACE`（直连 kode-server 探 entities.xml/types.xml/.def 定义面：作答/落点/无落点/错误）
+与每轮 `STORM queue`（轮末 `indexTasksQueued`）。
 
 ## 环境变量
 
@@ -30,6 +33,7 @@ hoverTimeouts 预算超时层、逐请求决策日志）。
 | `KODE_NAV_SKIP_PYCOLD` | — | `1` = 跳过 PYCOLD 探询（否则探询会先把积压吃掉，首按测不到） |
 | `KODE_NAV_TRACE` | — | `1` = 打开定义请求入口/返回的 `[kode-jump][boot]` 标记（IDXRECON-15 冷启动归因：两标记之间 = 链内耗时；取消也有 `exit-cancel`，入口/出口数不等即 FAIL） |
 | `KODE_NAV_TRACE_DETAILED` | — | `1` = 另记每次定向 `.def` glob 的耗时（`targeted-glob <名> <ms> n=<命中数>`） |
+| `KODE_NAV_BACKEND` | — | `ts`/`rust` = 激活前以用户级设置钉住 `kbengine.core.backend`（`runTests` 带显式目录不套工作区设置，故写 user 级），做 IDXRECON-19 双轨 A/B；`rust` 腿若实际落到 ts 直接 FAIL |
 | `KODE_NAV_KEEP` | — | `1` = 保留临时 fixture 目录（`%TEMP%/kode-nav-real`） |
 | `KODE_VSCODE_EXE` | 自动 | 覆盖本机 VS Code 可执行路径 |
 | `KODE_VSCODE_VERSION` | 1.141.0 | 本机 VS Code 缺失时的独立下载版本 |

@@ -93,7 +93,7 @@ export { setProcessTopologySchedulerForTests, getProcessTopologySchedulerForTest
 
 
 import { registerRustFileChangeConsumer } from './backend/fileChangeBypass';
-import { shadowMirrorCorpusDocument, shadowReleaseCorpusDocument } from './backend/kodeCoreShadowFaces';
+import { getKodeCoreShadowGate, shadowMirrorCorpusDocument, shadowReleaseCorpusDocument } from './backend/kodeCoreShadowFaces';
 
 
 
@@ -1996,6 +1996,15 @@ export function activate(context: vscode.ExtensionContext) {
     getRecentHoverTimeouts,
     clearRecentHoverTimeouts,
     getIndexHealth: () => pythonClassIndex.getHealthSnapshot(),
+    // IDXRECON-19: the dual-track A/B readback -- effective backend mode, the
+    // serving mode the definition face really uses, and whether the Rust
+    // client is alive (a rust leg that fell back to ts must not pass silently).
+    getCoreTrack: () => {
+      const gate = getKodeCoreShadowGate();
+      return gate
+        ? { mode: gate.mode, servingMode: gate.servingMode, clientAlive: gate.state.clientAlive }
+        : null;
+    },
     // IDXRECON-15: boot-phase marks on/off (harness attribution; off by default)
     setBootTrace: (enabled: boolean) => setBootTraceEnabled(enabled === true),
     setBootTraceDetailed: (enabled: boolean) => setBootTraceDetailed(enabled === true),
@@ -2008,6 +2017,34 @@ export function activate(context: vscode.ExtensionContext) {
     getInvalidateMroCallCount: () => pythonClassIndex.getInvalidateMroCallCount(),
     // IDXRECON-06: mroCache 容量量规（IDE-REV-031 口径;长会话内存曲线断言面）
     getMroCacheGauge: () => pythonClassIndex.getMroCacheGauge(),
+    // IDXRECON-19: raw server probe for the serve faces the TS definition chain
+    // never reaches (corpus .def / XML). Tracks the requests/responses/errors;
+    // `null` result = the server answered without a landing. Throws when the
+    // gate has no Rust client (a ts track has nothing to probe).
+    probeCoreServer: async (method: string, uri: string, text: string, line: number, character: number) => {
+      const gate = getKodeCoreShadowGate();
+      if (!gate || !gate.serveFromRust()) {
+        throw new Error('no rust serve track');
+      }
+      const languageId = uri.toLowerCase().endsWith('.def') ? 'kbengine-def' : 'xml';
+      await gate.mirrorDocument(uri, languageId, 1, text);
+      const p0 = Date.now();
+      try {
+        const result = await gate.serveInRust<{ uri?: string } | null>(
+          method,
+          { textDocument: { uri }, position: { line, character } },
+          null,
+          { timeoutMs: 5000 }
+        );
+        return {
+          ms: Date.now() - p0,
+          answered: true,
+          location: result && typeof result.uri === 'string' ? result.uri : null
+        };
+      } catch (error) {
+        return { ms: Date.now() - p0, answered: false, error: String((error as Error)?.message ?? error) };
+      }
+    },
     // Timed definition request through the exact chain the registered provider
     // uses (PythonDefinitionProvider.provideDefinition), so the harness measures
     // the same budget/cancellation semantics as a real F12.

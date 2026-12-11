@@ -163,8 +163,43 @@ pending 答复按面计数（`data-dict` / `spacedata`），健康快照尾部 `
 | 1 | pre | **1488ms** | 103~141ms | 161ms | 239ms | 2（REPRODUCED） |
 | 2 | post | **268ms** | 102~126ms | 153ms | 239ms | 0（无卡顿） |
 
-- 判读：冷首按 1488→268ms（−82%），首次满足总验收门「冷启动连按 <200ms」的首按段；其余各按 ≤141ms。
+- 判读：冷首按 1488→268ms（−82%），首次低于卡顿门（1000ms）且其余各按 ≤141ms；冷首按仍高于 <200ms 目标（见上「残余」）。
   COLD/WARM invMro 全 0、WARM queue 0、BOOT-MARKS 0/0、SLOWEST 268ms。
 - 残余 268ms 首按=首扫首 chunk + 组合根派生自身，本批不再触碰。
 - post 原始输出：`2026-12-11-real-nav-burst-idxrecon15-lingate-run.txt`（pre 轮原始日志未入库，数字为本表摘录）。
 - 注：`pythonDefinition.ts` / `pythonClassIndex.ts` 行位移按文本身份重探锚点（perfCallChainDoc ANCHORS 与 baseline §7 同 commit 锁步）。
+
+## 双轨 A/B：`kbengine.core.backend=ts|rust`（IDXRECON-19，2026-12-11）
+
+harness 新增 `KODE_NAV_BACKEND=ts|rust`：suite 在激活**之前**写 user 级 `kbengine.core.backend`
+（`runTests` 显式给文件夹路径启动时 `.vscode/settings.json` 不自动生效，user 级写入落在隔离
+`--user-data-dir` 内），并在激活后从扩展读回轨道；要求 rust 而扩展实际服务 ts（缺二进制）时**直接报错**，
+不冒充 rust 腿。同步补两处同口径采集：STORM 轮结束时读与其他相相同的 `indexTasksQueued`；
+rust 腿对 nav-burst 自身跳转根本到不了的 serve 面（`.def`/XML 词）直接探 kode-server
+（答/落地/无落地/错，逐项计数）。
+
+**结论先说：nav-burst 自身数字与轨道无关。** 跳转 `equipInfo.getItemID()` 是 Python 面，在
+`provideDefinitionImpl` 内 item_base 页即命中（`serveDefinitionFromRust` 只答 corpus `.def`/XML，
+`isCorpusDocument` 闸），TS 链**先于**任何 serve 面返回，所以调用方页上的 F12 从来不走 Rust 服务轨。
+
+真机数字（2305 文件 fixture，`SKIP_PYCOLD=1 RESCANS=1 BURST=6`，ts/rust 交替 3 轮，同机同会话）：
+
+| 轮 | 轨道 | core track 读回 | COLD #0 | COLD 最差 | WARM 最差 | STORM 最差 | hoverTimeouts | WARM queue | STORM queue（轮末） | invMro | 退出码 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | ts | ts / clientAlive=false | 299 | 299 | 229 | 256 | 0 | 0 | — | 0 | 0 |
+| 1 | rust | rust / clientAlive=true | 258 | 258 | 151 | 216 | 0 | 0 | — | 0 | 0 |
+| 2 | ts | ts | 250 | 250 | 169 | 214 | 0 | 0 | — | 0 | 0 |
+| 2 | rust | rust | 278 | 278 | 155 | 243 | 0 | 0 | — | 0 | 0 |
+| 3 | ts | ts | 285 | 285 | 155 | 264 | 0 | 0 | — | 0 | 0 |
+| 3 | rust | rust | 285 | 285 | 255 | 222 | 0 | 0 | — | 0 | 0 |
+
+- **无回退**：任一相 rust 腿都不高于 ts 腿的轮内噪声（逐轮交替，两轨数字互相交错；SLOWEST 全 ≤299ms，退出码全 0）。
+  hoverTimeouts 两轨全空 = 无新卡顿层。STORM queue 在每轮 6 按之后采一次，`—` = 未采到值（已回落），
+  逐按积压与 WARM 同口径（2ms 队列 `indexTasksQueued`）；采样点只在轮末、不是逐按峰值，这是本单的采集局限。
+- **Rust 服务轨实答**（rust 腿逐轮）：`types.xml` 声明词 `ITEMINFO_LIST` → 1~2ms 答、落地 `Avatar.def`（corpus 消费点）；
+  `entities.xml` `Avatar` 答、无落地（fixture 唯一 `Avatar.def` 无 `<Parent Avatar>` 消费，Rust 不伪造落点，回落 TS）；
+  `Avatar.def` 词答、无落地。ts 腿不跑该探测（无 Rust 客户端）。
+- 局限（如实）：nav-burst **没有**把负载压到 Rust 服务面上——跳转入口决定它到不了那里。Rust 轨的卡顿面
+  （`textDocument/definition` 的 `drain_index_for_request` / 交互预算）需要在 `.def`/XML 上按 F12 的
+  另一套真机场景才能压出来，本单未建，登记为后续；本单只证明了「同一入口双向配置下 ts/rust 无新卡顿」。
+- 原始输出：`2026-12-11-real-nav-burst-idxrecon19-dual-track.txt`（6 轮完整日志）。

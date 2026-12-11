@@ -15,6 +15,8 @@
  *      KODE_NAV_RESCANS=N forces N full re-scans before COLD (IDXRECON-14 backlog A/B),
  *      KODE_NAV_TRACE=1 adds sub-ms boot marks to the jump log (cold attribution),
  *      KODE_NAV_SKIP_PYCOLD=1 skips the PYCOLD probe (keeps the scan backlog for the first press),
+ *      KODE_NAV_BACKEND=ts|rust pins kbengine.core.backend for the whole run (IDXRECON-19 dual-track
+ *      A/B; rust needs a built kode-server under target/{debug,release}),
  *      KODE_VSCODE_EXE (override local VS Code path), KODE_VSCODE_VERSION (download fallback).
  *
  * Real-machine pitfalls built in (see realNavBurst.README.md):
@@ -43,6 +45,11 @@ const OUT = path.join(TMP, 'result.json');
 const VSC_VERSION = process.env.KODE_VSCODE_VERSION || '1.141.0';
 const USER_DATA = path.join(TMP, 'user-data');
 const EXT_DIR = path.join(TMP, 'extensions');
+// IDXRECON-19 dual-track A/B: '' = leave kbengine.core.backend at its default.
+const BACKEND = process.env.KODE_NAV_BACKEND || '';
+if (BACKEND && BACKEND !== 'ts' && BACKEND !== 'rust') {
+  throw new Error('KODE_NAV_BACKEND must be ts|rust: ' + BACKEND);
+}
 
 const write = (rel, content) => {
   const t = path.join(ROOT, ...rel.split('/'));
@@ -128,14 +135,23 @@ function buildFixture() {
   // CodeLens providers computed on the jumped-to page hold up the F12 command.
   const jumpLog = process.env.KODE_NAV_JUMPLOG !== '0';
   const codeLens = process.env.KODE_NAV_CODELENS !== '0';
-  fs.mkdirSync(path.join(ROOT, '.vscode'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, '.vscode', 'settings.json'), JSON.stringify({
+  const settings = {
     'kbengine.jumpLog': jumpLog,
     'editor.codeLens': codeLens,
     'kbengine.showFinalConfigOnOpen': false,
     'kbengine.python.stubExport': false,
+    // IDXRECON-19: keep the pyrefly stub writer off (same discipline as the
+    // teardown-race gates); no stubs are read by any phase.
+    'kbengine.infer.enabled': false,
     'kbengine.python.extraPathsSync': false
-  }, null, 2));
+  };
+  // IDXRECON-19: pin the Core serving track (the suite writes it to user scope
+  // before activation; this copy is for humans reading the kept fixture).
+  if (BACKEND) {
+    settings['kbengine.core.backend'] = BACKEND;
+  }
+  fs.mkdirSync(path.join(ROOT, '.vscode'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, '.vscode', 'settings.json'), JSON.stringify(settings, null, 2));
 }
 
 async function main() {
@@ -193,7 +209,8 @@ async function main() {
       KODE_NAV_CODELENS: process.env.KODE_NAV_CODELENS || '1',
       KODE_NAV_SKIP_PYCOLD: process.env.KODE_NAV_SKIP_PYCOLD || '',
       KODE_NAV_RESCANS: process.env.KODE_NAV_RESCANS || '',
-      KODE_NAV_TRACE: process.env.KODE_NAV_TRACE || ''
+      KODE_NAV_TRACE: process.env.KODE_NAV_TRACE || '',
+      KODE_NAV_BACKEND: BACKEND
     },
     launchArgs: [
       ROOT,
@@ -209,6 +226,10 @@ async function main() {
   const worst = (rows) => Math.max(0, ...(rows || []).map((r) => r.f12));
   console.log('\n===== NAV-REAL RESULT =====');
   console.log('activationMs   :', result.activationMs);
+  // IDXRECON-19: the track the extension actually served on (config read back
+  // from the extension, not the requested env value) and whether the Rust
+  // server leg ever answered.
+  console.log('core track     :', JSON.stringify(result.track));
   console.log('scanResume     :', JSON.stringify(result.scanResume),
     '(adopted=checkpoint take-over; IDXRECON-14 runs need adopted=0/scanned=FILES)');
   console.log('afterColdQueue :', JSON.stringify(result.afterColdQueue),
@@ -231,6 +252,11 @@ async function main() {
       }
     }
   }
+  for (const row of result.serveFaces || []) {
+    console.log('SERVE-FACE     :', JSON.stringify(row));
+  }
+  console.log('STORM queue    :', (result.pressStorm || [])
+    .map((s) => `r${s.round}[${(s.queued || []).join(',')}]`).join(' '));
   console.log('hoverTimeouts  :', (result.hoverTimeouts || []).map((h) => `${h.layer}=${h.elapsedMs}/${h.budgetMs}`).join(' '));
   // IDXRECON-02 anchor: the probe-measured baseline is 1008 invalidateMroForFile
   // calls per cold request (2026-12-09; the earlier 148 log count was a jumpLog
