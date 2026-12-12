@@ -607,7 +607,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // provideHover re-probed 320->321; provenance follows the baseline lockstep.
   // 2026-11-28 (dict-face restore): typesXmlPathForDocument helper +8 lines
   // above the entry, provideHover re-probed 321->329.
-  ['src/languageProviders/hover.ts', 330, 'provideHover('],
+  // 2026-12-12 (CI anchor re-probe): provideHover sat at line 331 while the
+  // anchor pinned 330, so the anchor-drift gate went red on every build;
+  // re-probed 330->331, provenance follows the baseline lockstep.
+  ['src/languageProviders/hover.ts', 331, 'provideHover('],
   // 2026-11-29 (def module-split batch): interface def collection in the
   // python class index and the pushDefChain extraction in navigation.ts
   // added +1 line above the shared entry, shadowCompareDefinition call
