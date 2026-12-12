@@ -59,10 +59,8 @@ import {
   childrenByName,
   dottedPath,
   splitMember,
-  assignmentParts,
   findNearestWriteAst,
   lineOfNode,
-  offsetOfLine,
   unwrapParens,
   argParts,
   stringLiteralText,
@@ -434,7 +432,7 @@ async function resolveExprNode(
   const entitiesLookup = matchEntitiesLookup(ctx, node);
   if (entitiesLookup) {
     return resolveEntitiesLookup(
-      ctx, entitiesLookup.arg, entitiesLookup.isSubscript, node, depth, locator, annotate
+      ctx, entitiesLookup.arg, entitiesLookup.isSubscript, node, depth
     );
   }
   // TYP-ENTID: `EXPR.id` on create-call provenance → EntityId[T] (a miss falls through
@@ -819,9 +817,7 @@ async function resolveEntitiesLookup(
   argNode: SyntaxNode,
   isSubscript: boolean,
   exprNode: SyntaxNode,
-  depth: number,
-  locator: DefPropertyLocator,
-  annotate: AnnotationResolver
+  depth: number
 ): Promise<SelfPropertyResolved | null> {
   const searchLine = lineOfNode(ctx, exprNode);
   const idAnnotation = await resolveEntityIdProvenanceNode(ctx, searchLine, argNode, null, depth);

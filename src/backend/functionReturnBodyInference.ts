@@ -48,7 +48,6 @@ import {
   argParts,
   stringLiteralText,
   assignmentParts,
-  findNearestWriteAst,
   lineOfNode,
   offsetOfLine,
   scopeChain,

@@ -259,6 +259,57 @@ describe('TYP-DICTGET hover: dict.get() 赋值类型推导(2026-11-24 用户令)
   });
 });
 
+describe('TYP-ENTGET hover/inlay: entities.get 创建溯源(真机 workspace)', () => {
+  // create-provenance id (literal direct) relayed through a self attribute;
+  // the lookup result is the entity class with an honest `| None` tail
+  const ENTGET_PY = [
+    'class Hero:',
+    '    def hunt(self):',
+    '        self.monsterId = KBEngine.createEntity("Monster", 1, pos, dir, {}).id',
+    '        target = KBEngine.entities.get(self.monsterId)',
+    '        print(target)'
+  ].join('\n');
+  // `        target = KBEngine.entities.get(self.monsterId)` — target spans [8,14]
+  const ENTGET_VAR_POSITION = new Position(3, 10);
+
+  const setupEntgetWorkspace = (): void => {
+    setupWorkspace();
+    fs.writeFileSync(pyPath, ENTGET_PY);
+  };
+
+  it('hover target → Monster | None + 来源注(创建点溯源,非 def 声明)', async () => {
+    setupEntgetWorkspace();
+    const { provider } = makeProvider();
+    const result = await provider.provideHover(
+      makeTextDocument(ENTGET_PY, { fileName: pyPath, languageId: 'python' }),
+      ENTGET_VAR_POSITION
+    );
+    expect(result).not.toBeNull();
+    const text = JSON.stringify(result);
+    expect(text).toContain('target: Monster | None');
+    // honest `| None` tail (get may miss); the type comes from create-site
+    // provenance (no monsterId def declaration here — a provenance miss falls
+    // back to the plain chain, never invents a class). The contract that
+    // provenance beats a def uint64 lives in entityLookupTypeInference.test.ts
+    expect(text).not.toContain('类型未解析');
+  });
+
+  it('inlay target → `: Monster | None`(行内视觉面)', async () => {
+    setupEntgetWorkspace();
+    manager = new EntityMappingManager({ subscriptions: [] } as never);
+    const provider = new PythonTypeInlayHintsProvider(manager);
+    const hints = await provider.provideInlayHints(
+      makeTextDocument(ENTGET_PY, { fileName: pyPath, languageId: 'python' }),
+      new Range(new Position(0, 0), new Position(4, 200))
+    );
+    const labels = hints.map(h => h.label as string);
+    expect(labels).toContain(': Monster | None');
+    // (the create site is a `self.x = ...` assignment line — out of the bare-word
+    // assignment inlay face; EntityId[Monster] coexistence is pinned by the
+    // TYP-ENTGET case in tests/typeInlayHints.test.ts)
+  });
+});
+
 describe('wire 类型与内存类型分离:Python 侧显示运行时类', () => {
   const RUNTIME_PY = [
     'class ITEM_INFO_LIST_PICKLER:',
