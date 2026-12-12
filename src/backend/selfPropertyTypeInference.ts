@@ -35,9 +35,40 @@
  * (atoms deduped, joined ` | `). All operands must resolve — any miss is an honest null (never a partial union);
  * one operand honestly Any degrades the whole union to Any. The union is the operands' type upper bound
  * (Python's falsy-branch narrowing of `or` is not modeled).
+ *
+ * AST substrate (user order 2026-12-11: "why is this regex-matching statements when we already have the AST"):
+ * statement/expression structure is read from the @lezer/python tree via typeExpressionAst (assignments, for-targets,
+ * scopes, dotted paths, call/member peels) instead of per-line regex. Word-shaped hover entries parse their word
+ * through the same parser, so the whole chain evaluates real syntax nodes; unrecognized shapes stay honest nulls.
  */
 import { PYTHON_TYPE_STUB_FALLBACK } from '../pythonTypeStubs';
 import type { PythonSelfAccess } from './pythonLanguageUtils';
+import {
+  matchEntityCreate,
+  matchEntityIdSuffix,
+  matchEntitiesLookup,
+  entityIdAnnotation,
+  peelEntityIdElement
+} from './entityLookupTypeInference';
+import { nodeText } from './pythonAst';
+import {
+  buildExprContext,
+  parseSingleExpr,
+  expressionChildrenOf,
+  childByName,
+  childrenByName,
+  dottedPath,
+  splitMember,
+  assignmentParts,
+  findNearestWriteAst,
+  lineOfNode,
+  offsetOfLine,
+  unwrapParens,
+  argParts,
+  stringLiteralText,
+  type ExprAstContext
+} from './typeExpressionAst';
+import type { SyntaxNode } from '@lezer/common';
 
 /** used by the hoverMarkdown formatting-only layer to judge Any (hoverMarkdown must not import the vscode chain) */
 export { PYTHON_TYPE_STUB_FALLBACK };
@@ -98,57 +129,6 @@ export interface SelfPropertyResolved {
   rawTypeName?: string | null;
   /** Proven Python in-memory class for this Property's wire type. */
   runtimeTypeName?: string | null;
-}
-
-/**
- * Split an expression on top-level `or` alternatives (OR-UNION, 2026-12-10): `a or b[0]` →
- * [`a`, `b[0]`] (the subscript binds tighter — the split happens before the subscript peel);
- * `or` inside strings / brackets / parens never splits (mis-split only under-infers, same
- * honest contract as splitSubscripts). Returns null when there is no top-level `or` (the
- * caller keeps the single-expression path) and also for empty alternatives (malformed,
- * honest miss). Chained `a or b or c` yields all three.
- */
-export function splitOrAlternatives(expr: string): string[] | null {
-  // Mask strings (length-preserving) so a quoted `or` never splits the expression
-  let masked = '';
-  let quote = '';
-  for (let i = 0; i < expr.length; i += 1) {
-    const ch = expr[i];
-    if (quote) {
-      masked += ' ';
-      if (ch === '\\') { i += 1; masked += ' '; } else if (ch === quote) { quote = ''; }
-      continue;
-    }
-    if (ch === '\'' || ch === '"') { quote = ch; masked += ' '; continue; }
-    masked += ch;
-  }
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  // token scan at depth zero: `or` as a whole word
-  for (let i = 0; i < masked.length; i += 1) {
-    const ch = masked[i];
-    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
-    if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max(0, depth - 1); continue; }
-    if (depth !== 0) { continue; }
-    if (masked.startsWith('or', i)) {
-      const before = i === 0 ? ' ' : masked[i - 1];
-      const after = i + 2 < masked.length ? masked[i + 2] : ' ';
-      if (!/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(after)) {
-        parts.push(expr.slice(start, i).trim());
-        start = i + 2;
-        i += 1;
-      }
-    }
-  }
-  if (parts.length === 0) {
-    return null;
-  }
-  parts.push(expr.slice(start).trim());
-  if (parts.some(part => part.length === 0)) {
-    return null;
-  }
-  return parts;
 }
 
 /** OR-UNION atom merge: annotations split on top-level ` | ` (bracket-aware — `Dict[str, A | B]`
@@ -224,29 +204,6 @@ function mergeOrResolved(
   };
 }
 
-/** Whole-expression outer parens: `(a or b)` → `a or b` (only when the closing paren wraps the
- * entire string); `f(a or b)` / `(a or b)[0]` stay as-is (the paren is part of a larger primary). */
-function stripOuterParens(expr: string): string {
-  let trimmed = expr.trim();
-  while (trimmed.startsWith('(') && trimmed.endsWith(')')) {
-    let depth = 0;
-    let wrapsAll = true;
-    for (let i = 0; i < trimmed.length; i += 1) {
-      const ch = trimmed[i];
-      if (ch === '(') { depth += 1; }
-      else if (ch === ')') {
-        depth -= 1;
-        if (depth === 0 && i < trimmed.length - 1) { wrapsAll = false; break; }
-      }
-    }
-    if (!wrapsAll || depth !== 0) {
-      break;
-    }
-    trimmed = trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
-}
-
 /** max variable-indirection depth (assignment/iteration target → chase its source one more level; cycle/long-chain guard) */
 const MAX_VAR_INDIRECTION = 2;
 
@@ -256,6 +213,10 @@ const MAX_VAR_INDIRECTION = 2;
  * the RHS annotation), the element type peeled via a subscript suffix or a for-iterable (②); assignment locals
  * continue the inference (one level of variable indirection); empty <of>/cycle/missing → Any + reason (④). Shape
  * mismatch (not a def property/element position) or unresolvable → null (the caller falls back to the plain hover chain).
+ *
+ * AST substrate: one shared @lezer/python parse of `lines` drives the whole chain. A word-shaped entry the document
+ * tree cannot resolve (fragment inputs / torn parses) is retried as a single-expression parse of the word itself —
+ * still the same node chain, never a regex statement scan.
  */
 export async function resolveSelfPropertyAnnotation(
   lines: readonly string[],
@@ -267,32 +228,26 @@ export async function resolveSelfPropertyAnnotation(
   resolveDictValue?: DictValueResolver,
   resolveRuntimeValueType?: RuntimeValueTypeResolver
 ): Promise<SelfPropertyResolved | null> {
-  // the hovered word is a self.<property> segment → container annotation (①; a subscript suffix belongs to the outer
-  // expression — hovering the base name always yields the container type; the element type comes from the variable continuation face; the ambiguity is not guessed, the base name's own type is given).
-  if (selfAccess) {
-    return resolveSelfAccess(selfAccess, locator, annotate);
+  const ctx = buildExprContext(lines);
+  const gate = await resolveSelfPropertyAnnotationAst(
+    ctx, hoverLine, word, selfAccess, locator, annotate, resolveDictValue, resolveRuntimeValueType
+  );
+  if (gate) {
+    return gate;
   }
-  if (!/^[A-Za-z_]\w*$/.test(word)) {
+  // fragment fallback: a bare word the document tree has no write for (or a
+  // fragment document) still goes through the node chain via a single-expression
+  // parse of the word — no statement regex anywhere.
+  if (selfAccess || !/^[A-Za-z_]\w*$/.test(word)) {
     return null;
   }
-  // the hovered word is a plain variable → scan up for the nearest write (for-target / assignment)
-  const write = findNearestWrite(lines, hoverLine, word);
-  if (!write) {
+  const parsed = parseSingleExpr(word);
+  if (!parsed) {
     return null;
   }
-  if (write.kind === 'for') {
-    // `for word in ITER:` → take the <of> element after the ITER container annotation
-    const container = await resolveExpr(
-      write.iterable, 0, lines, write.line, locator, annotate, resolveDictValue
-    );
-    if (!container) {
-      return null;
-    }
-    return takeElement(container, word);
-  }
-  // `word = RHS` → RHS's own annotation (subscript suffix / .get call layer resolved inside the RHS); the source
-  // annotation expression uses the hovered target word itself (not the RHS text), matching what the user hovered.
-  const resolved = await resolveExpr(write.rhs, 0, lines, write.line, locator, annotate, resolveDictValue);
+  const resolved = await resolveExprNode(
+    parsed.ctx, parsed.node, 0, locator, annotate, resolveDictValue
+  );
   if (!resolved) {
     return null;
   }
@@ -304,9 +259,85 @@ export async function resolveSelfPropertyAnnotation(
   };
 }
 
-/** self.<path> access → def property container annotation */
+/**
+ * Arbitrary expression node → annotation (the DEF-RETURN-BODY entry into the TYP
+ * chain). Unlike resolveSelfPropertyAnnotation this takes a parsed expression
+ * directly (a return expression / comprehension iterable / for iterable) and
+ * runs the full node chain (or-union, TYP-ENTGET/ENTID/ENTCREATE, subscripts,
+ * dict get/view peels, base write chase). Unresolvable → null (honest).
+ */
+export async function resolveExpressionAnnotation(
+  ctx: ExprAstContext,
+  rawNode: SyntaxNode,
+  locator: DefPropertyLocator,
+  annotate: AnnotationResolver,
+  resolveDictValue?: DictValueResolver,
+  resolveRuntimeValueType?: RuntimeValueTypeResolver
+): Promise<SelfPropertyResolved | null> {
+  const resolved = await resolveExprNode(ctx, rawNode, 0, locator, annotate, resolveDictValue);
+  if (!resolved) {
+    return null;
+  }
+  const runtimeValue = resolved.valueTypeName && resolveRuntimeValueType?.(resolved.valueTypeName);
+  return {
+    ...resolved,
+    annotation: runtimeValue ? `${runtimeValue} | None` : resolved.annotation
+  };
+}
+
+/** document-tree entry (the word/selfAccess gate on a shared parse) — see resolveSelfPropertyAnnotation. */
+async function resolveSelfPropertyAnnotationAst(
+  ctx: ExprAstContext,
+  hoverLine: number,
+  word: string,
+  selfAccess: PythonSelfAccess | null,
+  locator: DefPropertyLocator,
+  annotate: AnnotationResolver,
+  resolveDictValue?: DictValueResolver,
+  resolveRuntimeValueType?: RuntimeValueTypeResolver
+): Promise<SelfPropertyResolved | null> {
+  // the hovered word is a self.<property> segment → container annotation (①; a subscript suffix belongs to the outer
+  // expression — hovering the base name always yields the container type; the element type comes from the variable continuation face; the ambiguity is not guessed, the base name's own type is given).
+  if (selfAccess) {
+    return resolveSelfAccess(selfAccess, ctx, hoverLine, locator, annotate);
+  }
+  if (!/^[A-Za-z_]\w*$/.test(word)) {
+    return null;
+  }
+  // the hovered word is a plain variable → nearest write in the same scope (for-target / assignment)
+  const write = findNearestWriteAst(ctx, hoverLine, word, false);
+  if (!write) {
+    return null;
+  }
+  if (write.kind === 'for') {
+    // `for word in ITER:` → take the <of> element after the ITER container annotation
+    const container = await resolveExprNode(
+      ctx, write.iterable, 0, locator, annotate, resolveDictValue
+    );
+    if (!container) {
+      return null;
+    }
+    return takeElement(container, word);
+  }
+  // `word = RHS` → RHS's own annotation (subscript suffix / .get call layer resolved inside the RHS); the source
+  // annotation expression uses the hovered target word itself (not the RHS text), matching what the user hovered.
+  const resolved = await resolveExprNode(ctx, write.rhs, 0, locator, annotate, resolveDictValue);
+  if (!resolved) {
+    return null;
+  }
+  const runtimeValue = resolved.valueTypeName && resolveRuntimeValueType?.(resolved.valueTypeName);
+  return {
+    ...resolved,
+    annotation: runtimeValue ? `${runtimeValue} | None` : resolved.annotation,
+    expr: word
+  };
+}
+
+/** self.<path> access → def property container annotation (or create-provenance id face) */
 async function resolveSelfAccess(
   selfAccess: PythonSelfAccess,
+  ctx: ExprAstContext,
+  searchLine: number,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver
 ): Promise<SelfPropertyResolved | null> {
@@ -314,6 +345,22 @@ async function resolveSelfAccess(
   const root = fullPath.split('.')[0];
   const location = await locator(fullPath, root);
   if (!location) {
+    // not a def property: a plain `self.X = <create call>.id` attribute still gets
+    // the entity-id face (TYP-ENTID path ②); anything else stays an honest miss
+    const idAnnotation = await resolveEntityIdProvenanceNode(
+      ctx, searchLine, null, `self.${fullPath}`, 0
+    );
+    if (idAnnotation) {
+      return {
+        annotation: idAnnotation,
+        reason: 'self.X 来自创建调用点 .id(ENTITY_TYPE_ARG_APIS 字面量),推导为该实体 id',
+        kind: 'element',
+        propertyName: fullPath.split('.').pop()!,
+        defFile: '',
+        defLine: searchLine,
+        expr: `self.${fullPath}`
+      };
+    }
     return null;
   }
   if (!location.typeName) {
@@ -345,12 +392,16 @@ async function resolveSelfAccess(
   };
 }
 
-/** expression → annotation (base resolution + subscript suffix peeling the element per level) */
-async function resolveExpr(
-  expr: string,
+/**
+ * expression node → annotation (OR-UNION split, TYP-ENTGET/ENTID/ENTCREATE faces,
+ * subscript suffix peeling the element per level, TYP-DICTGET / TYP-DICTVIEW call
+ * peels, then the base write chase). Every step reads the @lezer/python tree; a
+ * shape the tree does not express is an honest null.
+ */
+async function resolveExprNode(
+  ctx: ExprAstContext,
+  rawNode: SyntaxNode,
   depth: number,
-  lines: readonly string[],
-  searchLine: number,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver
@@ -358,195 +409,225 @@ async function resolveExpr(
   if (depth > MAX_VAR_INDIRECTION) {
     return null;
   }
+  const node = unwrapParens(rawNode) ?? rawNode;
+  const searchLine = lineOfNode(ctx, node);
   // OR-UNION (2026-12-10): `a or b[0]` splits before the subscript peel (subscript binds
   // tighter) and each alternative resolves through the same chain; all must resolve —
-  // any miss is an honest null (never a partial union). Whole-expression outer parens are
-  // stripped first so `(a or b)` splits too (and `(a)` alone resolves as `a` below).
-  const stripped = stripOuterParens(expr);
-  const alternatives = splitOrAlternatives(stripped);
-  if (alternatives !== null) {
+  // any miss is an honest null (never a partial union). Parens are unwrapped first so
+  // `(a or b)` splits too (and `(a)` alone resolves as `a` below).
+  if (node.name === 'BinaryExpression' && childByName(node, 'or')) {
     const arms: SelfPropertyResolved[] = [];
-    for (const alternative of alternatives) {
+    for (const operand of expressionChildrenOf(node)) {
       // alternatives run at the parent depth (they are parallel operands, not an
       // extra variable indirection; real hops still consume depth in resolveBase)
-      const arm = await resolveExpr(alternative, depth, lines, searchLine, locator, annotate, resolveDictValue);
+      const arm = await resolveExprNode(ctx, operand, depth, locator, annotate, resolveDictValue);
       if (!arm) {
         return null;
       }
       arms.push(arm);
     }
-    return mergeOrResolved(arms, arms[0].expr);
+    return arms.length >= 2 ? mergeOrResolved(arms, arms[0].expr) : null;
   }
-  const { base, subscripts } = splitSubscripts(stripped);
-  if (!base) {
-    return null;
+  // TYP-ENTGET: `KBEngine.entities.get(ARG)` / `KBEngine.entities[ARG]` — the whole
+  // expression is the lookup (checked before the subscript peel, so the table's own
+  // index never counts as an element suffix).
+  const entitiesLookup = matchEntitiesLookup(ctx, node);
+  if (entitiesLookup) {
+    return resolveEntitiesLookup(
+      ctx, entitiesLookup.arg, entitiesLookup.isSubscript, node, depth, locator, annotate
+    );
+  }
+  // TYP-ENTID: `EXPR.id` on create-call provenance → EntityId[T] (a miss falls through
+  // to the normal chain — a TypedDict field named `id` is not an entity id).
+  const idSuffix = matchEntityIdSuffix(ctx, node);
+  if (idSuffix) {
+    const entityType = await resolveEntityObjectProvenanceNode(
+      ctx, idSuffix.base, depth + 1
+    );
+    if (entityType) {
+      return {
+        annotation: entityIdAnnotation(entityType),
+        reason: 'entity.id 来自创建调用点(ENTITY_TYPE_ARG_APIS 字面量),推导为该实体 id',
+        kind: 'element',
+        propertyName: nodeText(ctx.source, idSuffix.base),
+        defFile: '',
+        defLine: searchLine,
+        expr: nodeText(ctx.source, node)
+      };
+    }
+  }
+  // TYP-ENTCREATE: `KBEngine.createEntity("Type", ...)` (sync family) → the entity object
+  const created = matchEntityCreate(ctx, node);
+  if (created) {
+    return {
+      annotation: created.entityType,
+      reason: 'KBEngine 创建调用点 entityType 字面量,推导为该实体类',
+      kind: 'element',
+      propertyName: created.entityType,
+      defFile: '',
+      defLine: searchLine,
+      expr: nodeText(ctx.source, node)
+    };
+  }
+  // peel trailing subscripts: `X[i][j]` is MemberExpression{base, Subscript} layers with
+  // no PropertyName; a member after a subscript (`a[0].b`) carries a PropertyName and is
+  // not adopted here (the sub-member face handles it).
+  let current = node;
+  let subscripts = 0;
+  while (
+    current.name === 'MemberExpression'
+    && !childByName(current, 'PropertyName')
+    && childrenByName(current, 'Subscript').length > 0
+  ) {
+    const base = expressionChildrenOf(current).find(child => child.name !== 'PropertyName') ?? null;
+    if (!base) {
+      return null;
+    }
+    subscripts += 1;
+    current = base;
   }
   // TYP-DICTGET: an `EXPR.get(...)` call shape first peels the call layer to resolve the container, then takes the
-  // dict value type; the combined shape `self.a.get(x)[i]` peels subscripts via splitSubscripts and the get here,
+  // dict value type; the combined shape `self.a.get(x)[i]` peels subscripts above and the get here,
   // composed in order with the existing subscript loop. A non-get call tail goes through resolveBase as usual.
   // TYP-DICTVIEW: `EXPR.values()/keys()/items()` peels the same way and lands on the typing view annotation
   // (ValuesView[X]/KeysView[X]/ItemsView[K,V]); a subsequent for-target / subscript then peels the element via takeElement.
-  const getContainer = peelGetCall(base);
-  const viewCall = getContainer === null ? peelDictViewCall(base) : null;
+  const peeled = unwrapParens(current) ?? current;
+  const getCall = peelGetCall(ctx, peeled);
+  const viewCall = getCall === null ? peelDictViewCall(ctx, peeled) : null;
   let baseResolved: SelfPropertyResolved | null;
-  if (getContainer !== null) {
-    baseResolved = await resolveDictGet(getContainer.container, getContainer.keyLiteral, depth, lines, searchLine, locator, annotate, resolveDictValue);
+  if (getCall !== null) {
+    baseResolved = await resolveDictGet(ctx, getCall.container, getCall.keyLiteral, depth, locator, annotate, resolveDictValue);
   } else if (viewCall !== null) {
-    baseResolved = await resolveDictView(viewCall.container, viewCall.method, depth, lines, searchLine, locator, annotate, resolveDictValue);
+    baseResolved = await resolveDictView(ctx, viewCall.container, viewCall.method, depth, locator, annotate, resolveDictValue);
   } else {
-    baseResolved = await resolveBase(base, depth, lines, searchLine, locator, annotate, resolveDictValue);
+    baseResolved = await resolveBase(ctx, peeled, depth, locator, annotate, resolveDictValue);
   }
   if (!baseResolved) {
     return null;
   }
-  let current = baseResolved;
+  let resolved = baseResolved;
   for (let i = 0; i < subscripts; i += 1) {
-    const element = takeElement(current, current.expr);
+    const element = takeElement(resolved, resolved.expr);
     if (!element) {
       // for non-array subscripts: not adopted (honest, no fabricated element type)
       return null;
     }
-    current = element;
+    resolved = element;
   }
-  return current;
+  return resolved;
 }
 
-/** base expression → annotation: `self.<path>` resolves directly; `<var>` chases up to the nearest write (depth-capped) */
+/** base expression node → annotation: `self.<path>` resolves directly; `<var>` chases up to the nearest write (depth-capped) */
 async function resolveBase(
-  base: string,
+  ctx: ExprAstContext,
+  rawNode: SyntaxNode,
   depth: number,
-  lines: readonly string[],
-  searchLine: number,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver
 ): Promise<SelfPropertyResolved | null> {
-  const selfMatch = /^self\.(\w+(?:\.\w+)*)$/.exec(base);
+  const node = unwrapParens(rawNode) ?? rawNode;
+  const searchLine = lineOfNode(ctx, node);
+  const path = dottedPath(ctx, node);
+  if (path === null) {
+    return null; // calls / subscripts / unknown shapes are not a base name
+  }
+  const selfMatch = /^self\.(.+)$/.exec(path);
   if (selfMatch) {
     return resolveSelfAccess(
       { rootSymbol: selfMatch[1].split('.')[0], currentSymbol: selfMatch[1], fullPath: selfMatch[1] },
+      ctx,
+      searchLine,
       locator,
       annotate
     );
   }
-  if (!/^[A-Za-z_]\w*$/.test(base)) {
+  if (!/^[A-Za-z_]\w*$/.test(path)) {
     return null;
   }
-  const write = findNearestWrite(lines, searchLine, base);
+  const write = findNearestWriteAst(ctx, searchLine, path, false);
   if (!write) {
     return null;
   }
   if (write.kind === 'for') {
-    const container = await resolveExpr(write.iterable, depth + 1, lines, write.line, locator, annotate, resolveDictValue);
+    const container = await resolveExprNode(ctx, write.iterable, depth + 1, locator, annotate, resolveDictValue);
     if (!container) {
       return null;
     }
-    return takeElement(container, base);
+    return takeElement(container, path);
   }
-  return resolveExpr(write.rhs, depth + 1, lines, write.line, locator, annotate, resolveDictValue);
+  return resolveExprNode(ctx, write.rhs, depth + 1, locator, annotate, resolveDictValue);
 }
 
 /**
- * `EXPR.get(...)` call shape → the container expression EXPR (TYP-DICTGET call-layer peel). Only a trailing
- * `.get(` with a matched parenthesis counts; a parenthesis mismatch (brackets inside strings etc.) or a caller
- * that is not a `.get` method segment → null (honest; same no-string-awareness contract as splitSubscripts —
- * a mis-match only under-infers, never mis-infers). Hovering the `.get` method name itself / a bare `d.get`
- * without a call is not peeled (the method face belongs to the FIXED_DICT_DICT_METHODS chain).
+ * `EXPR.get(...)` call shape → the container expression node EXPR (TYP-DICTGET call-layer
+ * peel). Only a trailing `.get(...)` call counts — a bare attribute (`d.get` without a
+ * call) is not peeled (the method face belongs to the FIXED_DICT_DICT_METHODS chain), and
+ * a call with a non-`get` method tail goes through resolveBase as usual.
  *
- * The literal key is extracted alongside the container: `.get("key")` → keyLiteral="key" (the bare string literal,
- * quotes stripped); a non-literal key (variable / expression / f-string / missing) → keyLiteral=null. The literal key
- * lets the caller resolve the exact FIXED_DICT field type instead of the whole value union; a non-literal key honestly
- * falls back to the union (never guesses).
+ * The literal key is extracted alongside the container: `.get("key")` → keyLiteral="key"
+ * (the bare string literal, quotes stripped); a non-literal key (variable / expression /
+ * f-string / missing) → keyLiteral=null. The literal key lets the caller resolve the
+ * exact FIXED_DICT field type instead of the whole value union; a non-literal key
+ * honestly falls back to the union (never guesses).
  */
-function peelGetCall(expr: string): { container: string; keyLiteral: string | null } | null {
-  if (!expr.endsWith(')')) {
+function peelGetCall(
+  ctx: ExprAstContext,
+  node: SyntaxNode
+): { container: SyntaxNode; keyLiteral: string | null } | null {
+  if (node.name !== 'CallExpression') {
     return null;
   }
-  let depth = 0;
-  for (let i = expr.length - 1; i >= 0; i -= 1) {
-    const ch = expr[i];
-    if (ch === ')') {
-      depth += 1;
-    } else if (ch === '(') {
-      depth -= 1;
-      if (depth === 0) {
-        const head = expr.slice(0, i);
-        if (!/\.get$/.test(head)) {
-          return null;
-        }
-        const container = head.slice(0, -'.get'.length).trimEnd();
-        if (container.length === 0) {
-          return null;
-        }
-        // Extract the first argument text (the key); only a bare string literal yields a literal key.
-        const args = expr.slice(i + 1, -1).trim();
-        const keyLiteral = extractGetKeyLiteral(args);
-        return { container, keyLiteral };
-      }
-    }
+  const callee = expressionChildrenOf(node).find(child => child.name !== 'ArgList');
+  if (!callee) {
+    return null;
   }
-  return null;
+  const split = splitMember(ctx, callee);
+  if (split.prop !== 'get' || !split.base) {
+    return null;
+  }
+  const argList = childByName(node, 'ArgList');
+  if (!argList) {
+    return null;
+  }
+  // Extract the first argument (the key); only a bare string literal yields a literal key.
+  const args = argParts(argList);
+  const keyLiteral = args.length > 0 ? stringLiteralText(ctx, args[0] as SyntaxNode) : null;
+  return { container: split.base, keyLiteral };
 }
 
 /**
- * First `.get(...)` argument → a bare string literal key, or null. Only a single-quoted/double-quoted literal with
- * nothing else (no comma / no leading+trailing noise) counts; a variable, expression, f-string or empty key → null
- * (honest fallback to the value union, never guesses a key). No string-awareness inside the literal (no escaped quotes
- * unescaped) — a malformed literal simply under-infers to null.
+ * `EXPR.values()/keys()/items()` call shape → the container expression node EXPR + the view
+ * method name (TYP-DICTVIEW call-layer peel, same honesty contract as peelGetCall). Only a
+ * trailing `()` call of one of the three dict view methods counts (an argument list that is
+ * not empty is not peeled — `values(1)` belongs to no view face); a bare attribute
+ * (`d.values` without call) is not peeled (the method face belongs to the
+ * FIXED_DICT_DICT_METHODS chain).
  */
-export function extractGetKeyLiteral(args: string): string | null {
-  const trimmed = args.trim();
-  if (trimmed.length === 0 || trimmed.includes(',')) {
+function peelDictViewCall(
+  ctx: ExprAstContext,
+  node: SyntaxNode
+): { container: SyntaxNode; method: 'values' | 'keys' | 'items' } | null {
+  if (node.name !== 'CallExpression') {
     return null;
   }
-  const single = /^'([^']*)'$/.exec(trimmed);
-  if (single) {
-    return single[1];
-  }
-  const double = /^"([^"]*)"$/.exec(trimmed);
-  if (double) {
-    return double[1];
-  }
-  return null;
-}
-
-/**
- * `EXPR.values()/keys()/items()` call shape → the container expression EXPR + the view method name
- * (TYP-DICTVIEW call-layer peel, same honesty contract as peelGetCall). Only a trailing `()` call of
- * one of the three dict view methods counts; a bare attribute (`d.values` without call) is not peeled
- * (the method face belongs to the FIXED_DICT_DICT_METHODS chain).
- */
-function peelDictViewCall(expr: string): { container: string; method: 'values' | 'keys' | 'items' } | null {
-  if (!expr.endsWith(')')) {
+  const callee = expressionChildrenOf(node).find(child => child.name !== 'ArgList');
+  if (!callee) {
     return null;
   }
-  let depth = 0;
-  for (let i = expr.length - 1; i >= 0; i -= 1) {
-    const ch = expr[i];
-    if (ch === ')') {
-      depth += 1;
-    } else if (ch === '(') {
-      depth -= 1;
-      if (depth === 0) {
-        // the call must take no arguments: the matched parens are empty
-        if (expr.slice(i + 1, -1).trim().length > 0) {
-          return null;
-        }
-        const head = expr.slice(0, i);
-        const methodMatch = /\.(values|keys|items)$/.exec(head);
-        if (!methodMatch) {
-          return null;
-        }
-        const method = methodMatch[1] as 'values' | 'keys' | 'items';
-        const container = head.slice(0, -`.${method}`.length).trimEnd();
-        if (container.length === 0) {
-          return null;
-        }
-        return { container, method };
-      }
-    }
+  const split = splitMember(ctx, callee);
+  if (!split.prop || !split.base) {
+    return null;
   }
-  return null;
+  const method = split.prop;
+  if (method !== 'values' && method !== 'keys' && method !== 'items') {
+    return null;
+  }
+  const argList = childByName(node, 'ArgList');
+  if (!argList || argParts(argList).length > 0) {
+    return null; // the call must take no arguments
+  }
+  return { container: split.base, method };
 }
 
 /**
@@ -557,17 +638,16 @@ function peelDictViewCall(expr: string): { container: string; method: 'values' |
  * (honest, never fabricates a view type).
  */
 async function resolveDictView(
-  containerExpr: string,
+  ctx: ExprAstContext,
+  containerNode: SyntaxNode,
   method: 'values' | 'keys' | 'items',
   depth: number,
-  lines: readonly string[],
-  searchLine: number,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver
 ): Promise<SelfPropertyResolved | null> {
-  const container = await resolveExpr(
-    containerExpr, depth, lines, searchLine, locator, annotate, resolveDictValue
+  const container = await resolveExprNode(
+    ctx, containerNode, depth, locator, annotate, resolveDictValue
   );
   if (!container) {
     return null;
@@ -642,11 +722,10 @@ function dictViewAnnotation(
  * PY_DICT declares no key/value) → null (show only what can be inferred, never guess).
  */
 async function resolveDictGet(
-  containerExpr: string,
+  ctx: ExprAstContext,
+  containerNode: SyntaxNode,
   keyLiteral: string | null,
   depth: number,
-  lines: readonly string[],
-  searchLine: number,
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver
@@ -655,8 +734,8 @@ async function resolveDictGet(
     // value-type injection missing → not adopted (honest; same contract as a missing locator injection)
     return null;
   }
-  const container = await resolveExpr(
-    containerExpr, depth, lines, searchLine, locator, annotate, resolveDictValue
+  const container = await resolveExprNode(
+    ctx, containerNode, depth, locator, annotate, resolveDictValue
   );
   if (!container) {
     return null;
@@ -729,77 +808,144 @@ function splitTopLevelComma(text: string): string[] {
   return parts;
 }
 
-/** the nearest write to target (for-target or assignment), scanning up from fromLine, stopping at a scope boundary */
-type NearestWrite =
-  | { kind: 'assignment'; line: number; rhs: string }
-  | { kind: 'for'; line: number; iterable: string };
+/**
+ * TYP-ENTGET lookup result: `entities.get(ARG)` → `T | None` (the id may be gone);
+ * `entities[ARG]` → `T` (subscript raises when absent). ARG must resolve through
+ * the create-provenance id chain (① literal direct / ② variable relay) — a bare
+ * int with no provenance is an honest null.
+ */
+async function resolveEntitiesLookup(
+  ctx: ExprAstContext,
+  argNode: SyntaxNode,
+  isSubscript: boolean,
+  exprNode: SyntaxNode,
+  depth: number,
+  locator: DefPropertyLocator,
+  annotate: AnnotationResolver
+): Promise<SelfPropertyResolved | null> {
+  const searchLine = lineOfNode(ctx, exprNode);
+  const idAnnotation = await resolveEntityIdProvenanceNode(ctx, searchLine, argNode, null, depth);
+  if (!idAnnotation) {
+    return null;
+  }
+  const entityType = peelEntityIdElement(idAnnotation);
+  if (!entityType) {
+    return null;
+  }
+  return {
+    annotation: isSubscript ? entityType : `${entityType} | None`,
+    reason: isSubscript
+      ? 'KBEngine.entities[id] 按 id 取实体(缺席则 KeyError);id 来自创建调用点'
+      : 'KBEngine.entities.get(id) 可能缺席(返回 None);id 来自创建调用点',
+    kind: 'element',
+    propertyName: 'entities',
+    defFile: '',
+    defLine: searchLine,
+    expr: nodeText(ctx.source, exprNode)
+  };
+}
 
-function findNearestWrite(
-  lines: readonly string[],
+/**
+ * Resolve an expression node to `EntityId[T]` via create-call provenance (the two
+ * acceptance paths). Only assignment writes are chased (self-attr / bare name) —
+ * a def property's declared `uint64` type is NOT used here (it would erase the
+ * entity class); the whole point is the create-site literal. Depth-capped.
+ *
+ * `selfName` is the full `self.<attr>` target text when the expression is a
+ * plain bare name and a self-attribute write should also be adopted
+ * (`self.x = tmp.id`); the expression's own dotted path is used when absent.
+ */
+async function resolveEntityIdProvenanceNode(
+  ctx: ExprAstContext,
   fromLine: number,
-  target: string
-): NearestWrite | null {
-  let scopeIndentLimit = Number.POSITIVE_INFINITY;
-  const lastIndex = Math.min(fromLine, lines.length - 1);
-  for (let line = lastIndex; line >= 0; line -= 1) {
-    const text = lines[line] ?? '';
-    const indent = text.length - text.trimStart().length;
-    if (indent < scopeIndentLimit) {
-      const forMatch = /^\s*for\s+([A-Za-z_]\w*)\s+in\s+(.+?)\s*:\s*(?:#.*)?$/.exec(text);
-      if (forMatch && forMatch[1] === target) {
-        return { kind: 'for', line, iterable: forMatch[2].trim() };
-      }
-      const assign = /^\s*([A-Za-z_]\w*)\s*=\s*(?!=)(.+)$/.exec(text);
-      if (assign && assign[1] === target) {
-        return { kind: 'assignment', line, rhs: assign[2].trim() };
-      }
+  rawNode: SyntaxNode | null,
+  selfName: string | null,
+  depth: number
+): Promise<string | null> {
+  if (depth > MAX_VAR_INDIRECTION) {
+    return null;
+  }
+  const node = rawNode ? (unwrapParens(rawNode) ?? rawNode) : null;
+  if (!node) {
+    // self-attribute entry with no expression node: chase the write directly
+    const write = selfName
+      ? findNearestWriteAst(ctx, fromLine, selfName.slice('self.'.length), true, false)
+      : null;
+    if (write && write.kind === 'assignment') {
+      return resolveEntityIdProvenanceNode(ctx, write.line, write.rhs, null, depth + 1);
     }
-    const scopeHeader = /^\s*(?:async\s+def|def|class)\s/.exec(text);
-    if (scopeHeader) {
-      scopeIndentLimit = Math.min(scopeIndentLimit, indent + 1);
-    }
+    return null;
+  }
+  const idSuffix = matchEntityIdSuffix(ctx, node);
+  if (idSuffix) {
+    const objectType = await resolveEntityObjectProvenanceNode(
+      ctx, idSuffix.base, depth + 1
+    );
+    return objectType ? entityIdAnnotation(objectType) : null;
+  }
+  // a bare / self name whose write RHS is a create call's `.id`
+  const write = findProvenanceWriteNode(ctx, fromLine, node, selfName);
+  if (write) {
+    return resolveEntityIdProvenanceNode(ctx, write.line, write.rhs, null, depth + 1);
   }
   return null;
 }
 
 /**
- * peel subscript suffixes: `self.a[i][j]` → base `self.a` + 2 subscripts; `x[0]` → base `x` + 1.
- * A member after a subscript (`a[0].b`) is not adopted (the sub-member face handles it): an empty base is returned.
- * Only trailing `[]` is peeled; no base or an impure shape → empty base (the caller falls back, no hard guessing).
+ * Resolve an expression node to the entity class name T (create-call provenance).
+ * Shapes: the create call itself (terminal, not depth-charged), or a name whose
+ * write RHS is one (optionally through more name hops, depth-capped).
  */
-function splitSubscripts(expr: string): { base: string; subscripts: number } {
-  let trimmed = expr;
-  let count = 0;
-  for (;;) {
-    const end = trimmed.length - 1;
-    if (end < 0 || trimmed[end] !== ']') {
-      break;
-    }
-    let depth = 0;
-    let open = -1;
-    for (let i = end; i >= 0; i -= 1) {
-      if (trimmed[i] === ']') {
-        depth += 1;
-      } else if (trimmed[i] === '[') {
-        depth -= 1;
-        if (depth === 0) {
-          open = i;
-          break;
-        }
-      }
-    }
-    if (open <= 0) {
-      // no base (e.g. starting with `[0]`) or a subscript wrapping the whole expression → not adopted
-      return { base: '', subscripts: count };
-    }
-    trimmed = trimmed.slice(0, open).trimEnd();
-    count += 1;
+async function resolveEntityObjectProvenanceNode(
+  ctx: ExprAstContext,
+  rawNode: SyntaxNode,
+  depth: number
+): Promise<string | null> {
+  const node = unwrapParens(rawNode) ?? rawNode;
+  const created = matchEntityCreate(ctx, node);
+  if (created) {
+    return created.entityType;
   }
-  if (count === 0 && /\]/.test(trimmed)) {
-    // shaped like `a[0].b`: a member follows a subscript → not adopted (the sub-member face handles it)
-    return { base: '', subscripts: 0 };
+  if (depth > MAX_VAR_INDIRECTION) {
+    return null;
   }
-  return { base: trimmed, subscripts: count };
+  const path = dottedPath(ctx, node);
+  if (path === null) {
+    return null;
+  }
+  const searchLine = lineOfNode(ctx, node);
+  const write = findProvenanceWriteNode(ctx, searchLine, node, null);
+  if (write) {
+    return resolveEntityObjectProvenanceNode(ctx, write.rhs, depth + 1);
+  }
+  return null;
+}
+
+/**
+ * Assignment write for a provenance name: `name = RHS` (bare) or `self.name = RHS`.
+ * Deliberately narrower than findNearestWrite (no for-target) — entity create
+ * results are assigned, not iterated. Node-based: the target must be a plain
+ * name or a `self.<attr>` dotted path (AST shapes only).
+ */
+function findProvenanceWriteNode(
+  ctx: ExprAstContext,
+  fromLine: number,
+  rawNode: SyntaxNode,
+  selfName: string | null
+): { line: number; rhs: SyntaxNode } | null {
+  const node = unwrapParens(rawNode) ?? rawNode;
+  const path = selfName ?? dottedPath(ctx, node);
+  if (path === null) {
+    return null;
+  }
+  const isSelf = path.startsWith('self.');
+  const matchSelf = isSelf || Boolean(selfName);
+  const name = isSelf ? path.slice('self.'.length) : path;
+  if (isSelf && name.length === 0) {
+    return null;
+  }
+  const write = findNearestWriteAst(ctx, fromLine, name, matchSelf, false);
+  return write && write.kind === 'assignment' ? { line: write.line, rhs: write.rhs } : null;
 }
 
 /**

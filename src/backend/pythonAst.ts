@@ -108,6 +108,32 @@ function lineOf(source: string, offset: number): number {
   return line;
 }
 
+/** 0-based line start offsets (index i = offset of line i) for offset→line conversion. */
+export function lineStarts(source: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < source.length; i += 1) {
+    if (source.charCodeAt(i) === 10) {
+      starts.push(i + 1);
+    }
+  }
+  return starts;
+}
+
+/** Binary-search the 0-based line containing `offset`. */
+export function lineAtOffset(starts: readonly number[], offset: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if ((starts[mid] as number) <= offset) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low;
+}
+
 /** All top-level (and nested) class definitions in the module. */
 export function collectClasses(ast: ParsedPythonAst): AstClass[] {
   const out: AstClass[] = [];

@@ -146,6 +146,32 @@ describe('PythonTypeInlayHintsProvider(批154)', () => {
     expect(texts.some(t => t.includes('FUNNEL'))).toBe(true);
   });
 
+  it('TYP-ENTGET 真机接线: entities.get(createEntity(...).id) 赋值出实体类 inlay', async () => {
+    calls.length = 0;
+    // injected stub: def property targetId(uint64) — provenance must win over it (honest face)
+    const provider = new PythonTypeInlayHintsProvider(
+      managerOf({ monsterId: { typeName: 'UINT64' } }),
+      undefined,
+      undefined,
+      () => null,
+      (raw) => ({ annotation: raw, reason: null })
+    );
+    const document = doc(
+      [
+        'class Hero:',
+        '    def find(self):',
+        '        mid = KBEngine.createEntity("Monster", 1).id',
+        '        target = KBEngine.entities.get(mid)',
+        '        return target'
+      ].join('\n')
+    );
+    const hints = await provider.provideInlayHints(document, lineRange(0, 4), { isCancellationRequested: false });
+    const texts = hints.map(h => (h.label as string));
+    // create-site `.id` yields EntityId[T]; lookup site yields `T | None` (get may miss)
+    expect(texts.some(t => t.includes('EntityId[Monster]'))).toBe(true);
+    expect(texts.some(t => t.includes('Monster | None'))).toBe(true);
+  });
+
   it('skips accesses outside the requested viewport range', async () => {
     calls.length = 0;
     const provider = new PythonTypeInlayHintsProvider(managerOf({ hp: { typeName: 'UINT32' } }));

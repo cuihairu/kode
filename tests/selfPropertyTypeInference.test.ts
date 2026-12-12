@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSelfPropertyAnnotation, splitOrAlternatives } from '../src/backend/selfPropertyTypeInference';
+import { resolveSelfPropertyAnnotation } from '../src/backend/selfPropertyTypeInference';
 import type { PythonSelfAccess } from '../src/backend/pythonLanguageUtils';
 
 // TYP-ARRAY:def 属性访问的类型推导与数组元素类型(2026-10-30 用户反馈
@@ -415,14 +415,19 @@ describe('OR-UNION or 表达式类型推导(2026-12-10 用户令)', () => {
     expect(result!.annotation).toBe('int');
   });
 
-  it('字符串里的 or 不拆(quoted 或 in-string or 永不是拆分点)', async () => {
-    // an or inside quotes carries no semantics; of the real operands only
-    // self.funnel_skin resolves -> a single arm never enters the or face
-    // (split into 1 segment = splitOrAlternatives declines to split, single-expression path)
-    expect(splitOrAlternatives('self.a or "x or y"')).toEqual(['self.a', '"x or y"']);
-    // or inside parens is never a split point (splitOrAlternatives only splits at depth 0)
-    expect(splitOrAlternatives('f(a or b)')).toBeNull();
-    expect(splitOrAlternatives('self.a[0 or 1]')).toBeNull();
+  it('or 只按 AST BinaryExpression 拆(字符串里的 or 永不是拆分点)', async () => {
+    // Lezer parses `a or "x or y"` into BinaryExpression{left, 'or', right}
+    // with the quoted text a single String token — the inner `or` never
+    // becomes a node. The left arm resolves, but the string arm carries no
+    // type this face recognizes -> honest null, never a partial union of
+    // just the resolvable arm.
+    const result = await run(['v = self.funnel_skin or "x or y"'], 0, 'v', null);
+    expect(result).toBeNull();
+    // `or` inside a subscript belongs to the index expression, not the
+    // top-level or-face: the chain goes through subscript peel instead
+    // (int is not subscriptable -> null, no or-merge happens)
+    const inner = await run(['v = self.funnel_skin[0 or 1]'], 0, 'v', null);
+    expect(inner).toBeNull();
   });
 
   it('一侧未解(unknown)→ 整链诚实 null(不产部分并集)', async () => {

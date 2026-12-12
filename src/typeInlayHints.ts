@@ -401,8 +401,14 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       const assign = /^(\s*)([A-Za-z_]\w*)\s*=\s*(?!=)(.+)$/.exec(lineText);
       if (assign) {
         const rhs = assign[3].trim();
-        // only subscript or self source shapes are recognized (other assignments fall back, no wasted parse)
-        if (/\]$/.test(rhs) || /^self\./.test(rhs)) {
+        // only subscript, self-source, or entity-lookup/create shapes are recognized
+        // (other assignments fall back, no wasted parse); TYP-ENTGET: entities.get /
+        // entities[...] / createEntity(.id) resolve the entity class via create provenance
+        if (
+          /\]$/.test(rhs)
+          || /^self\./.test(rhs)
+          || /^KBEngine\.(?:entities|createEntity|createEntityLocally|createEntityAnywhere|createEntityRemotely|createEntityFromDBID|createEntityAnywhereFromDBID|createEntityRemotelyFromDBID|deleteEntityByDBID|lookUpEntityByDBID)\b/.test(rhs)
+        ) {
           const resolved = await resolveSelfPropertyAnnotation(
             documentLines, line, assign[2], null, locator, annotate, dictValue, runtimeValueType
           );
