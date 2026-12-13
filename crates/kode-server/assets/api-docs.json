@@ -11,7 +11,7 @@
     "docs/knowledge/api-loginapp-dbmgr-logger.md",
     "docs/knowledge/api-core-concepts.md"
   ],
-  "entryCount": 225,
+  "entryCount": 288,
   "entries": [
     {
       "member": "addTimer",
@@ -860,6 +860,34 @@
       "page": "api-baseapp"
     },
     {
+      "member": "onAutoLoadEntityCreate",
+      "owner": "KBEngine",
+      "domain": "base",
+      "kind": "callback",
+      "signature": "onAutoLoadEntityCreate(entityType, dbID)",
+      "qualifier": "",
+      "summaryEn": "An auto-load entity (writeToDB with shouldAutoLoad) is created at startup. If implemented, script-side creation replaces the engine default createEntityAnywhereFromDBID. Runs before onBaseAppReady",
+      "summaryZh": "启动时自动加载实体（writeToDB 带 shouldAutoLoad）。若脚本实现此回调，则由脚本侧创建，替代引擎默认的 createEntityAnywhereFromDBID。先于 onBaseAppReady 执行",
+      "sourceRefs": [
+        "kbe/src/server/baseapp/entity_autoloader.cpp:90-97"
+      ],
+      "page": "api-baseapp"
+    },
+    {
+      "member": "onBaseAppData",
+      "owner": "KBEngine",
+      "domain": "base",
+      "kind": "callback",
+      "signature": "onBaseAppData(key, value)",
+      "qualifier": "",
+      "summaryEn": "KBEngine.baseAppData was written / deleted on any baseapp",
+      "summaryZh": "KBEngine.baseAppData 在任一 baseapp 上被写入 / 删除",
+      "sourceRefs": [
+        "baseapp.cpp:3707"
+      ],
+      "page": "api-baseapp"
+    },
+    {
       "member": "onBaseAppDataDel",
       "owner": "KBEngine",
       "domain": "base",
@@ -867,7 +895,7 @@
       "signature": "onBaseAppDataDel(key)",
       "qualifier": "",
       "summaryEn": "KBEngine.baseAppData was written / deleted on any baseapp",
-      "summaryZh": "",
+      "summaryZh": "KBEngine.baseAppData 在任一 baseapp 上被写入 / 删除",
       "sourceRefs": [
         "baseapp.cpp:3707"
       ],
@@ -881,7 +909,7 @@
       "signature": "onBaseAppReady(isBootstrap)",
       "qualifier": "",
       "summaryEn": "Baseapp finished loading scripts and entities; isBootstrap is True for the first baseapp (group order 1)",
-      "summaryZh": "",
+      "summaryZh": "baseapp 加载完脚本与实体；isBootstrap 在首个 baseapp（group order 1）为 True",
       "sourceRefs": [
         "kbe/src/server/baseapp/initprogress_handler.cpp:179-190"
       ],
@@ -895,7 +923,7 @@
       "signature": "onBaseAppShutDown(state)",
       "qualifier": "",
       "summaryEn": "Shutdown phases: state=0 begin (before client disconnect, baseapp.cpp:321-328), 1 before entities are archived (:334-343), 2 after archiving completes (:383-390)",
-      "summaryZh": "",
+      "summaryZh": "关服阶段：state=0 开始（断开客户端前，baseapp.cpp:321-328）、1 实体归档前（:334-343）、2 归档完成（:383-390）",
       "sourceRefs": [],
       "page": "api-baseapp"
     },
@@ -907,7 +935,7 @@
       "signature": "onCellAppDeath(addr)",
       "qualifier": "",
       "summaryEn": "A cellapp died (addr = (ip, port) tuple, numeric network order); suppressed while this baseapp is itself shutting down",
-      "summaryZh": "",
+      "summaryZh": "某 cellapp 宕机（addr = (ip, port) 元组，数值网络字节序）；本 baseapp 自身正在关服时不触发",
       "sourceRefs": [
         "baseapp.cpp:673-700"
       ],
@@ -921,8 +949,22 @@
       "signature": "onFini()",
       "qualifier": "",
       "summaryEn": "3.7 source material: \"after the engine is officially shut down\". **Not found at fork HEAD** — no onFini symbol exists anywhere in kbe/src (only onFinish in client_lib/bots). **待取证**: confirm upstream intent (possibly never wired for baseapp) before relying on it",
-      "summaryZh": "",
+      "summaryZh": "3.7 源料称\"引擎正式关服后触发\"。**fork HEAD 未找到**——kbe/src 全库无 onFini 符号（client_lib/bots 只有 onFinish）。**待取证**：确认上游意图（可能从未在 baseapp 接线）后再依赖",
       "sourceRefs": [],
+      "page": "api-baseapp"
+    },
+    {
+      "member": "onGlobalData",
+      "owner": "KBEngine",
+      "domain": "base",
+      "kind": "callback",
+      "signature": "onGlobalData(key, value)",
+      "qualifier": "",
+      "summaryEn": "KBEngine.globalData written / deleted cluster-wide",
+      "summaryZh": "KBEngine.globalData 全集群写入 / 删除",
+      "sourceRefs": [
+        "kbe/src/lib/server/entity_app.h:1308"
+      ],
       "page": "api-baseapp"
     },
     {
@@ -933,7 +975,7 @@
       "signature": "onGlobalDataDel(key)",
       "qualifier": "",
       "summaryEn": "KBEngine.globalData written / deleted cluster-wide",
-      "summaryZh": "",
+      "summaryZh": "KBEngine.globalData 全集群写入 / 删除",
       "sourceRefs": [
         "kbe/src/lib/server/entity_app.h:1308"
       ],
@@ -947,8 +989,22 @@
       "signature": "onInit(isReload)",
       "qualifier": "",
       "summaryEn": "After onDbmgrInitCompleted at startup (isReload=0, baseapp.cpp:3636-3647), and again with True after reloadScript (entity_app.h:1461)",
-      "summaryZh": "",
+      "summaryZh": "启动时 onDbmgrInitCompleted 之后（isReload=0，baseapp.cpp:3636-3647）；reloadScript 完成后再以 True 触发（entity_app.h:1461）",
       "sourceRefs": [],
+      "page": "api-baseapp"
+    },
+    {
+      "member": "onLoseChargeCB",
+      "owner": "KBEngine",
+      "domain": "base",
+      "kind": "callback",
+      "signature": "onLoseChargeCB(orderID, dbID, success, datas)",
+      "qualifier": "",
+      "summaryEn": "charge() order lost or unknown when interfaces responds",
+      "summaryZh": "interfaces 应答时订单丢失或未知",
+      "sourceRefs": [
+        "baseapp.cpp:3603"
+      ],
       "page": "api-baseapp"
     },
     {
@@ -959,7 +1015,7 @@
       "signature": "onReadyForLogin(isBootstrap)",
       "qualifier": "",
       "summaryEn": "Polled while init progresses; return True (or a float >= 0.9999) to let loginapp accept clients; the float is reported to baseappmgr as init-progress percent",
-      "summaryZh": "",
+      "summaryZh": "初始化推进过程中被轮询；返回 True（或浮点 >= 0.9999）则 loginapp 放行客户端；浮点值作为初始化进度百分比上报 baseappmgr",
       "sourceRefs": [
         "initprogress_handler.cpp:200-233"
       ],
@@ -973,7 +1029,7 @@
       "signature": "onReadyForShutDown()",
       "qualifier": "",
       "summaryEn": "Before process exit; returning True permits exit, anything else re-asks later",
-      "summaryZh": "",
+      "summaryZh": "进程退出前；返回 True 允许退出，其他值稍后重新询问",
       "sourceRefs": [
         "baseapp.cpp:275-285"
       ],
@@ -1284,9 +1340,11 @@
       "kind": "method",
       "signature": "moveToPoint",
       "qualifier": "",
-      "summaryEn": "accepts either a numeric controller ID or the string",
-      "summaryZh": "配套的 cancelController 接受数字 controller ID 或字符串",
-      "sourceRefs": [],
+      "summaryEn": "accepts either a numeric controller ID or the string \"Movement\" in cancelController (entity.cpp:787-830).",
+      "summaryZh": "配套的 cancelController 接受数字 controller ID 或字符串 \"Movement\"（entity.cpp:787-830）。",
+      "sourceRefs": [
+        "entity.cpp:787-830"
+      ],
       "page": "api-bots"
     },
     {
@@ -1297,11 +1355,25 @@
       "signature": "addBots(totalCount) or addBots(totalCount, tickCount, tickTime)",
       "qualifier": "",
       "summaryEn": "requests totalCount simulated clients on this bots process; tickCount/tickTime override the per-batch size and interval **only when > 0**; totals accumulate across calls; arity other than 1 or 3 raises TypeError",
-      "summaryZh": "",
+      "summaryZh": "请求在本 bots 进程创建 totalCount 个模拟客户端；tickCount/tickTime **仅在 > 0 时**覆盖每批数量与间隔；多次调用计数累加；参数个数非 1 或 3 时抛 TypeError",
       "sourceRefs": [
         "bots.cpp:182",
         "bots.cpp:344-387",
         "bots.cpp:321-342"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "bots",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "attr",
+      "signature": "bots",
+      "qualifier": "",
+      "summaryEn": "PyBots mapping over the process client registry, installed at bots.cpp:179-180; see §4.1",
+      "summaryZh": "进程客户端注册表的 PyBots 映射，安装于 bots.cpp:179-180；见 §4.1",
+      "sourceRefs": [
+        "bots.cpp:179-180"
       ],
       "page": "api-bots"
     },
@@ -1313,9 +1385,37 @@
       "signature": "cancelCallback(id)",
       "qualifier": "",
       "summaryEn": "shared",
-      "summaryZh": "",
+      "summaryZh": "共享",
       "sourceRefs": [
         "clientapp.cpp:196"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "component",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "attr",
+      "signature": "component",
+      "qualifier": "",
+      "summaryEn": "equals 'bots' on this process: Script::install writes COMPONENT_NAME_EX(componentType) (script.cpp:247-251), the bots main sets BOTS_TYPE (main.cpp:60-62), and COMPONENT_NAME[11] == \"bots\" (kbe/src/lib/common/common.h:110) — see §6 for the relation to api-client's component verdict",
+      "summaryZh": "本进程取值 'bots'：Script::install 写入 COMPONENT_NAME_EX(componentType)（script.cpp:247-251），bots main 设 BOTS_TYPE（main.cpp:60-62），且 COMPONENT_NAME[11] == \"bots\"（kbe/src/lib/common/common.h:110）——与 api-client 的 component 判定之关系见 §6",
+      "sourceRefs": [
+        "kbe/src/lib/common/common.h:110"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "entities",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "attr",
+      "signature": "entities",
+      "qualifier": "",
+      "summaryEn": "Entities<client::Entity> map for the process (clientapp.cpp:266; same object as the client face)",
+      "summaryZh": "进程的 Entities<client::Entity> 映射（clientapp.cpp:266；与 client 面同一对象）",
+      "sourceRefs": [
+        "clientapp.cpp:266"
       ],
       "page": "api-bots"
     },
@@ -1327,7 +1427,7 @@
       "signature": "getWatcher(path)",
       "qualifier": "",
       "summaryEn": "shared watcher queries",
-      "summaryZh": "",
+      "summaryZh": "共享 watcher 查询",
       "sourceRefs": [
         "clientapp.cpp:197-198"
       ],
@@ -1341,9 +1441,51 @@
       "signature": "getWatcherDir(path)",
       "qualifier": "",
       "summaryEn": "shared watcher queries",
-      "summaryZh": "",
+      "summaryZh": "共享 watcher 查询",
       "sourceRefs": [
         "clientapp.cpp:197-198"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "onFinish",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "callback",
+      "signature": "onFinish()",
+      "qualifier": "",
+      "summaryEn": "called during process finalisation, before clients are torn down and the telnet server stops (bots.cpp:121-141)",
+      "summaryZh": "进程终结时调用，先于客户端清理与 telnet 停机（bots.cpp:121-141）",
+      "sourceRefs": [
+        "bots.cpp:121-141"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "onInit",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "callback",
+      "signature": "onInit(isReload)",
+      "qualifier": "",
+      "summaryEn": "called on the entry script once all scripts are loaded; the bots process always passes isReload = 0 — there is no reload path that passes 1 (bots.cpp:99-113)",
+      "summaryZh": "全部脚本加载完成后在入口脚本上调用；bots 进程恒传 isReload = 0——不存在传 1 的重载路径（bots.cpp:99-113）",
+      "sourceRefs": [
+        "bots.cpp:99-113"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "onTargetChanged",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "callback",
+      "signature": "onTargetChanged",
+      "qualifier": "",
+      "summaryEn": "invoked on the entry script when the client's target entity changes (clientapp.cpp:455-475)",
+      "summaryZh": "客户端目标实体变化时在入口脚本上调用（clientapp.cpp:455-475）",
+      "sourceRefs": [
+        "clientapp.cpp:455-475"
       ],
       "page": "api-bots"
     },
@@ -1355,11 +1497,26 @@
       "signature": "scriptLogType(logType)",
       "qualifier": "",
       "summaryEn": "sets print output level; on bots this name is registered **twice** (bots-side and ClientApp-side, same arg contract)",
-      "summaryZh": "",
+      "summaryZh": "设置 print 输出级别；bots 上该名字**被注册两次**（bots 侧与 ClientApp 侧，参数约定相同）",
       "sourceRefs": [
         "bots.cpp:185",
         "bots.cpp:389-411",
         "clientapp.cpp:240"
+      ],
+      "page": "api-bots"
+    },
+    {
+      "member": "urlopen",
+      "owner": "KBEngine",
+      "domain": "bots",
+      "kind": "method",
+      "signature": "urlopen(url, callback, postData, headers)",
+      "qualifier": "",
+      "summaryEn": "shared async HTTP(S); POST body must be bytes, callback receives (httpcode, data, headers, success, url)",
+      "summaryZh": "共享异步 HTTP(S)；POST 体必须为 bytes，回调收到 (httpcode, data, headers, success, url)",
+      "sourceRefs": [
+        "pyurl.cpp:23",
+        "pyurl.cpp:162"
       ],
       "page": "api-bots"
     },
@@ -1370,12 +1527,48 @@
       "kind": "constant",
       "signature": "NEXT_ONLY",
       "qualifier": "",
-      "summaryEn": "",
-      "summaryZh": "",
+      "summaryEn": "defined as KBE_NEXT_ONLY (python_app.cpp:323); no cellapp consumer — matches the material's \"currently unused\" note",
+      "summaryZh": "定义为 KBE_NEXT_ONLY（python_app.cpp:323）；cellapp 无消费者——与源料「当前未用」一致",
       "sourceRefs": [
         "python_app.cpp:323"
       ],
       "page": "api-cellapp"
+    },
+    {
+      "member": "accelerate",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "accelerate(type, acceleration)",
+      "qualifier": "",
+      "summaryEn": "Scales speed of the active movement/turn controller",
+      "summaryZh": "缩放当前移动/转向控制器速度",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "addProximity",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "addProximity(rangeXZ, rangeY, userArg)",
+      "qualifier": "",
+      "summaryEn": "Area trigger via ProximityController + trap triggers (proximity_controller.cpp, trap_trigger.cpp); returns controller id; rangeY only manages Y when cellapp/coordinate_system/rangemgr_y is enabled",
+      "summaryZh": "经 ProximityController + trap 触发器的区域触发（proximity_controller.cpp、trap_trigger.cpp）；返回控制器 id；rangeY 仅在 cellapp/coordinate_system/rangemgr_y 开启时生效",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "addYawRotator",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "addYawRotator(targetYaw, velocity, userArg)",
+      "qualifier": "",
+      "summaryEn": "Turn controller via RotatorHandler (rotator_handler.cpp); completion → onTurn",
+      "summaryZh": "经 RotatorHandler 的转向控制器（rotator_handler.cpp）；完成 → onTurn",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
     },
     {
       "member": "allClients",
@@ -1385,7 +1578,7 @@
       "signature": "allClients",
       "qualifier": "",
       "summaryEn": "entity.cpp:76-77 — see §4",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:76-77——见 §4",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1397,7 +1590,19 @@
       "signature": "base",
       "qualifier": "",
       "summaryEn": "entity.cpp:74-75",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:74-75",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "cancelController",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "cancelController(controllerID | \"Movement\")",
+      "qualifier": "",
+      "summaryEn": "Real-entity only (:1676 AssertionError). Fork-verified contract: the **only** accepted string is exactly \"Movement\" → stopMove() (:1706-1711); any other string is a TypeError; integer ids cancel the matching move/turn controller (:1746-1750)",
+      "summaryZh": "仅 real 实体（:1676 AssertionError）。fork 取证契约：**唯一**接受的字符串是精确的 \"Movement\" → stopMove()（:1706-1711）；其他字符串抛 TypeError；整数 id 取消匹配的移动/转向控制器（:1746-1750）",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1409,7 +1614,7 @@
       "signature": "canNavigate()",
       "qualifier": "",
       "summaryEn": "True only when the space's navigation data is loaded and usable",
-      "summaryZh": "",
+      "summaryZh": "仅当空间导航数据已装载可用时为 True",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1421,7 +1626,7 @@
       "signature": "className",
       "qualifier": "",
       "summaryEn": "entity_macro.h:39",
-      "summaryZh": "",
+      "summaryZh": "entity_macro.h:39",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1433,7 +1638,7 @@
       "signature": "client",
       "qualifier": "",
       "summaryEn": "entity.cpp:74-75",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:74-75",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1444,10 +1649,11 @@
       "kind": "method",
       "signature": "clientEntity(destID)",
       "qualifier": "",
-      "summaryEn": "(entity_component.cpp:14 for components; main",
-      "summaryZh": "",
+      "summaryEn": "wraps a view entity's client-side method for calling **through this entity's own client**.",
+      "summaryZh": "（组件面 entity_component.cpp:14；主实体与 cell 方法表共用 entity.cpp:53）：包装 view 内实体在**本实体自己的客户端** 上的方法调用。",
       "sourceRefs": [
-        "entity_component.cpp:14"
+        "entity_component.cpp:14",
+        "entity.cpp:53"
       ],
       "page": "api-cellapp-entity"
     },
@@ -1459,8 +1665,37 @@
       "signature": "controlledBy",
       "qualifier": "",
       "summaryEn": "entity.cpp:87 — see §5",
-      "summaryZh": "getset（entity.cpp:87）：setter 断言实体为 real",
+      "summaryZh": "entity.cpp:87——见 §5",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "debugView",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "debugView()",
+      "qualifier": "",
+      "summaryEn": "Dumps view state (size/seen/pending/radius) to the cellapp log",
+      "summaryZh": "把 view 状态（size/seen/pending/radius）打到 cellapp 日志",
+      "sourceRefs": [
+        "entity.cpp:3149"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "delTimer",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "delTimer(id | \"All\")",
+      "qualifier": "",
+      "summaryEn": "\"All\" cancels everything (entity_macro.h:1447-1451); an invalid/non-int argument raises TypeError, but **an unknown id returns -1 silently** — no Python exception (entity_macro.h:1478-1482). The material's \"an error will be generated\" for stale ids does **not** match this fork (§8).",
+      "summaryZh": "\"All\" 全部取消（entity_macro.h:1447-1451）； 参数非 int 抛 TypeError，但**未知 id 静默返回 -1**——不抛 Python 异常（entity_macro.h:1478-1482）。源料「失效 id 会报错」与本 fork 不符（§8）。",
+      "sourceRefs": [
+        "entity_macro.h:1447-1451",
+        "entity_macro.h:1478-1482"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1470,7 +1705,7 @@
       "kind": "method",
       "signature": "destroySpace()",
       "qualifier": "",
-      "summaryEn": ": destroys the space this entity",
+      "summaryEn": "destroys the space this entity occupies.",
       "summaryZh": "（entity.cpp:342）：销毁本实体所在空间。",
       "sourceRefs": [
         "entity.cpp:342"
@@ -1485,8 +1720,102 @@
       "signature": "direction",
       "qualifier": "",
       "summaryEn": "entity.cpp:84 — (roll, pitch, yaw) radians",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:84——(roll, pitch, yaw) 弧度",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "entitiesInAOI",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "entitiesInAOI",
+      "qualifier": "",
+      "summaryEn": "**Absent**: no such method anywhere in kbe/src (grep over the cell Entity method table = 0 hits); the AOI query surface is entitiesInRange / entitiesInView (entity.cpp:62-63)",
+      "summaryZh": "**不存在**：kbe/src 全树无此方法（grep cell Entity 方法表 = 0 命中）；AOI 查询面是 entitiesInRange / entitiesInView（entity.cpp:62-63）",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "entitiesInRange",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "entitiesInRange(range, entityType, position)",
+      "qualifier": "",
+      "summaryEn": "Spherical range query; can find entities outside the view but never across cells",
+      "summaryZh": "球形范围查询；可查到 view 之外、但绝不跨 cell",
+      "sourceRefs": [
+        "entity.cpp:62"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "entitiesInView",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "entitiesInView(pending)",
+      "qualifier": "",
+      "summaryEn": "pending=false → entities already synchronized to the client; pending=true → server-visible but not yet synchronized",
+      "summaryZh": "pending=false → 已同步到客户端的实体；pending=true → 服务端可见但未同步",
+      "sourceRefs": [
+        "entity.cpp:63"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "getRandomPoints",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "getRandomPoints(centerPos, maxRadius, maxPoints, layer)",
+      "qualifier": "",
+      "summaryEn": "Random reachable points (spawn/AI helpers)",
+      "summaryZh": "可达随机点（刷怪/AI 辅助）",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "getViewHystArea",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "getViewHystArea()",
+      "qualifier": "",
+      "summaryEn": "Read from the bound witness (pWitness_->viewRadius()); **0.0 when no witness is bound** (:2465-2466)",
+      "summaryZh": "从已绑 witness 读（pWitness_->viewRadius()）；**未绑 witness 时为 0.0**（:2465-2466）",
+      "sourceRefs": [
+        "entity.cpp:2462"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "getViewRadius",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "getViewRadius()",
+      "qualifier": "",
+      "summaryEn": "Read from the bound witness (pWitness_->viewRadius()); **0.0 when no witness is bound** (:2465-2466)",
+      "summaryZh": "从已绑 witness 读（pWitness_->viewRadius()）；**未绑 witness 时为 0.0**（:2465-2466）",
+      "sourceRefs": [
+        "entity.cpp:2462"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "getWitnesses",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "getWitnesses()",
+      "qualifier": "",
+      "summaryEn": "The set of entities observing this one (the broadcast audience, §4)",
+      "summaryZh": "正在观察本实体的实体集合（即 §4 的广播受众）",
+      "sourceRefs": [
+        "entity.cpp:2468"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1497,7 +1826,7 @@
       "signature": "hasWitness",
       "qualifier": "",
       "summaryEn": "entity.cpp:78-79",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:78-79",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1509,7 +1838,7 @@
       "signature": "id",
       "qualifier": "",
       "summaryEn": "entity_macro.h:37",
-      "summaryZh": "",
+      "summaryZh": "entity_macro.h:37",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1521,7 +1850,7 @@
       "signature": "isDestroyed",
       "qualifier": "",
       "summaryEn": "entity_macro.h:38, impl :1489-1493",
-      "summaryZh": "",
+      "summaryZh": "entity_macro.h:38，实现 :1489-1493",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1533,7 +1862,7 @@
       "signature": "isOnGround",
       "qualifier": "",
       "summaryEn": "entity.cpp:80 — present in the material's attribute prose but **missing from its summary table** (§8)",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:80——源料属性正文有述但其摘要表**漏列**（§8）",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1544,10 +1873,11 @@
       "kind": "method",
       "signature": "isReal()",
       "qualifier": "",
-      "summaryEn": ": real vs ghost; ghosts proxy def-method",
-      "summaryZh": "（entity.cpp:1446）：real 还是 ghost；ghost 的 def 方法调用",
+      "summaryEn": "real vs ghost; ghosts proxy def-method calls over RPC (entity_component.cpp:42-49).",
+      "summaryZh": "（entity.cpp:1446）：real 还是 ghost；ghost 的 def 方法调用 经 RPC 代理（entity_component.cpp:42-49）。",
       "sourceRefs": [
-        "entity.cpp:1446"
+        "entity.cpp:1446",
+        "entity_component.cpp:42-49"
       ],
       "page": "api-cellapp-entity"
     },
@@ -1559,7 +1889,7 @@
       "signature": "isWitnessed",
       "qualifier": "",
       "summaryEn": "entity.cpp:78-79",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:78-79",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1571,8 +1901,126 @@
       "signature": "layer",
       "qualifier": "",
       "summaryEn": "entity.cpp:82 — navmesh layer selection (:2242)",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:82——navmesh 层选择（:2242）",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "moveToEntity",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "moveToEntity(destEntityID, velocity, distance, userData, faceMovement, moveVertically, offsetPos)",
+      "qualifier": "",
+      "summaryEn": "Chases a target entity; offsetPos shifts the approach point",
+      "summaryZh": "追逐目标实体；offsetPos 偏移接近点",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "moveToPoint",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "moveToPoint(destination, velocity, distance, userData, faceMovement, moveVertically)",
+      "qualifier": "",
+      "summaryEn": "Straight-line move via MoveToPointHandler (moveto_point_handler.cpp); real-entity only; returns controller id",
+      "summaryZh": "经 MoveToPointHandler 直线移动（moveto_point_handler.cpp）；仅 real 实体；返回控制器 id",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "navigate",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "navigate(destination, velocity, distance, maxMoveDistance, maxSearchDistance, faceMovement, layer, userData)",
+      "qualifier": "",
+      "summaryEn": "Navmesh path move via NavigateHandler (navigate_handler.cpp); layer selects the navmesh layer",
+      "summaryZh": "经 NavigateHandler 沿 navmesh 移动（navigate_handler.cpp）；layer 选 navmesh 层",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "navigatePathPoints",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "navigatePathPoints(destination, maxSearchDistance, layer)",
+      "qualifier": "",
+      "summaryEn": "Query-only: path points, no controller created",
+      "summaryZh": "纯查询：返回路径点，不创建控制器",
+      "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onEnteredView",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onEnteredView(entity)",
+      "qualifier": "",
+      "summaryEn": "An entity entered this entity's view",
+      "summaryZh": "有实体进入本实体 view",
+      "sourceRefs": [
+        "entity.cpp:1779-1783"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onEnterTrap",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onEnterTrap",
+      "qualifier": "",
+      "summaryEn": "Proximity trigger crossings (addProximity); also onLeaveTrapID by id (:1770)",
+      "summaryZh": "区域触发器进出（addProximity）；另有按 id 的 onLeaveTrapID（:1770）",
+      "sourceRefs": [
+        "entity.cpp:1752-1765"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onGetWitness",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onGetWitness()",
+      "qualifier": "",
+      "summaryEn": "Witness bound/unbound; readable via hasWitness getset (entity.cpp:79)",
+      "summaryZh": "witness 绑定/解绑；状态可经 hasWitness getset 读（entity.cpp:79）",
+      "sourceRefs": [
+        "entity.cpp:2177"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onLeaveTrap",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onLeaveTrap",
+      "qualifier": "",
+      "summaryEn": "Proximity trigger crossings (addProximity); also onLeaveTrapID by id (:1770)",
+      "summaryZh": "区域触发器进出（addProximity）；另有按 id 的 onLeaveTrapID（:1770）",
+      "sourceRefs": [
+        "entity.cpp:1752-1765"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onLoseWitness",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onLoseWitness()",
+      "qualifier": "",
+      "summaryEn": "Witness bound/unbound; readable via hasWitness getset (entity.cpp:79)",
+      "summaryZh": "witness 绑定/解绑；状态可经 hasWitness getset 读（entity.cpp:79）",
+      "sourceRefs": [
+        "entity.cpp:2177"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1582,10 +2030,11 @@
       "kind": "method",
       "signature": "onRestore()",
       "qualifier": "",
-      "summaryEn": "(entity.cpp:3864-3868, driven from",
-      "summaryZh": "（entity.cpp:3864-3868，由 cellapp.cpp:1067/:1231 在",
+      "summaryEn": "cellapp crash recovery re-creation hook.",
+      "summaryZh": "（entity.cpp:3864-3868，由 cellapp.cpp:1067/:1231 在 baseapp 恢复空间时驱动）：cellapp 崩溃恢复重建挂点。",
       "sourceRefs": [
-        "entity.cpp:3864-3868"
+        "entity.cpp:3864-3868",
+        "cellapp.cpp:1067"
       ],
       "page": "api-cellapp-entity"
     },
@@ -1596,10 +2045,53 @@
       "kind": "method",
       "signature": "onSpaceGone()",
       "qualifier": "",
-      "summaryEn": "(entity.cpp:381-384; broadcast per entity from",
-      "summaryZh": "（entity.cpp:381-384；由 spacememory.cpp:510 对每实体",
+      "summaryEn": "the containing space was destroyed.",
+      "summaryZh": "（entity.cpp:381-384；由 spacememory.cpp:510 对每实体 广播）：所在空间被销毁。",
       "sourceRefs": [
-        "entity.cpp:381-384"
+        "entity.cpp:381-384",
+        "spacememory.cpp:510"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onUpdateBegin",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onUpdateBegin()",
+      "qualifier": "",
+      "summaryEn": "Bracket each witness update sweep (only called when the script defines them)",
+      "summaryZh": "包住每轮 witness 更新（脚本定义了才调用）",
+      "sourceRefs": [
+        "witness.cpp:749-753"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onUpdateEnd",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onUpdateEnd()",
+      "qualifier": "",
+      "summaryEn": "Bracket each witness update sweep (only called when the script defines them)",
+      "summaryZh": "包住每轮 witness 更新（脚本定义了才调用）",
+      "sourceRefs": [
+        "witness.cpp:749-753"
+      ],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "onWitnessed",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "onWitnessed(isWitnessed)",
+      "qualifier": "",
+      "summaryEn": "This entity entered/left *someone's* view — the canonical AI on/off switch",
+      "summaryZh": "本实体进入/离开**他人**的 view——AI 开关的规范挂点",
+      "sourceRefs": [
+        "entity.cpp:1483"
       ],
       "page": "api-cellapp-entity"
     },
@@ -1611,7 +2103,7 @@
       "signature": "otherClients",
       "qualifier": "",
       "summaryEn": "entity.cpp:76-77 — see §4",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:76-77——见 §4",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1623,8 +2115,22 @@
       "signature": "position",
       "qualifier": "",
       "summaryEn": "entity.cpp:83; writes go through the position-update path (witness/volatile machinery)",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:83；写入走位置更新路径（witness/volatile 机制）",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "setViewRadius",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "setViewRadius(radius, hyst)",
+      "qualifier": "",
+      "summaryEn": "Real-entity only (:2441 AssertionError); forwards to the witness/view triggers; hyst is the leave-lag band so enter/leave don't flicker",
+      "summaryZh": "仅 real 实体（:2441 AssertionError）；转发给 witness/view 触发器；hyst 是离开滞回带，防进/出抖动",
+      "sourceRefs": [
+        "entity.cpp:2439"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1635,8 +2141,24 @@
       "signature": "spaceID",
       "qualifier": "",
       "summaryEn": "entity.cpp:81",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:81",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "teleport",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "teleport(nearbyMBRef, position, direction)",
+      "qualifier": "",
+      "summaryEn": "cross-space jump. nearbyMBRef=None teleports within the current cell. Failure paths call onTeleportFailure() (entity.cpp:3471, :3481, :3490, :3522, :3544, :3557, :3591, :3769); success calls onTeleportSuccess(nearbyEntity, lastSpaceID) (:3530, :3706). onTeleport() (entity.cpp:3778-3783) fires at the pre-transfer moment of the teleport flow.",
+      "summaryZh": "（entity.cpp:3392）：跨空间 传送。nearbyMBRef=None 在当前 cell 内传送。失败路径调用 onTeleportFailure()（entity.cpp:3471、:3481、:3490、:3522、 :3544、:3557、:3591、:3769）；成功调用 onTeleportSuccess(nearbyEntity, lastSpaceID)（:3530、:3706）。 onTeleport()（entity.cpp:3778-3783）在传送流程的传输前时刻触发。",
+      "sourceRefs": [
+        "entity.cpp:3392",
+        "entity.cpp:3471",
+        "entity.cpp:3778-3783"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1647,7 +2169,7 @@
       "signature": "topSpeed",
       "qualifier": "",
       "summaryEn": "entity.cpp:85-86 — server-side movement legality bound",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:85-86——服务端移动合法性上界",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1659,7 +2181,7 @@
       "signature": "topSpeedY",
       "qualifier": "",
       "summaryEn": "entity.cpp:85-86 — server-side movement legality bound",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:85-86——服务端移动合法性上界",
       "sourceRefs": [],
       "page": "api-cellapp-entity"
     },
@@ -1671,8 +2193,23 @@
       "signature": "volatileInfo",
       "qualifier": "",
       "summaryEn": "entity.cpp:88 (:2297) — per-axis volatile sync policy; also declarable in .def <Volatile>",
-      "summaryZh": "",
+      "summaryZh": "entity.cpp:88（:2297）——分轴 volatile 同步策略；也可在 .def <Volatile> 声明",
       "sourceRefs": [],
+      "page": "api-cellapp-entity"
+    },
+    {
+      "member": "writeToDB",
+      "owner": "entity",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "writeToDB(shouldAutoLoad, dbInterfaceName)",
+      "qualifier": "",
+      "summaryEn": "archives the entity to dbmgr (base+cell data); onWriteToDB fires on the script side when implemented — and on the cellapp it fires with **zero arguments** (entity.cpp:1238, immediately followed by backupCellData() :1239 and serialization). The same entity class's base-side callback of the same name takes one cellData snapshot argument (cellDataDict_, see [api-baseapp-entity](api-baseapp-entity.md)); write the signature as def onWriteToDB(self, cellData=None) to work on both. A cellapp entity has no cellData attribute (installCellDataAttr is never installed here) — cell properties are plain ins",
+      "summaryZh": "（entity_macro.h:18）：把 实体（base+cell 数据）归档到 dbmgr；脚本定义了 onWriteToDB 会在落库前 触发，且 cellapp 侧以 **0 参**触发（entity.cpp:1238，紧接 backupCellData() :1239 再序列化）——同一实体类在 base 侧的同名回调 却带 1 个 cellData 快照参数（cellDataDict_，见 [api-baseapp-entity](api-baseapp-entity.md)），签名须写 def onWriteToDB(self, cellData=None) 两头兼容；cellapp 实体没有 cellData 属性（不装 installCellDataAttr），cell 属性就是普通实例属性。",
+      "sourceRefs": [
+        "entity_macro.h:18",
+        "entity.cpp:1238"
+      ],
       "page": "api-cellapp-entity"
     },
     {
@@ -1683,7 +2220,31 @@
       "signature": "address()",
       "qualifier": "",
       "summaryEn": "Internal network interface address",
-      "summaryZh": "",
+      "summaryZh": "内网接口地址",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "addSpaceGeometryMapping",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "addSpaceGeometryMapping(spaceID, mapper, path, shouldLoadOnServer, params)",
+      "qualifier": "",
+      "summaryEn": "Binds navmesh/geometry to a space; params maps layers→navmesh files; completion callbacks §3",
+      "summaryZh": "为空间绑定 navmesh/几何；params 做 layer→navmesh 映射；完成回调见 §3",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "addWatcher",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "addWatcher(path, dataType, getFunction)",
+      "qualifier": "",
+      "summaryEn": "Register/remove a watched variable",
+      "summaryZh": "注册/删除观察变量",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1694,8 +2255,8 @@
       "kind": "attr",
       "signature": "cellAppData",
       "qualifier": "",
-      "summaryEn": "",
-      "summaryZh": "",
+      "summaryEn": "cellapp.cpp:199 (pCellAppData_) — replicated across cellapps",
+      "summaryZh": "cellapp.cpp:199（pCellAppData_）——跨 cellapp 复制",
       "sourceRefs": [
         "cellapp.cpp:199"
       ],
@@ -1708,11 +2269,23 @@
       "kind": "attr",
       "signature": "component",
       "qualifier": "",
-      "summaryEn": "",
-      "summaryZh": "",
+      "summaryEn": "script.cpp:248 — 'cellapp' on this process",
+      "summaryZh": "script.cpp:248——本进程为 'cellapp'",
       "sourceRefs": [
         "script.cpp:248"
       ],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "createEntity",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "createEntity(entityType, spaceID, position, direction, params)",
+      "qualifier": "",
+      "summaryEn": "Creates a **cell-local** entity in a space that already exists on this cellapp. Failure raises TypeError: empty entityType (:488), spaceID not found on this cellapp (:496), app shutting down (:503); arg-shape errors (:480). Returns the entity object; a note in the impl (:521-527) documents that an entity destroyed during addEntityAndEnterWorld is still returned with isDestroyed = true",
+      "summaryZh": "在**本 cellapp 已存在**的空间里创建 cell 本地实体。失败抛 TypeError：entityType 为空（:488）、本进程找不到 spaceID（:496）、正在关服（:503）；参数形状错误（:480）。返回实体对象；实现内注（:521-527）说明：实体若在 addEntityAndEnterWorld 中被销毁，仍会返回给脚本且 isDestroyed = true",
+      "sourceRefs": [],
       "page": "api-cellapp"
     },
     {
@@ -1723,7 +2296,7 @@
       "signature": "createSpace",
       "qualifier": "",
       "summaryEn": "**Absent**: the cellapp source material does not document it, and the fork registers no cellapp-side createSpace (grep over server/cellapp/ + lib/server/ = 0 hits). Space creation happens via the baseapp→cellappmgr path (Cellapp::onCreateCellEntityInNewSpaceFromBaseapp handles the resulting entity creation, cellapp.cpp:875)",
-      "summaryZh": "",
+      "summaryZh": "**不存在**：cellapp 源料未记载，fork 也没有 cellapp 侧 createSpace 注册（grep server/cellapp/ + lib/server/ = 0 命中）。空间创建走 baseapp→cellappmgr 路径（Cellapp::onCreateCellEntityInNewSpaceFromBaseapp 处理随后的实体创建，cellapp.cpp:875）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1735,7 +2308,7 @@
       "signature": "debugTracing()",
       "qualifier": "",
       "summaryEn": "PyGC extension-object leak counters",
-      "summaryZh": "",
+      "summaryZh": "PyGC 扩展对象泄漏计数",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1747,7 +2320,7 @@
       "signature": "delSpaceData",
       "qualifier": "",
       "summaryEn": "Space key/value strings; string-only, _mapping write-protected — full contract below (§2 spaceData contract); change broadcast → callback onSpaceData (§3)",
-      "summaryZh": "",
+      "summaryZh": "空间键值字符串；变更广播 → 回调 onSpaceData（§3）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1759,7 +2332,7 @@
       "signature": "delWatcher(path)",
       "qualifier": "",
       "summaryEn": "Register/remove a watched variable",
-      "summaryZh": "",
+      "summaryZh": "注册/删除观察变量",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1771,7 +2344,7 @@
       "signature": "deregisterReadFileDescriptor",
       "qualifier": "",
       "summaryEn": "FD callbacks; shared impl lib/server/py_file_descriptor.cpp",
-      "summaryZh": "",
+      "summaryZh": "FD 回调；共享实现 lib/server/py_file_descriptor.cpp",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1783,7 +2356,7 @@
       "signature": "deregisterWriteFileDescriptor",
       "qualifier": "",
       "summaryEn": "FD callbacks; shared impl lib/server/py_file_descriptor.cpp",
-      "summaryZh": "",
+      "summaryZh": "FD 回调；共享实现 lib/server/py_file_descriptor.cpp",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1794,11 +2367,23 @@
       "kind": "attr",
       "signature": "entities",
       "qualifier": "",
-      "summaryEn": "",
-      "summaryZh": "",
+      "summaryEn": "entity_app.h:410-411 — all entities in this process **including ghosts**; .garbages leak inspection documented in [entity lifecycle](entity-lifecycle-reference.md)",
+      "summaryZh": "entity_app.h:410-411——本进程全部实体**含 ghost**；.garbages 泄漏排查见[实体生命周期篇](entity-lifecycle-reference.md)",
       "sourceRefs": [
         "entity_app.h:410-411"
       ],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "executeRawDatabaseCommand",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "executeRawDatabaseCommand(command, callback, threadID, dbInterfaceName)",
+      "qualifier": "",
+      "summaryEn": "Raw DB command via dbmgr; callback signature (result, rows, insertid, error); same overwriting caveat as the baseapp face",
+      "summaryZh": "经 dbmgr 执行原始 DB 命令；回调签名 (result, rows, insertid, error)；与 baseapp 面同样的覆写风险告警",
+      "sourceRefs": [],
       "page": "api-cellapp"
     },
     {
@@ -1809,7 +2394,7 @@
       "signature": "genUUID64()",
       "qualifier": "",
       "summaryEn": "64-bit UUID; **emits a warning** when the process's global order is outside 0~65535 (script.cpp:99) because cross-process uniqueness then degrades to per-process",
-      "summaryZh": "",
+      "summaryZh": "64 位 UUID；进程 global order 不在 0~65535 时**发运行时警告**（script.cpp:99），跨进程唯一性退化为进程内唯一",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1821,7 +2406,7 @@
       "signature": "getAppFlags",
       "qualifier": "",
       "summaryEn": "e.g. opt out of load balancing",
-      "summaryZh": "",
+      "summaryZh": "例如退出负载均衡",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1833,7 +2418,7 @@
       "signature": "getResFullPath",
       "qualifier": "",
       "summaryEn": "Resource access bounded to KBE_RES_PATH — see [fixed directories](fixed-directories-and-path-resolution.md)",
-      "summaryZh": "",
+      "summaryZh": "资源访问限定在 KBE_RES_PATH——见 [fixed 目录篇](fixed-directories-and-path-resolution.md)",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1845,7 +2430,7 @@
       "signature": "getSpaceData",
       "qualifier": "",
       "summaryEn": "Space key/value strings; string-only, _mapping write-protected — full contract below (§2 spaceData contract); change broadcast → callback onSpaceData (§3)",
-      "summaryZh": "",
+      "summaryZh": "空间键值字符串；变更广播 → 回调 onSpaceData（§3）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1857,7 +2442,7 @@
       "signature": "getSpaceGeometryMapping(spaceID)",
       "qualifier": "",
       "summaryEn": "Current mapping name of a space",
-      "summaryZh": "",
+      "summaryZh": "查询空间当前绑定名",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1869,7 +2454,7 @@
       "signature": "getWatcher",
       "qualifier": "",
       "summaryEn": "Watcher tree read",
-      "summaryZh": "",
+      "summaryZh": "读 Watcher 树",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1881,7 +2466,7 @@
       "signature": "getWatcherDir",
       "qualifier": "",
       "summaryEn": "Watcher tree read",
-      "summaryZh": "",
+      "summaryZh": "读 Watcher 树",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1892,8 +2477,8 @@
       "kind": "attr",
       "signature": "globalData",
       "qualifier": "",
-      "summaryEn": "",
-      "summaryZh": "",
+      "summaryEn": "entity_app.h:418-419 — dict-like, replicated to all baseapps+cellapps (server side is dbmgr-anchored; cellapp constructs a GlobalDataClient(DBMGR_TYPE, …))",
+      "summaryZh": "entity_app.h:418-419——dict 式，向所有 baseapp+cellapp 复制（服务端锚在 dbmgr；cellapp 构造 GlobalDataClient(DBMGR_TYPE, …)）",
       "sourceRefs": [
         "entity_app.h:418-419"
       ],
@@ -1907,7 +2492,7 @@
       "signature": "hasRes",
       "qualifier": "",
       "summaryEn": "Resource access bounded to KBE_RES_PATH — see [fixed directories](fixed-directories-and-path-resolution.md)",
-      "summaryZh": "",
+      "summaryZh": "资源访问限定在 KBE_RES_PATH——见 [fixed 目录篇](fixed-directories-and-path-resolution.md)",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1919,7 +2504,7 @@
       "signature": "isShuttingDown()",
       "qualifier": "",
       "summaryEn": "Shutdown state; also checked inside createEntity (cellapp.cpp:505-508)",
-      "summaryZh": "",
+      "summaryZh": "关服状态；createEntity 内部也检查（cellapp.cpp:505-508）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1931,7 +2516,7 @@
       "signature": "listPathRes",
       "qualifier": "",
       "summaryEn": "Resource access bounded to KBE_RES_PATH — see [fixed directories](fixed-directories-and-path-resolution.md)",
-      "summaryZh": "",
+      "summaryZh": "资源访问限定在 KBE_RES_PATH——见 [fixed 目录篇](fixed-directories-and-path-resolution.md)",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1943,7 +2528,7 @@
       "signature": "matchPath",
       "qualifier": "",
       "summaryEn": "Resource access bounded to KBE_RES_PATH — see [fixed directories](fixed-directories-and-path-resolution.md)",
-      "summaryZh": "",
+      "summaryZh": "资源访问限定在 KBE_RES_PATH——见 [fixed 目录篇](fixed-directories-and-path-resolution.md)",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1955,7 +2540,31 @@
       "signature": "MemoryStream()",
       "qualifier": "",
       "summaryEn": "KBEngine-serialization byte buffer; module **function** (not class — the PyMemoryStream type is type-only at :2453)",
-      "summaryZh": "",
+      "summaryZh": "KBEngine 序列化字节缓冲；模块级**函数**（非 class——PyMemoryStream 类型仅 type-only，entitydef.cpp:2453）",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "onAllSpaceGeometryLoaded",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "callback",
+      "signature": "onAllSpaceGeometryLoaded(spaceID, isBootstrap, mapping)",
+      "qualifier": "",
+      "summaryEn": "All cells' geometry for the space done (spacememory.cpp:336); isBootstrap distinguishes the originating cell",
+      "summaryZh": "该空间全部 cell 的几何完成（spacememory.cpp:336）；isBootstrap 标记发起 cell",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "onCellAppData",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "callback",
+      "signature": "onCellAppData(key, value)",
+      "qualifier": "",
+      "summaryEn": "Cellapp::onBroadcastCellAppDataChanged after a successful remote write (cellapp.cpp:864)",
+      "summaryZh": "Cellapp::onBroadcastCellAppDataChanged 中远端写入成功后（cellapp.cpp:864）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1967,7 +2576,19 @@
       "signature": "onCellAppDataDel(key)",
       "qualifier": "",
       "summaryEn": "Same path after a successful remote delete (cellapp.cpp:844)",
-      "summaryZh": "",
+      "summaryZh": "同路径远端删除成功后（cellapp.cpp:844）",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "onGlobalData",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "callback",
+      "signature": "onGlobalData(key, value)",
+      "qualifier": "",
+      "summaryEn": "EntityApp::onBroadcastGlobalDataChanged (lib/server/entity_app.h:1308) — shared by baseapp+cellapp",
+      "summaryZh": "EntityApp::onBroadcastGlobalDataChanged（lib/server/entity_app.h:1308）——baseapp+cellapp 共用",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1979,7 +2600,7 @@
       "signature": "onGlobalDataDel(key)",
       "qualifier": "",
       "summaryEn": "same file entity_app.h:1290",
-      "summaryZh": "",
+      "summaryZh": "同文件 entity_app.h:1290",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -1991,7 +2612,7 @@
       "signature": "onInit(isReload)",
       "qualifier": "",
       "summaryEn": "Entry script, after all scripts loaded (initprogress_handler.cpp:132-143; the initial call passes 0; reloadScript triggers the reload call)",
-      "summaryZh": "",
+      "summaryZh": "入口脚本，全部脚本加载后（initprogress_handler.cpp:132-143；首次调用传 0；reloadScript 触发 reload 调用）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2003,7 +2624,31 @@
       "signature": "onReadyForLogin(isBootstrap)",
       "qualifier": "",
       "summaryEn": "Cellapp init-progress poller (initprogress_handler.cpp:153-160). Return contract, fork-verified: return True → ready (:163, :177); otherwise a float, and progress counts as complete at >= 0.9999 (:194-196); no callback defined → immediately complete (:184-191). Material's \"≥ 1.0\" is close but the fork threshold is 0.9999 (§5)",
-      "summaryZh": "",
+      "summaryZh": "cellapp 初始化进度轮询（initprogress_handler.cpp:153-160）。返回契约，fork 取证：返回 True → 就绪（:163、:177）；否则取浮点值，>= 0.9999 视为完成（:194-196）；未定义该回调 → 立即完成（:184-191）。源料「≥ 1.0」接近但 fork 阈值是 0.9999（§5）",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "onSpaceData",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "callback",
+      "signature": "onSpaceData(spaceID, key, value)",
+      "qualifier": "",
+      "summaryEn": "SpaceMemory::onSpaceDataChanged — set and delete both dispatch here with the delete carrying an empty value (spacememory.cpp:607-619)",
+      "summaryZh": "SpaceMemory::onSpaceDataChanged——set 与 del 都派发到此，删除时 value 为空串（spacememory.cpp:607-619）",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "onSpaceGeometryLoaded",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "callback",
+      "signature": "onSpaceGeometryLoaded(spaceID, mapping)",
+      "qualifier": "",
+      "summaryEn": "Per-space geometry done (spacememory.cpp:308)",
+      "summaryZh": "单空间几何装载完成（spacememory.cpp:308）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2015,7 +2660,7 @@
       "signature": "open",
       "qualifier": "",
       "summaryEn": "Resource access bounded to KBE_RES_PATH — see [fixed directories](fixed-directories-and-path-resolution.md)",
-      "summaryZh": "",
+      "summaryZh": "资源访问限定在 KBE_RES_PATH——见 [fixed 目录篇](fixed-directories-and-path-resolution.md)",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2027,7 +2672,19 @@
       "signature": "publish()",
       "qualifier": "",
       "summaryEn": "0 debug / 1 release",
-      "summaryZh": "",
+      "summaryZh": "0 debug / 1 release",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "raycast",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "raycast(spaceID, layer, src, dst)",
+      "qualifier": "",
+      "summaryEn": "Geometry ray cast; requires the space to have geometry loaded via addSpaceGeometryMapping",
+      "summaryZh": "几何射线；要求空间已 addSpaceGeometryMapping 装载几何",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2039,7 +2696,7 @@
       "signature": "registerReadFileDescriptor",
       "qualifier": "",
       "summaryEn": "FD callbacks; shared impl lib/server/py_file_descriptor.cpp",
-      "summaryZh": "",
+      "summaryZh": "FD 回调；共享实现 lib/server/py_file_descriptor.cpp",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2051,7 +2708,7 @@
       "signature": "registerWriteFileDescriptor",
       "qualifier": "",
       "summaryEn": "FD callbacks; shared impl lib/server/py_file_descriptor.cpp",
-      "summaryZh": "",
+      "summaryZh": "FD 回调；共享实现 lib/server/py_file_descriptor.cpp",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2063,7 +2720,7 @@
       "signature": "reloadScript(fullReload)",
       "qualifier": "",
       "summaryEn": "Reload entity scripts; completion triggers KBEngine.onInit(True); development-mode only",
-      "summaryZh": "",
+      "summaryZh": "重载实体脚本；完成后触发 KBEngine.onInit(True)；仅限开发模式",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2075,7 +2732,7 @@
       "signature": "scriptLogType(logType)",
       "qualifier": "",
       "summaryEn": "Sets what print maps to (LOG_TYPE_*)",
-      "summaryZh": "",
+      "summaryZh": "设定 print 映射的日志类型（LOG_TYPE_*）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2087,7 +2744,7 @@
       "signature": "setAppFlags",
       "qualifier": "",
       "summaryEn": "e.g. opt out of load balancing",
-      "summaryZh": "",
+      "summaryZh": "例如退出负载均衡",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2099,7 +2756,19 @@
       "signature": "setSpaceData",
       "qualifier": "",
       "summaryEn": "Space key/value strings; string-only, _mapping write-protected — full contract below (§2 spaceData contract); change broadcast → callback onSpaceData (§3)",
-      "summaryZh": "",
+      "summaryZh": "空间键值字符串；变更广播 → 回调 onSpaceData（§3）",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "spaces",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "spaces",
+      "qualifier": "",
+      "summaryEn": "**Absent**: no KBEngine.spaces module attribute is registered in any process (grep registerPyObjectToScript(\"spaces\" over kbe/src = 0 hits); spaces are addressed per entity via spaceID, and creation follows the createSpace absence row above",
+      "summaryZh": "**不存在**：任何进程都没有注册 KBEngine.spaces 模块属性（grep kbe/src 的 registerPyObjectToScript(\"spaces\" = 0 命中）；空间按实体的 spaceID 寻址，创建走上表 createSpace 缺席行所述路径",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2111,7 +2780,19 @@
       "signature": "time()",
       "qualifier": "",
       "summaryEn": "Game tick count; tick length from gameUpdateHertz config",
-      "summaryZh": "",
+      "summaryZh": "游戏tick计数；tick 长度由 gameUpdateHertz 配置决定",
+      "sourceRefs": [],
+      "page": "api-cellapp"
+    },
+    {
+      "member": "urlopen",
+      "owner": "KBEngine",
+      "domain": "cell",
+      "kind": "method",
+      "signature": "urlopen(url, callback, postData, headers)",
+      "qualifier": "",
+      "summaryEn": "Async HTTP(S); raises AssertionError on bad headers/postData/callback (pyurl.cpp:98, :116, :162, :174)",
+      "summaryZh": "异步 HTTP(S)；headers/postData/callback 不合法抛 AssertionError（pyurl.cpp:98, :116, :162, :174）",
       "sourceRefs": [],
       "page": "api-cellapp"
     },
@@ -2123,7 +2804,7 @@
       "signature": "base",
       "qualifier": "",
       "summaryEn": "endpoints for base/cell parts; None until the server grants them",
-      "summaryZh": "",
+      "summaryZh": "base/cell 部分的端点；服务端授予前为 None",
       "sourceRefs": [
         "entity.cpp:41-42",
         "entity.cpp:110-131"
@@ -2138,7 +2819,7 @@
       "signature": "cell",
       "qualifier": "",
       "summaryEn": "endpoints for base/cell parts; None until the server grants them",
-      "summaryZh": "",
+      "summaryZh": "base/cell 部分的端点；服务端授予前为 None",
       "sourceRefs": [
         "entity.cpp:41-42",
         "entity.cpp:110-131"
@@ -2153,7 +2834,7 @@
       "signature": "className",
       "qualifier": "",
       "summaryEn": "entity type name from its def module",
-      "summaryZh": "",
+      "summaryZh": "def 模块中的实体类型名",
       "sourceRefs": [
         "entity_macro.h:61"
       ],
@@ -2167,7 +2848,7 @@
       "signature": "clientapp",
       "qualifier": "",
       "summaryEn": "the owning client app object",
-      "summaryZh": "",
+      "summaryZh": "所属客户端 app 对象",
       "sourceRefs": [
         "entity.cpp:43"
       ],
@@ -2181,7 +2862,7 @@
       "signature": "direction",
       "qualifier": "",
       "summaryEn": "(roll, pitch, yaw) in radians; same sync discipline as position",
-      "summaryZh": "",
+      "summaryZh": "（roll, pitch, yaw）弧度；同步纪律同 position",
       "sourceRefs": [
         "entity.cpp:45"
       ],
@@ -2195,7 +2876,7 @@
       "signature": "id",
       "qualifier": "",
       "summaryEn": "entity ID; the getter macro returns id_",
-      "summaryZh": "",
+      "summaryZh": "实体 ID；getter 宏返回 id_",
       "sourceRefs": [
         "entity_macro.h:58"
       ],
@@ -2209,7 +2890,7 @@
       "signature": "isDestroyed",
       "qualifier": "",
       "summaryEn": "destruction flag (not in the CHM material)",
-      "summaryZh": "",
+      "summaryZh": "销毁标志（CHM 源料未记载）",
       "sourceRefs": [
         "entity_macro.h:60"
       ],
@@ -2223,7 +2904,7 @@
       "signature": "onDestroy",
       "qualifier": "",
       "summaryEn": "CHM: \"called when the entity is destroyed\"",
-      "summaryZh": "",
+      "summaryZh": "源料：「实体被销毁时调用」",
       "sourceRefs": [
         "entity.h:144",
         "entity_macro.h:1010-1032",
@@ -2239,7 +2920,7 @@
       "signature": "onEnterSpace",
       "qualifier": "",
       "summaryEn": "controlled entity enters a space",
-      "summaryZh": "",
+      "summaryZh": "受控实体进入新 space",
       "sourceRefs": [
         "entity.cpp:580-586",
         "clientobjectbase.cpp:1034"
@@ -2254,7 +2935,7 @@
       "signature": "onEnterWorld",
       "qualifier": "",
       "summaryEn": "entity enters the world; for the player entity it also becomes player first",
-      "summaryZh": "",
+      "summaryZh": "实体进入世界；玩家实体则先成为 player",
       "sourceRefs": [
         "entity.cpp:561-568",
         "clientobjectbase.cpp:930-935"
@@ -2269,7 +2950,7 @@
       "signature": "onLeaveSpace",
       "qualifier": "",
       "summaryEn": "controlled entity leaves its space",
-      "summaryZh": "",
+      "summaryZh": "受控实体离开当前 space",
       "sourceRefs": [
         "entity.cpp:588-594",
         "clientobjectbase.cpp:1055"
@@ -2284,10 +2965,24 @@
       "signature": "onLeaveWorld",
       "qualifier": "",
       "summaryEn": "entity leaves the world / view scope",
-      "summaryZh": "",
+      "summaryZh": "实体离开世界/视野范围",
       "sourceRefs": [
         "entity.cpp:570-577",
         "clientobjectbase.cpp:969-972"
+      ],
+      "page": "api-client"
+    },
+    {
+      "member": "onTimer",
+      "owner": "entity",
+      "domain": "client",
+      "kind": "callback",
+      "signature": "onTimer(timerID, userArg)",
+      "qualifier": "",
+      "summaryEn": "addTimer expiry",
+      "summaryZh": "addTimer 到期",
+      "sourceRefs": [
+        "entity.cpp:894-898"
       ],
       "page": "api-client"
     },
@@ -2299,7 +2994,7 @@
       "signature": "position",
       "qualifier": "",
       "summaryEn": "world position; synced from server, client-side writes feed updatePlayerToServer",
-      "summaryZh": "",
+      "summaryZh": "世界坐标；由服务端同步，客户端侧写入经 updatePlayerToServer 上送",
       "sourceRefs": [
         "entity.cpp:44",
         "clientobjectbase.cpp:1193-1275"
@@ -2314,7 +3009,7 @@
       "signature": "spaceID",
       "qualifier": "",
       "summaryEn": "ID of the space the entity is in",
-      "summaryZh": "",
+      "summaryZh": "fork 的 Entities<T> 脚本类型上不存在这些子属性；作为客户端脚本的便捷变量属于插件层",
       "sourceRefs": [
         "entity_macro.h:59"
       ],
@@ -2328,7 +3023,7 @@
       "signature": "velocity",
       "qualifier": "",
       "summaryEn": "movement speed used by moveToPoint (not in the CHM material)",
-      "summaryZh": "",
+      "summaryZh": "moveToPoint 使用的移动速度（CHM 源料未记载）",
       "sourceRefs": [
         "entity.cpp:46"
       ],
@@ -2342,7 +3037,7 @@
       "signature": "addTimer",
       "qualifier": "",
       "summaryEn": "script timers → onTimer callback",
-      "summaryZh": "",
+      "summaryZh": "脚本定时器 → onTimer 回调",
       "sourceRefs": [
         "entity.cpp:32-33",
         "entity.cpp:894-898"
@@ -2357,7 +3052,7 @@
       "signature": "baseCall(methodName: str, *args)",
       "qualifier": "",
       "summaryEn": "remote call to the entity's base part; no return (remote)",
-      "summaryZh": "",
+      "summaryZh": "远程调用实体 base 部分；无返回值（远程调用）",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2368,8 +3063,8 @@
       "kind": "method",
       "signature": "bindAccountEmail(emailaddress)",
       "qualifier": "",
-      "summaryEn": "no kbe/src implementation found",
-      "summaryZh": "",
+      "summaryEn": "ask baseapp to bind an email to the account no kbe/src implementation found",
+      "summaryZh": "请求 baseapp 为账号绑定邮箱 kbe/src 未找到实现",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2411,7 +3106,7 @@
       "signature": "cancelController",
       "qualifier": "",
       "summaryEn": "cancel an active movement/controller",
-      "summaryZh": "",
+      "summaryZh": "取消进行中的移动/控制器",
       "sourceRefs": [
         "entity.cpp:30"
       ],
@@ -2425,7 +3120,19 @@
       "signature": "cellCall(methodName: str, *args)",
       "qualifier": "",
       "summaryEn": "remote call to the entity's cell part; no return (remote)",
-      "summaryZh": "",
+      "summaryZh": "远程调用实体 cell 部分；无返回值（远程调用）",
+      "sourceRefs": [],
+      "page": "api-client"
+    },
+    {
+      "member": "createAccount",
+      "owner": "KBEngine",
+      "domain": "client",
+      "kind": "method",
+      "signature": "createAccount(username, password)",
+      "qualifier": "",
+      "summaryEn": "request account creation on the server; UI fires \"createAccount\" protocol path: ClientObjectBase::createAccount() (clientobjectbase.cpp:449-459) — no Python registration",
+      "summaryZh": "请求在服务器上创建账号；UI 触发 \"createAccount\" 协议路径：ClientObjectBase::createAccount()（clientobjectbase.cpp:449-459）——无 Python 注册",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2437,7 +3144,7 @@
       "signature": "delTimer",
       "qualifier": "",
       "summaryEn": "script timers → onTimer callback",
-      "summaryZh": "",
+      "summaryZh": "脚本定时器 → onTimer 回调",
       "sourceRefs": [
         "entity.cpp:32-33",
         "entity.cpp:894-898"
@@ -2452,7 +3159,7 @@
       "signature": "deregisterEvent(eventName: str, callbackObj)",
       "qualifier": "",
       "summaryEn": "remove a previously stored callback",
-      "summaryZh": "",
+      "summaryZh": "移除已存回调",
       "sourceRefs": [
         "entity_macro.h:48"
       ],
@@ -2479,8 +3186,8 @@
       "kind": "method",
       "signature": "findEntity(entityID)",
       "qualifier": "",
-      "summaryEn": "**no registration point in client_lib at all** — client-side lookup in-script is spelled KBEngine.entities[entityID] against the fork-registered entities object (§3)",
-      "summaryZh": "",
+      "summaryEn": "look up an entity instance by ID **no registration point in client_lib at all** — client-side lookup in-script is spelled KBEngine.entities[entityID] against the fork-registered entities object (§3)",
+      "summaryZh": "按 ID 查找实体实例 **client_lib 中完全无注册点**——fork 侧的等价写法是对已注册的 entities 对象做 KBEngine.entities[entityID]（§3）",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2489,12 +3196,12 @@
       "owner": "KBEngine",
       "domain": "client",
       "kind": "method",
-      "signature": "fireEvent(eventName: str, *args)",
+      "signature": "fireEvent(eventName, data)",
       "qualifier": "",
-      "summaryEn": "entity-scoped event dispatch into events_",
-      "summaryZh": "",
+      "summaryEn": "Module-level event dispatch: wraps the args into an EventData_Script and fires it into the client event handler (clientapp.cpp:493+). Note the fork's signature: args[1] is converted with PyUnicode_AsUTF8AndSize, i.e. the payload is a **string**, not arbitrary objects. Entity-scoped events use Entity.fireEvent (§4) instead; the CHM material documents only the entity-level one.",
+      "summaryZh": "模块级事件派发：把参数包成 EventData_Script 后向客户端事件处理器派发 （clientapp.cpp:493+）。注意 fork 的签名：args[1] 经 PyUnicode_AsUTF8AndSize 转换，即载荷是**字符串**而非任意对象。实体范围的 事件用 Entity.fireEvent（§4）；CHM 源料只记载了实体级的那一个。",
       "sourceRefs": [
-        "entity_macro.h:49"
+        "clientapp.cpp:493"
       ],
       "page": "api-client"
     },
@@ -2506,7 +3213,7 @@
       "signature": "getComponent(componentName: str, all: bool = False)",
       "qualifier": "",
       "summaryEn": "returns the attached entity component by type name; all=True returns a tuple of all instances, False the first or None",
-      "summaryZh": "",
+      "summaryZh": "按类型名取挂接的实体组件；all=True 返回全部实例的元组，False 返回第一个或 None",
       "sourceRefs": [
         "entity.cpp:34",
         "entity_macro.h:1276-1355"
@@ -2521,7 +3228,7 @@
       "signature": "getResFullPath",
       "qualifier": "",
       "summaryEn": "resource-path helpers",
-      "summaryZh": "",
+      "summaryZh": "资源路径辅助",
       "sourceRefs": [
         "clientapp.cpp:204-215"
       ],
@@ -2549,7 +3256,7 @@
       "signature": "getWatcher",
       "qualifier": "",
       "summaryEn": "watcher queries",
-      "summaryZh": "",
+      "summaryZh": "watcher 查询",
       "sourceRefs": [
         "clientapp.cpp:197-198"
       ],
@@ -2563,7 +3270,7 @@
       "signature": "getWatcherDir",
       "qualifier": "",
       "summaryEn": "watcher queries",
-      "summaryZh": "",
+      "summaryZh": "watcher 查询",
       "sourceRefs": [
         "clientapp.cpp:197-198"
       ],
@@ -2577,7 +3284,7 @@
       "signature": "hasRes",
       "qualifier": "",
       "summaryEn": "resource-path helpers",
-      "summaryZh": "",
+      "summaryZh": "资源路径辅助",
       "sourceRefs": [
         "clientapp.cpp:204-215"
       ],
@@ -2591,7 +3298,7 @@
       "signature": "isPlayer() -> bool",
       "qualifier": "",
       "summaryEn": "true when the entity's ID equals the client's controlled entityID_",
-      "summaryZh": "",
+      "summaryZh": "实体 ID 等于客户端控制的 entityID_ 时为真",
       "sourceRefs": [
         "entity.cpp:31",
         "entity.cpp:840-853"
@@ -2606,7 +3313,7 @@
       "signature": "kbassert",
       "qualifier": "",
       "summaryEn": "debug assert hook",
-      "summaryZh": "",
+      "summaryZh": "调试断言挂点",
       "sourceRefs": [
         "clientapp.cpp:200"
       ],
@@ -2620,10 +3327,22 @@
       "signature": "listPathRes",
       "qualifier": "",
       "summaryEn": "resource-path helpers",
-      "summaryZh": "",
+      "summaryZh": "资源路径辅助",
       "sourceRefs": [
         "clientapp.cpp:204-215"
       ],
+      "page": "api-client"
+    },
+    {
+      "member": "login",
+      "owner": "KBEngine",
+      "domain": "client",
+      "kind": "method",
+      "signature": "login(username, password)",
+      "qualifier": "",
+      "summaryEn": "login to the KBEngine server via loginapp; UI layers are told to fire a \"login\" event instead of calling directly protocol path exists: ClientObjectBase::login() sends LoginappInterface::login (clientobjectbase.cpp:604-632) — no Python registration",
+      "summaryZh": "经 loginapp 登录 KBEngine 服务器；UI 层被告知改为触发 \"login\" 事件而非直接调用 协议路径存在：ClientObjectBase::login() 发送 LoginappInterface::login（clientobjectbase.cpp:604-632）——无 Python 注册",
+      "sourceRefs": [],
       "page": "api-client"
     },
     {
@@ -2634,7 +3353,7 @@
       "signature": "matchPath",
       "qualifier": "",
       "summaryEn": "resource-path helpers",
-      "summaryZh": "",
+      "summaryZh": "资源路径辅助",
       "sourceRefs": [
         "clientapp.cpp:204-215"
       ],
@@ -2648,10 +3367,22 @@
       "signature": "moveToPoint",
       "qualifier": "",
       "summaryEn": "movement request handled by moveto_point_handler",
-      "summaryZh": "",
+      "summaryZh": "移动请求，由 moveto_point_handler 处理",
       "sourceRefs": [
         "entity.cpp:29"
       ],
+      "page": "api-client"
+    },
+    {
+      "member": "newPassword",
+      "owner": "KBEngine",
+      "domain": "client",
+      "kind": "method",
+      "signature": "newPassword(oldpassword, newpassword)",
+      "qualifier": "",
+      "summaryEn": "set a new password for the account no kbe/src implementation found (no Python registration)",
+      "summaryZh": "为账号设置新密码 kbe/src 未找到实现（无 Python 注册）",
+      "sourceRefs": [],
       "page": "api-client"
     },
     {
@@ -2662,7 +3393,7 @@
       "signature": "open",
       "qualifier": "",
       "summaryEn": "resource-path helpers",
-      "summaryZh": "",
+      "summaryZh": "资源路径辅助",
       "sourceRefs": [
         "clientapp.cpp:204-215"
       ],
@@ -2690,7 +3421,7 @@
       "signature": "publish",
       "qualifier": "",
       "summaryEn": "app publish state",
-      "summaryZh": "",
+      "summaryZh": "应用 publish 状态",
       "sourceRefs": [
         "clientapp.cpp:191"
       ],
@@ -2704,7 +3435,7 @@
       "signature": "registerEvent(eventName: str, callbackObj)",
       "qualifier": "",
       "summaryEn": "store a callback in the entity's events_ map",
-      "summaryZh": "",
+      "summaryZh": "向实体 events_ 映射存入回调",
       "sourceRefs": [
         "entity_macro.h:47"
       ],
@@ -2717,8 +3448,8 @@
       "kind": "method",
       "signature": "reloginBaseapp()",
       "qualifier": "",
-      "summaryEn": "protocol path: ClientObjectBase::reloginBaseapp() sends BaseappInterface::reloginBaseapp with name/password/rndUUID/entityID (clientobjectbase.cpp:655-668)",
-      "summaryZh": "",
+      "summaryEn": "re-login to baseapp after a drop, faster than full login; UI fires \"reloginBaseapp\" protocol path: ClientObjectBase::reloginBaseapp() sends BaseappInterface::reloginBaseapp with name/password/rndUUID/entityID (clientobjectbase.cpp:655-668) — no Python registration",
+      "summaryZh": "掉线后向 baseapp 重登录，比完整登录快；UI 触发 \"reloginBaseapp\" 协议路径：ClientObjectBase::reloginBaseapp() 携 name/password/rndUUID/entityID 发送 BaseappInterface::reloginBaseapp（clientobjectbase.cpp:655-668）——无 Python 注册",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2729,8 +3460,8 @@
       "kind": "method",
       "signature": "resetPassword(username)",
       "qualifier": "",
-      "summaryEn": "no kbe/src implementation found",
-      "summaryZh": "",
+      "summaryEn": "ask loginapp to email a password reset no kbe/src implementation found",
+      "summaryZh": "请求 loginapp 发送密码重置邮件 kbe/src 未找到实现",
       "sourceRefs": [],
       "page": "api-client"
     },
@@ -2742,7 +3473,7 @@
       "signature": "base",
       "qualifier": "",
       "summaryEn": "are read-only EntityCall attributes, None when the part does not exist (base side: baseapp/Entity.md:346-384; cell side: cellapp/Entity.md:963-1163 for the client broadcast family).",
-      "summaryZh": "",
+      "summaryZh": "都是只读 EntityCall 属性，对应部分不存在时为 None（base 侧：baseapp/Entity.md:346-384；cell 侧客户端广播族：cellapp/Entity.md:963-1163）。",
       "sourceRefs": [],
       "page": "api-core-concepts"
     },
@@ -2754,7 +3485,7 @@
       "signature": "cell",
       "qualifier": "",
       "summaryEn": "are read-only EntityCall attributes, None when the part does not exist (base side: baseapp/Entity.md:346-384; cell side: cellapp/Entity.md:963-1163 for the client broadcast family).",
-      "summaryZh": "",
+      "summaryZh": "都是只读 EntityCall 属性，对应部分不存在时为 None（base 侧：baseapp/Entity.md:346-384；cell 侧客户端广播族：cellapp/Entity.md:963-1163）。",
       "sourceRefs": [],
       "page": "api-core-concepts"
     },
@@ -2766,7 +3497,7 @@
       "signature": "client",
       "qualifier": "",
       "summaryEn": "are read-only EntityCall attributes, None when the part does not exist (base side: baseapp/Entity.md:346-384; cell side: cellapp/Entity.md:963-1163 for the client broadcast family).",
-      "summaryZh": "",
+      "summaryZh": "都是只读 EntityCall 属性，对应部分不存在时为 None（base 侧：baseapp/Entity.md:346-384；cell 侧客户端广播族：cellapp/Entity.md:963-1163）。",
       "sourceRefs": [],
       "page": "api-core-concepts"
     },
@@ -2778,7 +3509,7 @@
       "signature": "id",
       "qualifier": "",
       "summaryEn": "is the same integer on the base, cell, and client sides of the same entity (baseapp/Entity.md:423-431, cellapp/Entity.md:1075-1083, client/Entity.md:35).",
-      "summaryZh": "",
+      "summaryZh": "在同一实体的 base、cell、client 侧是同一个整数（baseapp/Entity.md:423-431、cellapp/Entity.md:1075-1083、client/Entity.md:35）。",
       "sourceRefs": [],
       "page": "api-core-concepts"
     },
@@ -2884,7 +3615,7 @@
       "signature": "onInterfaceAppReady()",
       "qualifier": "",
       "summaryEn": "Interfaces::initializeEnd, after script load, main-tick timer and dbmgr-less init — before the telnet server starts (interfaces.cpp:151-158; timer :141-142)",
-      "summaryZh": "",
+      "summaryZh": "Interfaces::initializeEnd，脚本加载、主 tick 定时器与无 dbmgr 的 init 之后、telnet server 启动之前（interfaces.cpp:151-158；定时器 :141-142）",
       "sourceRefs": [],
       "page": "api-interfaces"
     },
@@ -2896,7 +3627,43 @@
       "signature": "onInterfaceAppShutDown()",
       "qualifier": "",
       "summaryEn": "Interfaces::onShutdownBegin (interfaces.cpp:73-80)",
-      "summaryZh": "",
+      "summaryZh": "Interfaces::onShutdownBegin（interfaces.cpp:73-80）",
+      "sourceRefs": [],
+      "page": "api-interfaces"
+    },
+    {
+      "member": "onRequestAccountLogin",
+      "owner": "KBEngine",
+      "domain": "interfaces",
+      "kind": "callback",
+      "signature": "onRequestAccountLogin(loginName, password, datas)",
+      "qualifier": "",
+      "summaryEn": "Interfaces::onAccountLogin (interfaces.cpp:605-650); dbmgr→interfaces login check. Duplicate in-flight name ignored (:612-617). Profiled (profile.cpp:8)",
+      "summaryZh": "Interfaces::onAccountLogin（interfaces.cpp:605-650）；dbmgr→interfaces 登录核验。同名在途请求忽略（:612-617）。已计名（profile.cpp:8）",
+      "sourceRefs": [],
+      "page": "api-interfaces"
+    },
+    {
+      "member": "onRequestCharge",
+      "owner": "KBEngine",
+      "domain": "interfaces",
+      "kind": "callback",
+      "signature": "onRequestCharge(ordersID, entityDBID, datas)",
+      "qualifier": "",
+      "summaryEn": "Interfaces::charge (interfaces.cpp:717-763); fired when baseapp's KBEngine.charge is relayed dbmgr→interfaces (baseapp entry baseapp.cpp:3435). Duplicate order id rejected with ERROR_MSG (:736-741). Profiled (profile.cpp:9)",
+      "summaryZh": "Interfaces::charge（interfaces.cpp:717-763）；baseapp 的 KBEngine.charge 经 dbmgr→interfaces 中转后触发（baseapp 入口 baseapp.cpp:3435）。重复订单号 ERROR_MSG 后拒绝（:736-741）。已计名（profile.cpp:9）",
+      "sourceRefs": [],
+      "page": "api-interfaces"
+    },
+    {
+      "member": "onRequestCreateAccount",
+      "owner": "KBEngine",
+      "domain": "interfaces",
+      "kind": "callback",
+      "signature": "onRequestCreateAccount(registerName, password, datas)",
+      "qualifier": "",
+      "summaryEn": "Interfaces::reqCreateAccount (interfaces.cpp:488-533); called when dbmgr forwards a client register request. Duplicate in-flight name is silently ignored (:501-506). Profiled as onRequestCreateAccount (profile.cpp:7)",
+      "summaryZh": "Interfaces::reqCreateAccount（interfaces.cpp:488-533）；dbmgr 转发客户端注册请求时调用。同名在途请求静默忽略（:501-506）。计名为 onRequestCreateAccount（profile.cpp:7）",
       "sourceRefs": [],
       "page": "api-interfaces"
     },
@@ -2920,11 +3687,13 @@
       "owner": "KBEngine",
       "domain": "server",
       "kind": "method",
-      "signature": "addTimer",
+      "signature": "addTimer(initialOffset, repeatOffset=0, callbackObj=None)",
       "qualifier": "",
-      "summaryEn": "identical to loginapp (§2).",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "/ delTimer(id) — shared face, §2.1 of [api-baseapp](api-baseapp.md) applies; anchors python_app.cpp:329-330 (registration), :721-753 (__py_addTimer), :755-771 (__py_delTimer). Fork detail: __py_addTimer parses \"ffO\" — the callback argument is **required**, not optional with a None default (deviation row D1). Repeat offsets ≤ 0 produce a single-shot timer (kbe/src/lib/server/script_timers.cpp:56-66: repeatTicks stays 0 unless repeatOffset > 0); negative initialOffset is clamped to 0 with a warning (script_timers.cpp:43-49), rather than \"ignored\" as the material says.",
+      "summaryZh": "/ delTimer(id) —— 共享面，适用 [api-baseapp](../knowledge/api-baseapp.md) §2.1；锚点 python_app.cpp:329-330（注册）、:721-753（__py_addTimer）、 :755-771（__py_delTimer）。fork 细节：__py_addTimer 按 \"ffO\" 解析——callback 参数是**必填**，并非默认 None 的可选参 （偏离表 D1 行）。repeatOffset ≤ 0 得到单次 timer （kbe/src/lib/server/script_timers.cpp:56-66：仅当 repeatOffset > 0 时 repeatTicks 才非 0）；负的 initialOffset 会钳到 0 并告警（script_timers.cpp:43-49）， 而非源料所称\"忽略\"。",
+      "sourceRefs": [
+        "kbe/src/lib/server/script_timers.cpp:56-66"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2935,8 +3704,37 @@
       "signature": "delTimer",
       "qualifier": "",
       "summaryEn": "identical to loginapp (§2).",
-      "summaryZh": "",
+      "summaryZh": "— 与 loginapp 相同（§2）。",
       "sourceRefs": [],
+      "page": "api-loginapp-dbmgr-logger"
+    },
+    {
+      "member": "executeRawDatabaseCommand",
+      "owner": "KBEngine",
+      "domain": "server",
+      "kind": "method",
+      "signature": "executeRawDatabaseCommand(command, callback, threadID, dbInterfaceName)",
+      "qualifier": "",
+      "summaryEn": "the only app-specific KBEngine method dbmgr registers: dbmgr.cpp:355 (APPEND_SCRIPT_MODULE_METHOD inside Dbmgr::installPyModules, which otherwise just chains PythonApp::installPyModules + EntityDef module installation, dbmgr.cpp:331-333).",
+      "summaryZh": "— dbmgr 注册的唯一 app 专属 KBEngine 方法： dbmgr.cpp:355（位于 Dbmgr::installPyModules 内；该函数其余部分 只是串联 PythonApp::installPyModules 与 EntityDef 模块安装， dbmgr.cpp:331-333）。",
+      "sourceRefs": [
+        "dbmgr.cpp:355",
+        "dbmgr.cpp:331-333"
+      ],
+      "page": "api-loginapp-dbmgr-logger"
+    },
+    {
+      "member": "onCreateAccountCallbackFromDB",
+      "owner": "KBEngine",
+      "domain": "server",
+      "kind": "callback",
+      "signature": "onCreateAccountCallbackFromDB(accountName, errorno, datas)",
+      "qualifier": "",
+      "summaryEn": "invoked at loginapp.cpp:588-594; the pending record is removed at :609.",
+      "summaryZh": "— loginapp.cpp:588-594 调用；pending 记录在 :609 移除。",
+      "sourceRefs": [
+        "loginapp.cpp:588-594"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2946,9 +3744,11 @@
       "kind": "callback",
       "signature": "onDBMgrReady()",
       "qualifier": "",
-      "summaryEn": "end of Dbmgr::initializeEnd",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "end of Dbmgr::initializeEnd (dbmgr.cpp:306-313).",
+      "summaryZh": "— Dbmgr::initializeEnd 末尾 （dbmgr.cpp:306-313）。",
+      "sourceRefs": [
+        "dbmgr.cpp:306-313"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2958,9 +3758,11 @@
       "kind": "callback",
       "signature": "onDBMgrShutDown()",
       "qualifier": "",
-      "summaryEn": "Dbmgr::onShutdownBegin",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "Dbmgr::onShutdownBegin (dbmgr.cpp:153-156).",
+      "summaryZh": "— Dbmgr::onShutdownBegin （dbmgr.cpp:153-156）。",
+      "sourceRefs": [
+        "dbmgr.cpp:153-156"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2970,9 +3772,11 @@
       "kind": "callback",
       "signature": "onLoggerAppReady()",
       "qualifier": "",
-      "summaryEn": "end of Logger::initializeEnd",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "end of Logger::initializeEnd (logger.cpp:126-135).",
+      "summaryZh": "— Logger::initializeEnd 末尾 （logger.cpp:126-135）。",
+      "sourceRefs": [
+        "logger.cpp:126-135"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2982,9 +3786,11 @@
       "kind": "callback",
       "signature": "onLoggerAppShutDown()",
       "qualifier": "",
-      "summaryEn": "Logger::onShutdownBegin",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "Logger::onShutdownBegin (logger.cpp:215-218).",
+      "summaryZh": "— Logger::onShutdownBegin （logger.cpp:215-218）。",
+      "sourceRefs": [
+        "logger.cpp:215-218"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -2994,9 +3800,11 @@
       "kind": "callback",
       "signature": "onLoginAppReady()",
       "qualifier": "",
-      "summaryEn": "invoked at the end of Loginapp::initializeEnd",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "invoked at the end of Loginapp::initializeEnd with format \"\" (loginapp.cpp:170-180; call at :174-175).",
+      "summaryZh": "— 在 Loginapp::initializeEnd 末尾以格式 \"\" 调用（loginapp.cpp:170-180；调用点 :174-175）。",
+      "sourceRefs": [
+        "loginapp.cpp:170-180"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -3006,9 +3814,25 @@
       "kind": "callback",
       "signature": "onLoginAppShutDown()",
       "qualifier": "",
-      "summaryEn": "invoked from Loginapp::onShutdownBegin",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "invoked from Loginapp::onShutdownBegin (loginapp.cpp:59-62).",
+      "summaryZh": "— Loginapp::onShutdownBegin 调用 （loginapp.cpp:59-62）。",
+      "sourceRefs": [
+        "loginapp.cpp:59-62"
+      ],
+      "page": "api-loginapp-dbmgr-logger"
+    },
+    {
+      "member": "onLoginCallbackFromDB",
+      "owner": "KBEngine",
+      "domain": "server",
+      "kind": "callback",
+      "signature": "onLoginCallbackFromDB(loginName, accountName, errorno, datas)",
+      "qualifier": "",
+      "summaryEn": "the dbmgr round-trip callback, invoked at loginapp.cpp:1229-1235 while resolving the pending record (:1222).",
+      "summaryZh": "— dbmgr 回程回调，loginapp.cpp:1229-1235 调用，处理中的 pending 记录在 :1222 查找。",
+      "sourceRefs": [
+        "loginapp.cpp:1229-1235"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -3018,9 +3842,11 @@
       "kind": "callback",
       "signature": "onLogWrote(datas)",
       "qualifier": "",
-      "summaryEn": "invoked for every log item when the entry script",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "invoked for every log item when the entry script defines it (logger.cpp:286-316; detection is cached in a function static at :287). datas is the fully formatted log line passed as bytes (\"y#\" format, :290-294). The fork's return-value contract goes beyond the material: returning False marks the item non-persistent (:297-301), returning a str/bytes **rewrites the persisted line** (:303-316), any other truthy return persists the original. The material documents only the argument, not these return semantics.",
+      "summaryZh": "— 入口脚本实现该函数时，每条日志都会调用 （logger.cpp:286-316；检测在函数级 static 缓存，:287）。 datas 是完整格式化后的日志行，以 bytes 传入（\"y#\" 格式， :290-294）。fork 的返回值契约超出源料：返回 False 则该条不落盘 （:297-301）；返回 str/bytes 会**改写落盘内容** （:303-316）；其余真值按原样落盘。源料只记载了参数， 未记载这些返回语义。",
+      "sourceRefs": [
+        "logger.cpp:286-316"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -3030,9 +3856,42 @@
       "kind": "callback",
       "signature": "onReadyForShutDown()",
       "qualifier": "",
-      "summaryEn": "polled from Dbmgr::canShutdown when the",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "polled from Dbmgr::canShutdown when the entry script defines it (dbmgr.cpp:77-95): the process exits only if the callback returns exactly Py_True; anything else yields CAN_SHUTDOWN_STATE_USER_FALSE and shutdown is re-asked later — matching the material's \"return True to allow exit\".",
+      "summaryZh": "— 入口脚本实现该函数时由 Dbmgr::canShutdown 轮询（dbmgr.cpp:77-95）：仅当回调恰好返回 Py_True 才允许退出；其余返回值得 CAN_SHUTDOWN_STATE_USER_FALSE，稍后再次询问——与源料 \"返回 True 允许退出\"一致。",
+      "sourceRefs": [
+        "dbmgr.cpp:77-95"
+      ],
+      "page": "api-loginapp-dbmgr-logger"
+    },
+    {
+      "member": "onRequestCreateAccount",
+      "owner": "KBEngine",
+      "domain": "server",
+      "kind": "callback",
+      "signature": "onRequestCreateAccount(accountName, password, datas)",
+      "qualifier": "",
+      "summaryEn": "invoked with format \"ssy#\" (loginapp.cpp:367-373). Return contract: bare error code or tuple (errorno, accountName, password, datas) — violations are logged at loginapp.cpp:386 and :409 (which spells out the tuple shape). Requests tracked in pendingCreateMgr_ (find :348, insert :512).",
+      "summaryZh": "— 以格式 \"ssy#\" 调用（loginapp.cpp:367-373）。返回契约：裸错误码或元组 (errorno, accountName, password, datas)——违约在 loginapp.cpp:386 与 :409 记日志（:409 明确写出元组形状）。请求记入 pendingCreateMgr_（find :348，insert :512）。",
+      "sourceRefs": [
+        "loginapp.cpp:367-373",
+        "loginapp.cpp:386"
+      ],
+      "page": "api-loginapp-dbmgr-logger"
+    },
+    {
+      "member": "onRequestLogin",
+      "owner": "KBEngine",
+      "domain": "server",
+      "kind": "callback",
+      "signature": "onRequestLogin(loginName, password, clientType, datas)",
+      "qualifier": "",
+      "summaryEn": "invoked from Loginapp::login with format \"ssby#\" (loginapp.cpp:1012-1018). Return contract verified: the C++ side accepts either a bare error code or a **5-tuple** parsed with \"H|s|s|b|y#\" (errorno, loginName, password, clientType, datas; parse at loginapp.cpp:1024-1029, non-sequence / wrong-size results rejected at :1065-1072). A non-SERVER_SUCCESS code routes to _loginFailed (:1052-1056); an empty loginName fails with SERVER_ERR_NAME (:1058-1064). Successful requests are tracked in pendingLoginMgr_ (pendingLoginMgr.h; find/insert at loginapp.cpp:1086-1094), which is the queue the material's ",
+      "summaryZh": "— 由 Loginapp::login 以格式 \"ssby#\" 调用 （loginapp.cpp:1012-1018）。返回契约已核验：C++ 侧接受裸错误码或 **五元组**，按 \"H|s|s|b|y#\" 解析 （errorno, loginName, password, clientType, datas；解析在 loginapp.cpp:1024-1029，非序列/长度不符在 :1065-1072 拒绝）。 非 SERVER_SUCCESS 错误码走 _loginFailed（:1052-1056）；空 loginName 以 SERVER_ERR_NAME 失败（:1058-1064）。成功的请求 记入 pendingLoginMgr_（pendingLoginmgr.h；find/insert 在 loginapp.cpp:1086-1094），即源料行文所指的排队。",
+      "sourceRefs": [
+        "loginapp.cpp:1012-1018",
+        "loginapp.cpp:1024-1029",
+        "loginapp.cpp:1086-1094"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -3042,9 +3901,12 @@
       "kind": "callback",
       "signature": "onSelectAccountDBInterface(accountName)",
       "qualifier": "",
-      "summaryEn": "invoked from",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "invoked from Dbmgr::selectAccountDBInterfaceName with format \"s\" (dbmgr.cpp:1240-1267): the returned string selects the databaseInterfaces entry; an empty/unknown result is rejected with an error and falls back to \"default\" (:1254-1258). The material's \"returns the interface name\" contract is accurate; it is also called for *every* account-scoped dbmgr operation, not only logins (call sites include accountNewPassword routing, dbmgr.cpp:1230-1235).",
+      "summaryZh": "— 由 Dbmgr::selectAccountDBInterfaceName 以格式 \"s\" 调用 （dbmgr.cpp:1240-1267）：返回的字符串选择 databaseInterfaces 条目；空/未知结果报错并回退 \"default\" （:1254-1258）。源料\"返回接口名\"的契约准确；且该回调对**所有** 账号类 dbmgr 操作都会触发，不限于登录（调用点含 accountNewPassword 路由，dbmgr.cpp:1230-1235）。",
+      "sourceRefs": [
+        "dbmgr.cpp:1240-1267",
+        "dbmgr.cpp:1230-1235"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     },
     {
@@ -3052,11 +3914,14 @@
       "owner": "KBEngine",
       "domain": "server",
       "kind": "method",
-      "signature": "urlopen",
+      "signature": "urlopen(url, callback, postData, headers)",
       "qualifier": "",
-      "summaryEn": "identical to loginapp (§2).",
-      "summaryZh": "",
-      "sourceRefs": [],
+      "summaryEn": "shared face; registration pyurl.cpp:23, implementation PyUrl::__py_urlopen (pyurl.cpp:69+, five-arg callback (httpcode, data, headers, success, url)). Same semantics on all PythonApp processes.",
+      "summaryZh": "— 共享面；注册 pyurl.cpp:23，实现 PyUrl::__py_urlopen（pyurl.cpp:69+， 五参回调 (httpcode, data, headers, success, url)）。所有 PythonApp 进程语义一致。",
+      "sourceRefs": [
+        "pyurl.cpp:23",
+        "pyurl.cpp:69"
+      ],
       "page": "api-loginapp-dbmgr-logger"
     }
   ]

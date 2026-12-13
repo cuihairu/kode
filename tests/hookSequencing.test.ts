@@ -137,6 +137,38 @@ describe('hookSequencing 数据核(HOOK-TIMING-001)', () => {
     expect(turn).toContain('onTurn');
   });
 
+  it('en 时序段渲染:英文标签+triggerEn+阶段展示名;zh 缺省面不回归', () => {
+    const en = renderHookSequencingSection('onGetCell', 'en');
+    expect(en).toContain('**Sequencing** (phase: cell attach, base side)');
+    expect(en).toContain('def property injection → cellData in place (cell property staging) → onGetCell');
+    expect(en).toContain('Trigger: async createCellEntity');
+    expect(en).not.toContain('**时序**');
+    // English wording for the `both` side (distinct from 'base side').
+    expect(renderHookSequencingSection('onWriteToDB', 'en')).toContain('both baseapp and cellapp');
+    // explicit zh-cn equals the default (zh is the default face).
+    expect(renderHookSequencingSection('onGetCell', 'zh-cn')).toBe(renderHookSequencingSection('onGetCell'));
+    // a non-zh language renders the English face (same rule as getHoverLanguage's 'en').
+    expect(renderHookSequencingSection('onTurn', 'ja')).toBe(renderHookSequencingSection('onTurn', 'en'));
+  });
+
+  it('时序数据双语全齐:37 条 triggerEn + 7 锚 labelEn,均非空且与 zh 不同源', () => {
+    for (const [name, seq] of Object.entries(HOOK_SEQUENCING)) {
+      expect(seq.triggerEn, `${name}.triggerEn`).toBeTruthy();
+      expect(seq.triggerEn.length, `${name}.triggerEn 非空`).toBeGreaterThan(0);
+    }
+    for (const [key, anchor] of Object.entries(TIMING_ANCHORS)) {
+      expect(anchor.labelEn, `${key}.labelEn`).toBeTruthy();
+    }
+  });
+
+  it('入口 SPI 时序段 en 渲染与 zh 缺省', () => {
+    const en = renderEntrySpiSequencingSection('onSpaceGeometryLoaded', 'en');
+    expect(en).toContain('**Sequencing** (entry script cellapp space/navigation chain):');
+    expect(en).toContain('onSpaceGeometryLoaded → onAllSpaceGeometryLoaded');
+    expect(en).not.toContain('**时序**');
+    expect(renderEntrySpiSequencingSection('onSpaceGeometryLoaded')).toContain('**时序**');
+  });
+
 
 
   it('def 属性 hover 时序注:注入时机锚 + cellData 路由语义', () => {

@@ -12,7 +12,7 @@ API 文档中最承重的概念：同一个脚本层 `Entity` 同时存在于最
 
 在所有 app 上都成立的推论：
 
-- 同一实体的 base、cell、client 侧 `id` 是同一个整数（`baseapp/Entity.md:423-431`、`cellapp/Entity.md:1075-1083`、`client/Entity.md:35`）。
+- `id` 在同一实体的 base、cell、client 侧是同一个整数（`baseapp/Entity.md:423-431`、`cellapp/Entity.md:1075-1083`、`client/Entity.md:35`）。
 - `base`、`cell`、`client` 都是只读 `EntityCall` 属性，对应部分不存在时为 `None`（base 侧：`baseapp/Entity.md:346-384`；cell 侧客户端广播族：`cellapp/Entity.md:963-1163`）。
 - `EntityCall` 只能调用 `.def` 文件里声明过的方法——不能调用引擎方法，不能访问属性（`keywords.md:16-18`）。
 - 客户端侧根本没有 `base`/`cell` 属性，只能通过 `baseCall`/`cellCall` 按方法名调用服务端（`client/Entity.md:61-104`）。

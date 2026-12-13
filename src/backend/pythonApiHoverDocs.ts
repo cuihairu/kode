@@ -110,6 +110,18 @@ const DOMAIN_LABEL: Record<string, string> = {
 };
 
 /** One hit -> markdown doc section (signature code block + localized summary + source anchor) */
+/** Summary line: zh locale without a zh summary falls back to en and is tagged _(en)_
+ *  (never masquerades as Chinese). Exported so the fallback arm stays unit-tested even
+ *  while the corpus has full zh coverage.
+ */
+export function formatApiDocSummaryLine(
+  summary: string,
+  locale: HoverLanguage,
+  hasZh: boolean
+): string {
+  return locale === 'zh-cn' && !hasZh ? `${summary} _(en)_` : summary;
+}
+
 export function formatApiDocHover(lookup: ApiDocLookup): string {
   if (lookup.kind === 'miss') {
     return '';
@@ -128,7 +140,7 @@ export function formatApiDocHover(lookup: ApiDocLookup): string {
   const face = DOMAIN_LABEL[entry.domain] ?? entry.domain;
   lines.push(`**${face} · ${KIND_LABEL[entry.kind]}${entry.qualifier ? ` · ${entry.qualifier}` : ''}**`);
   if (summary) {
-    lines.push(locale === 'zh-cn' && !entry.summaryZh ? `${summary} _(en)_` : summary);
+    lines.push(formatApiDocSummaryLine(summary, locale, !!entry.summaryZh));
   }
   if (entry.sourceRefs.length > 0) {
     lines.push('');

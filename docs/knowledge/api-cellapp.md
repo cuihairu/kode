@@ -87,6 +87,7 @@ actually provides them. "Layer" values: **cell** = `cellapp.cpp:172-189`,
 | `urlopen(url, callback, postData, headers)` | interp `pyurl.cpp:23`, impl `:69+` | Async HTTP(S); raises `AssertionError` on bad headers/postData/callback (`pyurl.cpp:98`, `:116`, `:162`, `:174`) |
 | `MemoryStream()` | `EntityDef::installScript` `entitydef.cpp:2455` (via `EntityApp::installEntityDef` `entity_app.h:335`) | KBEngine-serialization byte buffer; module **function** (not class — the `PyMemoryStream` type is type-only at `:2453`) |
 | `createSpace` | — | **Absent**: the cellapp source material does not document it, and the fork registers no cellapp-side `createSpace` (grep over `server/cellapp/` + `lib/server/` = 0 hits). Space creation happens via the baseapp→cellappmgr path (`Cellapp::onCreateCellEntityInNewSpaceFromBaseapp` handles the resulting entity creation, `cellapp.cpp:875`) |
+| `spaces` | — | **Absent**: no `KBEngine.spaces` module attribute is registered in any process (grep `registerPyObjectToScript("spaces"` over `kbe/src` = 0 hits); spaces are addressed per entity via `spaceID`, and creation follows the `createSpace` absence row above |
 
 Source-material functions accounted for elsewhere: the material's intro
 mentions `KBEngine.createCellEntity` — that is the **baseapp** face

@@ -27,10 +27,12 @@
           "present": true,
           "claimsRaise": true,
           "summaryEn": "Removes a timer (\"All\" string removes all). Single-shot timers self-remove — delTimer on an already-removed id raises. entity_macro.h:18, impl :1407; invalid id path :1478 (ScriptTimersUtil::delTimer returns false → error).",
-          "page": "api-baseapp-entity"
+          "page": "api-baseapp-entity",
+          "cellPage": "api-cellapp-entity",
+          "cellSummaryEn": "\"All\" cancels everything (entity_macro.h:1447-1451); an invalid/non-int argument raises TypeError, but **an unknown id returns -1 silently** — no Python exception (entity_macro.h:1478-1482). The material's \"an error will be generated\" for stale ids does **not** match this fork (§8)."
         }
       },
-      "finding": "误导:kode apiDocs 面(entity.delTimer,page=api-baseapp-entity)summaryEn 宣称「delTimer on an already-removed id raises」+「invalid id path :1478 (ScriptTimersUtil::delTimer returns false → error)」——与引擎(静默返回 -1,无异常到达脚本,entity_macro.h:1478-1482)及 kode 自家知识库(api-cellapp-entity.md:199 偏离表「Returns -1 silently; no Python exception raised」)双面矛盾,kode 表面冒充引擎不存在的行为。修复归后续批。"
+      "finding": "误导:kode apiDocs 面(entity.delTimer,page=api-baseapp-entity)summaryEn 宣称「delTimer on an already-removed id raises」+「invalid id path :1478 (ScriptTimersUtil::delTimer returns false → error)」——与引擎(静默返回 -1,无异常到达脚本,entity_macro.h:1478-1482)及 kode 自家知识库(api-cellapp-entity.md:199 偏离表「Returns -1 silently; no Python exception raised」)双面矛盾,kode 表面冒充引擎不存在的行为。修复归后续批。(计数翻案:cellapp 面 bullet 的 `delTimer(id | \"All\")` 现经 bare 签名门产出条目,实体面 entity.delTimer 恰 2 条——base 误导面 + cell 偏离面,cell summary 如实钉 -1 静默)"
     },
     {
       "id": "neg-trackentity-turntoyaw-absent",
@@ -103,10 +105,14 @@
       "kode": {
         "status": "pinned",
         "analysis": {
-          "login": false,
-          "createAccount": false
+          "present": true,
+          "negativeDoc": true,
+          "login": true,
+          "createAccount": true,
+          "summaryEn": "request account creation on the server; UI fires \"createAccount\" protocol path: ClientObjectBase::createAccount() (clientobjectbase.cpp:449-459) — no Python registration"
         }
-      }
+      },
+      "finding": "翻案:api-client §2.2 插件层函数表现产出 login/createAccount 条目,summary 沿 neg-findentity-no-registration 先例明示「no Python registration」并保留 clientobjectbase.cpp 协议路径锚——缺席语义改由条目文本承载,不再靠条目缺席表达(与 findEntity 同形);引擎侧结论不变:插件层不在本仓库注册。"
     },
     {
       "id": "pos-onreadyforlogin-return-semantics",

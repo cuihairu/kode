@@ -244,7 +244,9 @@ describe('kbe 模块符号索引(批108)', () => {
         expect(seen.has(lineNo), `${entry.name} 声明行应唯一`).toBe(false);
         seen.add(lineNo);
         const lines = stub.content.split('\n');
-        expect(lines[lineNo]).toBe(`${entry.signature}:`);
+        // class/def declaration line = signature + `:`; a variable signature already carries `name: Type`, so appending `:` would be an invalid line
+        const expectedLine = entry.kind === 'variable' ? entry.signature : `${entry.signature}:`;
+        expect(lines[lineNo]).toBe(expectedLine);
       }
     });
 
@@ -378,15 +380,20 @@ describe.skipIf(!engineRoot)('kbe 符号索引 vs 引擎 typings 源码', () => 
         : path.join(engineRoot!, 'kbe');
       const stubPath = path.join(base, entry.sourceFile);
       const lines = fs.readFileSync(stubPath, 'utf8').split('\n');
+      // a variable anchor is the declaration itself (the leading name of `entities: Entities`); class/def match by keyword
       const declLine = lines[entry.sourceLine - 1];
       expect(
         declLine,
         `${entry.name} 锚点 ${entry.sourceFile}:${entry.sourceLine} 应存在`
       ).toBeDefined();
-      const keyword = entry.kind === 'class' ? 'class' : 'def';
+      const expected = entry.kind === 'class'
+        ? `class ${declName}`
+        : entry.kind === 'variable'
+          ? `${declName}:`
+          : `def ${declName}`;
       expect(
-        declLine.startsWith(`${keyword} ${declName}`),
-        `${entry.name} 锚点行应为 "${keyword} ${declName}",实得: ${declLine}`
+        declLine.startsWith(expected),
+        `${entry.name} 锚点行应为 "${expected}",实得: ${declLine}`
       ).toBe(true);
     }
   });
@@ -419,6 +426,29 @@ describe('KBEngine API 索引条目双语契约(GEN-DEF-1d)', () => {
     const doc = lines.slice(kbLine, kbLine + 12).join('\n');
     expect(doc).toContain('引擎实体基类');
     expect(doc).toContain('EN: Engine entity base class');
+  });
+
+  // User feedback anchor (task #73): KBEngine.entities-style engine objects must
+  // explain what they are for (purpose + process ownership + engine anchor), not
+  // just show a signature. The variable face carries bilingual summaries with
+  // file:line evidence, so the hover text is substantive in both locales.
+  it('引擎对象 variable 面带用途+进程归属+引擎锚点(非敷衍,双语)', () => {
+    const entities = getKbeSymbol('entities')!;
+    expect(entities.kind).toBe('variable');
+    const zh = summaryForLanguage(entities, 'zh-cn');
+    expect(zh).toContain('实体表');
+    expect(zh).toContain('entityID → Entity');
+    expect(zh).toContain('entities.h:285'); // engine evidence, not vibes
+    const en = summaryForLanguage(entities, 'en');
+    expect(en).toContain('Entity table');
+    expect(en).toContain('entities.h:285');
+    for (const name of ['globalData', 'baseAppData', 'cellAppData', 'component']) {
+      const entry = getKbeSymbol(name)!;
+      expect(entry, name).not.toBeNull();
+      expect(entry.kind, name).toBe('variable');
+      expect(entry.summary.trim(), `${name} zh summary 非空`).not.toBe('');
+      expect(entry.summaryEn.trim(), `${name} en summaryEn 非空`).not.toBe('');
+    }
   });
 });
 

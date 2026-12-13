@@ -121,8 +121,7 @@ dbmgr 负责实体数据存储与加载/查询
 ### 成员函数
 
 - `addTimer` / `delTimer` / `urlopen` —— 与 loginapp 相同（§2）。
-- `executeRawDatabaseCommand(command, callback, threadID,
-  dbInterfaceName)` —— dbmgr 注册的唯一 app 专属 `KBEngine` 方法：
+- `executeRawDatabaseCommand(command, callback, threadID, dbInterfaceName)` —— dbmgr 注册的唯一 app 专属 `KBEngine` 方法：
   `dbmgr.cpp:355`（位于 `Dbmgr::installPyModules` 内；该函数其余部分
   只是串联 `PythonApp::installPyModules` 与 `EntityDef` 模块安装，
   `dbmgr.cpp:331-333`）。

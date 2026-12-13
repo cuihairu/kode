@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { findFilesAcrossRoots } from '../scanRoots';
 import { EntityMappingManager } from '../entityMapping';
 import { findDefinitionTextByCategory, getEntityCustomTypesSnapshot, getRegisteredCustomTypes, getRegisteredAliasTypes, getRegisteredEntities, getWorkspaceRootForDocument, resolveEntityArgType, type CustomTypeInfo } from '../definitionWorkspace';
-import { HOOK_CATEGORY_NAMES, KBENGINE_HOOKS } from '../hooks';
+import { HOOK_CATEGORY_NAMES, KBENGINE_HOOKS, hookCopyPair, pickHookCopy } from '../hooks';
 import { cellDataKeyCompletionContext, cellScriptRoleAndEntity, collectCellDataDefUniverse, fetchCellDataKeys, type CellDataKeyCompletionContext } from '../backend/cellDataCompletion';
 import { fixedDictChainRootType, fixedDictSubscriptContextAt, resolveFixedDictSubscriptKey, resolveWireDictSubscriptKeyFromContainer, type FixedDictSubscriptChainContext } from '../backend/fixedDictSubscript';
 import {
@@ -12,7 +12,7 @@ import {
   resolveCreateObjFromDictInputBindings,
   resolveCreateObjFromDictInputReceiver
 } from '../backend/createObjFromDictInput';
-import { KBENGINE_ENTRY_HOOKS, isComponentEntryScriptFile } from '../backend/entryHooks';
+import { KBENGINE_ENTRY_HOOKS, isComponentEntryScriptFile, pickEntryHookCopy } from '../backend/entryHooks';
 import { DETAIL_LEVELS, KBENGINE_FLAGS, KBENGINE_RELOAD_FUNCTIONS, KBENGINE_TYPES } from '../backend/kbengineMetadata';
 import { formatEntityBuiltinPropertyDetail, getEntityBuiltinPropertiesForFace, hasKnownEntityBuiltinPropertyType, resolveEntityComponentFaceFromPath, type EntityComponentFace } from '../backend/entityBuiltinProperties';
 import { PYTHON_TYPE_STUB_FALLBACK, resolveCustomTypePropertyAnnotation } from '../pythonTypeStubs';
@@ -24,6 +24,7 @@ import { spaceDataKeyCompletionContext, type SpaceDataKeyCompletionContext } fro
 import { getSpaceDataIndex, isSpaceDataIndexEnabled } from '../spaceDataIndex';
 import { awaitDataDictIndexReady, awaitSpaceDataIndexReady, isPythonDataDictIndexEnabled } from './pythonDefinition';
 import { l10nText } from '../nlsRuntime';
+import { getHoverLanguage } from '../hoverLocale';
 import { getPythonSelfCompletionContext } from '../backend/pythonLanguageUtils';
 import { filterKbeSymbols, getKbeAliases, getKbeCompletionContext, kbeCompletionDocumentation } from '../kbeModuleIndex';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath, processApiSymbols } from '../backend/pythonProcess';
@@ -526,12 +527,20 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
 
     if (inMethodsSection && methodPrefixMatch) {
       const methodName = methodPrefixMatch[1].toLowerCase();
+      // Bilingual hook copy (same rule as the hook hover face): zh-cn takes the Chinese fields
+      // and the l10n category translation, en the English fields and the English source string.
+      const copyLang = getHoverLanguage();
+      const zhCopy = copyLang.startsWith('zh');
       KBENGINE_HOOKS.forEach(hook => {
         if (hook.name.toLowerCase().startsWith(methodName)) {
           const item = new vscode.CompletionItem(hook.name, vscode.CompletionItemKind.Method);
-          item.detail = `${vscode.l10n.t(HOOK_CATEGORY_NAMES[hook.category])} - ${hook.description}`;
+          const categoryName = zhCopy ? vscode.l10n.t(HOOK_CATEGORY_NAMES[hook.category]) : HOOK_CATEGORY_NAMES[hook.category];
+          const description = pickHookCopy(copyLang, hookCopyPair(hook, 'description'));
+          const documentation = pickHookCopy(copyLang, hookCopyPair(hook, 'documentation'));
+          const timing = pickHookCopy(copyLang, hookCopyPair(hook, 'timing'));
+          item.detail = `${categoryName} - ${description}`;
           item.documentation = new vscode.MarkdownString(
-            `**${hook.name}**\n\n${hook.documentation}\n\n调用时机: ${hook.timing}\n\n签名:\n\`\`\`python\n${hook.signature}\n\`\`\``
+            `**${hook.name}**\n\n${documentation}\n\n${zhCopy ? '调用时机' : 'When invoked'}: ${timing}\n\n${zhCopy ? '签名' : 'Signature'}:\n\`\`\`python\n${hook.signature}\n\`\`\``
           );
           items.push(item);
         }
@@ -559,12 +568,17 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
         const entryDefMatch = lineText.match(/def\s+(on\w*)$/);
         if (entryDefMatch && isComponentEntryScriptFile(document.fileName, 'cellapp')) {
           const prefix = entryDefMatch[1].toLowerCase();
+          const entryCopyLang = getHoverLanguage();
+          const entryZhCopy = entryCopyLang.startsWith('zh');
           KBENGINE_ENTRY_HOOKS.forEach(hook => {
             if (hook.name.toLowerCase().startsWith(prefix)) {
               const item = new vscode.CompletionItem(hook.name, vscode.CompletionItemKind.Method);
-              item.detail = `Entry Script (${hook.component}) - ${hook.description}`;
+              const description = pickEntryHookCopy(entryCopyLang, hook, 'description');
+              const documentation = pickEntryHookCopy(entryCopyLang, hook, 'documentation');
+              const timing = pickEntryHookCopy(entryCopyLang, hook, 'timing');
+              item.detail = `Entry Script (${hook.component}) - ${description}`;
               item.documentation = new vscode.MarkdownString(
-                `**${hook.name}**\n\n${hook.documentation}\n\n调用时机: ${hook.timing}\n\n签名:\n\`\`\`python\n${hook.signature}\n\`\`\``
+                `**${hook.name}**\n\n${documentation}\n\n${entryZhCopy ? '调用时机' : 'When invoked'}: ${timing}\n\n${entryZhCopy ? '签名' : 'Signature'}:\n\`\`\`python\n${hook.signature}\n\`\`\``
               );
               items.push(item);
             }

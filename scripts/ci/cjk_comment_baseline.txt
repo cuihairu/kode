@@ -115,7 +115,7 @@
 2 src/activate/languageServices.ts
 19 src/backend/debugConfigBootstrap.ts
 1 src/backend/entityCreateCallSites.ts
-191 src/backend/pythonClassIndex.ts
+180 src/backend/pythonClassIndex.ts
 10 src/configVisualizerPanelHtml.ts
 4 src/databaseManagementWebViewHtml.ts
 1 src/defCallChainProvider.ts
@@ -969,7 +969,7 @@
 1 tests/pyreflyInfer.test.ts
 21 tests/pyrightStubGate.test.ts
 13 tests/pyspyDump.test.ts
-11 tests/pythonApiHoverDocs.test.ts
+10 tests/pythonApiHoverDocs.test.ts
 16 tests/pythonBaseChain.test.ts
 18 tests/pythonCallGraphRust.test.ts
 77 tests/pythonClassIndex.test.ts

@@ -14,6 +14,7 @@ import {
   apiDocDomainsForFace,
   formatApiDocHover,
   formatApiDocSupplement,
+  formatApiDocSummaryLine,
   getKbengineApiAccessAtPosition,
   getPythonCallbackDefinitionAtPosition,
   lookupApiDoc
@@ -62,17 +63,17 @@ describe('pythonApiHoverDocs lookup semantics', () => {
       expect(zh.hit.summary).toBe(withZh.summaryZh);
     }
 
-    const enOnly = API_DOC_ENTRIES.find(e => !e.summaryZh && e.summaryEn);
-    expect(enOnly).toBeTruthy();
-    if (!enOnly) { return; }
-    const fallback = lookupApiDoc(enOnly.member, [enOnly.domain], 'zh-cn');
-    expect(fallback.kind).toBe('hit');
-    if (fallback.kind === 'hit') {
-      expect(fallback.hit.summary).toBe(enOnly.summaryEn);
-      // 渲染面必须给出 (en) 标注,不冒充中文
-      const rendered = formatApiDocHover(fallback);
-      expect(rendered).toContain('_(en)_');
-    }
+    // the corpus now has summaryZh fully backfilled (288/288), so the missing arm is pinned through the pure render function instead:
+    // zh locale + no zh summary -> falls back to en and honestly marks _(en)_, never pretending to be Chinese.
+    const enOnly = API_DOC_ENTRIES.find(e => e.summaryEn && e.domain === 'base')!;
+    expect(enOnly.summaryZh).toBeTruthy();
+    const fallback = formatApiDocSummaryLine(enOnly.summaryEn, 'zh-cn', false);
+    expect(fallback).toBe(`${enOnly.summaryEn} _(en)_`);
+    const rendered = formatApiDocHover({ kind: 'hit', hit: { entry: enOnly, summary: fallback, locale: 'zh-cn' } });
+    expect(rendered).toContain('_(en)_');
+    // neither the en locale nor an existing zh summary adds the marker
+    expect(formatApiDocSummaryLine(enOnly.summaryEn, 'en', false)).toBe(enOnly.summaryEn);
+    expect(formatApiDocSummaryLine(enOnly.summaryZh!, 'zh-cn', true)).toBe(enOnly.summaryZh);
   });
 });
 

@@ -139,7 +139,7 @@ baseapp 段在登录前先做 hello/blowfish 握手（`clientapp.cpp:377-404`）
 `Bots::handleGameTick` 每 tick 遍历全部客户端并剔除已销毁者
 （`bots.cpp:266-296`）。
 
-## 5. bots 上的 `Entity`——与 client 面同型，外加偏差
+## 5. bots 上的 `Entity`——与 client 面同型，外加逐项不同点
 
 bots 的 `Entity` 是 `client::Entity`
 （`kbe/src/lib/client_lib/entity.h:34`），由 `ClientApp::installPyModules`

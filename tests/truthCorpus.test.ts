@@ -79,8 +79,11 @@ const families = fs
   .readdirSync(CORPUS_DIR)
   .filter(f => f.endsWith('.json'))
   .map(f => JSON.parse(fs.readFileSync(path.join(CORPUS_DIR, f), 'utf8')) as TruthFamily);
+// Windows checkout (core.autocrlf=true) yields CRLF working trees while evidence
+// fragments are authored with \n; match line endings before containment so the
+// gate checks evidence, not the checkout's EOL mode (index stays LF either way).
 const groundingTextOf = (family: TruthFamily): string =>
-  fs.readFileSync(path.join(__dirname, '..', family.grounding.doc), 'utf8');
+  fs.readFileSync(path.join(__dirname, '..', family.grounding.doc), 'utf8').replace(/\r\n/g, '\n');
 
 const PROJECT = path.join(__dirname, 'fixtures', 'parity-project');
 
@@ -2362,25 +2365,40 @@ describe('truth-corpus: traps-index-surface 族执行闸(语义陷阱 kode 面�
     expect(trap.engine.load).toBe('reject-silent');
     expect(trap.finding, trap.id).toContain('误导');
     const entries = apiDocByMember('delTimer').filter(e => e.owner === 'entity');
-    expect(entries.length, 'entity delTimer 条目恰 1').toBe(1);
-    const doc = entries[0];
-    expect(doc.page).toBe(trap.kode.analysis!.page);
+    // appeal count: the cellapp-face bullet `delTimer(id | "All")` now yields an entry through the bare-signature gate,
+    // the entity face has exactly 2 -- the base misleading face (raises) stays as pinned + the cell deviation face (silent -1) is honestly pinned
+    expect(entries.length, 'entity delTimer 条目恰 2(base 误导 + cell 偏离)').toBe(2);
+    const doc = entries.find(e => e.page === trap.kode.analysis!.page)!;
     expect(doc.summaryEn, '误导现状钉:与钉值全文一致(修复后翻红,按翻案流程翻正)')
       .toBe(trap.kode.analysis!.summaryEn);
     expect(doc.summaryEn).toContain('already-removed id raises');
     expect(doc.summaryEn).toContain('returns false → error');
     expect(trap.kode.analysis!.claimsRaise).toBe(true);
+    // cell face deviation: the same invalid-id semantics honestly pinned as silent -1 (engine truth)
+    const cellDoc = entries.find(e => e.page === trap.kode.analysis!.cellPage)!;
+    expect(cellDoc.summaryEn, 'cell 面偏离钉:静默 -1 与引擎一致').toBe(trap.kode.analysis!.cellSummaryEn);
+    expect(cellDoc.summaryEn).toContain('returns -1 silently');
   });
-  it('引擎不存在方法缺席钉:apiDocs 无 trackEntity/turnToYaw/login/createAccount 条目', () => {
-    for (const member of ['trackEntity', 'turnToYaw', 'login', 'createAccount']) {
+  it('引擎不存在方法缺席钉:apiDocs 无 trackEntity/turnToYaw 条目;login/createAccount 为插件层负例文档钉', () => {
+    for (const member of ['trackEntity', 'turnToYaw']) {
       expect(apiDocByMember(member).length, `member=${member}`).toBe(0);
     }
     const pair = trapSurfaceEntries.find(e => e.id === 'neg-trackentity-turntoyaw-absent')!;
     expect(pair.kode.analysis!.trackEntity).toBe(false);
     expect(pair.kode.analysis!.turnToYaw).toBe(false);
+    // appeal: the plugin-layer function now yields an entry; the absence semantics is carried by the summary's no Python registration
+    // (same shape as findEntity), the entry being present no longer contradicts the absence
     const plug = trapSurfaceEntries.find(e => e.id === 'neg-client-login-createaccount-plugin-layer')!;
-    expect(plug.kode.analysis!.login).toBe(false);
-    expect(plug.kode.analysis!.createAccount).toBe(false);
+    expect(plug.kode.analysis!.login).toBe(true);
+    expect(plug.kode.analysis!.createAccount).toBe(true);
+    expect(plug.kode.analysis!.negativeDoc).toBe(true);
+    const login = apiDocByMember('login');
+    expect(login.length, 'login 条目恰 1').toBe(1);
+    expect(login[0].summaryEn, 'login 负例文档钉:no Python registration').toContain('no Python registration');
+    const createAccount = apiDocByMember('createAccount');
+    expect(createAccount.length, 'createAccount 条目恰 1').toBe(1);
+    expect(createAccount[0].summaryEn, 'createAccount 负例文档钉:no Python registration').toContain('no Python registration');
+    expect(plug.kode.analysis!.summaryEn).toBe(createAccount[0].summaryEn);
   });
   it('findEntity 诚实负例文档钉:条目在场且 summary 明示 no registration point', () => {
     const trap = trapSurfaceEntries.find(e => e.id === 'neg-findentity-no-registration')!;

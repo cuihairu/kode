@@ -79,6 +79,7 @@ View 系统基于 witness：绑定了 `Witness` 的实体
 | `debugView()` | `entity.cpp:3149` | 把 view 状态（size/seen/pending/radius）打到 cellapp 日志 |
 | `entitiesInView(pending)` | `entity.cpp:63` 注册 | `pending=false` → 已同步到客户端的实体；`pending=true` → 服务端可见但未同步 |
 | `entitiesInRange(range, entityType, position)` | `entity.cpp:62` | 球形范围查询；可查到 view 之外、但绝不跨 cell |
+| `entitiesInAOI` | — | **不存在**：`kbe/src` 全树无此方法（grep cell Entity 方法表 = 0 命中）；AOI 查询面是 `entitiesInRange` / `entitiesInView`（`entity.cpp:62-63`） |
 | `getWitnesses()` | `entity.cpp:2468` | 正在观察本实体的实体集合（即 §4 的广播受众） |
 | `onEnteredView(entity)` | `entity.cpp:1779-1783` | 有实体进入本实体 view |
 | `onGetWitness()` / `onLoseWitness()` | `entity.cpp:2177`、`:2215` | witness 绑定/解绑；状态可经 `hasWitness` getset 读（`entity.cpp:79`） |
@@ -86,7 +87,7 @@ View 系统基于 witness：绑定了 `Witness` 的实体
 | `onUpdateBegin()` / `onUpdateEnd()` | `witness.cpp:749-753`、`:895-899` | 包住每轮 witness 更新（脚本定义了才调用） |
 | `onEnterTrap` / `onLeaveTrap` | `entity.cpp:1752-1765` | 区域触发器进出（`addProximity`）；另有按 id 的 `onLeaveTrapID`（`:1770`） |
 
-## 4. EntityCall 与广播面
+## 4. EntityCall 实体调用与广播面
 
 - `base` / `client`（`entity.cpp:74-75`）：到 base 部分 / 已绑定客户端的
   entityCall；无则 `None`。

@@ -86,11 +86,11 @@ Python，仅为溯源列出）：
 | 函数（插件签名） | 源料语义 | 取证域 | 备注 |
 | --- | --- | --- | --- |
 | `login(username, password)` | 经 loginapp 登录 KBEngine 服务器；UI 层被告知改为触发 `"login"` 事件而非直接调用 | 插件层 | 协议路径存在：`ClientObjectBase::login()` 发送 `LoginappInterface::login`（`clientobjectbase.cpp:604-632`）——无 Python 注册 |
-| `createAccount(username, password)` | 请求在服务器上创建账号；UI 触发 `"createAccount"` | 插件层 | 协议路径：`ClientObjectBase::createAccount()`（`clientobjectbase.cpp:449-459`） |
-| `reloginBaseapp()` | 掉线后向 baseapp 重登录，比完整登录快；UI 触发 `"reloginBaseapp"` | 插件层 | 协议路径：`ClientObjectBase::reloginBaseapp()` 携 name/password/rndUUID/entityID 发送 `BaseappInterface::reloginBaseapp`（`clientobjectbase.cpp:655-668`） |
+| `createAccount(username, password)` | 请求在服务器上创建账号；UI 触发 `"createAccount"` | 插件层 | 协议路径：`ClientObjectBase::createAccount()`（`clientobjectbase.cpp:449-459`）——无 Python 注册 |
+| `reloginBaseapp()` | 掉线后向 baseapp 重登录，比完整登录快；UI 触发 `"reloginBaseapp"` | 插件层 | 协议路径：`ClientObjectBase::reloginBaseapp()` 携 name/password/rndUUID/entityID 发送 `BaseappInterface::reloginBaseapp`（`clientobjectbase.cpp:655-668`）——无 Python 注册 |
 | `resetPassword(username)` | 请求 loginapp 发送密码重置邮件 | 插件层 | `kbe/src` 未找到实现 |
 | `bindAccountEmail(emailaddress)` | 请求 baseapp 为账号绑定邮箱 | 插件层 | `kbe/src` 未找到实现 |
-| `newPassword(oldpassword, newpassword)` | 为账号设置新密码 | 插件层 | `kbe/src` 未找到实现 |
+| `newPassword(oldpassword, newpassword)` | 为账号设置新密码 | 插件层 | `kbe/src` 未找到实现（无 Python 注册） |
 | `findEntity(entityID)` | 按 ID 查找实体实例 | 插件层 | **`client_lib` 中完全无注册点**——fork 侧的等价写法是对已注册的 `entities` 对象做 `KBEngine.entities[entityID]`（§3） |
 
 ## 3. `KBEngine` 模块——属性

@@ -43,8 +43,9 @@ const declarationName = (entry: Pick<KbeSymbolEntry, 'name' | 'cppClassName' | '
 
 /**
  * Resolve a symbol to the declaration line in the real engine typings. Same acceptance criteria as the engine-source conditional cases:
- * the declaration line should start with `class|def <declName>`. File present but anchor line drifted -> file only
- * (line not claimed); engine absent -> engine-absent.
+ * the declaration line should start with `class|def <declName>`, or — for kind=variable — be the declaration itself
+ * (`<name>: <Type>`, line-initial, so `component: str` matches while a same-named use further right does not).
+ * File present but anchor line drifted -> file only (line not claimed); engine absent -> engine-absent.
  */
 export function resolveEnginePythonDefinition(
   entry: Pick<KbeSymbolEntry, 'name' | 'kind' | 'sourceFile' | 'sourceLine' | 'cppClassName' | 'aliasOf'>,
@@ -59,8 +60,9 @@ export function resolveEnginePythonDefinition(
   if (!deps.existsSync(file)) {
     return { kind: 'engine-absent' };
   }
-  const keyword = entry.kind === 'class' ? 'class' : 'def';
-  const expected = `${keyword} ${declarationName(entry)}`;
+  const declName = declarationName(entry);
+  const keyword = entry.kind === 'class' ? 'class' : entry.kind === 'variable' ? '' : 'def';
+  const expected = keyword ? `${keyword} ${declName}` : `${declName}:`;
   try {
     const lines = deps.readFileSync(file).split('\n');
     const anchor = lines[entry.sourceLine - 1];

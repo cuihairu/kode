@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   KBENGINE_ENTRY_HOOKS,
   getEntryHookByName,
-  isEntryScriptFile
+  isEntryScriptFile,
+  pickEntryHookCopy
 } from '../src/backend/entryHooks';
 import { KBEngineCompletionProvider, KBEngineHoverProvider } from '../src/languageProviders';
 import {
@@ -41,6 +42,30 @@ describe('entry hook data', () => {
         /^kbe\/src\/server\/cellapp\/[\w./]+\.cpp:\d+(; kbe\/src\/server\/cellapp\/[\w./]+\.cpp:\d+)*$/
       );
     }
+  });
+
+  // Bilingual copy face: every entry SPI carries English twins, and the picker
+  // selects zh-cn / en the same way the entity hook face does.
+  it('carries complete English copy and picks it by language', () => {
+    const cjk = /[一-鿿]/;
+    for (const hook of KBENGINE_ENTRY_HOOKS) {
+      expect(hook.descriptionEn.length, `${hook.name}.descriptionEn`).toBeGreaterThan(0);
+      expect(hook.documentationEn.length, `${hook.name}.documentationEn`).toBeGreaterThan(0);
+      expect(hook.timingEn.length, `${hook.name}.timingEn`).toBeGreaterThan(0);
+      expect(cjk.test(hook.descriptionEn), `${hook.name}.descriptionEn is English-only`).toBe(false);
+      expect(cjk.test(hook.documentationEn), `${hook.name}.documentationEn is English-only`).toBe(false);
+      expect(cjk.test(hook.timingEn), `${hook.name}.timingEn is English-only`).toBe(false);
+    }
+    const onSpaceData = KBENGINE_ENTRY_HOOKS.find(h => h.name === 'onSpaceData')!;
+    expect(pickEntryHookCopy('zh-cn', onSpaceData, 'description')).toBe(onSpaceData.description);
+    expect(pickEntryHookCopy('zh-cn', onSpaceData, 'documentation')).toBe(onSpaceData.documentation);
+    expect(pickEntryHookCopy('zh-cn', onSpaceData, 'timing')).toBe(onSpaceData.timing);
+    expect(pickEntryHookCopy('en', onSpaceData, 'description')).toBe(onSpaceData.descriptionEn);
+    expect(pickEntryHookCopy('en', onSpaceData, 'documentation')).toBe(onSpaceData.documentationEn);
+    expect(pickEntryHookCopy('en', onSpaceData, 'timing')).toBe(onSpaceData.timingEn);
+    // Defensive fallback arm: an empty side falls back to the other.
+    expect(pickEntryHookCopy('zh-cn', { ...onSpaceData, description: '' }, 'description')).toBe(onSpaceData.descriptionEn);
+    expect(pickEntryHookCopy('en', { ...onSpaceData, timingEn: '' }, 'timing')).toBe(onSpaceData.timing);
   });
 
   it('resolves by name and rejects unknown names', () => {

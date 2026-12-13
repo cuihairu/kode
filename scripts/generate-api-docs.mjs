@@ -57,11 +57,15 @@ const SIGNATURE_TOKEN_RE = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)(\(.*)?$/s;
 const CONSTANT_RE = /^[A-Z_][A-Z0-9_]*$/;
 const PATH_REF_RE = /((?:kbe\/src\/)?(?:lib|server|client_lib)\/[a-z0-9_\/]+\.(?:cpp|h)):(\d+(?:-\d+)?)/g;
 const BARE_REF_RE = /\b([a-z0-9_]+\.(?:cpp|h)):(\d+(?:-\d+)?)/gi;
-const NAME_HEADER_RE = /^(function|signature|callback|attribute|member|method|api|name|entry)/i;
-const SIG_COL_RE = /^(signature|sig)\b/i;
-const SUM_HEADER_RE = /(semantics|description|fires?d? when|behavior|verified|notes|meaning|summary|purpose|trigger|actually does|source material)/i;
-const REF_HEADER_RE = /(registration|impl|grounding|evidence|anchor|source)/i;
-const SKIP_CONTEXT_RE = /(deviation|source material vs|references|coverage summary|open evidence)/i;
+// Chinese twins write the same role words in Chinese; without these the zh
+// tables parse to zero entries and summaryZh never fills (hover falls back to
+// `_(en)`). Deviation/coverage section titles are recognized in Chinese too,
+// so zh deviation tables (its item/evidence columns) never leak into the library.
+const NAME_HEADER_RE = /^(function|callback|attribute|member|method|api|name|entry|item|属性|函数|回调|成员|条目)/i;
+const SIG_COL_RE = /^(signature|sig|签名)/i;
+const SUM_HEADER_RE = /(semantics|description|fires?d? when|behavior|verified|notes|meaning|summary|purpose|trigger|actually does|source material|语义|说明|含义|行为|触发|时机|备注|描述|摘要|目的|结论)/i;
+const REF_HEADER_RE = /(registration|impl|grounding|evidence|anchor|source|注册|证据|实现|锚)/i;
+const SKIP_CONTEXT_RE = /(deviation|source material vs|references|coverage summary|open evidence|偏离|差异|偏差|参考|覆盖小结)/i;
 const SKIP_HEADER_RE = /(verdict|claim)/i;
 
 function unescapePipes(text) {
@@ -81,9 +85,13 @@ function contextOwnerKind(title) {
   let owner = '';
   if (/proxy/i.test(title)) {
     owner = 'proxy';
-  } else if (/\bentities\b|\bentity\b/i.test(title)) {
+  } else if (/\bentities\b|\bentity\b|witness|实体/i.test(title)) {
     owner = 'entity';
-  } else if (/KBEngine|module|function|member|portal|entry[- ]script|constant|error code/i.test(title)) {
+  // zh twin section titles carry the same roles written in Chinese; without these
+  // the zh pages parse with owner='' and summaryZh never fills. Checked after the
+  // entity branch (which also matches Chinese entity-role titles), so an
+  // entity-role zh title still resolves to owner=entity.
+  } else if (/KBEngine|module|function|member|portal|entry[- ]script|constant|error code|模块|函数|成员|回调|入口脚本|常量|错误码/i.test(title)) {
     owner = 'KBEngine';
   }
   let kind = '';
@@ -137,17 +145,15 @@ function skeletonFromToken(rawSig, qualifier, context, kindHint = '') {
     const owner = sig[1] === 'entities' ? 'entity' : sig[1];
     return { owner, member: sig[2], kind, signature: rawSig, qualifier };
   }
-  // bare text containing whitespace is not a signature (prose cells like `watcher queries` or `movement request
-  // handled by ...`)
-  if (/\s/.test(rawSig)) {
+  // bare text with whitespace outside a trailing arg list is not a signature (prose cells like `watcher queries`
+  // or `movement request handled by ...`); `name(arg, arg)` keeps its internal spaces and IS a signature
+  // (createEntity(entityType, spaceID, ...), onCellAppData(key, value) — the old blanket \s reject dropped them all)
+  const bare = /^([A-Za-z_]\w*)(\(.*\))?$/s.exec(rawSig);
+  if (!bare || rawSig.includes('.')) {
     return null;
   }
   // dunder replica hooks (`__reduce_ex__`) are not user API surface
   if (/^__\w*_$/.test(rawSig)) {
-    return null;
-  }
-  const bare = /^([A-Za-z_]\w*)(\(.*)?$/s.exec(rawSig);
-  if (!bare || rawSig.includes('.')) {
     return null;
   }
   const owner = context.owner;
@@ -187,34 +193,60 @@ function collectRefs(text, limit = 3) {
   return refs;
 }
 
-/** Header row -> column roles (name/signature/semantics/grounding indexes); return null when the name column is unrecognizable */
+/** Header row -> column roles (name/signature/semantics/grounding indexes); return null when the name column is unrecognizable.
+ * A column may carry two roles (`Semantics & evidence`, registration/semantics): roles are collected independently, so the summary
+ * and the grounding refs both come out of one cell instead of the ref pattern swallowing the summary. */
 function tableRoles(headerCells) {
   const name = [];
   const sig = [];
   const sum = [];
   const ref = [];
   let kindHint = '';
+  let kindCol = -1;
   headerCells.forEach((cell, index) => {
     const label = stripBackticks(cell).trim();
+    // SIG wins over NAME ("Signature" also matches the name pattern's `signature` alternative)
     if (SIG_COL_RE.test(label)) {
       sig.push(index);
-    } else if (NAME_HEADER_RE.test(label)) {
+      return;
+    }
+    if (NAME_HEADER_RE.test(label)) {
       name.push(index);
       if (/^callback$/i.test(label)) {
         kindHint = 'callback';
       } else if (/^attribute$/i.test(label)) {
         kindHint = 'attr';
       }
-    } else if (REF_HEADER_RE.test(label)) {
+    }
+    if (REF_HEADER_RE.test(label)) {
       ref.push(index);
-    } else if (SUM_HEADER_RE.test(label)) {
+    }
+    if (SUM_HEADER_RE.test(label)) {
       sum.push(index);
+    }
+    // Kind column: the per-row cell text carries the entry kind ("callback", "attribute, read-only", ...)
+    if (/^(kind|类别)$/i.test(label)) {
+      kindCol = index;
     }
   });
   if (name.length === 0) {
     return null;
   }
-  return { name, sig, sum, ref, kindHint };
+  return { name, sig, sum, ref, kindHint, kindCol };
+}
+
+/** Per-row kind cell text -> kind hint (bots face writes the Kind column as a per-row value, not a header role) */
+function kindFromCellText(text) {
+  if (/callback|回调/i.test(text)) {
+    return 'callback';
+  }
+  if (/attribute|属性/i.test(text)) {
+    return 'attr';
+  }
+  if (/constant|常量/i.test(text)) {
+    return 'constant';
+  }
+  return '';
 }
 
 function splitTableRow(line) {
@@ -230,7 +262,11 @@ function splitTableRow(line) {
  * priority: heading(3) > table(2) > bullet(1); an existing higher priority is not overwritten.
  */
 function parsePage(filePath) {
-  const text = fs.readFileSync(filePath, 'utf8');
+  // Normalize CRLF first: on Windows checkouts (core.autocrlf=true) the pages
+  // arrive with \r\n, and the heading regexes below anchor $ against a line
+  // that must not end in \r (JS `.` does not match \r) — without this the whole
+  // page parses to zero heading entries.
+  const text = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
   const lines = text.split('\n');
   const entries = new Map();
   let context = { owner: '', kind: '' };
@@ -360,8 +396,10 @@ function parsePage(filePath) {
       const sigText = restoreAndClean(stripBackticks(roles.sig.map(idx => cells[idx] || '').join(' ')));
       const summary = restoreAndClean(stripBackticks(roles.sum.map(idx => cells[idx] || '').join(' '))).replaceAll('`', '');
       const refs = collectRefs(restoreAndClean(roles.ref.map(idx => cells[idx] || '').join(' ')));
+      // per-row Kind column overrides the header-level hint ("callback (fork-only...)", "attribute, read-only")
+      const rowKind = roles.kindCol >= 0 ? kindFromCellText(cells[roles.kindCol] || '') : '';
       for (const token of extractTokens(nameText)) {
-        const skeleton = skeletonFromToken(token.rawSig, token.qualifier, context, roles.kindHint);
+        const skeleton = skeletonFromToken(token.rawSig, token.qualifier, context, rowKind || roles.kindHint);
         if (!skeleton) {
           continue;
         }
@@ -383,22 +421,41 @@ function parsePage(filePath) {
     // list surface: `- \`signature\` / \`signature\` — description`; must be a real list line (continuation prose starting
     // with a backtick does not pose as one either); lists inside a signature heading section are parameter descriptions, skipped
     const bulletPrefix = /^[-*]\s+/.exec(line);
-    // bullet token separators are only ` / ` and `;`; ` — ` is the boundary between token and summary
+    // bullet token separators are ` / `, `,` and the Chinese enumeration comma `、`;
+    // ` — ` is the boundary between token and summary
     const bulletSection = bulletPrefix
-      ? /^(?:`[^`]+`(?:\s*[\/,]\s*`[^`]+`)*)/.exec(line.slice(bulletPrefix[0].length))
+      ? /^(?:`[^`]+`(?:\s*[\/,、]\s*`[^`]+`)*)/.exec(line.slice(bulletPrefix[0].length))
       : null;
     if (bulletSection && !sigHeadingSection) {
+      // join indented continuation lines so a wrapped bullet summarizes as one sentence
+      // (`clientEntity(destID)` used to keep only the fragment on the token line);
+      // nested sub-bullets are parameter detail, not summary — stop there
+      let bulletText = line;
+      while (i + 1 < lines.length) {
+        const next = lines[i + 1];
+        if (!/^\s+\S/.test(next) || /^\s+[-*]\s/.test(next) || /^\s*\|/.test(next) || /^#{2,4}\s/.test(next)) {
+          break;
+        }
+        bulletText += ' ' + next.trim();
+        i += 1;
+      }
       const tokenSpan = bulletSection[0];
-      const tail = line.slice(bulletPrefix[0].length).slice(tokenSpan.length);
+      const tail = bulletText.slice(bulletPrefix[0].length).slice(tokenSpan.length);
       let summary = restoreAndClean(stripBackticks(tail.replace(/^\s*[—:：-]\s*/, ''))).replaceAll('`', '');
       // a leading grounding parenthetical (`\`onRestore()\` (\`entity.cpp:...\`, ...): prose`) does not count as a summary
       const refParen = /^\(([^()]*(?:\.(?:cpp|h))[^()]*)\)[,，;]?\s*/.exec(summary);
       if (refParen) {
-        summary = summary.slice(refParen[0].length);
+        summary = summary.slice(refParen[0].length).replace(/^\s*[—:：-]\s*/, '');
       }
-      const refs = collectRefs(line);
+      const refs = collectRefs(bulletText);
       for (const token of extractTokens(tokenSpan)) {
-        put(skeletonFromToken(token.rawSig, token.qualifier, context), summary, refs, 1, page);
+        const skeleton = skeletonFromToken(token.rawSig, token.qualifier, context);
+        // bullet surface only records real signatures with an argument list — a bare name in prose
+        // (`- \`moveto_point_handler\` ...` inside a sentence) is a prose token, not an API entry
+        if (!skeleton) {
+          continue;
+        }
+        put(skeleton, summary, refs, 1, page);
       }
       continue;
     }

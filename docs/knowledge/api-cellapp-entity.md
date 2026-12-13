@@ -87,6 +87,7 @@ The view system is witness-based: an entity with a bound `Witness`
 | `debugView()` | `entity.cpp:3149` | Dumps view state (size/seen/pending/radius) to the cellapp log |
 | `entitiesInView(pending)` | `entity.cpp:63` registration | `pending=false` → entities already synchronized to the client; `pending=true` → server-visible but not yet synchronized |
 | `entitiesInRange(range, entityType, position)` | `entity.cpp:62` | Spherical range query; can find entities outside the view but never across cells |
+| `entitiesInAOI` | — | **Absent**: no such method anywhere in `kbe/src` (grep over the cell Entity method table = 0 hits); the AOI query surface is `entitiesInRange` / `entitiesInView` (`entity.cpp:62-63`) |
 | `getWitnesses()` | `entity.cpp:2468` | The set of entities observing this one (the broadcast audience, §4) |
 | `onEnteredView(entity)` | `entity.cpp:1779-1783` | An entity entered this entity's view |
 | `onGetWitness()` / `onLoseWitness()` | `entity.cpp:2177`, `:2215` | Witness bound/unbound; readable via `hasWitness` getset (`entity.cpp:79`) |
@@ -94,7 +95,7 @@ The view system is witness-based: an entity with a bound `Witness`
 | `onUpdateBegin()` / `onUpdateEnd()` | `witness.cpp:749-753`, `:895-899` | Bracket each witness update sweep (only called when the script defines them) |
 | `onEnterTrap` / `onLeaveTrap` | `entity.cpp:1752-1765` | Proximity trigger crossings (`addProximity`); also `onLeaveTrapID` by id (`:1770`) |
 
-## 4. Entity calls and the broadcast face
+## 4. EntityCall dispatch and the entity broadcast face
 
 - `base` / `client` (`entity.cpp:74-75`): entityCall to the base-part / the
   bound client; `None` when absent.

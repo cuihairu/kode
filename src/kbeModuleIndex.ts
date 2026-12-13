@@ -196,6 +196,18 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 240
   },
   {
+    name: 'GlobalDataClient',
+    kind: 'class',
+    signature: 'class GlobalDataClient(Dict[str, Any])',
+    summary: '全局数据广播客户端:Dict[str, Any] 映射面,写入即向相关进程广播,' +
+      '并触发入口脚本 onGlobalData/onGlobalDataDel 回调。',
+    summaryEn: 'Global-data broadcast client: a Dict[str, Any] mapping face whose writes ' +
+      'broadcast to the relevant processes and fire the entry-script onGlobalData / onGlobalDataDel callbacks.',
+    sourceFile: COMMON_STUB,
+    sourceLine: 64,
+    cppClassName: 'GlobalDataClient'
+  },
+  {
     name: 'EntityCall',
     kind: 'class',
     signature: 'class EntityCall',
@@ -589,6 +601,56 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceFile: 'src/lib/pyscript/vector4.h',
     sourceLine: 12,
     cppClassName: 'ScriptVector4'
+  },
+// Module-level variables: the engine registers these on the process module
+// (entities/globalData/baseAppData/cellAppData) or as a module constant
+// (component); anchors point at the .pyi declaration lines in engine typings.
+  {
+    name: 'entities',
+    kind: 'variable',
+    signature: 'entities: Entities',
+    summary: '实体表:进程内 entityID → Entity 实体映射,baseapp/cellapp/client 各自持有本进程面;' +
+      'garbages 子映射暂存已移出表、待释放的实体(erase/clear 时入列,entities.h:285,307,337)。',
+    summaryEn: 'Entity table: the in-process entityID → Entity map each process owns (baseapp/cellapp/client faces); ' +
+      'the garbages sub-map holds entities already erased from the table until they can be released (entities.h:285,307,337).',
+    sourceFile: BASEAPP_STUB,
+    sourceLine: 14
+  },
+  {
+    name: 'globalData',
+    kind: 'variable',
+    signature: 'globalData: GlobalDataClient',
+    summary: '全局数据广播客户端:跨进程共享键值,baseapp/cellapp 写入即广播,入口脚本收 onGlobalData/onGlobalDataDel 回调。',
+    summaryEn: 'Global-data broadcast client: cross-process shared key/values; baseapp/cellapp writes broadcast, entry scripts receive onGlobalData/onGlobalDataDel.',
+    sourceFile: BASEAPP_STUB,
+    sourceLine: 15
+  },
+  {
+    name: 'baseAppData',
+    kind: 'variable',
+    signature: 'baseAppData: GlobalDataClient',
+    summary: 'baseapp 进程专属共享数据:仅 baseapp 面写入/广播,入口脚本收 onBaseAppData/onBaseAppDataDel 回调。',
+    summaryEn: 'Baseapp-process shared data: baseapp-face writes broadcast only within baseapp; entry scripts receive onBaseAppData/onBaseAppDataDel.',
+    sourceFile: BASEAPP_STUB,
+    sourceLine: 16
+  },
+  {
+    name: 'cellAppData',
+    kind: 'variable',
+    signature: 'cellAppData: GlobalDataClient',
+    summary: 'cellapp 进程专属共享数据:仅 cellapp 面写入,经 onBroadcastCellAppDataChanged 广播到同进程其他 cellapp。',
+    summaryEn: 'Cellapp-process shared data: cellapp-face writes broadcast to other cellapps in-process via onBroadcastCellAppDataChanged.',
+    sourceFile: CELLAPP_STUB,
+    sourceLine: 15
+  },
+  {
+    name: 'component',
+    kind: 'variable',
+    signature: 'component: str',
+    summary: '当前进程组件名常量:str,由 Script::install 按 COMPONENT_NAME_EX 注入(如 baseapp/cellapp)。',
+    summaryEn: 'Current component-name constant: str, injected by Script::install via COMPONENT_NAME_EX (e.g. baseapp/cellapp).',
+    sourceFile: COMMON_STUB,
+    sourceLine: 254
   }
 ];
 
@@ -997,26 +1059,30 @@ function emitKbeStubBody(lines: string[]): Record<string, number> {
       lastKind = entry.kind;
     }
     symbolLines[entry.name] = lines.length;
-    lines.push(`${entry.signature}:`);
+    // variable signature already reads `name: Type`; appending `:` would yield an illegal
+    // `name: Type:` line (process branch above keeps the same rule).
+    lines.push(entry.kind === 'variable' ? entry.signature : `${entry.signature}:`);
+    // module-level statements (variables) take an unindented docstring; class/def bodies indent to 4.
+    const indent = entry.kind === 'variable' ? '' : '    ';
     // GEN-DEF-1d: bilingual docstring -- Chinese section followed by blank line + `EN:` section (Pylance static stub
     // has no IDE language context, both languages presented side by side; dynamic hover/completion face selects by language)
     for (const docLine of wrapSummary(entry.summary)) {
-      lines.push(`    """${docLine}"""`);
+      lines.push(`${indent}"""${docLine}"""`);
     }
-    lines.push('    """"""');
+    lines.push(`${indent}""""""`);
     const enDoc = wrapSummary(entry.summaryEn);
     enDoc.forEach((docLine, index) => {
-      lines.push(`    """${index === 0 ? 'EN: ' : ''}${docLine}"""`);
+      lines.push(`${indent}"""${index === 0 ? 'EN: ' : ''}${docLine}"""`);
     });
     // KB-VER-002: non-baseline entries append version attribution note at end of stub docstring
     const versionNote = engineApiVersionStubNote(entry);
     if (versionNote) {
-      lines.push(`    """版本标注 / version: ${versionNote}"""`);
+      lines.push(`${indent}"""版本标注 / version: ${versionNote}"""`);
     }
     if (entry.aliasOf) {
-      lines.push(`    # kode 别名:实体指向 ${entry.aliasOf}`);
+      lines.push(`${indent}# kode 别名:实体指向 ${entry.aliasOf}`);
     }
-    lines.push(`    # 源码: ${entry.sourceFile}:${entry.sourceLine}`);
+    lines.push(`${indent}# 源码: ${entry.sourceFile}:${entry.sourceLine}`);
   }
   return symbolLines;
 }

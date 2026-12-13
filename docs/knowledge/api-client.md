@@ -97,11 +97,11 @@ triggers (also unregistered to Python, listed for traceability only):
 | Function (plugin signature) | CHM-source semantics | Domain | Notes |
 | --- | --- | --- | --- |
 | `login(username, password)` | login to the KBEngine server via loginapp; UI layers are told to fire a `"login"` event instead of calling directly | Plugin-layer | protocol path exists: `ClientObjectBase::login()` sends `LoginappInterface::login` (`clientobjectbase.cpp:604-632`) — no Python registration |
-| `createAccount(username, password)` | request account creation on the server; UI fires `"createAccount"` | Plugin-layer | protocol path: `ClientObjectBase::createAccount()` (`clientobjectbase.cpp:449-459`) |
-| `reloginBaseapp()` | re-login to baseapp after a drop, faster than full login; UI fires `"reloginBaseapp"` | Plugin-layer | protocol path: `ClientObjectBase::reloginBaseapp()` sends `BaseappInterface::reloginBaseapp` with name/password/rndUUID/entityID (`clientobjectbase.cpp:655-668`) |
+| `createAccount(username, password)` | request account creation on the server; UI fires `"createAccount"` | Plugin-layer | protocol path: `ClientObjectBase::createAccount()` (`clientobjectbase.cpp:449-459`) — no Python registration |
+| `reloginBaseapp()` | re-login to baseapp after a drop, faster than full login; UI fires `"reloginBaseapp"` | Plugin-layer | protocol path: `ClientObjectBase::reloginBaseapp()` sends `BaseappInterface::reloginBaseapp` with name/password/rndUUID/entityID (`clientobjectbase.cpp:655-668`) — no Python registration |
 | `resetPassword(username)` | ask loginapp to email a password reset | Plugin-layer | no `kbe/src` implementation found |
 | `bindAccountEmail(emailaddress)` | ask baseapp to bind an email to the account | Plugin-layer | no `kbe/src` implementation found |
-| `newPassword(oldpassword, newpassword)` | set a new password for the account | Plugin-layer | no `kbe/src` implementation found |
+| `newPassword(oldpassword, newpassword)` | set a new password for the account | Plugin-layer | no `kbe/src` implementation found (no Python registration) |
 | `findEntity(entityID)` | look up an entity instance by ID | Plugin-layer | **no registration point in `client_lib` at all** — client-side lookup in-script is spelled `KBEngine.entities[entityID]` against the fork-registered `entities` object (§3) |
 
 ## 3. `KBEngine` module — attributes

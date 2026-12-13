@@ -6,7 +6,9 @@ import {
   HOOK_CATEGORY_NAMES,
   KBENGINE_HOOKS,
   getHookByName,
-  getHooksByCategory
+  getHooksByCategory,
+  hookCopyPair,
+  pickHookCopy
 } from '../src/hooks';
 import { resolveEngineRoot } from './helpers/engineRoot';
 
@@ -75,6 +77,35 @@ describe('KBEngine hook data', () => {
         /^kbe\/src\/server\/(cellapp|baseapp)\/[\w./]+\.cpp:\d+(; kbe\/src\/server\/(cellapp|baseapp)\/[\w./]+\.cpp:\d+)*$/
       );
     }
+  });
+
+  // Bilingual hover face (user order: the hook hover must explain itself in the IDE's language):
+  // every hook carries the English twin of the three copy fields, and the twins are English.
+  it('carries complete English copy beside every Chinese field', () => {
+    const cjk = /[一-鿿]/;
+    for (const hook of KBENGINE_HOOKS) {
+      expect(hook.descriptionEn.length, `${hook.name}.descriptionEn`).toBeGreaterThan(0);
+      expect(hook.documentationEn.length, `${hook.name}.documentationEn`).toBeGreaterThan(0);
+      expect(hook.timingEn.length, `${hook.name}.timingEn`).toBeGreaterThan(0);
+      expect(cjk.test(hook.descriptionEn), `${hook.name}.descriptionEn is English-only`).toBe(false);
+      expect(cjk.test(hook.documentationEn), `${hook.name}.documentationEn is English-only`).toBe(false);
+      expect(cjk.test(hook.timingEn), `${hook.name}.timingEn is English-only`).toBe(false);
+    }
+  });
+
+  it('picks the copy face by language (zh-cn Chinese / en English, missing side falls back)', () => {
+    const hook = getHookByName('onWriteToDB')!;
+    expect(pickHookCopy('zh-cn', hookCopyPair(hook, 'description'))).toBe(hook.description);
+    expect(pickHookCopy('zh-cn', hookCopyPair(hook, 'documentation'))).toBe(hook.documentation);
+    expect(pickHookCopy('zh-cn', hookCopyPair(hook, 'timing'))).toBe(hook.timing);
+    expect(pickHookCopy('en', hookCopyPair(hook, 'description'))).toBe(hook.descriptionEn);
+    expect(pickHookCopy('en', hookCopyPair(hook, 'documentation'))).toBe(hook.documentationEn);
+    expect(pickHookCopy('en', hookCopyPair(hook, 'timing'))).toBe(hook.timingEn);
+    // Defensive fallback arm: an empty side falls back to the other (never renders blank).
+    expect(pickHookCopy('zh-cn', { zh: '', en: 'EN' })).toBe('EN');
+    expect(pickHookCopy('en', { zh: 'ZH', en: '' })).toBe('ZH');
+    // Non-zh locale (e.g. 'en', 'ja') takes the English face.
+    expect(pickHookCopy('ja', { zh: 'ZH', en: 'EN' })).toBe('EN');
   });
 
   it('exposes lookups by name and never resolves unknown hooks', () => {

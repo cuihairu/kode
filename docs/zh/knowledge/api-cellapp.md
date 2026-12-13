@@ -63,7 +63,7 @@ cellapp `Entity` 的**属性**面：`base`, `client`, `allClients`,
 | `createEntity(entityType, spaceID, position, direction, params)` | cell `cellapp.cpp:173`，实现 `:471-533` | 在**本 cellapp 已存在**的空间里创建 cell 本地实体。失败抛 `TypeError`：`entityType` 为空（`:488`）、本进程找不到 `spaceID`（`:496`）、正在关服（`:503`）；参数形状错误（`:480`）。返回实体对象；实现内注（`:521-527`）说明：实体若在 `addEntityAndEnterWorld` 中被销毁，仍会返回给脚本且 `isDestroyed = true` |
 | `executeRawDatabaseCommand(command, callback, threadID, dbInterfaceName)` | cell `cellapp.cpp:174`，实现 `:536+` | 经 dbmgr 执行原始 DB 命令；回调签名 `(result, rows, insertid, error)`；与 baseapp 面同样的覆写风险告警 |
 | `reloadScript(fullReload)` | cell `cellapp.cpp:175` | 重载实体脚本；完成后触发 `KBEngine.onInit(True)`；仅限开发模式 |
-| `registerReadFileDescriptor` / `registerWriteFileDescriptors` / `deregisterReadFileDescriptor` / `deregisterWriteFileDescriptor` | cell `cellapp.cpp:176-179` | FD 回调；共享实现 `lib/server/py_file_descriptor.cpp` |
+| `registerReadFileDescriptor` / `registerWriteFileDescriptor` / `deregisterReadFileDescriptor` / `deregisterWriteFileDescriptor` | cell `cellapp.cpp:176-179` | FD 回调；共享实现 `lib/server/py_file_descriptor.cpp` |
 | `addSpaceGeometryMapping(spaceID, mapper, path, shouldLoadOnServer, params)` | cell `cellapp.cpp:180` → `SpaceMemory::__py_AddSpaceGeometryMapping` | 为空间绑定 navmesh/几何；`params` 做 layer→navmesh 映射；完成回调见 §3 |
 | `getSpaceGeometryMapping(spaceID)` | cell `cellapp.cpp:181` | 查询空间当前绑定名 |
 | `setSpaceData` / `getSpaceData` / `delSpaceData` | cell `cellapp.cpp:182-184` | 空间键值字符串；变更广播 → 回调 `onSpaceData`（§3） |
@@ -81,6 +81,7 @@ cellapp `Entity` 的**属性**面：`base`, `client`, `allClients`,
 | `urlopen(url, callback, postData, headers)` | interp `pyurl.cpp:23`，实现 `:69+` | 异步 HTTP(S)；headers/postData/callback 不合法抛 `AssertionError`（`pyurl.cpp:98`, `:116`, `:162`, `:174`） |
 | `MemoryStream()` | `EntityDef::installScript` `entitydef.cpp:2455`（经 `EntityApp::installEntityDef` `entity_app.h:335`） | KBEngine 序列化字节缓冲；模块级**函数**（非 class——`PyMemoryStream` 类型仅 type-only，`entitydef.cpp:2453`） |
 | `createSpace` | — | **不存在**：cellapp 源料未记载，fork 也没有 cellapp 侧 `createSpace` 注册（grep `server/cellapp/` + `lib/server/` = 0 命中）。空间创建走 baseapp→cellappmgr 路径（`Cellapp::onCreateCellEntityInNewSpaceFromBaseapp` 处理随后的实体创建，`cellapp.cpp:875`） |
+| `spaces` | — | **不存在**：任何进程都没有注册 `KBEngine.spaces` 模块属性（grep `kbe/src` 的 `registerPyObjectToScript("spaces"` = 0 命中）；空间按实体的 `spaceID` 寻址，创建走上表 `createSpace` 缺席行所述路径 |
 
 源料中他处交代的函数：源料引言提到 `KBEngine.createCellEntity`——那是
 **baseapp** 面（KB-API-003 范围），cellapp 未注册。

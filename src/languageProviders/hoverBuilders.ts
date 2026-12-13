@@ -15,8 +15,10 @@ import { findCustomTypeInfo, findTypesXmlImplementedByReference, findDefinitionF
 import { describeMethodCallDirection, describePropertySyncDirection } from '../backend/entityFlowGraph';
 import { renderUserTypeContractHoverSection, userTypeContractStatusForName, implementedByBindingForWorkspace } from '../backend/userTypeContractSource';
 import { renderImplementedByBindingSection } from '../backend/implementedByBinding';
-import { HOOK_CATEGORY_NAMES } from '../hooks';
+import { HOOK_CATEGORY_NAMES, hookCopyPair, pickHookCopy } from '../hooks';
+import { pickEntryHookCopy } from '../backend/entryHooks';
 import { renderHookSequencingSection, renderEntrySpiSequencingSection, TIMING_ANCHORS } from '../backend/hookSequencing';
+import { getHoverLanguage } from '../hoverLocale';
 import { engineApiVersionAnnotation, summaryForLanguage, renderKbeParamsSection, renderKbeReturnsSection } from '../kbeModuleIndex';
 import { getEngineVersion } from '../engineVersion';
 import { KBEngineSectionName, METHOD_SECTIONS, PROPERTY_SECTIONS, getSectionLabel, getSymbolNodeInfo, parseDefAst } from './shared';
@@ -160,29 +162,33 @@ export function describePropertyDatabaseStorageHover(
 
 export function createHookHover(hook: import('../hooks').KBEngineHook): vscode.Hover {
   const markdown = new vscode.MarkdownString();
-  markdown.appendMarkdown(`**${hook.name}** - ${vscode.l10n.t(HOOK_CATEGORY_NAMES[hook.category])}\n\n`);
-  markdown.appendMarkdown(`${hook.description}\n\n`);
-  markdown.appendMarkdown('**调用时机**: ' + hook.timing + '\n\n');
-  markdown.appendMarkdown('**函数签名**:\n');
+  const language = getHoverLanguage();
+  const zh = language.startsWith('zh');
+  // Category label: zh takes the l10n bundle translation, en the English source string (no bundle lookup).
+  const categoryName = zh ? vscode.l10n.t(HOOK_CATEGORY_NAMES[hook.category]) : HOOK_CATEGORY_NAMES[hook.category];
+  markdown.appendMarkdown(`**${hook.name}** - ${categoryName}\n\n`);
+  markdown.appendMarkdown(pickHookCopy(language, hookCopyPair(hook, 'description')) + '\n\n');
+  markdown.appendMarkdown((zh ? '**调用时机**: ' : '**When invoked**: ') + pickHookCopy(language, hookCopyPair(hook, 'timing')) + '\n\n');
+  markdown.appendMarkdown(zh ? '**函数签名**:\n' : '**Signature**:\n');
   markdown.appendCodeblock(hook.signature, 'python');
-  markdown.appendMarkdown('\n**详细说明**:\n');
-  markdown.appendMarkdown(hook.documentation);
+  markdown.appendMarkdown(zh ? '\n**详细说明**:\n' : '\n**Details**:\n');
+  markdown.appendMarkdown(pickHookCopy(language, hookCopyPair(hook, 'documentation')));
   // Unreachable (batch 64 ruling): all 36 hooks in KBENGINE_HOOKS carry sourceLocation
   // and example (a data invariant of src/hooks.ts; engine-side cases also lock sourceLocation),
   // so the false arms of both ifs are unreachable. The precise single-line range only removes the branch entries; the hover text keeps counting as covered in the denominator.
   /* istanbul ignore start */
   if (hook.sourceLocation) {
   /* istanbul ignore stop */
-    markdown.appendMarkdown('\n\n**源码位置**: `' + hook.sourceLocation + '`');
+    markdown.appendMarkdown((zh ? '\n\n**源码位置**: `' : '\n\n**Source**: `') + hook.sourceLocation + '`');
   }
   /* istanbul ignore start */
   if (hook.example) {
   /* istanbul ignore stop */
-    markdown.appendMarkdown('\n\n**使用示例**:\n');
+    markdown.appendMarkdown(zh ? '\n\n**使用示例**:\n' : '\n\n**Example**:\n');
     markdown.appendCodeblock(hook.example, 'python');
   }
   // HOOK-TIMING-001: timing section (stages + monospace arrow chain + trigger source); all 36 are included, so the section always exists.
-  const sequencing = renderHookSequencingSection(hook.name);
+  const sequencing = renderHookSequencingSection(hook.name, language);
   if (sequencing) {
     markdown.appendMarkdown('\n\n' + sequencing);
   }
@@ -220,20 +226,22 @@ export function createCellappIndexHover(word: string): vscode.Hover | null {
 /** SP-1: entrance script (kbemain) module-level SPI hover - no self, scoped by component entry path */
 export function createEntryHookHover(hook: import('../backend/entryHooks').KBEngineEntryHook): vscode.Hover {
   const markdown = new vscode.MarkdownString();
+  const language = getHoverLanguage();
+  const zh = language.startsWith('zh');
   markdown.appendMarkdown(`**${hook.name}** - Entry Script (${hook.component})\n\n`);
-  markdown.appendMarkdown(`${hook.description}\n\n`);
-  markdown.appendMarkdown('**调用时机**: ' + hook.timing + '\n\n');
-  markdown.appendMarkdown('**函数签名**:\n');
+  markdown.appendMarkdown(pickEntryHookCopy(language, hook, 'description') + '\n\n');
+  markdown.appendMarkdown((zh ? '**调用时机**: ' : '**When invoked**: ') + pickEntryHookCopy(language, hook, 'timing') + '\n\n');
+  markdown.appendMarkdown(zh ? '**函数签名**:\n' : '**Signature**:\n');
   markdown.appendCodeblock(hook.signature, 'python');
-  markdown.appendMarkdown('\n**详细说明**:\n');
-  markdown.appendMarkdown(hook.documentation);
-  markdown.appendMarkdown('\n\n**源码位置**: `' + hook.sourceLocation + '`');
+  markdown.appendMarkdown(zh ? '\n**详细说明**:\n' : '\n**Details**:\n');
+  markdown.appendMarkdown(pickEntryHookCopy(language, hook, 'documentation'));
+  markdown.appendMarkdown((zh ? '\n\n**源码位置**: `' : '\n\n**Source**: `') + hook.sourceLocation + '`');
   if (hook.example) {
-    markdown.appendMarkdown('\n\n**使用示例**:\n');
+    markdown.appendMarkdown(zh ? '\n\n**使用示例**:\n' : '\n\n**Example**:\n');
     markdown.appendCodeblock(hook.example, 'python');
   }
   // HOOK-TIMING-001: timing section for the entry SPI geometry loading chain (3 cellapp space/navigation entries).
-  const sequencing = renderEntrySpiSequencingSection(hook.name);
+  const sequencing = renderEntrySpiSequencingSection(hook.name, language);
   if (sequencing) {
     markdown.appendMarkdown('\n\n' + sequencing);
   }

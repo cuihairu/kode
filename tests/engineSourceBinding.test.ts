@@ -135,6 +135,26 @@ describe('resolveEnginePythonDefinition(RUST-174)', () => {
       file: tree.pyiFile
     });
   });
+
+  it('kind=variable → 声明名 + `:` 行首锚;同名出现在行右侧不算锚(不误命中)', () => {
+    const tree = makeEngineTree();
+    // line 14 is the declaration `entities: Entities`; line 20 only uses entities in an annotation, not a declaration
+    fs.writeFileSync(
+      tree.pyiFile,
+      `${'# pad\n'.repeat(13)}entities: Entities\n${'# pad\n'.repeat(5)}# entities: Entities used in prose\n`,
+      'utf8'
+    );
+    expect(resolveEnginePythonDefinition(
+      entityEntry({ kind: 'variable', name: 'entities', sourceLine: 14 }),
+      tree.root,
+      realDeps
+    )).toEqual({ kind: 'engine-typings', file: tree.pyiFile, line: 14 });
+    expect(resolveEnginePythonDefinition(
+      entityEntry({ kind: 'variable', name: 'entities', sourceLine: 20 }),
+      tree.root,
+      realDeps
+    )).toEqual({ kind: 'engine-typings-drifted', file: tree.pyiFile });
+  });
 });
 
 describe('resolveEngineCppDefinition(RUST-174)', () => {

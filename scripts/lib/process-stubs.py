@@ -143,19 +143,31 @@ otherClients: Any
 
 entities = parse('''
 class Entities:
-    def __len__(self) -> int: ...
-    def __contains__(self, key: object) -> bool: ...
-    def __getitem__(self, key: int, /) -> Entity: ...
-    def has_key(self, key: int, /) -> bool: ...
-    def keys(self) -> List[int]: ...
-    def values(self) -> List[Entity]: ...
-    def items(self) -> List[Tuple[int, Entity]]: ...
+    """本进程的实体注册表(引擎实体表,entity_app.h:410-411 安装):键为 entityID、值为实体对象。
+    get/__getitem__/values/items 返回的是宽泛 Entity;具体实体类由 id 的创建溯源推导(TYP-ENTGET),无溯源时如实保持 Entity。"""
+    def __len__(self) -> int:
+        """注册表中的实体数量。"""
+    def __contains__(self, key: object) -> bool:
+        """键(实体 id)是否在注册表中。"""
+    def __getitem__(self, key: int, /) -> Entity:
+        """按键取实体;键不存在抛 KeyError(entities.h:140-157 mp_subscript)。"""
+    def has_key(self, key: int, /) -> bool:
+        """键(实体 id)是否在注册表中。"""
+    def keys(self) -> List[int]:
+        """全部实体 id 列表。"""
+    def values(self) -> List[Entity]:
+        """全部实体对象列表。"""
+    def items(self) -> List[Tuple[int, Entity]]:
+        """(id, 实体) 对列表。"""
     @overload
-    def get(self, key: int, /) -> Union[Entity, None]: ...
+    def get(self, key: int, /) -> Union[Entity, None]:
+        """按键取实体;键不存在返回 None。"""
     @overload
-    def get(self, key: int, default: _T, /) -> Union[Entity, _T]: ...
+    def get(self, key: int, default: _T, /) -> Union[Entity, _T]:
+        """按键取实体;键不存在返回 default。"""
     @property
-    def garbages(self) -> Any: ...
+    def garbages(self) -> Any:
+        """待回收(garbage)实体注册表——泄漏排查用,见 entity-lifecycle-reference。"""
 ''')[0]
 global_data = parse('''
 class GlobalDataClient:
