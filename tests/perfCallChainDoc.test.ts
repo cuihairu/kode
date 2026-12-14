@@ -16,10 +16,12 @@ const root = join(__dirname, '..');
 const reportPath = join(root, 'docs', 'perf', '2026-baseline.md');
 const report = readFileSync(reportPath, 'utf8');
 
-// 2026-12-14(341531cf 双语 hook 批):completion.ts 净 +14(hook 补全取双语文案的 import +
-// 装配块),§7.3 CP 出处 provideCompletionItems 1244→**1258**(真位重探,与 ANCHORS 锁步)。
-// 同批把围栏正则的 `\n` 放宽为 `\r?\n`——仓库 autocrlf=true 时基线 md 在 Windows 检出为 CRLF,
-// 原精确 `\n` 使四个 mermaid 块读成 0(结构面整条红),CI(Linux 检出 LF)不受影响。
+// 2026-12-14 (341531cf bilingual hook batch): completion.ts grew +14 above
+// (the hook completion copy import + two wiring blocks) -> section 7.3 CP
+// re-probed 1244->1258, locks with ANCHORS below. Same batch widened the fence
+// regex `\n` to `\r?\n`: with core.autocrlf=true the baseline md checks out
+// CRLF on Windows and the exact `\n` read zero mermaid blocks (whole structure
+// lane red); CI (Linux, LF checkout) is unaffected.
 const mermaidBlocks: string[] = [...report.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)].map(
   match => match[1].trim()
 );
