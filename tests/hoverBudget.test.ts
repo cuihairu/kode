@@ -91,7 +91,7 @@ describe('raceWithBudget', () => {
     expect(getRecentHoverTimeouts()).toEqual([]);
   });
 
-  it('budget <= 0 disables the gate entirely', async () => {
+  it('budget === 0 disables the gate entirely', async () => {
     const slow = deferred<string>();
     const raced = raceWithBudget('hover:test', slow.promise, 0);
     let settled = false;
@@ -103,6 +103,27 @@ describe('raceWithBudget', () => {
     slow.resolve('late-value');
     expect(await raced).toBe('late-value');
     expect(getRecentHoverTimeouts()).toEqual([]);
+  });
+
+  // 2026-12-14 (CI 49197423659): a NEGATIVE budget means the window expired before entry
+  // (deadline.remainingMs() can go <=0 under load before the layer gate is armed). The old
+  // `budgetMs <= 0` pass-through arm handed a never-settling work straight to the caller —
+  // the test hung until vitest's 5s timeout. Negative must fire the gate immediately.
+  it('budget < 0 (window already expired) fires immediately: null + record, never passes through', async () => {
+    let stopped = 0;
+    const result = await raceWithBudget(
+      'hover:already-expired',
+      new Promise(() => undefined), // never settles: pass-through would hang forever
+      -1,
+      undefined,
+      () => { stopped += 1; }
+    );
+    expect(result).toBeNull();
+    expect(stopped).toBe(1);
+    const records = getRecentHoverTimeouts();
+    expect(records.length).toBe(1);
+    expect(records[0].layer).toBe('hover:already-expired');
+    expect(records[0].budgetMs).toBe(-1);
   });
 
   it('cancels one waiter promptly without cancelling shared work', async () => {

@@ -66,8 +66,13 @@ function reportTimeout(layer: string, elapsedMs: number, budgetMs: number): void
 }
 
 /**
- * Overall budget race: budgetMs<=0 sets no gate (existing behaviour passed through as is); timeout resolves null
- * and records to LogHub (layer name + elapsed). When the underlying promise wins the timer is cleared, nothing left on the event loop;
+ * Overall budget race: budgetMs===0 sets no gate (existing behaviour passed through as is);
+ * a NEGATIVE budget means the window already expired before entry — honour it immediately
+ * (stop + resolve null, same face as timer expiry) instead of the pass-through arm: passing
+ * a never-settling work through with no timer would hang the caller forever (the deadline
+ * layer can hand remainingMs()<=0 here under load — see hoverGapArms self-property-type).
+ * Timeout resolves null and records to LogHub (layer name + elapsed). When the underlying
+ * promise wins the timer is cleared, nothing left on the event loop;
  * when the budget wins the underlying may still reject later, swallowed uniformly to avoid unhandled rejections.
  */
 export function raceWithBudget<T>(
@@ -82,7 +87,16 @@ export function raceWithBudget<T>(
     void work.catch(() => undefined);
     return Promise.resolve(null);
   }
-  if (budgetMs <= 0 && !token) {
+  if (budgetMs < 0) {
+    // Already expired at entry: the gate fires immediately, the work is abandoned with its
+    // rejection swallowed uniformly (same contract as the timer branch). The record is
+    // booked so the layer stays locatable in LogHub (elapsed counted from gate entry).
+    reportTimeout(layer, 0, budgetMs);
+    onStop?.();
+    void work.catch(() => undefined);
+    return Promise.resolve(null);
+  }
+  if (budgetMs === 0 && !token) {
     return work;
   }
   const startedAt = Date.now();
@@ -121,7 +135,9 @@ export interface HoverRequestDeadline {
   readonly token: vscode.CancellationToken;
   readonly startedAt: number;
   readonly budgetMs: number;
-  /** Remaining budget (ms); budgetMs<=0 (gate off) is always 0, consistent with raceWithBudget's no-gate criteria */
+  /** Remaining budget (ms); budgetMs===0 (gate off) is always 0. Once the window has elapsed the value goes
+   * negative — raceWithBudget honours a negative budget as immediate expiry (fires the gate, resolves null),
+   * so an over-budget layer can never pass through unguarded. */
   remainingMs(): number;
   /** Whether the deadline has passed; budgetMs<=0 (gate off) always false */
   isExpired(): boolean;

@@ -761,7 +761,9 @@ const ANCHORS: Array<[string, number, string]> = [
   ['src/backend/diagnosticScheduler.ts', 296, 'flushQueued'],
   // 2026-12-11 (IDXRECON-17): hoverBudget gained the interactive index freshen
   // budget (+14 above raceWithBudget) -- re-probed 59->73.
-  ['src/hoverBudget.ts', 73, 'raceWithBudget'],
+  // 2026-12-14 (CI 49197423659 hang fix): raceWithBudget gained the negative-budget
+  // already-expired early arm (+5 above the old position) -- re-probed 73->78.
+  ['src/hoverBudget.ts', 78, 'raceWithBudget'],
   ['src/backend/documentStore.ts', 155, 'getDocumentLines'],
   // 2026-11-15:RUST-031 降级明示面——pythonClassIndex.ts 模块级降级警示块 +31
   // (657→688,543 打点注释同段),onDocumentChanged/asyncDocumentParse 两 catch
