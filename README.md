@@ -19,6 +19,7 @@ KBEngine is an open-source MMO game server framework built on a distributed arch
 ## Daily Builds
 
 The repository automatically builds from `main` every day and **publishes a rolling release** to [the `nightly` tag on Releases](https://github.com/cuihairu/kode/releases/tag/nightly): each build replaces the previous release's assets and notes (including build time, commit, and an asset table). The tag stays `nightly`; versioned releases (`v0.1.0`–`v0.1.3`) are cut manually from the released `0.1.x` line. The scheduled build skips automatically for that day when the default branch has no new commits within 48 hours. The build pipeline lives in [.github/workflows/nightly.yml](.github/workflows/nightly.yml).
+
 | Asset | Platform | Install |
 |------|------|------|
 | `kode-*-win32-x64.vsix` / `kode-*-win32-arm64.vsix` | Windows x64 / ARM64 (bundled Rust backend + protocol CLI) | Download and run `code --install-extension <file>` |

@@ -19,6 +19,7 @@ KBEngine 是一个开源的 MMO 游戏服务器框架，采用分布式架构。
 ## 每日构建
 
 仓库每日自动从 `main` 构建并**滚动发布**到 [Releases 的 `nightly` 标签](https://github.com/cuihairu/kode/releases/tag/nightly)：每次构建替换上一版资产与说明（含构建时间、commit 与资产表），tag 恒为 `nightly`；正式版本（`v0.1.0`–`v0.1.3`）由已发布的 `0.1.x` 线手动出 tag。默认分支 48 小时无新提交时当天定时构建自动跳过；构建流程见 [.github/workflows/nightly.yml](.github/workflows/nightly.yml)。
+
 | 资产 | 平台 | 安装 |
 |------|------|------|
 | `kode-*-win32-x64.vsix` / `kode-*-win32-arm64.vsix` | Windows x64 / ARM64（含 Rust 后台与协议 CLI） | 下载后执行 `code --install-extension <文件>` |
