@@ -252,4 +252,55 @@ describe('TYP-ENTGET entities.get return type', () => {
     ], 1, 'target');
     expect(result).toBeNull();
   });
+
+  // 批160(用户令 2026-12-12「self.leftSwin = creatEntity 创建的对象的 id,
+  // 其他地方 KBEngine.entities.get(self.leftSwin) 没有对应的类型提示」):
+  // self.X 是实例状态,写在兄弟方法里对后续方法可见(classScope 类级可见性)。
+
+  it('③ cross-method write→read (same class): setup writes, use() reads → T | None', async () => {
+    const result = await run([
+      'class Avatar(Entity):',
+      '    def setup(self):',
+      '        self.leftSwin = KBEngine.createEntity("Swim", 1).id',
+      '    def use(self):',
+      '        target = KBEngine.entities.get(self.leftSwin)'
+    ], 4, 'target');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('Swim | None');
+  });
+
+  it('cross-method object write + .id suffix at the read → T | None (批160)', async () => {
+    const result = await run([
+      'class Avatar(Entity):',
+      '    def setup(self):',
+      '        self.leftSwin = KBEngine.createEntity("Swim", 1)',
+      '    def use(self):',
+      '        target = KBEngine.entities.get(self.leftSwin.id)'
+    ], 4, 'target');
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('Swim | None');
+  });
+
+  it('cross-class write is never adopted (classScope does not leak across classes)', async () => {
+    const result = await run([
+      'class A(Entity):',
+      '    def setup(self):',
+      '        self.leftSwin = KBEngine.createEntity("Swim", 1).id',
+      'class B(Entity):',
+      '    def use(self):',
+      '        target = KBEngine.entities.get(self.leftSwin)'
+    ], 5, 'target');
+    expect(result).toBeNull();
+  });
+
+  it('entity object stored directly (not its .id): get() takes an id → honest miss', async () => {
+    const result = await run([
+      'class Avatar(Entity):',
+      '    def setup(self):',
+      '        self.leftSwin = KBEngine.createEntity("Swim", 1)',
+      '    def use(self):',
+      '        target = KBEngine.entities.get(self.leftSwin)'
+    ], 4, 'target');
+    expect(result).toBeNull();
+  });
 });

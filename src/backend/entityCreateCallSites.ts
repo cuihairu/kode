@@ -10,10 +10,12 @@
 //
 //   ① discovery: `KBEngine.<api>(` calls with the entityType slot's string
 //      literal → { line, character, length, entityType, api, ... };
-//   ② definition: entityType literal → .def declaration first, entity script
-//      class second (the same engine registration semantics as the class-base
-//      layer: entities.xml chain first, scripts/{base,cell,client}/<Name>.py
-//      fallback), honest null when nothing is registered (no fake jump);
+//   ② definition: entityType literal → every registration landing point — the
+//      .def declaration AND the entity script class line (both faces for a
+//      registered entity, user order 2026-12-12 "还要跳转到对应的 class 类";
+//      the same engine registration semantics as the class-base layer:
+//      entities.xml chain first, scripts/{base,cell,client}/<Name>.py
+//      fallback), honest empty/null when nothing is registered (no fake jump);
 //   ③ reverse references (task #70): collectEntityCreateCallSitesForType returns
 //      every workspace literal naming one entity type — the entity-class
 //      declaration face (Shift+F12 on `class Swim(...)`) and the entities.xml
@@ -203,30 +205,15 @@ export function entityCreateCallAtPosition(
 }
 
 /**
- * entityType literal → its declaration landing point. .def first (the entity's
- * declared shape), then the entity script class line (the runtime class
- * `class Swim(KBEngine.Entity)`). An unregistered entity name returns null —
- * no fake jump.
+ * entityType literal → its primary (def-first) landing point. Kept for
+ * back-compat callers that want ONE jump; both providers use
+ * resolveEntityCreateTargets (def + script class) instead.
  */
 export function resolveEntityCreateTarget(
   entityType: string,
   document: vscode.TextDocument
-): { filePath: string; line: number; character: number; detail: string } | null {
-  const defPath = findEntityDefinitionFile(entityType, document);
-  if (defPath) {
-    return { filePath: defPath, line: 0, character: 0, detail: `entity def` };
-  }
-  const profile = getEntityRuntimeProfile(entityType, document);
-  const scriptPath =
-    profile?.base.scriptPath || profile?.cell.scriptPath || profile?.client.scriptPath;
-  if (scriptPath) {
-    // Land on the `class <Name>(...)` line when the file has it (engine loads
-    // the same-named class via GetAttrString); file head otherwise.
-    const target = findEntityClassLine(scriptPath, entityType);
-    return { filePath: scriptPath, line: target?.line ?? 0, character: 0,
-      detail: target ? `entity script class ${target.className}` : 'entity script' };
-  }
-  return null;
+): EntityCreateTarget | null {
+  return resolveEntityCreateTargets(entityType, document)[0] ?? null;
 }
 
 /** Read the script and anchor the `class <entityType>(` line (0-based). */
@@ -243,6 +230,48 @@ function findEntityClassLine(
   } catch {
     return null;
   }
+}
+
+/** One resolved landing point of an entityType literal (def face and/or script class face) */
+export interface EntityCreateTarget {
+  filePath: string;
+  /** 0-based landing line */
+  line: number;
+  /** 0-based landing column */
+  character: number;
+  detail: string;
+}
+
+/**
+ * entityType literal → EVERY registration landing point, in click order: the
+ * .def declaration (the entity's declared shape) and the entity script class
+ * `class <Name>(...)` (the runtime class). Both faces co-exist for a registered
+ * entity — user order 2026-12-12 ("createEntity 只提供到了跳转到 def 文件,还
+ * 没有提供跳转到对应的 class 类") — so the F12 face can offer both and the
+ * CodeLens face can show both. An unregistered name resolves to [] — no fake
+ * jump. `resolveEntityCreateTarget` keeps the historical def-first single
+ * landing (back-compat callers), this resolver is the face both providers use.
+ */
+export function resolveEntityCreateTargets(
+  entityType: string,
+  document: vscode.TextDocument
+): EntityCreateTarget[] {
+  const targets: EntityCreateTarget[] = [];
+  const defPath = findEntityDefinitionFile(entityType, document);
+  if (defPath) {
+    targets.push({ filePath: defPath, line: 0, character: 0, detail: 'entity def' });
+  }
+  const profile = getEntityRuntimeProfile(entityType, document);
+  const scriptPath =
+    profile?.base.scriptPath || profile?.cell.scriptPath || profile?.client.scriptPath;
+  if (scriptPath) {
+    // Land on the `class <Name>(...)` line when the file has it (engine loads
+    // the same-named class via GetAttrString); file head otherwise.
+    const target = findEntityClassLine(scriptPath, entityType);
+    targets.push({ filePath: scriptPath, line: target?.line ?? 0, character: 0,
+      detail: target ? `entity script class ${target.className}` : 'entity script' });
+  }
+  return targets;
 }
 
 /** The distinct entity types referenced by a set of call sites (CodeLens roster) */

@@ -2,7 +2,8 @@
 // 参数虽然是字符串,但应该对应到 class Swim(KBEngine.Entity),实现跳转和 codelens 提示」):
 // ①发现面=entityType 参数家族 9 API(7 创建 + deleteEntityByDBID/lookUpEntityByDBID)的 entityType 字面量提取(跨行/entityType= 关键字形参);
 // ②词法掩码=字符串/注释里的假调用不认、非字面量(变量/f-string)不猜;
-// ③落点解析=.def 优先、实体脚本 class 行次之、未注册如实 null;
+// ③落点解析=注册实体出全部落点(.def 与实体脚本 class 并列,批160 用户令「还要
+//   跳转到对应的 class 类」)、resolveEntityCreateTarget 保持 def 优先单落点、未注册如实 null/[];
 // ④CodeLens 面=命中带 command、未注册仅标题不带 command(不假跳)、开关关闭不出镜。
 import { afterEach, beforeAll, afterAll, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
@@ -15,6 +16,7 @@ import {
   formatEntityCreateLensTitle,
   formatEntityCreateMissTitle,
   resolveEntityCreateTarget,
+  resolveEntityCreateTargets,
   ENTITY_TYPE_ARG_APIS
 } from '../src/backend/entityCreateCallSites';
 import { EntityCreateCodeLensProvider } from '../src/languageProviders';
@@ -125,13 +127,22 @@ beforeAll(() => {
     '<root>',
     '  <Swim hasBase="true"/>',
     '  <Golem hasBase="true"/>',
+    '  <Snail hasBase="true"/>',
     '</root>'
   ].join('\n'));
   write('scripts/entity_defs/Swim.def', '<root>\n  <Properties>\n  </Properties>\n</root>\n');
+  write('scripts/entity_defs/Snail.def', '<root>\n  <Properties>\n  </Properties>\n</root>\n');
   write('scripts/base/Golem.py', [
     'from KBEngine import *',
     '',
     'class Golem(Entity):',
+    '    def __init__(self):',
+    '        pass'
+  ].join('\n'));
+  write('scripts/base/Snail.py', [
+    'from KBEngine import *',
+    '',
+    'class Snail(Entity):',
     '    def __init__(self):',
     '        pass'
   ].join('\n'));
@@ -171,6 +182,27 @@ describe('resolveEntityCreateTarget(entityType 字面量 → 落点)', () => {
     attachWorkspace();
     const doc = makeTextDocument('', { fileName: p('scripts', 'base', 'Caller.py') });
     expect(resolveEntityCreateTarget('Unregistered', doc as never)).toBeNull();
+    expect(resolveEntityCreateTargets('Unregistered', doc as never)).toEqual([]);
+  });
+
+  it('resolves BOTH landing points for a registered entity (def + script class, 批160)', () => {
+    attachWorkspace();
+    const doc = makeTextDocument('', { fileName: p('scripts', 'base', 'Caller.py') });
+    const targets = resolveEntityCreateTargets('Snail', doc as never);
+    expect(targets).toHaveLength(2);
+    expect(targets[0]).toMatchObject({ filePath: p('scripts', 'entity_defs', 'Snail.def'), line: 0, detail: 'entity def' });
+    expect(targets[1]).toMatchObject({ filePath: p('scripts', 'base', 'Snail.py'), line: 2, detail: 'entity script class Snail' });
+    // the back-compat single-face resolver keeps its def-first contract
+    const primary = resolveEntityCreateTarget('Snail', doc as never);
+    expect(primary?.filePath).toBe(p('scripts', 'entity_defs', 'Snail.def'));
+  });
+
+  it('resolves only the script class face when the entity has no .def', () => {
+    attachWorkspace();
+    const doc = makeTextDocument('', { fileName: p('scripts', 'base', 'Caller.py') });
+    const targets = resolveEntityCreateTargets('Golem', doc as never);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toMatchObject({ filePath: p('scripts', 'base', 'Golem.py'), line: 2, detail: 'entity script class Golem' });
   });
 
   it('formats lens titles with basename and 1-based line', () => {
@@ -190,13 +222,15 @@ describe('EntityCreateCodeLensProvider(CodeLens 提示面)', () => {
     const source = [
       'def spawn(self):',
       '    a = KBEngine.createEntity("Swim", self.spaceID)',
-      '    b = KBEngine.createEntity("Ghost", self.spaceID)'
+      '    b = KBEngine.createEntity("Ghost", self.spaceID)',
+      '    c = KBEngine.createEntity("Snail", self.spaceID)'
     ].join('\n');
     const doc = makeTextDocument(source, { fileName: callerPath(), languageId: 'python' });
     const provider = new EntityCreateCodeLensProvider();
     const lenses = await provider.provideCodeLenses(doc as never);
 
-    expect(lenses).toHaveLength(2);
+    // Swim: 1 lens (def only, no script registered) · Ghost: miss mirror · Snail: 2 faces
+    expect(lenses).toHaveLength(4);
     const firstCommand = lenses[0].command as { title: string; command: string } | undefined;
     const secondCommand = lenses[1].command as { title: string; command?: string } | undefined;
     // registered: title + reveal command with target arguments
@@ -205,6 +239,34 @@ describe('EntityCreateCodeLensProvider(CodeLens 提示面)', () => {
     // unregistered: miss mirror whose click EXPLAINS the miss (no jump target exists)
     expect(secondCommand?.title).toBe('创建实体 Ghost · 未注册');
     expect(secondCommand?.command).toBe('kbengine.python.showEntityCreateMiss');
+    // 批160: an entity with BOTH faces gets two lenses (def first, script class second)
+    const snailDefLens = lenses[2].command as { title: string; command?: string } | undefined;
+    const snailScriptLens = lenses[3].command as { title: string; command?: string } | undefined;
+    expect(snailDefLens?.title).toBe('创建实体 Snail → Snail.def:1');
+    expect(snailDefLens?.command).toBe('kbengine.source.reveal');
+    expect(snailScriptLens?.title).toBe('创建实体 Snail → Snail.py:3');
+    expect(snailScriptLens?.command).toBe('kbengine.source.reveal');
+  });
+
+  it('emits one lens per landing face for a def+script entity (批160)', async () => {
+    workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'entity-create', index: 0 }];
+    const doc = makeTextDocument(
+      'a = KBEngine.createEntity("Snail", None)',
+      { fileName: callerPath(), languageId: 'python' }
+    );
+    const provider = new EntityCreateCodeLensProvider();
+    const lenses = await provider.provideCodeLenses(doc as never) as unknown as Array<{
+      command?: { title: string; command?: string; arguments?: unknown[] };
+    }>;
+
+    expect(lenses).toHaveLength(2);
+    expect(lenses[0].command?.title).toBe('创建实体 Snail → Snail.def:1');
+    expect(lenses[1].command?.title).toBe('创建实体 Snail → Snail.py:3');
+    // both lenses are real jumps to their own file
+    const firstFile = (lenses[0].command?.arguments as Array<{ fsPath: string }>)[0].fsPath;
+    const secondFile = (lenses[1].command?.arguments as Array<{ fsPath: string }>)[0].fsPath;
+    expect(firstFile).toBe(p('scripts', 'entity_defs', 'Snail.def'));
+    expect(secondFile).toBe(p('scripts', 'base', 'Snail.py'));
   });
 
   it('shows nothing when the kbengine.codeLens.entityCreate switch is off', async () => {

@@ -70,6 +70,27 @@ describe('findPythonSelfPropertyAccesses(self.<属性> 访问收集)', () => {
       { line: 1, character: 9, rootSymbol: 'hp', fullPath: 'hp' }
     ]);
   });
+
+  it('masks comments and string literals before scanning (batch 160)', () => {
+    // Commented-out / quoted self.<property> mentions must not raise an access;
+    // the mask keeps length, so the surviving access keeps its true column.
+    const accesses = findPythonSelfPropertyAccesses(
+      'class Avatar(kbe.KBEntity):\n' +
+        '    def setup(self):\n' +
+        '        # self.leftSwin = None  # commented mention\n' +
+        '        note = "self.equipPlusList"\n' +
+        '        self.leftSwin = createEntity("Swim").id\n'
+    );
+
+    expect(accesses).toEqual([{ line: 4, character: 13, rootSymbol: 'leftSwin', fullPath: 'leftSwin' }]);
+  });
+
+  it('keeps f-string expression sections visible as code', () => {
+    const accesses = findPythonSelfPropertyAccesses('def tick(self):\n    msg = f"hp={self.hp}"\n');
+
+    // `    msg = f"hp={self.hp}"` — self starts at 16, root `hp` at 21 (f-string braces stay code)
+    expect(accesses).toEqual([{ line: 1, character: 21, rootSymbol: 'hp', fullPath: 'hp' }]);
+  });
 });
 
 describe('describePropertyCodeLensTitle(lens 标题)', () => {

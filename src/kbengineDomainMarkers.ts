@@ -110,8 +110,8 @@ export async function computeDomainMarkerSpans(
   // Masked line domains (columns not shifted): fake accesses inside strings/comments stay out of the discovery face
   const masked = maskPythonNonCode(text);
 
-  // (1) the def property face
-  const accesses = findPythonSelfPropertyAccesses(masked);
+  // (1) the def property face — the collector masks comments/strings itself (same-length), raw text is enough
+  const accesses = findPythonSelfPropertyAccesses(text);
   const propertyHits = await Promise.all(
     accesses.map(access => resolvers.resolveProperty(pythonFile, access.fullPath))
   );

@@ -17,7 +17,7 @@ import { getSpaceDataIndex, isSpaceDataIndexEnabled, type SpaceDataFamilySite, t
 import { jumpLog, jumpTimeStart, bootTrace } from '../navigationLog';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import { getPythonReceiverCallAtPosition, type PythonReceiverCall, getPythonSelfAccessAtPosition, getPythonMemberAccessAtPosition, type PythonMemberAccess } from '../backend/pythonLanguageUtils';
-import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTarget } from '../backend/entityCreateCallSites';
+import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTargets } from '../backend/entityCreateCallSites';
 import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getKbeSymbol, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
 import { pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, isKeyInsideLineComment, queryDataDictSitesForAccessMarked, resolveScopeRoot, type KbeDataDictSite } from '../globalDataIndex';
@@ -671,28 +671,29 @@ bootTrace('entry');
     // `KBEngine.createEntity("Swim", ...)`'s first argument is the entity type
     // name — a STRING literal, so this probe sits before the isPythonCodePosition
     // guard (which judges string positions as skip, same as globaldata-key).
-    // entityType literal -> .def declaration first, entity script class second;
+    // entityType literal -> .def declaration AND entity script class (both
+    // landing points for a registered entity, user order 2026-12-12);
     // an unregistered name falls through to the regular chain (no fake jump).
     if (document.fileName.toLowerCase().endsWith('.py') || document.languageId === 'python') {
       const createSites = findEntityCreateCallSites(document.getText());
       const createHit = entityCreateCallAtPosition(createSites, position.line, position.character);
       if (createHit) {
-        const target = resolveEntityCreateTarget(createHit.entityType, document);
-        if (target) {
+        const targets = resolveEntityCreateTargets(createHit.entityType, document);
+        if (targets.length > 0) {
           jumpLog('info', () =>
             `前置命中 entity-create:${createHit.api}("${createHit.entityType}") → ` +
-            `${path.basename(target.filePath)}:${target.line + 1}`);
+            targets.map(t => `${path.basename(t.filePath)}:${t.line + 1}`).join(' / '));
           return {
-            location: new vscode.Location(
-              vscode.Uri.file(target.filePath),
-              new vscode.Position(target.line, target.character)
-            ),
-            layers: [{
+            location: targets.map(t => new vscode.Location(
+              vscode.Uri.file(t.filePath),
+              new vscode.Position(t.line, t.character)
+            )),
+            layers: targets.map(t => ({
               layer: 'entity-create',
               query: `${createHit.api}("${createHit.entityType}")`,
-              status: 'hit',
-              detail: `${target.detail} ${path.basename(target.filePath)}:${target.line + 1}`
-            }]
+              status: 'hit' as const,
+              detail: `${t.detail} ${path.basename(t.filePath)}:${t.line + 1}`
+            }))
           };
         }
         jumpLog('info', () =>

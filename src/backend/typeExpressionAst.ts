@@ -309,16 +309,30 @@ export type NearestWriteAst =
  * `name = ...` vs `self.name = ...` (a bare query never adopts a self write and
  * vice versa). Single-target `for name in ...` counts as a write unless
  * `allowFor` is false (entity-provenance lookups chase assignments only).
+ *
+ * `classScope` (only meaningful with `matchSelf`) widens the visibility rule
+ * from LEGB block containment to same-class containment: `self.<name>` lives
+ * on the instance, so a write inside ANY earlier method of the same class is
+ * visible to a later method's read (batch 160 user order:
+ * `self.leftSwin = createEntity(...).id` in setup() must type
+ * `KBEngine.entities.get(self.leftSwin)` in use()). Writes in a different
+ * class or at module level stay invisible; a bare-name query never adopts it.
  */
 export function findNearestWriteAst(
   ctx: ExprAstContext,
   fromLine: number,
   name: string,
   matchSelf: boolean,
-  allowFor = true
+  allowFor = true,
+  classScope = false
 ): NearestWriteAst | null {
   const queryOffset = offsetOfLine(ctx, fromLine);
   const queryChain = scopeChain(ctx, queryOffset);
+  // The query's class frame (any FunctionDefinition above it belongs to this
+  // class); undefined when the query sits outside a class (honest LEGB only).
+  const classKey = classScope && matchSelf
+    ? queryChain.find(key => key.startsWith('ClassDefinition@'))
+    : undefined;
   let best: NearestWriteAst | null = null;
   const targetPath = matchSelf ? `self.${name}` : name;
   const targetMatches = (target: SyntaxNode): boolean => {
@@ -328,9 +342,14 @@ export function findNearestWriteAst(
     return target.name === 'VariableName' && nodeText(ctx.source, target) === name;
   };
   // Python read visibility: the write's scope chain must be a prefix of the
-  // query's (same scope or an enclosing one — LEGB read order).
+  // query's (same scope or an enclosing one — LEGB read order). With classScope
+  // the prefix rule relaxes to same-class containment (self attributes outlive
+  // the method that wrote them).
   const visibleFrom = (node: SyntaxNode): boolean => {
     const nodeChain = scopeChain(ctx, node.from);
+    if (classKey !== undefined) {
+      return nodeChain.includes(classKey) && nodeChain.length <= queryChain.length;
+    }
     return nodeChain.length <= queryChain.length
       && nodeChain.every((key, index) => queryChain[index] === key);
   };

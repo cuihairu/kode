@@ -18,9 +18,16 @@
  * contract as property F12's getPythonSelfAccessAtPosition); the engine's
  * self.get('property')/self.set('property', value) API shape is out of
  * scope.
+ *
+ * Non-code content (comments / string literals) is masked before the line
+ * scan (batch 160 user order: mentions of self.<property> inside comments
+ * raise a lens too, which is not wanted), so commented-out property
+ * mentions no longer raise a lens while every real access keeps its column
+ * (the mask preserves length and line structure).
  */
 
 import type { PropertyFlagDomain } from './defAnalyzer';
+import { maskPythonNonCode } from './pythonLexicalMask';
 
 /** One self.<property> access in a Python script (position contract same source as the declaration-line resolver) */
 export interface PythonSelfPropertyAccess {
@@ -69,7 +76,10 @@ export const propertyAccessKey = (access: PythonSelfPropertyAccess): string =>
 
 export function findPythonSelfPropertyAccesses(text: string): PythonSelfPropertyAccess[] {
   const accesses: PythonSelfPropertyAccess[] = [];
-  const lines = text.split(/\r?\n/);
+  // Comments and string literals are blanked first (same-length, so line
+  // numbers and columns of every real access stay untouched); the scan below
+  // therefore never sees a commented-out or quoted self.<property> mention
+  const lines = maskPythonNonCode(text).split(/\r?\n/);
 
   for (let index = 0; index < lines.length; index += 1) {
     PYTHON_SELF_ACCESS_PATTERN.lastIndex = 0;

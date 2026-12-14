@@ -863,9 +863,11 @@ async function resolveEntityIdProvenanceNode(
   }
   const node = rawNode ? (unwrapParens(rawNode) ?? rawNode) : null;
   if (!node) {
-    // self-attribute entry with no expression node: chase the write directly
+    // self-attribute entry with no expression node: chase the write directly.
+    // classScope=true: a self.X write in an earlier sibling method of the same
+    // class is visible here (self attributes are instance state, batch 160).
     const write = selfName
-      ? findNearestWriteAst(ctx, fromLine, selfName.slice('self.'.length), true, false)
+      ? findNearestWriteAst(ctx, fromLine, selfName.slice('self.'.length), true, false, true)
       : null;
     if (write && write.kind === 'assignment') {
       return resolveEntityIdProvenanceNode(ctx, write.line, write.rhs, null, depth + 1);
@@ -940,7 +942,9 @@ function findProvenanceWriteNode(
   if (isSelf && name.length === 0) {
     return null;
   }
-  const write = findNearestWriteAst(ctx, fromLine, name, matchSelf, false);
+  // classScope only for the self.<attr> shape: sibling-method writes of the same
+  // class become visible (batch 160); bare-name writes keep strict LEGB.
+  const write = findNearestWriteAst(ctx, fromLine, name, matchSelf, false, isSelf);
   return write && write.kind === 'assignment' ? { line: write.line, rhs: write.rhs } : null;
 }
 

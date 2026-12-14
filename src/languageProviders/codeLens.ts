@@ -19,7 +19,7 @@ import {
   findEntityCreateCallSites,
   formatEntityCreateLensTitle,
   formatEntityCreateMissTitle,
-  resolveEntityCreateTarget,
+  resolveEntityCreateTargets,
   ENTITY_CREATE_MISS_COMMAND
 } from '../backend/entityCreateCallSites';
 export class RpcCodeLensProvider implements vscode.CodeLensProvider {
@@ -587,28 +587,32 @@ export class EntityCreateCodeLensProvider implements vscode.CodeLensProvider {
     if (sites.length === 0) {
       return [];
     }
-    const targets = new Map<string, ReturnType<typeof resolveEntityCreateTarget>>();
+    const targets = new Map<string, ReturnType<typeof resolveEntityCreateTargets>>();
     const lenses: vscode.CodeLens[] = [];
     for (const site of sites) {
       if (cancelled()) { return []; }
       let target = targets.get(site.entityType);
       if (target === undefined) {
-        target = resolveEntityCreateTarget(site.entityType, document);
+        target = resolveEntityCreateTargets(site.entityType, document);
         targets.set(site.entityType, target);
       }
       const range = new vscode.Range(
         new vscode.Position(site.line, site.character),
         new vscode.Position(site.line, site.character + site.length)
       );
-      if (target) {
-        lenses.push(new vscode.CodeLens(range, {
-          title: formatEntityCreateLensTitle(site.entityType, target),
-          command: KBENGINE_SOURCE_REVEAL_COMMAND,
-          arguments: [
-            vscode.Uri.file(target.filePath),
-            { selection: createDefinitionSelection(target.line + 1) }
-          ]
-        }));
+      if (target.length > 0) {
+        // Both registration faces get their own lens (def first, script class
+        // second — user order 2026-12-12: createEntity 只跳 def,还差 class 类)
+        for (const landing of target) {
+          lenses.push(new vscode.CodeLens(range, {
+            title: formatEntityCreateLensTitle(site.entityType, landing),
+            command: KBENGINE_SOURCE_REVEAL_COMMAND,
+            arguments: [
+              vscode.Uri.file(landing.filePath),
+              { selection: createDefinitionSelection(landing.line + 1) }
+            ]
+          }));
+        }
       } else {
         // Unregistered: a miss mirror whose click EXPLAINS the miss (not a dead jump target)
         lenses.push(new vscode.CodeLens(range, {

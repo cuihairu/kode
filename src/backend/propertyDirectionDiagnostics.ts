@@ -230,8 +230,9 @@ const CELL_DATA_ACCESS_PATTERN =
 
 /**
  * Scans the whole text for self.cellData["key"] / self.cellData.get("key")
- * accesses (the same plain line-level regex as
- * findPythonSelfPropertyAccesses, same contract, no masking).
+ * accesses (the same plain line-level regex as findPythonSelfPropertyAccesses,
+ * which masks comments/strings itself; this key face still reads the raw text
+ * because the key lives inside the quotes that the mask blanks out).
  * Positions point at the key itself (inside the quotes) for hint anchoring;
  * accessEnd points at the end of the expression.
  */

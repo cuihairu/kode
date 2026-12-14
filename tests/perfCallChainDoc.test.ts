@@ -692,6 +692,8 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-11 (IDXRECON-15 lexical gate): the data-dict resolver reads its lexically typed position
   // before the cold wait (net -4); same window, the spaceData resolver moved its lexical probe above the
   // readiness wait (+6). True positions re-probed by text: 418->413, 953->961, 1309->1317.
+  // 2026-12-12 (批160 createEntity 双落点): entity-create branch returns Location[]
+  // (def + script class); branch sits BELOW this line, so 413 holds (net 0 here).
   ['src/languageProviders/pythonDefinition.ts', 413, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
@@ -704,14 +706,16 @@ const ANCHORS: Array<[string, number, string]> = [
   // zero churn).
   // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
   // line above, tier-0 comment anchor 1228->1234; re-probed at HEAD.
-  ['src/languageProviders/pythonDefinition.ts', 1317, 'Tier-0 receiver-section gate'],
+  // 2026-12-12 (批160): entity-create branch +1 -> 1317->1318.
+  ['src/languageProviders/pythonDefinition.ts', 1318, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
   // (374/962)在其前不位移。出处随 baseline 锁步。
   // 2026-12-10 (IDXRECON P3): first-scan fallback probe re-anchored with the
   // health-log line shift; re-probed at HEAD (872->878).
-  ['src/languageProviders/pythonDefinition.ts', 961, 'withInteractiveScanBudget'],
+  // 2026-12-12 (批160): entity-create branch +1 -> 961->962.
+  ['src/languageProviders/pythonDefinition.ts', 962, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
