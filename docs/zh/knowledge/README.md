@@ -69,6 +69,24 @@ baseapp 两篇同构。`knowledge/official-docs/`(kbengine.github.io 原始 HTML
     `baseapp/entity.cpp:1543-1546`);引用失效规则与踩坑清单。锚定
     `kbengine@3082ab5`。
 
+- **Kode 引擎类型体系——内部类型 ↔ Python 类型对照**(2026-12-14,源自
+  「类型体系文档」任务):
+  - 覆盖:回答「这个类型对应哪个 Python 类型」的五层(引擎注册表 →
+    `PYTHON_BUILTIN_TYPE_ANNOTATIONS` → 去重后的自定义类型注册表 →
+    `resolveTypeName` / `resolveAnnotationTypeWithReason` → 渲染面);21 个
+    引擎标量的注解、BigInt 精确边界与 MySQL 落库列
+    (`datatypes.cpp:56-79`、`src/backend/scalarFamilies.ts:36-53`、
+    `src/backend/databaseSchemaCore.ts:199-218`);会中止装载的幻影名与如实
+    指引(`defAnalyzer.ts:133`、`datatypes.cpp:135/:152/:171-177`);
+    `FixedArray` vs `list` 与 `FixedDict` vs `dict` 的逐方法对照表(含 `bool`
+    返回的变更方法、`del`/切片槽、缺席的 `sort`/`reverse`/`setdefault`/`pop`、
+    `tp_richcompare = 0`、Python 面的 `update` 全量拷贝(`Map::__py_update`,
+    只写声明键那份仅内部 `initialize` 路径使用——`fixedarray.cpp:9-19`、
+    `fixeddict.cpp:33-39`、`map.cpp:36-43`、`scriptobject.h:390`);
+    `Vector2/3/4` 与 `Vector3Like` 实参面、以及三表面 `length` 漂移照实记下;
+    别名链解析顺序与三种诚实的 `Any` 原因;内联 `ARRAY <Arg>` →
+    `FixedArray[...]` 入口及其四个消费者。
+
 - **API 参考:client 面** (KB-API-002):
 - **API 参考:baseapp 模块 + Entity/Proxy** (KB-API-003):
 - **API 参考:baseapp Entity 类** (KB-API-003):

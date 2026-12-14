@@ -64,7 +64,8 @@ export default withMermaid(defineConfig({
                 { text: 'Startup flow and stack', link: '/knowledge/startup-flow-and-stack' },
                 { text: 'Fixed directories & path resolution', link: '/knowledge/fixed-directories-and-path-resolution' },
                 { text: 'Entry script SPI methods', link: '/knowledge/entry-script-spi-methods' },
-                { text: 'Python version baseline (3.7 vs fork 3.12)', link: '/knowledge/python-version-baseline' }
+                { text: 'Python version baseline (3.7 vs fork 3.12)', link: '/knowledge/python-version-baseline' },
+                { text: 'Type system (internal ↔ Python)', link: '/knowledge/type-system' }
               ]
             },
             {
@@ -192,7 +193,8 @@ export default withMermaid(defineConfig({
                 { text: '启动流程与堆栈', link: '/zh/knowledge/startup-flow-and-stack' },
                 { text: '固定目录与路径解析链', link: '/zh/knowledge/fixed-directories-and-path-resolution' },
                 { text: '入口脚本 SPI 方法表', link: '/zh/knowledge/entry-script-spi-methods' },
-                { text: 'Python 版本口径（3.7 源料 vs fork 3.12）', link: '/zh/knowledge/python-version-baseline' }
+                { text: 'Python 版本口径（3.7 源料 vs fork 3.12）', link: '/zh/knowledge/python-version-baseline' },
+                { text: '类型体系（内部 ↔ Python 对照）', link: '/zh/knowledge/type-system' }
               ]
             },
             {

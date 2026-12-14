@@ -93,6 +93,26 @@ from the built site via `srcExclude`.
     script-layer deviation skeleton; the fixed deviation-annotation template
     used by KB-API-002~008.
 
+- **The Kode engine type system — internal types ↔ Python types**
+  (2026-12-14, from the "type system doc" task):
+  - Covers: the five layers that answer "what Python type is this" (engine
+    registry → `PYTHON_BUILTIN_TYPE_ANNOTATIONS` → deduped custom-type registry →
+    `resolveTypeName` / `resolveAnnotationTypeWithReason` → render faces); the
+    21 engine scalars with annotation, BigInt-exact range and MySQL column
+    (`datatypes.cpp:56-79`, `src/backend/scalarFamilies.ts:36-53`,
+    `src/backend/databaseSchemaCore.ts:199-218`); the phantom names that abort
+    the load and their truthful guidance (`defAnalyzer.ts:133`,
+    `datatypes.cpp:135/:152/:171-177`); the `FixedArray` vs `list` and
+    `FixedDict` vs `dict` method-face tables with per-method engine anchors —
+    including `bool`-returning mutators, the `del`/slice slots, the absent
+    `sort`/`reverse`/`setdefault`/`pop`, `tp_richcompare = 0`, and the Python-face
+    `update` copying *every* key (`Map::__py_update`; the declared-keys-only copy
+    is the internal `initialize` path alone) (`fixedarray.cpp:9-19`,
+    `fixeddict.cpp:33-39`, `map.cpp:36-43`, `scriptobject.h:390`); `Vector2/3/4` + the `Vector3Like`
+    argument face with the three-surface `length` drift stated as is; the
+    alias-chain resolution order with the three honest `Any` reasons; and the
+    inline `ARRAY <Arg>` → `FixedArray[...]` entry with its four consumers.
+
 ## Pipeline
 
 Source extraction → manual curation → consumers. Planned consumers
