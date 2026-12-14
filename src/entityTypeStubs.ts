@@ -556,9 +556,10 @@ function applyMethodReturns(
  * Missing implementation / unreadable source / unresolvable body = no key (methods keep the
  * legacy `-> None` face). Keys are `${entityName}.${methodName}` and cover the entity class and
  * the mailbox handle class alike (same source, same chain — the two method-face sites share one
- * annotation set).
+ * annotation set). Exported so the activation wiring (type preview / source lenses) resolves the
+ * same annotation set as the export without a second inference path.
  */
-async function buildEntityTypeMethodReturns(
+export async function buildEntityTypeMethodReturns(
   workspaceRoot: string,
   mappings: readonly EntityMapping[],
   manager: EntityMappingManager,
@@ -686,6 +687,13 @@ export function buildEntityTypeStubContent(
  * The source mirror maps lines exactly; no more hard-coded 0/2. */
 export interface EntityTypeStubLineMap {
   readonly propertyLines: ReadonlyMap<string, Readonly<Record<string, number>>>;
+  /**
+   * DEF-RETURN-STUB follow-up: entity name → `${section}.${name}` → generated method-face
+   * `def` line (0-based). The same method renders on several faces (mailbox classes +
+   * the entity class) at different lines; a lookup takes the first face whose def line
+   * matches, so the source mirror stays unique per document line.
+   */
+  readonly methodLines: ReadonlyMap<string, Readonly<Record<string, number>>>;
 }
 
 export function buildEntityTypeStubLineMap(
@@ -694,19 +702,31 @@ export function buildEntityTypeStubLineMap(
   customTypeModules: ReadonlyMap<string, string> = new Map()
 ): EntityTypeStubLineMap {
   const propertyLines = new Map<string, Record<string, number>>();
-  renderEntityTypeStub(entries, customTypes, customTypeModules, (entity, property, line) => {
+  const methodLines = new Map<string, Record<string, number>>();
+  const recordPropertyLine = (entity: string, property: string, line: number): void => {
     const bucket = propertyLines.get(entity) ?? {};
     bucket[property] = line;
     propertyLines.set(entity, bucket);
-  });
-  return { propertyLines };
+  };
+  const recordMethodLine = (entity: string, key: string, line: number): void => {
+    const bucket = methodLines.get(entity) ?? {};
+    if (bucket[key] === undefined) {
+      bucket[key] = line;
+      methodLines.set(entity, bucket);
+    }
+  };
+  renderEntityTypeStub(entries, customTypes, customTypeModules, recordPropertyLine, recordMethodLine);
+  return { propertyLines, methodLines };
 }
 
 function renderEntityTypeStub(
   entries: readonly EntityTypeStubEntry[],
   customTypes: readonly CustomTypeInfo[],
   customTypeModules: ReadonlyMap<string, string>,
-  recordPropertyLine: ((entity: string, property: string, line: number) => void) | null
+  recordPropertyLine: ((entity: string, property: string, line: number) => void) | null,
+  // DEF-RETURN-STUB follow-up: the def line of each emitted method face (0-based); keyed
+  // `${section}.${name}`, first face wins when the same method renders on several faces.
+  recordMethodLine: ((entity: string, key: string, line: number) => void) | null = null
 ): string {
   // mailbox face (pyi 4 task 1): entities with a method face get an <Entity>MB(EntityCall)
   // remote handle class; its method signatures share source and chain with the entity class (the same methodArgAnnotation).
@@ -795,7 +815,10 @@ function renderEntityTypeStub(
         const methods = (entry.remoteMethods ?? []).filter(m => m.section === section &&
           (entry.role !== 'client' || m.exposed));
         if (methods.length === 0) { lines.push('    pass'); }
-        for (const method of methods) { lines.push(...methodFaceLines(method, customTypes)); }
+        for (const method of methods) {
+          lines.push(...methodFaceLines(method, customTypes));
+          recordMethodLine?.(entry.entity, `${method.section}.${method.name}`, lines.length - 1);
+        }
       }
     }
     // The mailbox class precedes entity classes: entity base/cell/client annotations reference it by name
@@ -805,6 +828,7 @@ function renderEntityTypeStub(
       lines.push(`class ${entry.entity}MB(EntityCall):`);
       for (const method of entry.methods) {
         lines.push(...methodFaceLines(method, customTypes));
+        recordMethodLine?.(entry.entity, `${method.section}.${method.name}`, lines.length - 1);
       }
     }
     lines.push('', `class ${entry.entity}(Entity):`);
@@ -849,6 +873,7 @@ function renderEntityTypeStub(
     }
     for (const method of entry.methods) {
       lines.push('', ...methodFaceLines(method, customTypes));
+      recordMethodLine?.(entry.entity, `${method.section}.${method.name}`, lines.length - 1);
     }
   }
   lines.push('');

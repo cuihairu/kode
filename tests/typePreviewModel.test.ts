@@ -174,7 +174,7 @@ describe('typePreviewModel 来源跳转族判别', () => {
     expect(group!.children![0].jump).toBeUndefined();
   });
 
-  it('方法叶子跳 def 方法面行;实体壳跳 defFile 行 1', () => {
+  it('方法叶子跳 def 方法面行;实体壳跳 defFile 行 1;叶子 label 带 -> 面(缺省 None)', () => {
     const model = buildTypePreviewModel(input({
       entities: [makeEntity({
         methods: [{ name: 'onKill', args: ['monsterId'], section: 'BaseMethods', exposed: false, sourceLine: 20 }]
@@ -183,8 +183,28 @@ describe('typePreviewModel 来源跳转族判别', () => {
     }));
     const group = model.root.children?.find(child => child.label.startsWith('实体'));
     expect(group!.children![0].jump).toEqual({ uri: '/ws/scripts/entity_defs/Avatar.def', line: 1 });
-    expect(group!.children![0].children![0].label).toBe('BaseMethods.onKill(1 参)');
+    expect(group!.children![0].children![0].label).toBe('BaseMethods.onKill(1 参) -> None');
     expect(group!.children![0].children![0].jump).toEqual({ uri: '/ws/scripts/entity_defs/Avatar.def', line: 20 });
+  });
+
+  it('方法叶子消费 returnAnnotation:-> 推导值写进 label(DEF-RETURN-STUB 接线)', () => {
+    const model = buildTypePreviewModel(input({
+      entities: [makeEntity({
+        methods: [
+          { name: 'onKill', args: ['monsterId'], section: 'BaseMethods', exposed: false, sourceLine: 20, returnAnnotation: 'int' }
+        ],
+        remoteMethods: [
+          { name: 'teleport', args: [], section: 'CellMethods', exposed: true, sourceLine: 30, returnAnnotation: 'bool' }
+        ]
+      })],
+      entityDefFiles: new Map([['Avatar', '/ws/scripts/entity_defs/Avatar.def']])
+    }));
+    const group = model.root.children?.find(child => child.label.startsWith('实体'));
+    const leaves = group!.children![0].children ?? [];
+    expect(leaves[0].label).toBe('BaseMethods.onKill(1 参) -> int');
+    expect(leaves[1].label).toBe('CellMethods.teleport(0 参) -> bool');
+    // coverage slots stay unchanged: method return types never count as slots
+    expect(model.coverage).toEqual({ total: 0, resolved: 0, anyCount: 0 });
   });
 });
 

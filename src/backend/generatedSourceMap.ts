@@ -14,6 +14,8 @@ export interface GeneratedSourceLocation {
   sourceKind: 'types.xml' | 'def';
   /** Carries the property name on an entity-face hit (so the lens can resolve the jump target per-property via defFile) */
   propertyName?: string;
+  /** DEF-RETURN-STUB follow-up: carries the method name on a method-face hit (the def line the `def` face jumps to) */
+  methodName?: string;
 }
 
 /**
@@ -65,16 +67,28 @@ export function resolveEntityTypeStubSource(
   }
   for (const entry of entries) {
     const propertyLines = lineMap.propertyLines.get(entry.entity);
-    if (!propertyLines) {
-      continue;
-    }
-    for (const property of entry.properties) {
-      if (propertyLines[property.name] !== documentLine) {
-        continue;
+    if (propertyLines) {
+      for (const property of entry.properties) {
+        if (propertyLines[property.name] !== documentLine) {
+          continue;
+        }
+        return property.customTypeLine !== undefined
+          ? { origin: entry.entity, line: property.customTypeLine, sourceKind: 'types.xml', propertyName: property.name }
+          : { origin: entry.entity, line: property.sourceLine, sourceKind: 'def', propertyName: property.name };
       }
-      return property.customTypeLine !== undefined
-        ? { origin: entry.entity, line: property.customTypeLine, sourceKind: 'types.xml', propertyName: property.name }
-        : { origin: entry.entity, line: property.sourceLine, sourceKind: 'def', propertyName: property.name };
+    }
+    // DEF-RETURN-STUB follow-up: method-face `def` lines mirror back to the .def method-face
+    // declaration line; the bucket key `${section}.${name}` disambiguates same-name methods
+    // across sections, and the method face always lives in the .def family. Checked even when
+    // the entity has no property rows (a method-only entity records no property lines).
+    const methodLines = lineMap.methodLines.get(entry.entity);
+    if (methodLines) {
+      for (const method of [...entry.methods, ...(entry.remoteMethods ?? [])]) {
+        const key = `${method.section}.${method.name}`;
+        if (methodLines[key] === documentLine) {
+          return { origin: entry.entity, line: method.sourceLine, sourceKind: 'def', methodName: method.name };
+        }
+      }
     }
   }
   return null;

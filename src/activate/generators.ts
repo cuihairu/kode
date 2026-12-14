@@ -16,7 +16,7 @@ import { KBEngineCodeGenerator } from '../codeGenerator';
 import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DEFAULT, PYTHON_STUB_EXPORT_SETTING, readManagedDirSetting, resetKbeStubs, resolveKbengineStubTemplateRoot, resolveManagedDirName } from '../pythonStubExport';
 import { activateInferPipeline } from '../inferPipeline';
 import { bindSdkGenerationToProfile } from '../sdk-gen/sdkGenerationProfile';
-import { buildEntityTypeStubLineMap, buildEntityTypeStubPlan, exportEntityTypeStubs } from '../entityTypeStubs';
+import { buildEntityTypeMethodReturns, buildEntityTypeStubLineMap, buildEntityTypeStubPlan, exportEntityTypeStubs } from '../entityTypeStubs';
 import { bumpRootConfigGeneration } from '../rootConfigGeneration';
 import { createDemoGameProject, createMinimalProject } from '../projectCreate';
 import { disableJsoncAssociation, syncJsoncAssociation } from '../jsoncAssociation';
@@ -48,7 +48,7 @@ import { runClientSdkGenerateCommand } from '../sdk-gen/clientSdkGenerator';
 import { runGeneratorFormWizard } from '../generatorForms';
 import { registerEntityCreateCommands } from '../entityCreateCommands';
 import { shouldStartKbEngineIndexing } from '../workspaceGate';
-import type { EntityMappingManager } from '../entityMapping';
+import type { EntityMapping, EntityMappingManager } from '../entityMapping';
 import type { QuickActionManager } from '../quickActions';
 import type { PythonClassIndex } from '../backend/pythonClassIndex';
 
@@ -100,6 +100,61 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     () => disableJsoncAssociation(context)
   );
   context.subscriptions.push(jsoncAssociationOffCommand);
+  // DEF-RETURN-STUB follow-up: the two consumer faces (type preview tree + generated-source
+  // lenses) share the export's method-return annotation set — resolved once per workspace,
+  // cached against the registry's method-table fingerprint, best-effort (a miss degrades to
+  // the legacy `-> None` face exactly like the export). The plan consumers below build the
+  // same plan shape as the export, so the displayed `-> T` matches entity_types.pyi on disk.
+  let methodReturnsCache: { key: string; returns: ReadonlyMap<string, string> } | null = null;
+  let methodReturnsInFlight: { key: string; promise: Promise<ReadonlyMap<string, string>> } | null = null;
+  // Fingerprint of the registry's method tables: any def edit adding/removing/renaming a
+  // method changes it, so the cache never serves a stale annotation set after a re-scan.
+  const methodReturnsKey = (mappings: readonly EntityMapping[]): string =>
+    mappings
+      .map(mapping => `${mapping.name}:${Object.keys(mapping.methods).sort().join(',')}`)
+      .join('|');
+  const resolveMethodReturns = async (
+    workspaceRoot: string
+  ): Promise<{ key: string; returns: ReadonlyMap<string, string> }> => {
+    const mappings = entityMappingManager.getAllMappings();
+    if (mappings.length === 0) {
+      return { key: '', returns: new Map() };
+    }
+    const key = methodReturnsKey(mappings);
+    if (methodReturnsCache?.key === key) {
+      return { key, returns: methodReturnsCache.returns };
+    }
+    if (methodReturnsInFlight?.key === key) {
+      return methodReturnsInFlight.promise.then(returns => ({ key, returns }));
+    }
+    const promise = (async (): Promise<ReadonlyMap<string, string>> => {
+      try {
+        const returns = await buildEntityTypeMethodReturns(
+          workspaceRoot,
+          mappings,
+          entityMappingManager,
+          fileSystemStubExportDeps
+        );
+        methodReturnsCache = { key, returns };
+        return returns;
+      } catch {
+        // enrichment is best-effort: an unresolved set keeps the legacy `-> None` face and
+        // is not cached, so the next view refresh retries instead of poisoning forever
+        return new Map();
+      } finally {
+        methodReturnsInFlight = null;
+      }
+    })();
+    methodReturnsInFlight = { key, promise };
+    return promise.then(returns => ({ key, returns }));
+  };
+  // Refresh relay set right after the preview handle exists (the resolution promise may
+  // settle before this function's synchronous tail finishes only via microtasks — never
+  // before — but going through the relay keeps the reference order explicit).
+  let refreshTypePreview: () => void = () => undefined;
+  // The enrichment refresh must not re-trigger itself: only the first application of a
+  // given fingerprint refreshes, later getModel calls with the same key stay quiet.
+  let appliedMethodReturnsKey: string | null = null;
   const exportKbeStubsCommand = vscode.commands.registerCommand(
     'kbengine.python.exportStubs',
     async () => {
@@ -142,8 +197,25 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
       const customTypes = getCustomTypeInfos(workspaceRoot);
       const plan = buildPythonTypeStubPlan(customTypes);
+      // DEF-RETURN-STUB follow-up: method leaves carry the resolved `-> T`; the entity
+      // face is built synchronously and enriched best-effort — a still-pending or failed
+      // resolution keeps the legacy `-> None` face (honest, never fabricated).
+      const entityPlan = buildEntityTypeStubPlan(entityMappingManager.getAllMappings(), customTypes, { workspaceRoot });
+      if (workspaceRoot) {
+        void resolveMethodReturns(workspaceRoot).then(({ key, returns }) => {
+          if (returns.size === 0 || appliedMethodReturnsKey === key) { return; }
+          appliedMethodReturnsKey = key;
+          const enriched = buildEntityTypeStubPlan(
+            entityMappingManager.getAllMappings(),
+            getCustomTypeInfos(workspaceRoot),
+            { workspaceRoot, methodReturns: returns }
+          ).entries;
+          entityPlan.entries.splice(0, entityPlan.entries.length, ...enriched);
+          refreshTypePreview();
+        }).catch(() => undefined);
+      }
       return buildTypePreviewModel({
-        entities: buildEntityTypeStubPlan(entityMappingManager.getAllMappings(), customTypes).entries,
+        entities: entityPlan.entries,
         entityDefFiles: new Map(
           entityMappingManager.getAllMappings().map(mapping => [mapping.name, mapping.defFile])
         ),
@@ -155,6 +227,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     }
   });
   context.subscriptions.push(typePreviewHandle);
+  refreshTypePreview = () => typePreviewHandle.refresh();
   const generatedEntityPlanEntries = buildEntityTypeStubPlan(
     entityMappingManager.getAllMappings(),
     getCustomTypeInfos(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '')
@@ -175,6 +248,24 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     generatedEntitySourceLensProviderImpl
   );
   context.subscriptions.push(generatedEntitySourceLensProvider);
+  // DEF-RETURN-STUB follow-up: the source-mirror lens shows the method face of the export;
+  // once the annotation set settles, swap in the enriched plan + line map (updateEntityPlan
+  // fires so an already-open entity_types.pyi re-queries its lenses immediately).
+  if (vscode.workspace.workspaceFolders?.[0]?.uri.fsPath) {
+    const lensWorkspaceRoot = vscode.workspace.workspaceFolders[0].uri.fsPath;
+    void resolveMethodReturns(lensWorkspaceRoot).then(({ returns }) => {
+      if (returns.size === 0) { return; }
+      const enrichedEntries = buildEntityTypeStubPlan(
+        entityMappingManager.getAllMappings(),
+        getCustomTypeInfos(lensWorkspaceRoot),
+        { workspaceRoot: lensWorkspaceRoot, methodReturns: returns }
+      ).entries;
+      generatedEntitySourceLensProviderImpl.updateEntityPlan(
+        enrichedEntries,
+        buildEntityTypeStubLineMap(enrichedEntries)
+      );
+    }).catch(() => undefined);
+  }
   const generateProjectStubs = activateInferPipeline(context, async () => { await generatePythonStubs(); });
   void (async () => {
     await runStubExportChainSteps(

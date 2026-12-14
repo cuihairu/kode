@@ -183,7 +183,9 @@ export function buildTypePreviewModel(input: TypePreviewInput): TypePreviewModel
       ...entity.methods,
       ...(entity.remoteMethods ?? [])
     ].map(method => ({
-      label: `${method.section}.${method.name}(${method.args.length} 参)`,
+      // DEF-RETURN-STUB: the leaf carries the resolved `->` face (honest `None` on a miss,
+      // same face as the generated stub) — coverage slots stay property/type-only.
+      label: `${method.section}.${method.name}(${method.args.length} 参) -> ${method.returnAnnotation ?? 'None'}`,
       jump: defFile ? { uri: defFile, line: method.sourceLine } : undefined
     }));
     return {

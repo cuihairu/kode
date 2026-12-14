@@ -152,6 +152,38 @@ describe('GeneratedSourceCodeLensProvider', () => {
     expect(withoutMap.provideCodeLenses(doc())).toEqual([]);
   });
 
+  // DEF-RETURN-STUB wiring: method-face def lines get a lens titled entity.method,
+  // selection = the .def method declaration line (1-based source -> 0-based reveal).
+  it('方法面 def 行出「原始定义」镜并跳 .def 方法声明行', () => {
+    const methodEntries: EntityTypeStubEntry[] = [{
+      entity: 'Avatar',
+      properties: [],
+      methods: [
+        { name: 'onKill', args: ['monsterId'], section: 'BaseMethods', exposed: false, sourceLine: 20, returnAnnotation: 'int' }
+      ]
+    }];
+    const entityLineMap = buildEntityTypeStubLineMap(methodEntries);
+    const defLine = entityLineMap.methodLines.get('Avatar')!['BaseMethods.onKill'];
+    expect(defLine).toBeGreaterThan(0);
+    const defFile = path.join(root, 'scripts/entity_defs/Avatar.def');
+    const provider = new GeneratedSourceCodeLensProvider(
+      'entity_types.pyi', [], methodEntries, null, entityLineMap,
+      new Map([['Avatar', defFile]])
+    );
+    const lenses = provider.provideCodeLenses(
+      makeDoc(path.join(root, 'entity_types.pyi'), buildEntityTypeStubContent(methodEntries))
+    ) as Array<{
+      range?: { start: { line: number } };
+      command?: { title: string; arguments: unknown[] };
+    }>;
+    expect(lenses).toHaveLength(1);
+    expect(lenses[0].range?.start.line).toBe(defLine);
+    expect(lenses[0].command?.title).toContain('原始定义: Avatar.onKill .def:20');
+    const [uriArg, optionsArg] = lenses[0].command!.arguments as [{ path: string }, { selection: { start: { line: number } } }];
+    expect(uriArg.path.endsWith('Avatar.def')).toBe(true);
+    expect(optionsArg.selection.start.line).toBe(19);
+  });
+
   // C-22 交付①补:def 再生后计划刷新:旧计划指向重写前桩文件的旧行,
   // updateEntityPlan 换新条目/行映射并 fire 变更事件让已打开文档重询。
   it('updateEntityPlan:def 再生后刷新条目与行映射,并 fire 变更事件', () => {

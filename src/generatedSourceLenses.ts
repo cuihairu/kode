@@ -76,7 +76,11 @@ export class GeneratedSourceCodeLensProvider implements vscode.CodeLensProvider 
           continue;
         }
         targetUri = vscode.Uri.file(defFile);
-        label = `原始定义: ${source.origin} .def:${source.line}`;
+        label = source.methodName
+          // DEF-RETURN-STUB follow-up: method mirrors name the method so several faces of the
+          // same entity stay distinguishable in the lens list
+          ? `原始定义: ${source.origin}.${source.methodName} .def:${source.line}`
+          : `原始定义: ${source.origin} .def:${source.line}`;
       } else {
         if (!typesXmlPath) {
           continue;

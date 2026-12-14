@@ -234,3 +234,28 @@
   面(不臆造);富化整体 best-effort,任何异常降级为旧行为,导出不受影响;
   `kbengine.python.entityStubMethods=false` 时整个方法面(含富化)让位。
   kbe_types.pyi 无方法面,不受影响。
+
+### 8.6 returnAnnotation 消费面接线(类型预览树 + 生成源 CodeLens)
+
+- **背景**:§8.5 落地后,`returnAnnotation` 只进了导出的 `entity_types.pyi`;
+  类型预览树的方法叶子与生成源 CodeLens 仍不显示/不映射方法面,故补两个
+  消费面(用户令「补」)。
+- **类型预览树(typePreviewModel)**:方法叶子 label 变为
+  `${section}.${name}(N 参) -> ${returnAnnotation ?? 'None'}`,与生成桩面
+  同形;**coverage 口径不变**(方法返回类型不进覆盖计数位,覆盖数字不漂移)。
+  `generators.ts` 的 `getModel` 同步建 plan 保证首次渲染不空,解析完成后
+  建富化 plan 并 `refreshTypePreview()` 重渲染(同一指纹只刷一次,防自触发)。
+- **生成源 CodeLens(方法镜)**:
+  1. `EntityTypeStubLineMap` 增 `methodLines`(实体 → `${section}.${name}` →
+     0-based def 行),`renderEntityTypeStub` 三处方法渲染点(角色 MB 面/
+     无角色 MB 面/实体类面)记录,首个命中面优先;
+  2. `resolveEntityTypeStubSource` 增方法分支(行映射缺属性桶也查方法桶,
+     方法-only 实体不漏镜),返回 `sourceKind:'def'` + `methodName`,反查回
+     `.def` 方法声明行;
+  3. 镜标题 `原始定义: ${实体}.${方法} .def:${行}`,选区仍1-based→0-based。
+- **共享解析**:`buildEntityTypeMethodReturns` 从模块私有提升为导出,预览/
+  CodeLens 与导出走同一条三级推导链;`generators.ts` 按「实体名:方法名表」
+  指纹缓存(增删改方法名即失效),in-flight 去重,失败不缓存(下次刷新重试);
+  解析完成后 CodeLens 经 `updateEntityPlan` 换富化条目+行映射并 fire。
+- **诚实边界**:解析未完成/失败时两面都保持 `-> None` 与旧行映射,不臆造;
+  coverage 数字、属性镜、`updateEntityPlan` 的 C-22 语义均不变。

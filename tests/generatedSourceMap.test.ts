@@ -109,4 +109,40 @@ describe('generated source map (KR-AUD-78 real generated lines)', () => {
         propertyName: 'profile'
       });
   });
+
+  // DEF-RETURN-STUB wiring: method-face def lines land in methodLines (0-based) and
+  // resolve back to the .def method declaration line; the `${section}.${name}` key
+  // disambiguates across sections, first rendered face wins (one method, several faces).
+  it('maps entity stub method faces via real generated lines', () => {
+    const entries: EntityTypeStubEntry[] = [{
+      entity: 'Avatar',
+      properties: [],
+      methods: [
+        { name: 'onKill', args: ['monsterId'], section: 'BaseMethods', exposed: false, sourceLine: 20 },
+        { name: 'onKill', args: [], section: 'CellMethods', exposed: false, sourceLine: 25 }
+      ]
+    }];
+    const map = buildEntityTypeStubLineMap(entries);
+    const baseKey = 'BaseMethods.onKill';
+    const cellKey = 'CellMethods.onKill';
+    const baseLine = map.methodLines.get('Avatar')![baseKey];
+    const cellLine = map.methodLines.get('Avatar')![cellKey];
+    expect(baseLine).toBeGreaterThan(0);
+    expect(cellLine).toBeGreaterThan(baseLine);
+
+    expect(resolveEntityTypeStubSource(entries, map, baseLine)).toEqual({
+      origin: 'Avatar',
+      line: 20,
+      sourceKind: 'def',
+      methodName: 'onKill'
+    });
+    expect(resolveEntityTypeStubSource(entries, map, cellLine)).toEqual({
+      origin: 'Avatar',
+      line: 25,
+      sourceKind: 'def',
+      methodName: 'onKill'
+    });
+    // an unmapped line resolves to null honestly (no invented lines)
+    expect(resolveEntityTypeStubSource(entries, map, baseLine + 1)).toBeNull();
+  });
 });
