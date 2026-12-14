@@ -110,7 +110,12 @@ const layerMap = (item: ContractCase): Map<IndexReadinessLayer, boolean | null> 
 const sourceHash = (): string => {
   const hash = crypto.createHash('sha256');
   for (const source of TS_SOURCE) {
-    hash.update(source).update('\0').update(fs.readFileSync(path.join(REPO_ROOT, source)));
+    // Line-ending normalization: the pin must be identical on Windows
+    // (autocrlf=true working tree = CRLF) and on the Linux CI checkout (LF).
+    // Hashing raw bytes made the pin OS-specific — a Windows reseed went red
+    // on CI and vice versa (observed 2026-12-14 on 8cdc643d/a3f48170).
+    const body = fs.readFileSync(path.join(REPO_ROOT, source), 'utf8').replace(/\r\n/g, '\n');
+    hash.update(source).update('\0').update(body);
   }
   return hash.digest('hex');
 };
