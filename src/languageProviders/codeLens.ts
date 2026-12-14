@@ -602,7 +602,7 @@ export class EntityCreateCodeLensProvider implements vscode.CodeLensProvider {
       );
       if (target.length > 0) {
         // Both registration faces get their own lens (def first, script class
-        // second — user order 2026-12-12: createEntity 只跳 def,还差 class 类)
+        // second — user order 2026-12-12: createEntity jumped to def only, the class face was missing)
         for (const landing of target) {
           lenses.push(new vscode.CodeLens(range, {
             title: formatEntityCreateLensTitle(site.entityType, landing),

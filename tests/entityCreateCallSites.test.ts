@@ -2,8 +2,7 @@
 // 参数虽然是字符串,但应该对应到 class Swim(KBEngine.Entity),实现跳转和 codelens 提示」):
 // ①发现面=entityType 参数家族 9 API(7 创建 + deleteEntityByDBID/lookUpEntityByDBID)的 entityType 字面量提取(跨行/entityType= 关键字形参);
 // ②词法掩码=字符串/注释里的假调用不认、非字面量(变量/f-string)不猜;
-// ③落点解析=注册实体出全部落点(.def 与实体脚本 class 并列,批160 用户令「还要
-//   跳转到对应的 class 类」)、resolveEntityCreateTarget 保持 def 优先单落点、未注册如实 null/[];
+// ③落点解析=注册实体出全部落点(.def 与实体脚本 class 并列,batch 160「还要跳转到对应的 class 类」)、resolveEntityCreateTarget 保持 def 优先单落点、未注册如实 null/[];
 // ④CodeLens 面=命中带 command、未注册仅标题不带 command(不假跳)、开关关闭不出镜。
 import { afterEach, beforeAll, afterAll, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
@@ -239,7 +238,7 @@ describe('EntityCreateCodeLensProvider(CodeLens 提示面)', () => {
     // unregistered: miss mirror whose click EXPLAINS the miss (no jump target exists)
     expect(secondCommand?.title).toBe('创建实体 Ghost · 未注册');
     expect(secondCommand?.command).toBe('kbengine.python.showEntityCreateMiss');
-    // 批160: an entity with BOTH faces gets two lenses (def first, script class second)
+    // batch 160: an entity with BOTH faces gets two lenses (def first, script class second)
     const snailDefLens = lenses[2].command as { title: string; command?: string } | undefined;
     const snailScriptLens = lenses[3].command as { title: string; command?: string } | undefined;
     expect(snailDefLens?.title).toBe('创建实体 Snail → Snail.def:1');

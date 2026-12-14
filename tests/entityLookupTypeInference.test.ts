@@ -253,9 +253,10 @@ describe('TYP-ENTGET entities.get return type', () => {
     expect(result).toBeNull();
   });
 
-  // 批160(用户令 2026-12-12「self.leftSwin = creatEntity 创建的对象的 id,
-  // 其他地方 KBEngine.entities.get(self.leftSwin) 没有对应的类型提示」):
-  // self.X 是实例状态,写在兄弟方法里对后续方法可见(classScope 类级可见性)。
+  // batch 160 (user order 2026-12-12 "self.leftSwin = the id of a creatEntity
+  // object; elsewhere KBEngine.entities.get(self.leftSwin) has no type hint"):
+  // self.X is instance state, a write in a sibling method is visible to later
+  // methods (classScope class-level visibility).
 
   it('③ cross-method write→read (same class): setup writes, use() reads → T | None', async () => {
     const result = await run([

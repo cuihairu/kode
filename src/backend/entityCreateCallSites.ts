@@ -12,7 +12,7 @@
 //      literal → { line, character, length, entityType, api, ... };
 //   ② definition: entityType literal → every registration landing point — the
 //      .def declaration AND the entity script class line (both faces for a
-//      registered entity, user order 2026-12-12 "还要跳转到对应的 class 类";
+//      registered entity, user order 2026-12-12 "jump to the class too";
 //      the same engine registration semantics as the class-base layer:
 //      entities.xml chain first, scripts/{base,cell,client}/<Name>.py
 //      fallback), honest empty/null when nothing is registered (no fake jump);
@@ -246,11 +246,12 @@ export interface EntityCreateTarget {
  * entityType literal → EVERY registration landing point, in click order: the
  * .def declaration (the entity's declared shape) and the entity script class
  * `class <Name>(...)` (the runtime class). Both faces co-exist for a registered
- * entity — user order 2026-12-12 ("createEntity 只提供到了跳转到 def 文件,还
- * 没有提供跳转到对应的 class 类") — so the F12 face can offer both and the
- * CodeLens face can show both. An unregistered name resolves to [] — no fake
- * jump. `resolveEntityCreateTarget` keeps the historical def-first single
- * landing (back-compat callers), this resolver is the face both providers use.
+ * entity — user order 2026-12-12 ("createEntity only jumps to the def file;
+ * there is no jump to the corresponding class yet") — so the F12 face can
+ * offer both and the CodeLens face can show both. An unregistered name
+ * resolves to [] — no fake jump. `resolveEntityCreateTarget` keeps the
+ * historical def-first single landing (back-compat callers), this resolver is
+ * the face both providers use.
  */
 export function resolveEntityCreateTargets(
   entityType: string,
