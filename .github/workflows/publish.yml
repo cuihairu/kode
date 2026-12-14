@@ -113,3 +113,32 @@ jobs:
         run: |
           test -n "$VSCE_PAT"
           pnpm exec vsce publish --no-dependencies --packagePath dist/*.vsix
+
+  release-assets:
+    name: Attach packages to the GitHub release
+    needs: prepare
+    if: inputs.publish
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: marketplace-verified-${{ github.sha }}
+          path: dist
+      - name: Upload packages to the v<version> release (skip when absent)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v$(echo "$REQUESTED_VERSION" | sed 's/^[vV]//')"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" dist/*.vsix dist/SHA256SUMS --clobber
+            echo "== release assets:"
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              -q '.assets[] | "  \(.name)  \(.size) bytes"'
+          else
+            echo "No GitHub release for $TAG yet; skipping asset upload."
+          fi
