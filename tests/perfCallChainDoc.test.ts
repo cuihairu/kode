@@ -16,7 +16,11 @@ const root = join(__dirname, '..');
 const reportPath = join(root, 'docs', 'perf', '2026-baseline.md');
 const report = readFileSync(reportPath, 'utf8');
 
-const mermaidBlocks: string[] = [...report.matchAll(/```mermaid\n([\s\S]*?)```/g)].map(
+// 2026-12-14(341531cf 双语 hook 批):completion.ts 净 +14(hook 补全取双语文案的 import +
+// 装配块),§7.3 CP 出处 provideCompletionItems 1244→**1258**(真位重探,与 ANCHORS 锁步)。
+// 同批把围栏正则的 `\n` 放宽为 `\r?\n`——仓库 autocrlf=true 时基线 md 在 Windows 检出为 CRLF,
+// 原精确 `\n` 使四个 mermaid 块读成 0(结构面整条红),CI(Linux 检出 LF)不受影响。
+const mermaidBlocks: string[] = [...report.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)].map(
   match => match[1].trim()
 );
 
@@ -746,7 +750,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // PythonCompletionProvider 之前)→ 真位重探 1086→1134,出处随 baseline 锁步。
   // 2026-11-27(def-属性补全):completion.ts withDefPropertyCompletions 及其
   // 装配调用在 provideCompletionItems#2 前插入 +55 行 → 锚 1187→1242(真位重探)。
-  ['src/languageProviders/completion.ts', 1244, 'provideCompletionItems('],
+  ['src/languageProviders/completion.ts', 1258, 'provideCompletionItems('],
   // KR-AUD-04(DIA-1,2026-11-04):diagnosticScheduler.ts 统计面新增 errored
   // 字段(+4 行接口 +1 行初始化,全在诊断链锚点之前),本文件两个锚点 +5,
   // 出处随 baseline 锁步(baseline 的 :218/:248 本就指向注释行,越界面不受影响)

@@ -115,6 +115,7 @@
 
 > 2026-12-11 (IDXRECON-16/17 contract batches): the readiness contract tail reshaped pythonClassIndex non-uniformly — §7.1 RA1 raceWithBudget 59→**73**, §7.2 CB2 resolveClassBase 2721→**2726**, PR5 两段 2905→**2923**, WAITC ensureCompositionRoots joinWait 1594/1624→**660/1629**, all re-probed by symbol identity (与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-12-11 (IDXRECON-15/18 follow-up): pythonDefinition.ts boot-trace rewrite and pythonClassIndex.ts composition-root fingerprint rework re-probed by symbol identity — §7.2 AD2 provideDefinitionTracedImpl 415→**418**, L0 receiver gate 1306→**1309**, WAITB 950→**953**, WAITC ensureCompositionRoots 660→**661** (joinWait 打点 1629→**1644**), CB2 resolveClassBase 2726→**2745**→**2768**, MRO 两段 2923→**2942**→**2969** (joinWait 打点 1629→**1644**→**1667**; IDXRECON-20 version-graph state face, 与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
+> 2026-12-14 (341531cf 双语 hook 批): completion.ts hook 补全取 zh/en 文案(hoverLocale import + 两处装配块,锚前净 +14)→ §7.3 CP 出处 provideCompletionItems 1244→**1258**(真位重探,与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 
 ### 7.1 Hover(Python → 实体标注 → 同步回退)
 
@@ -224,7 +225,7 @@ flowchart TD
 flowchart TD
   VC3["VS Code: provideCompletionItems(document, position)"]
   M3["activate/languageServices.ts:163 打点 startLanguageServiceOperation('completion')<br/>(python 补全语境另有 :1075 一路)"]
-  CP["PythonCompletionProvider.provideCompletionItems<br/>languageProviders/completion.ts:1244"]
+  CP["PythonCompletionProvider.provideCompletionItems<br/>languageProviders/completion.ts:1258"]
   KBEC{"kbe./KBEngine. 模块语境?<br/>(已引入/已用别名)"}
   FILTER["filterKbeSymbols 前缀过滤 :4921<br/>(engineApiMetadata 目录)"]
   SELFC{"self. 语境?<br/>getPythonSelfCompletionContext :4935"}
