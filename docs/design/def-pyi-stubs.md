@@ -212,3 +212,25 @@
 - **方法形参导入面修复**:头部 kbe_types 导入扫描此前只扫属性注解,方法
   形参注解引用自定义类型名(如 `respawn(arg1: ITEM_INFO)`)会悬挂裸名——
   本批补扫方法形参(MB 面与实体方法面共用同一批注解,一处补扫两处受益)。
+
+### 8.5 方法面返回类型(DEF-RETURN-STUB,2026-12-12 用户令)
+
+- **问题**:`methodFaceLines` 曾把每个生成方法硬编码成 `-> None`,函数体
+  再怎么返回值也不进 `entity_types.pyi` 的 typing 面——用户点名"返回值推断
+  应该是 pyi 中 typing 类型生成"。
+- **来源三级优先(先命中先用,逐级诚实落空)**:
+  1. `.def` 的 `<ReturnType>` 声明面(与属性面同一条
+     `resolveEntityAnnotationTypeWithReason` 注册表链);
+  2. python 实现自身的 `def ... -> X` 签名注解;
+  3. 函数体推导(DEF-RETURN-BODY 任务 #75 的 `inferDefReturnFromBody`,
+     与 hover 同引擎:TYP-DICTGET/列表推导/多 return 并集/累加/算术/
+     参数 dict 反推)。
+- **接线面**:`exportEntityTypeStubs` 在同步构建 plan 前按 workspace 解析
+  一次(`buildEntityTypeMethodReturns`),键为 `${实体名}.${方法名}`,
+  以 `methodReturns` 注入 `buildEntityTypeStubPlan`;实体类方法面与
+  mailbox MB 方法面共享同一批注解(同链同源)。实现定位走
+  `resolveMethodImplementation`(section 闸),读源每文件缓存一次。
+- **边界**:找不到实现/源读不出/推导不出 = 不写键,方法保持原 `-> None`
+  面(不臆造);富化整体 best-effort,任何异常降级为旧行为,导出不受影响;
+  `kbengine.python.entityStubMethods=false` 时整个方法面(含富化)让位。
+  kbe_types.pyi 无方法面,不受影响。
