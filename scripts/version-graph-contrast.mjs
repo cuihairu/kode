@@ -165,12 +165,27 @@ export function requestRustSnapshot(binary, workspaceDir, timeoutMs = 30000) {
         return;
       }
       call('$/kode/versionGraph', {}, (result) => {
-        finish({
+        // version_graph_report eprintln!s the attribution line *before* writing
+        // the reply frame, but the stderr chunk can land a tick after the reply
+        // on a loaded runner — freezing the capture (and killing the child) at
+        // the reply instant observed an empty attribution in CI 49228183160.
+        // Give the already-written line a short window to arrive; a binary
+        // without the line still settles after the window, as before.
+        const settle = () => finish({
           snapshot: result ? flattenState(result) : null,
           problems: result ? [] : ['empty reply'],
           attribution: readRustAttribution(stderr),
           raw: result
         });
+        const attributionDeadline = Date.now() + 300;
+        const pump = () => {
+          if (stderr.includes('IDXRECON-20 rust:') || Date.now() >= attributionDeadline) {
+            settle();
+            return;
+          }
+          setTimeout(pump, 20);
+        };
+        pump();
       });
     });
   });
