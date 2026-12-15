@@ -3260,6 +3260,8 @@
   "scripts": {
     "report:engine-api-coverage": "node scripts/report-engine-api-coverage.mjs --write",
     "check:engine-api-coverage": "node scripts/report-engine-api-coverage.mjs --check",
+    "report:engine-api-parity": "node scripts/report-engine-api-rust-ts-parity.mjs --write",
+    "check:engine-api-parity": "node scripts/report-engine-api-rust-ts-parity.mjs --check",
     "vscode:prepublish": "pnpm run compile && pnpm run bundle",
     "clean": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\"",
     "compile": "node scripts/write-build-commit.mjs && tsc -p ./",
