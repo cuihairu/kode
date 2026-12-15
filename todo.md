@@ -22,7 +22,7 @@
 - [x] KAPI-04 [P0] （KAPI-02、KAPI-03）接入只读引擎适配器。查询层异常时仍能用原路径得到签名、双语说明和定义位置。（新增 `backend/engineApiAdapter.ts` 并接入补全、悬停、定义与引擎源码命令；`tests/engineApiAdapter.test.ts` 验证读失败回退保留签名、双语说明、定义锚点及角色不可见；4 个适配器/索引定向测试通过，`tsc -p ./ --noEmit` 通过。）
 - [x] KAPI-05 [P0] 验证生成目录存在同名 `KBEngine` 时的搜索顺序。Base、Cell、common 各自导入正确的 API，用户路径不被重写。（修复 `buildProcessEnvironments` 将 `stubs/generated/{role,common}` 暴露到 Pylance 导入路径的遮蔽冲突；`tests/pythonProcessStubs.test.ts` 强制 Base/Cell 先选角色桩、common 选共享桩、生成目录始终不入路径且自定义路径保留；`tests/inferredEnrichmentProviders.test.ts` T-04 禁遮蔽回归通过；共 29 passed、2 skipped。）
 - [ ] KAPI-06 [P0] （KAPI-04、KAPI-05）录制同工程迁移前后补全、悬停、签名与 F12 对照。变更配置并关闭 Pyrefly 后结果仍一致。
-- [ ] KAPI-07 [P1] 生成可重复执行的精选表差异报告。对照 123 个清单名称、45 个交集和 78 个缺项，新增名称与签名差异单列。
+- [x] KAPI-07 [P1] 生成可重复执行的精选表差异报告。对照 123 个清单名称、45 个交集和 78 个缺项，新增名称与签名差异单列。（`scripts/report-engine-api-coverage.mjs` 读取进程清单和 `KBE_SYMBOLS` AST，稳定生成 `docs/generated/engine-api-coverage.md`；新增 `report:engine-api-coverage` / `check:engine-api-coverage` 命令，逐角色列名称与签名，并单列精选签名差异；再生成一致，Vitest 通过。）
 - [ ] KAPI-08 [P1] （KAPI-02）分离精选说明和进程可见性。给角色专用 API 补说明不会扩大无角色补全集。
 - [ ] KAPI-09 [P1] （KAPI-08）补数据库命令与两个数据库类型别名的中英文说明，保留三种命令签名文本。
 - [ ] KAPI-10 [P1] （KAPI-08）补四个文件描述符注册与注销函数的说明，验证两种注册回调签名。

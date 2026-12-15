@@ -3258,6 +3258,8 @@
   },
   "homepage": "https://cuihairu.github.io/kode/",
   "scripts": {
+    "report:engine-api-coverage": "node scripts/report-engine-api-coverage.mjs --write",
+    "check:engine-api-coverage": "node scripts/report-engine-api-coverage.mjs --check",
     "vscode:prepublish": "pnpm run compile && pnpm run bundle",
     "clean": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\"",
     "compile": "node scripts/write-build-commit.mjs && tsc -p ./",
