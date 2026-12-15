@@ -4,6 +4,7 @@ export type TypeExpression =
   | { kind: 'literal'; value: string | number | boolean | null }
   | { kind: 'any'; explicit: boolean }
   | { kind: 'unknown'; reason: string }
+  | { kind: 'conflict'; candidates: TypeExpression[] }
   | { kind: 'none' };
 
 export type TypeEvidenceSource = 'annotation' | 'pyrefly' | 'config' | 'inference' | 'engine';
@@ -40,6 +41,8 @@ function isTypeExpression(value: unknown): value is TypeExpression {
       return typeof value.explicit === 'boolean';
     case 'unknown':
       return typeof value.reason === 'string' && value.reason.length > 0;
+    case 'conflict':
+      return Array.isArray(value.candidates) && value.candidates.length > 1 && value.candidates.every(isTypeExpression);
     case 'none':
       return true;
     default:
