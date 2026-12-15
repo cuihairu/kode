@@ -317,17 +317,15 @@ function materializeLiteral(text: string, binding: string, file: string, line: n
 
 /**
  * Scan module-level dict/list literal bindings in config-directory files and
- * materialize a named TypedDict per record shape. Disabled when settings.enabled
- * is false (returns []); files must match configDirGlobs (same contract as
+ * materialize a named TypedDict per record shape. This exporter follows its
+ * own `python.stubExport` gate; `settings.enabled` controls diagnostics only.
+ * Files must match configDirGlobs (same contract as
  * configDataMutation.collectConfigSchema).
  */
 export function collectConfigTypedDicts(
   sources: readonly ConfigSourceInput[],
   settings: ConfigDataSettings
 ): ConfigTypedDict[] {
-  if (!settings.enabled) {
-    return [];
-  }
   const out: ConfigTypedDict[] = [];
   const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
   for (const source of sources) {
