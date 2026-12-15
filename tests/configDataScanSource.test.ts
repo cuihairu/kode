@@ -84,7 +84,7 @@ describe('configData 全扫触发器分工契约(源级)', () => {
   });
 
   it('全扫取文走 readConfigScanSourceText,文件内零 openTextDocument 调用', () => {
-    expect(source).toMatch(/const text = await readConfigScanSourceText\(uri, vscode\.workspace\.textDocuments\)/);
+    expect(source).toMatch(/const text = await readConfigScanSourceText\(vscode\.Uri\.file\(absolutePath\), vscode\.workspace\.textDocuments\)/);
     // 调用形状守卫(注释里提及历史不红):任何 .openTextDocument( 调用即红
     expect(/\.openTextDocument\(/.test(source)).toBe(false);
   });

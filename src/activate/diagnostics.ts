@@ -16,6 +16,7 @@ import {
 } from '../scanRoots';
 import { normalizeFileIdentity } from '../backend/pathIdentity';
 import { readConfigScanSourceText } from '../backend/configDataScanSource';
+import { ConfigSourceDiscovery, type ConfigSourceFile } from '../backend/configSourceDiscovery';
 import { CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT, computeConfigContractFindings } from '../backend/configContractDiagnostics';
 import {
   ConfigDataIndex,
@@ -783,19 +784,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     };
 
     type FileChange = { uri: vscode.Uri; deleted: boolean };
-    type ScannedFile = { uri: vscode.Uri; file: string };
     const changes = new Map<string, FileChange>();
     const edited = new Set<string>();
-    let files = new Map<string, ScannedFile>();
+    const configSourceDiscovery = new ConfigSourceDiscovery();
     let index: ConfigDataIndex | undefined;
     let schema: readonly ConfigSchemaEntry[] = [];
-    // Config-dict TypedDict materialization: keep the live config sources (same
-    // set the index consumes) so the .pyi stub can be regenerated from the exact
-    // current snapshot on every discover/incremental update.
-    let configSources: ConfigSourceInput[] = [];
     const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): void => {
       const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
-      const sources = partitionConfigSources(root, configSources, folders);
+      const sources = partitionConfigSources(root, configSourceDiscovery.snapshot().sources, folders);
       void exportConfigTypedDictStubs(undefined, { silent: true, sources, settings });
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
@@ -807,13 +803,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     let projectReady = false;
     let generation = 0;
 
-    const describeFile = (root: string, uri: vscode.Uri): ScannedFile => ({
-      uri,
+    const describeFile = (root: string, uri: vscode.Uri): ConfigSourceFile => ({
+      key: normalizeFileIdentity(uri.fsPath),
+      absolutePath: uri.fsPath,
       file: path.relative(root, uri.fsPath).replace(/\\/g, '/')
     });
-    const readSource = async ({ uri, file }: ScannedFile): Promise<ConfigSourceInput | null> => {
+    const readSource = async ({ absolutePath, file }: ConfigSourceFile): Promise<ConfigSourceInput | null> => {
       try {
-        const text = await readConfigScanSourceText(uri, vscode.workspace.textDocuments);
+        const text = await readConfigScanSourceText(vscode.Uri.file(absolutePath), vscode.workspace.textDocuments);
         return { file, text };
       } catch {
         return null;
@@ -893,7 +890,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             watchRoots([]);
             index = undefined;
             projectReady = false;
-            files.clear();
+            configSourceDiscovery.clear();
             schema = [];
             collection.clear();
             return;
@@ -902,8 +899,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           if (disposed || current !== generation) {
             return;
           }
-          const nextFiles = new Map<string, ScannedFile>();
-          const sources: ConfigSourceInput[] = [];
+          const scanFiles: ConfigSourceFile[] = [];
           scope = getKbengineScanScope(excludedDirectories);
           watchRoots(scope.roots);
           const hasLayout = Boolean(getDefinitionWorkspaceLayout(root).entityDefsRoot);
@@ -913,21 +909,18 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               if (disposed || current !== generation) {
                 return;
               }
-              const file = describeFile(root, uri);
-              nextFiles.set(normalizeFileIdentity(uri.fsPath), file);
-              const source = await readSource(file);
-              if (source) { sources.push(source); }
+              scanFiles.push(describeFile(root, uri));
             }
           }
           if (disposed || current !== generation) {
             return;
           }
+          const snapshot = await configSourceDiscovery.discover(root, scanFiles, readSource, () => disposed || current !== generation);
+          if (!snapshot || disposed || current !== generation) { return; }
           index = new ConfigDataIndex(settings);
           projectReady = hasLayout;
-          files = nextFiles;
-          configSources = sources;
           collection.clear();
-          publishFindings(root, index.update(sources));
+          publishFindings(root, index.update([...snapshot.sources]));
           schema = index.schema;
           exportConfigSnapshot(root, settings);
           return;
@@ -936,40 +929,20 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         if (!root || !index || !projectReady) {
           return;
         }
-        const updated: ConfigSourceInput[] = [];
-        const removed: string[] = [];
+        const sourceChanges: { file: ConfigSourceFile; deleted: boolean }[] = [];
+        const knownFiles = configSourceDiscovery.snapshot().files;
         for (const [key, change] of batch) {
           if (!scope?.includes(change.uri.fsPath)) {
             continue;
           }
-          const file = files.get(key) ?? describeFile(root, change.uri);
-          const source = change.deleted ? null : await readSource(file);
-          if (disposed || current !== generation) {
-            return;
-          }
-          if (source) {
-            if (files.has(key) || files.size < 20000) {
-              files.set(key, file);
-              updated.push(source);
-            }
-          } else if (change.deleted) {
-            files.delete(key);
-            removed.push(file.file);
-          }
+          const file = knownFiles.get(key) ?? describeFile(root, change.uri);
+          sourceChanges.push({ file, deleted: change.deleted });
         }
-        publishFindings(root, index.update(updated, removed));
+        const update = await configSourceDiscovery.update(sourceChanges, readSource, 20000, () => disposed || current !== generation);
+        if (!update || disposed || current !== generation) { return; }
+        publishFindings(root, index.update(update.updated, update.removed));
         schema = index.schema;
-        if (updated.length > 0 || removed.length > 0) {
-          // Rebuild the live source snapshot (upsert on update, drop on delete)
-          // and regenerate the TypedDict .pyi from the current set.
-          const byFile = new Map(configSources.map(source => [source.file, source]));
-          for (const source of updated) {
-            byFile.set(source.file, source);
-          }
-          for (const file of removed) {
-            byFile.delete(file);
-          }
-          configSources = [...byFile.values()];
+        if (update.updated.length > 0 || update.removed.length > 0) {
           const settings = readConfigDataSettings();
           exportConfigSnapshot(root, settings);
         }

@@ -44,7 +44,7 @@
 - [x] KTYPE-02 [P0] 定义递归类型和证据结构。往返序列化保留嵌套容器、来源、版本、显式 Any、未知原因与 None。（新增 `backend/typeFact.ts` 定义递归 named/union/literal/Any/unknown/None 类型及来源/位置/版本证据，附带运行时校验的 JSON 往返；测试涵盖嵌套 list/dict、显式 Any、unknown 原因、None 与坏载荷，1/1；tsc 通过）
 - [x] KTYPE-03 [P0] （KTYPE-02）实现候选合并纯函数。精确元素能补未知，显式 Any 不收窄，声明冲突与回包顺序无关。（新增 `backend/typeFactMerge.ts`；精确类型递归填充容器内未知，保留显式 Any，将多声明冲突编码为排序稳定的 conflict，非声明差异合并为 union；定向测试 5/5、tsc 通过）
 - [x] KTYPE-04 [P0] （KTYPE-01、KTYPE-02、KTYPE-03）建立按版本读取的 TypeQueryService。相同快照复用结果，旧版本不能覆盖新版本。（新增 `backend/typeQueryService.ts`，以完整查询键隔离缓存、按快照版本读取并去重并发请求；版本栅栏拒绝迟到的旧结果；相关单测 10/10、tsc 通过）
-- [ ] KTYPE-05 [P0] 从 `activate/diagnostics.ts` 提取配置源发现服务。全量和增量订阅共用一份工作区快照，两个消费者只扫描一次。
+- [x] KTYPE-05 [P0] 从 `activate/diagnostics.ts` 提取配置源发现服务。全量和增量订阅共用一份工作区快照，两个消费者只扫描一次。（新增 `backend/configSourceDiscovery.ts` 管理全量发现、增量更新及唯一文件/源快照；诊断索引和 TypedDict 导出均从该快照读取，编辑源每次只读一次；取消/删除/读取失败保留行为受测；相关测试 53/53、tsc 通过）
 - [ ] KTYPE-06 [P0] （KTYPE-05）将配置诊断改成快照订阅者。关闭诊断不阻塞独立启用的类型生成，重载后无重复 watcher。
 - [ ] KTYPE-07 [P0] （KTYPE-05）统一字面量与声明式配置的 Schema 合并。显式绑定只覆盖匹配字段，保留来源和可选性。
 - [ ] KTYPE-08 [P0] （KTYPE-07）让 TypedDict 生成读取统一 Schema。LF/CRLF、嵌套列表和重名字段样例保持一致，手写桩不被覆盖。
