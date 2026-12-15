@@ -16,7 +16,7 @@ import {
 } from '../scanRoots';
 import { normalizeFileIdentity } from '../backend/pathIdentity';
 import { readConfigScanSourceText } from '../backend/configDataScanSource';
-import { ConfigSourceDiscovery, type ConfigSourceFile } from '../backend/configSourceDiscovery';
+import { ConfigSourceDiscovery, ConfigSourceWatchScope, shouldDiscoverConfigSources, type ConfigSourceFile } from '../backend/configSourceDiscovery';
 import { CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT, computeConfigContractFindings } from '../backend/configContractDiagnostics';
 import {
   ConfigDataIndex,
@@ -795,7 +795,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       void exportConfigTypedDictStubs(undefined, { silent: true, sources, settings });
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
-    let watchers: vscode.Disposable[] = [];
+    const watchScope = new ConfigSourceWatchScope<vscode.Disposable>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
     let disposed = false;
@@ -852,8 +852,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       return true;
     };
     const watchRoots = (roots: readonly string[]): void => {
-      watchers.forEach(watcher => watcher.dispose());
-      watchers = roots.flatMap(root => {
+      watchScope.replace(() => roots.flatMap(root => {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, '**/*.py'));
         return [
           watcher,
@@ -861,7 +860,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           watcher.onDidCreate(uri => queueChange(uri, 'create')),
           watcher.onDidDelete(uri => queueChange(uri, 'delete'))
         ];
-      });
+      }));
     };
 
     const updateConfigData = async (): Promise<void> => {
@@ -879,13 +878,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         discover ||= Boolean(!projectReady && root && getDefinitionWorkspaceLayout(root).entityDefsRoot);
         if (discover) {
           const settings = readConfigDataSettings();
+          const typedDictExportEnabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
           // CFG-GETCHAIN-003: the declarative config-manager stub reads
           // kbengine.configData.schemas only (no config source snapshot in the
           // content), so it is exported before the configData enabled gate —
           // switching the config diagnostics off must not swallow a declared
           // schema, and it never needs the scanned sources.
           void exportConfigGetChainStubs(undefined, { silent: true });
-          if (!root || !settings.enabled) {
+          if (!root || !shouldDiscoverConfigSources(settings.enabled, typedDictExportEnabled)) {
             scope = undefined;
             watchRoots([]);
             index = undefined;
@@ -998,7 +998,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       { dispose: () => {
         disposed = true;
         if (timer !== undefined) { clearTimeout(timer); }
-        watchRoots([]);
+        watchScope.dispose();
       } }
     );
     void updateConfigData();

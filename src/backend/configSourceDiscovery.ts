@@ -23,6 +23,26 @@ export interface ConfigSourceUpdate {
   removed: string[];
 }
 
+/** Source discovery is shared while either diagnostics or TypedDict export needs it. */
+export function shouldDiscoverConfigSources(diagnosticsEnabled: boolean, typedDictExportEnabled: boolean): boolean {
+  return diagnosticsEnabled || typedDictExportEnabled;
+}
+
+/** Replaces a set of file watchers without leaving duplicate subscriptions behind. */
+export class ConfigSourceWatchScope<T extends { dispose(): unknown }> {
+  private current: T[] = [];
+
+  replace(create: () => T[]): void {
+    this.dispose();
+    this.current = create();
+  }
+
+  dispose(): void {
+    for (const item of this.current) { item.dispose(); }
+    this.current = [];
+  }
+}
+
 /** Owns the single source snapshot shared by config diagnostics and stub generation. */
 export class ConfigSourceDiscovery {
   private root = '';

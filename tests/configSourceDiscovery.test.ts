@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigSourceDiscovery, type ConfigSourceFile } from '../src/backend/configSourceDiscovery';
+import {
+  ConfigSourceDiscovery, ConfigSourceWatchScope, shouldDiscoverConfigSources, type ConfigSourceFile
+} from '../src/backend/configSourceDiscovery';
 
 const file = (name: string): ConfigSourceFile => ({
   key: `D:/project/scripts/config/${name}.py`,
@@ -8,6 +10,23 @@ const file = (name: string): ConfigSourceFile => ({
 });
 
 describe('config source snapshot discovery', () => {
+  it('keeps discovery active when either diagnostics or TypedDict export is enabled', () => {
+    expect(shouldDiscoverConfigSources(false, true)).toBe(true);
+    expect(shouldDiscoverConfigSources(true, false)).toBe(true);
+    expect(shouldDiscoverConfigSources(false, false)).toBe(false);
+  });
+
+  it('disposes old file watchers when replacing roots and on shutdown', () => {
+    const scope = new ConfigSourceWatchScope<{ dispose(): void }>();
+    const disposed = [0, 0, 0];
+    scope.replace(() => [{ dispose: () => { disposed[0] += 1; } }, { dispose: () => { disposed[1] += 1; } }]);
+    scope.replace(() => [{ dispose: () => { disposed[2] += 1; } }]);
+    expect(disposed).toEqual([1, 1, 0]);
+    scope.dispose();
+    scope.dispose();
+    expect(disposed).toEqual([1, 1, 1]);
+  });
+
   it('reads each discovered source once and publishes the same snapshot to consumers', async () => {
     const discovery = new ConfigSourceDiscovery();
     const calls = new Map<string, number>();
