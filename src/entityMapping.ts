@@ -2211,6 +2211,20 @@ export class EntityMappingManager {
     return gaps;
   }
 
+  /**
+   * A save can race the filesystem watcher: the diagnostics queue may run
+   * before its debounced invalidation callback and observe the previous .def
+   * snapshot. Force the saved definition through the normal parser so the
+   * caller can publish diagnostics only after declarations and Python bindings
+   * have been rebuilt from disk.
+   */
+  async refreshDefFileForDiagnostics(defFile: string): Promise<void> {
+    this.ensureStartup();
+    const current = this.mappingIndexesByRoot.get(normalizeLookupPath(defFile));
+    const category = current?.rootCategory ?? 'entity';
+    await this.parseDefFile(path.basename(defFile, '.def'), defFile, undefined, category, true);
+  }
+
   // --- DEF-LUT-001: def->py method jump reverse lookup table (2026-11-18 user ruling "execute") ------
   // Acceleration-layer iron rule: hit answers directly / missing returns empty instantly / miss walks the existing slow chain -- after the LUT is cleared, queries
   // must match the slow chain. Building starts only from the warmup-complete callback after the gate releases (nail (7): un-released

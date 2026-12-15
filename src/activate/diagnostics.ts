@@ -1165,6 +1165,30 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   );
   context.subscriptions.push(defMethodConsistencyRevalidateCommand);
 
+  // A definition/Python save can publish before EntityMappingManager's
+  // debounced filesystem watcher has rebuilt the cross-file method index.
+  // Serialize one fresh parse after the save, then invalidate the scheduler's
+  // same-version mark and recompute the affected open .def diagnostics.
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => {
+    const defFile = isDefDocument(document)
+      ? document.uri.fsPath
+      : isPythonDocument(document)
+        ? entityMappingManager.getDefFileForPythonFile(document.uri.fsPath)
+        : undefined;
+    if (!defFile) { return; }
+    void entityMappingManager.refreshDefFileForDiagnostics(defFile).then(() => {
+      defMethodConsistencyScheduler.invalidateAll();
+      for (const openDocument of vscode.workspace.textDocuments) {
+        if (isDefDocument(openDocument) &&
+            normalizeFileIdentity(openDocument.uri.fsPath) === normalizeFileIdentity(defFile)) {
+          scheduleDefMethodConsistencyDiagnostics(openDocument, 'immediate');
+        }
+      }
+    }).catch(error => {
+      console.warn(`[kbengine def method consistency] refresh after save failed: ${String(error)}`);
+    });
+  }));
+
   // GEN-DEF-1e: user_type three-contract-method missing warning (the impl class lacks createObjFromDict/
   // getDictFromObj/isSameType → the engine implementation-module load necessarily fails). Own diagnostic set +
   // own scheduler (the shared scheduler has one queue slot per URI, same C-19 paradigm). Diagnostics anchored on the

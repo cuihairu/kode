@@ -132,6 +132,24 @@ describe('collectDefMethodImplementationGaps(正向:def 有 Python 无)', () => 
     });
   });
 
+  it('保存 .def 与 Python 实现后强制刷新同版本索引，撤销先前的缺实现诊断', async () => {
+    const ws = buildWorkspace();
+    roots.push(ws.root);
+    await withStubbedDefs([ws.avatarDef], async () => {
+      const manager = await makeManager();
+      const initialDef = fs.readFileSync(ws.avatarDef, 'utf8');
+      fs.writeFileSync(ws.avatarDef, initialDef.replace('    <onTick/>', '    <onTick/>\n    <onBaseAdded/>'), 'utf8');
+      await manager.refreshDefFileForDiagnostics(ws.avatarDef);
+      expect((await manager.collectDefMethodImplementationGaps(ws.avatarDef)).map(gap => gap.name)).toContain('onBaseAdded');
+
+      fs.writeFileSync(ws.basePy, `${BASE_PY}    def onBaseAdded(self):\n        pass\n`, 'utf8');
+      await manager.refreshDefFileForDiagnostics(ws.avatarDef);
+      const refreshedGaps = await manager.collectDefMethodImplementationGaps(ws.avatarDef);
+      expect(refreshedGaps.map(gap => gap.name)).not.toContain('onBaseAdded');
+      expect(refreshedGaps.map(gap => gap.name)).toContain('onTick');
+    });
+  });
+
   it('父类链已实现 = 已实现(用户报「提了无数次」的误报面):def 方法在共享父类 → 零缺口', async () => {
     const ws = buildWorkspace();
     roots.push(ws.root);
