@@ -489,6 +489,42 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 280
   },
   {
+    name: 'registerReadFileDescriptor',
+    kind: 'function',
+    signature: 'def registerReadFileDescriptor(fileDescriptor: int, callback: Callback) -> None',
+    summary: '将文件描述符注册到引擎网络分发器；可读时调用回调并传入该描述符。',
+    summaryEn: 'Register a file descriptor with the engine network dispatcher; the callback receives that descriptor when it becomes readable.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 272
+  },
+  {
+    name: 'registerWriteFileDescriptor',
+    kind: 'function',
+    signature: 'def registerWriteFileDescriptor(fileDescriptor: int, callback: Callback) -> None',
+    summary: '将文件描述符注册到引擎网络分发器；可写时调用回调并传入该描述符。',
+    summaryEn: 'Register a file descriptor with the engine network dispatcher; the callback receives that descriptor when it becomes writable.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 275
+  },
+  {
+    name: 'deregisterReadFileDescriptor',
+    kind: 'function',
+    signature: 'def deregisterReadFileDescriptor(fileDescriptor: int) -> None',
+    summary: '从引擎网络分发器注销文件描述符的可读通知。',
+    summaryEn: 'Remove read notifications for a file descriptor from the engine network dispatcher.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 278
+  },
+  {
+    name: 'deregisterWriteFileDescriptor',
+    kind: 'function',
+    signature: 'def deregisterWriteFileDescriptor(fileDescriptor: int) -> None',
+    summary: '从引擎网络分发器注销文件描述符的可写通知。',
+    summaryEn: 'Remove write notifications for a file descriptor from the engine network dispatcher.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 279
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
