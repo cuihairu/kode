@@ -20,7 +20,7 @@
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）
 - [x] KAPI-03 [P0] 建立引擎视图版本键。切换引擎根、版本、角色或清单时仅对应视图变化，编辑译文不变。（`src/backend/engineApiView.ts` 以根路径、引擎版本、角色及所选清单签名摘要生成稳定身份，不含显示语言和译文；`tests/engineApiView.test.ts` 覆盖四种失效维度、路径规范化及清单顺序无关；Vitest 通过。）
 - [x] KAPI-04 [P0] （KAPI-02、KAPI-03）接入只读引擎适配器。查询层异常时仍能用原路径得到签名、双语说明和定义位置。（新增 `backend/engineApiAdapter.ts` 并接入补全、悬停、定义与引擎源码命令；`tests/engineApiAdapter.test.ts` 验证读失败回退保留签名、双语说明、定义锚点及角色不可见；4 个适配器/索引定向测试通过，`tsc -p ./ --noEmit` 通过。）
-- [ ] KAPI-05 [P0] 验证生成目录存在同名 `KBEngine` 时的搜索顺序。Base、Cell、common 各自导入正确的 API，用户路径不被重写。
+- [x] KAPI-05 [P0] 验证生成目录存在同名 `KBEngine` 时的搜索顺序。Base、Cell、common 各自导入正确的 API，用户路径不被重写。（修复 `buildProcessEnvironments` 将 `stubs/generated/{role,common}` 暴露到 Pylance 导入路径的遮蔽冲突；`tests/pythonProcessStubs.test.ts` 强制 Base/Cell 先选角色桩、common 选共享桩、生成目录始终不入路径且自定义路径保留；`tests/inferredEnrichmentProviders.test.ts` T-04 禁遮蔽回归通过；共 29 passed、2 skipped。）
 - [ ] KAPI-06 [P0] （KAPI-04、KAPI-05）录制同工程迁移前后补全、悬停、签名与 F12 对照。变更配置并关闭 Pyrefly 后结果仍一致。
 - [ ] KAPI-07 [P1] 生成可重复执行的精选表差异报告。对照 123 个清单名称、45 个交集和 78 个缺项，新增名称与签名差异单列。
 - [ ] KAPI-08 [P1] （KAPI-02）分离精选说明和进程可见性。给角色专用 API 补说明不会扩大无角色补全集。

@@ -76,7 +76,7 @@ describe('process API selection', () => {
 describe('process Python configuration', () => {
   it('keeps sibling script and stub roots out of each role environment', () => {
     const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', file =>
-      ['/p/scripts/base', '/p/scripts/cell', '/p/scripts/bots'].includes(file));
+      ['/p/scripts/base', '/p/scripts/cell', '/p/scripts/bots'].includes(file.replace(/\\/g, '/')));
     const base = envs.find(e => e.root === 'scripts/base')!;
     expect(base.extraPaths[0]).toBe('.kbengine/stubs/base');
     expect(base.extraPaths).not.toContain('scripts/cell');
@@ -89,7 +89,7 @@ describe('process Python configuration', () => {
 
   it('assets-first ordering: the assets root leads global extraPaths and every environment (K-PYRIGHTCONFIG-002)', () => {
     const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', file =>
-      ['/p/scripts/base', '/p/scripts/cell'].includes(file), [], '/p/assets');
+      ['/p/scripts/base', '/p/scripts/cell'].includes(file.replace(/\\/g, '/')), [], '/p/assets');
     // Every analysis context puts the assets root first.
     for (const env of envs) {
       expect(env.extraPaths[0]).toBe('assets');
@@ -97,6 +97,24 @@ describe('process Python configuration', () => {
     // Role isolation is untouched: the assets head adds no role directory.
     const base = envs.find(e => e.root === 'scripts/base')!;
     expect(base.extraPaths).not.toContain('scripts/cell');
+  });
+
+  it('keeps generated KBEngine packages out of imports and selects role/shared API roots', () => {
+    const envs = buildProcessEnvironments('/project', ['/project/scripts'], '/project/.kbengine/stubs', () => true,
+      ['${workspaceFolder}/custom-types']);
+    const base = envs.find(env => env.root === 'scripts/base')!;
+    const cell = envs.find(env => env.root === 'scripts/cell')!;
+    const shared = envs.find(env => env.root === '.kbengine/stubs/shared')!;
+
+    expect(base.extraPaths.slice(0, 2)).toEqual(['.kbengine/stubs/base', '.kbengine/stubs/shared']);
+    expect(cell.extraPaths.slice(0, 2)).toEqual(['.kbengine/stubs/cell', '.kbengine/stubs/shared']);
+    expect(shared.extraPaths.slice(0, 2)).toEqual(['.kbengine/stubs/shared', '.kbengine/stubs']);
+    for (const env of envs) {
+      expect(env.extraPaths.some(entry => entry.includes('.kbengine/stubs/generated')),
+        `${env.root} must not import generated inference stubs`).toBe(false);
+    }
+    expect(base.extraPaths.at(-1)).toBe('custom-types');
+    expect(cell.extraPaths.at(-1)).toBe('custom-types');
   });
 
   it('K-PYRIGHTCONFIG-002: the generated config lands at the workspace root itself', async () => {
