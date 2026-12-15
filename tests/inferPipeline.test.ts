@@ -410,7 +410,7 @@ describe('runInfer(推断执行器)', () => {
     expect(result.message).toBeDefined();
   });
 
-  it('直接读取源码并按进程生成类型桩', async () => {
+  it('runs stubgen with supported inference options by process', async () => {
     const { root, files } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly' });
@@ -420,9 +420,11 @@ describe('runInfer(推断执行器)', () => {
       files,
       spawn: async (cmd, args) => {
         spawned.push({ cmd, args: [...args] });
-        return args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
-          : { code: 0, stdout: '', stderr: '' };
+        if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+        if (args[0] === 'stubgen' && args[1] === '--help') {
+          return { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' };
+        }
+        return { code: 0, stdout: '', stderr: '' };
       }
     });
     const result = await runInfer(makeContext(), deps, { silent: true });
@@ -436,6 +438,9 @@ describe('runInfer(推断执行器)', () => {
     expect(spawned[2].cmd).toBe('/opt/pyrefly');
     expect(spawned[2].args[0]).toBe('stubgen');
     expect(spawned[2].args).toContain('--python-version');
+    expect(spawned[2].args).toContain('--check-unannotated-defs=true');
+    expect(spawned[2].args).toContain('--infer-return-types');
+    expect(spawned[2].args).toContain('checked');
     expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs').replace(/\\/g, '/'));
     expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs', 'base').replace(/\\/g, '/'));
     expect(spawned[2].args).not.toContain(path.join(root, 'scripts', 'common'));
@@ -462,9 +467,11 @@ describe('runInfer(推断执行器)', () => {
       files,
       spawn: async (_cmd, args) => {
         calls.push([...args]);
-        return args[0] === '--version'
-          ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
-          : { code: 0, stdout: '', stderr: '' };
+        if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+        if (args[0] === 'stubgen' && args[1] === '--help') {
+          return { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' };
+        }
+        return { code: 0, stdout: '', stderr: '' };
       }
     });
     await runInfer(makeContext(), deps, { silent: true });
@@ -507,6 +514,48 @@ describe('runInfer(推断执行器)', () => {
     expect(runs).toBeGreaterThan(firstRun);
   });
 
+  it('reuse fingerprint includes inference capabilities and reruns when they change', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const binary = path.join(root, 'pyrefly-capability-cache');
+    fs.writeFileSync(binary, 'fake executable');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': binary });
+    let helpText = '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>';
+    let stubgenRuns = 0;
+    const deps = {
+      ...makeDeps({
+        files,
+        exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate),
+        spawn: async (_command: string, args: readonly string[], options: { cwd?: string }) => {
+          if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+          if (args[0] === 'stubgen' && args[1] === '--help') { return { code: 0, stdout: helpText, stderr: '' }; }
+          stubgenRuns += 1;
+          const output = args[args.indexOf('--output-dir') + 1]!;
+          for (const target of args.filter(arg => arg.endsWith('.py'))) {
+            const relative = path.relative(options.cwd!, target).replace(/\.py$/i, '.pyi');
+            const stub = path.join(output, relative);
+            fs.mkdirSync(path.dirname(stub), { recursive: true });
+            fs.writeFileSync(stub, '# generated\n');
+          }
+          return { code: 0, stdout: '', stderr: '' };
+        }
+      }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles
+    };
+    const context = makeContext();
+    const options = { silent: true, reuse: true };
+    await runInfer(context, deps, options);
+    const firstRun = stubgenRuns;
+    await runInfer(context, deps, options);
+    expect(stubgenRuns).toBe(firstRun);
+
+    helpText = '--check-unannotated-defs[=<BOOL>]';
+    resetInferLogForTests();
+    await runInfer(context, deps, options);
+    expect(stubgenRuns).toBe(firstRun + 2);
+    expect(fs.existsSync(path.join(scriptsRoot, 'base', 'Avatar.py'))).toBe(true);
+  });
+
   it('非零退出码如实入账', async () => {
     const { root, files } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
@@ -526,9 +575,11 @@ describe('runInfer(推断执行器)', () => {
     const binary = path.join(root, 'pyrefly-legacy-options');
     configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
     let helpProbes = 0;
+    const stubgenArgs: string[][] = [];
     const spawn = async (_cmd: string, args: readonly string[]) => {
       if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
       if (args[0] === 'stubgen' && args[1] === '--help') { helpProbes += 1; return { code: 0, stdout: '--include-private', stderr: '' }; }
+      stubgenArgs.push([...args]);
       return { code: 0, stdout: '', stderr: '' };
     };
     const deps = makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate), spawn });
@@ -540,6 +591,7 @@ describe('runInfer(推断执行器)', () => {
     expect(lines.match(/pyrefly capability downgrade/g)).toHaveLength(1);
     expect(lines).toContain('--check-unannotated-defs');
     expect(lines).toContain('--infer-return-types');
+    expect(stubgenArgs.every(args => !args.includes('--check-unannotated-defs=true') && !args.includes('--infer-return-types'))).toBe(true);
   });
 
   it('pyrefly under a python < 3.8 install dir warns in the channel; a normal path stays quiet (PYREFLY-WIN37)', async () => {

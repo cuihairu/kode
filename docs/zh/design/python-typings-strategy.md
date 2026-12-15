@@ -52,10 +52,10 @@ flowchart TD
 | --- | --- | --- |
 | 无 | 0/5 | 五个函数均为 `Incomplete` |
 | `--check-unannotated-defs=true` | 0/5 | 仅检查函数体不够 |
-| `--infer-return-types checked` | 1/5 | 已声明参数 `a: Avatar` 的调用成功 |
+| `--infer-return-types checked` | 2/5 | 实体方法调用和字符串推导式成功 |
 | 两项同时启用 | 4/5 | 直接列表、同文件调用、实体调用和字符串推导式成功。空列表后 `append(1)` 仍为 `Incomplete` |
 
-这是小样例结果。生产参数仍需按二进制能力检查和实际工程验证。目标命令示意如下，按角色重复传入必要的搜索路径。
+四组实验已在 Windows、Pyrefly 1.5.2、目标 Python 3.7 下重跑。显式注解对照 `explicit_control` 在四组中始终为 `list[int]`；其余五个函数计入表中。可复现源码位于 [`tests/fixtures/pyrefly-return-inference/sample.py`](../../../tests/fixtures/pyrefly-return-inference/sample.py)，基础声明位于同目录 `entity_types.pyi`；源码按 LF 规范化后的 SHA-256 为 `b0c861c94ca500e2277ca5fa46ad97a179fe5f8e30b5d2db31348e3c87617790`。与早先记录相比，只有 `--infer-return-types checked` 的组由 1/5 修正为 2/5，原因是字符串推导式也获得了 `list[str]`。生产仍按二进制能力探测参数，完整源码推导结果还需结合实际工程验证。目标命令示意如下，按角色重复传入必要的搜索路径。
 
 ```text
 pyrefly stubgen --python-version <version> --include-private

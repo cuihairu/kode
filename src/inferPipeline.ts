@@ -614,7 +614,7 @@ export async function runInfer(
         logInferLine(l10nText('no python sources under {root}; skipped', { root: scriptsRoot }));
         continue;
       }
-      const cacheKey = `infer.generated.v1:${scriptsRoot}`;
+      const cacheKey = `infer.generated.v2:${scriptsRoot}`;
       let fingerprint: string | undefined;
       if (cache && deps.listInferenceFiles) {
         const binary = await fs.promises.stat(pyreflyPath);
@@ -624,7 +624,8 @@ export async function runInfer(
           return info && [file, info.mtimeMs, info.size];
         }));
         fingerprint = createHash('sha256').update(JSON.stringify([
-          pyreflyPath, binary.mtimeMs, pythonVersion, managedDir, stubDir, configs, sourceTree, stubTree
+          pyreflyPath, version, binary.mtimeMs, [...capabilities.supported].sort(),
+          pythonVersion, managedDir, stubDir, configs, sourceTree, stubTree
         ])).digest('hex');
         if (options.reuse && cache.get(cacheKey) === fingerprint) {
           const outputRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
@@ -666,6 +667,12 @@ export async function runInfer(
           return;
         }
         const args = ['stubgen', '--python-version', pythonVersion, '--include-private', '--output-dir', output];
+        if (capabilities.supported.has('check-unannotated-defs')) {
+          args.push('--check-unannotated-defs=true');
+        }
+        if (capabilities.supported.has('infer-return-types')) {
+          args.push('--infer-return-types', 'checked');
+        }
         for (const searchPath of new Set(searchPaths)) {
           if (deps.exists(searchPath)) {
             args.push('--search-path', searchPath);

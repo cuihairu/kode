@@ -52,10 +52,10 @@ Windows, Pyrefly 1.5.2, Python target 3.7. A fixture imported `Avatar` from `ent
 | --- | --- | --- |
 | None | 0/5 | All five returned `Incomplete` |
 | `--check-unannotated-defs=true` | 0/5 | Checking bodies alone was insufficient |
-| `--infer-return-types checked` | 1/5 | The call through an annotated `a: Avatar` succeeded |
+| `--infer-return-types checked` | 2/5 | The entity call and string comprehension succeeded |
 | Both | 4/5 | Literal list, local call, entity call and string comprehension succeeded. Empty list followed by `append(1)` stayed `Incomplete` |
 
-This is a small fixture. Verify capabilities and actual projects before deployment. Repeat search paths for each role. The planned invocation is shown across lines for readability.
+The four groups were rerun on Windows with Pyrefly 1.5.2 and Python target 3.7. The `explicit_control` annotation stayed `list[int]` in every group and is excluded from the five-function count. Reproducible source is in [`tests/fixtures/pyrefly-return-inference/sample.py`](../../../tests/fixtures/pyrefly-return-inference/sample.py), with the base declaration in `entity_types.pyi`. The LF-normalized source SHA-256 is `b0c861c94ca500e2277ca5fa46ad97a179fe5f8e30b5d2db31348e3c87617790`. The infer-only result is corrected from the earlier 1/5 record because the string comprehension also resolved to `list[str]`. Production probes capabilities per binary; verify inference results against actual projects. Repeat search paths for each role. The planned invocation is shown across lines for readability.
 
 ```text
 pyrefly stubgen --python-version <version> --include-private
