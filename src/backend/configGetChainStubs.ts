@@ -8,11 +8,7 @@
  * .pyi stub (Literal overloads for get/__getitem__/direct properties), which
  * Pylance consumes natively.
  *
- * This module = declaration parsing + stub text generation (testable pure
- * functions). **The disk-write / wiring surface is blocked by the
- * PYLANCE-CRASH-001 forensics gate** (task discipline: until the suspicion that
- * kode's disk writes trigger the Pylance crash is ruled out, nothing new is
- * written to stubPath) — wiring opens separately once that batch is released.
+ * exportConfigGetChainStubs handles workspace writes.
  */
 
 /**
@@ -109,13 +105,18 @@ export function generateConfigGetChainStubPyi(declarations: readonly ConfigGetCh
       body.push(`    @overload`);
       body.push(`    def get(self, key: Literal["${key}"]) -> ${type}: ...`);
     }
-    body.push(`    def get(self, key: str) -> object: ...`);
+    for (const { key, type } of decl.keys) {
+      body.push('    @overload');
+      body.push('    def get(self, key: Literal["' + key + '"], default: _Default) -> Union[' + type + ', _Default]: ...');
+    }
+    body.push('    @overload', '    def get(self, key: str) -> object: ...');
+    body.push('    @overload', '    def get(self, key: str, default: object) -> object: ...');
     body.push('');
     for (const { key, type } of decl.keys) {
       body.push(`    @overload`);
       body.push(`    def __getitem__(self, key: Literal["${key}"]) -> ${type}: ...`);
     }
-    body.push(`    def __getitem__(self, key: str) -> object: ...`);
+    body.push('    @overload', '    def __getitem__(self, key: str) -> object: ...');
     body.push('');
     for (const { key, type } of decl.keys) {
       body.push(`    ${key}: ${type}`);
@@ -136,7 +137,7 @@ export function generateConfigGetChainStubPyi(declarations: readonly ConfigGetCh
   }
   const imports = ['from typing import Literal, overload'];
   if (declarations.length > 0) {
-    imports.push('from dataclasses import dataclass');
+    imports.push('from dataclasses import dataclass', 'from typing import TypeVar, Union', '', '_Default = TypeVar("_Default")');
   }
   return [
     ...header,

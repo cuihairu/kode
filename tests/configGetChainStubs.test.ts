@@ -71,6 +71,8 @@ describe('generateConfigGetChainStubPyi(stub 文本生成)', () => {
     ]) {
       expect(pyi).toContain(line);
     }
+    expect(pyi).toContain('def get(self, key: Literal["hp"], default: _Default) -> Union[int, _Default]: ...');
+    expect(pyi).toContain('@overload\n    def __getitem__(self, key: str)');
     // __getitem__ 同套重载
     expect(pyi).toContain('def __getitem__(self, key: Literal["gold"]) -> int: ...');
     expect(pyi).toContain('def __getitem__(self, key: str) -> object: ...');
