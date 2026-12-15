@@ -17,8 +17,9 @@ import { getSpaceDataIndex, isSpaceDataIndexEnabled, type SpaceDataFamilySite, t
 import { jumpLog, jumpTimeStart, bootTrace } from '../navigationLog';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import { getPythonReceiverCallAtPosition, type PythonReceiverCall, getPythonSelfAccessAtPosition, getPythonMemberAccessAtPosition, type PythonMemberAccess } from '../backend/pythonLanguageUtils';
+import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTargets } from '../backend/entityCreateCallSites';
-import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getKbeSymbol, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
+import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
 import { pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, isKeyInsideLineComment, queryDataDictSitesForAccessMarked, resolveScopeRoot, type KbeDataDictSite } from '../globalDataIndex';
 import { withInteractiveScanBudget } from '../hoverBudget';
@@ -727,7 +728,7 @@ bootTrace('entry');
       getKbeAliases(document.getText())
     );
     const process = pythonProcessFromPath(document.fileName);
-    if (kbeAccess && getKbeSymbol(kbeAccess.symbol, process)) {
+    if (kbeAccess && engineApiAdapter.getSymbol(kbeAccess.symbol, process)) {
       const stub = buildKbeStubDocument(process);
       jumpLog('info', () => `前置命中 kbe-stub:${kbeAccess.symbol} → 内置桩`);
       return {
@@ -750,7 +751,7 @@ bootTrace('entry');
     const explicitlyImportedBase = !!pythonBase && baseImports?.has(pythonBase.split('.')[0]) === true;
     if (classBase) {
       const fromImports = getKbeFromImportedSymbols(document.getText());
-      if (fromImports.has(classBase) && getKbeSymbol(classBase, process)) {
+      if (fromImports.has(classBase) && engineApiAdapter.getSymbol(classBase, process)) {
         const stub = buildKbeStubDocument(process);
         jumpLog('info', () => `前置命中 class-base:${classBase} → kbe from-import 桩`);
         return {

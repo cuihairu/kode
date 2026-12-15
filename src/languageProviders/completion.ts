@@ -26,7 +26,8 @@ import { awaitDataDictIndexReady, awaitSpaceDataIndexReady, isPythonDataDictInde
 import { l10nText } from '../nlsRuntime';
 import { getHoverLanguage } from '../hoverLocale';
 import { getPythonSelfCompletionContext } from '../backend/pythonLanguageUtils';
-import { filterKbeSymbols, getKbeAliases, getKbeCompletionContext, kbeCompletionDocumentation } from '../kbeModuleIndex';
+import { getKbeAliases, getKbeCompletionContext, kbeCompletionDocumentation } from '../kbeModuleIndex';
+import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath, processApiSymbols } from '../backend/pythonProcess';
 import { EngineApiCatalog } from '../backend/engineApiMetadata';
 import { getEngineVersion } from '../engineVersion';
@@ -1278,7 +1279,7 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
     const kbeAliases = getKbeAliases(document.getText());
     const kbeContext = getKbeCompletionContext(linePrefix, kbeAliases);
     if (kbeContext) {
-      const entries = filterKbeSymbols(kbeContext.partialSymbol, pythonProcessFromPath(document.fileName));
+      const entries = engineApiAdapter.filterSymbols(kbeContext.partialSymbol, pythonProcessFromPath(document.fileName));
       return entries.map(entry => {
         const item = new vscode.CompletionItem(
           entry.name,

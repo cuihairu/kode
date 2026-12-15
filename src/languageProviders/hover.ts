@@ -43,7 +43,8 @@ import { cellScriptRoleAndEntity, collectCellDataDefUniverse, fetchCellDataKeys,
 import { cellDataProvenStateAtLine } from '../backend/cellDataCallbackCheck';
 import { cellDataHoverMarkdown } from '../backend/cellDataHover';
 import { collectCreationParamsKeys, createNamespaceTimelineMarkdown } from '../backend/createNamespaceTimeline';
-import { getKbeAliases, getKbeSymbol, resolveKbeAccessAtPosition, buildEntityTypeRuntimeHints } from '../kbeModuleIndex';
+import { getKbeAliases, resolveKbeAccessAtPosition, buildEntityTypeRuntimeHints } from '../kbeModuleIndex';
+import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, inferDataDictValueType, isKeyInsideLineComment, queryDataDictSitesForAccess, resolveScopeRoot } from '../globalDataIndex';
 import type { DictValueTypeStore } from '../dictValueTypes';
@@ -1596,7 +1597,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           getKbeAliases(document.getText())
         );
         if (kbeAccess) {
-          const kbeEntry = getKbeSymbol(kbeAccess.symbol, pythonProcessFromPath(document.fileName));
+          const kbeEntry = engineApiAdapter.getSymbol(kbeAccess.symbol, pythonProcessFromPath(document.fileName));
           if (kbeEntry) {
             // API-PARAM-HOVER-001: the create-entity family (entityTypeHint) attaches
             // the entityType->runtime class mapping (workspace entity registry + on-disk class file existence).

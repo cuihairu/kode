@@ -36,6 +36,7 @@ import {
 } from '../backend/venvInterpreterPicker';
 import { detectDualActivation, formatDualActivationWarning } from '../backend/dualActivationConflict';
 import { readEngineApiMetadata } from '../backend/engineApiMetadata';
+import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { buildEngineProfileReport, renderEngineProfileReport } from '../backend/engineProfile';
 import { getEngineVersion } from '../engineVersion';
 import { findEngineRoot } from '../backend/engineCompatibility';
@@ -49,7 +50,6 @@ import {
   buildKbeStubDocument,
   buildKbeStubUriString,
   getKbeAliases,
-  getKbeSymbol,
   resolveKbeAccessAtPosition
 } from '../kbeModuleIndex';
 import { KBENGINE_SOURCE_REVEAL_COMMAND } from '../sourceRevealCommand';
@@ -439,7 +439,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
         symbolName = access?.symbol;
       }
       const stubProcess = editor ? pythonProcessFromPath(editor.document.fileName) : null;
-      const entry = symbolName ? getKbeSymbol(symbolName, stubProcess) : null;
+      const entry = symbolName ? engineApiAdapter.getSymbol(symbolName, stubProcess) : null;
       if (!entry) {
         void vscode.window.showWarningMessage(
           l10nText('No KBEngine module symbol here; run from a KBEngine access or pass a symbol name')

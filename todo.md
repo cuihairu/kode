@@ -19,7 +19,7 @@
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）
 - [x] KAPI-03 [P0] 建立引擎视图版本键。切换引擎根、版本、角色或清单时仅对应视图变化，编辑译文不变。（`src/backend/engineApiView.ts` 以根路径、引擎版本、角色及所选清单签名摘要生成稳定身份，不含显示语言和译文；`tests/engineApiView.test.ts` 覆盖四种失效维度、路径规范化及清单顺序无关；Vitest 通过。）
-- [ ] KAPI-04 [P0] （KAPI-02、KAPI-03）接入只读引擎适配器。查询层异常时仍能用原路径得到签名、双语说明和定义位置。
+- [x] KAPI-04 [P0] （KAPI-02、KAPI-03）接入只读引擎适配器。查询层异常时仍能用原路径得到签名、双语说明和定义位置。（新增 `backend/engineApiAdapter.ts` 并接入补全、悬停、定义与引擎源码命令；`tests/engineApiAdapter.test.ts` 验证读失败回退保留签名、双语说明、定义锚点及角色不可见；4 个适配器/索引定向测试通过，`tsc -p ./ --noEmit` 通过。）
 - [ ] KAPI-05 [P0] 验证生成目录存在同名 `KBEngine` 时的搜索顺序。Base、Cell、common 各自导入正确的 API，用户路径不被重写。
 - [ ] KAPI-06 [P0] （KAPI-04、KAPI-05）录制同工程迁移前后补全、悬停、签名与 F12 对照。变更配置并关闭 Pyrefly 后结果仍一致。
 - [ ] KAPI-07 [P1] 生成可重复执行的精选表差异报告。对照 123 个清单名称、45 个交集和 78 个缺项，新增名称与签名差异单列。
