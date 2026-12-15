@@ -26,7 +26,7 @@
 - [x] KAPI-08 [P1] （KAPI-02）分离精选说明和进程可见性。给角色专用 API 补说明不会扩大无角色补全集。（`KBE_SYMBOLS` 仍提供精选说明；无角色 `filterKbeSymbols` 改由八角色清单交集控制，并保留 `FixedDict` 模型与共享目标别名；角色专属说明可经 `getKbeSymbol` 读取但不会进入共享补全。定向 Vitest 88/88、`tsc -p ./ --noEmit` 通过。）
 - [x] KAPI-09 [P1] （KAPI-08）补数据库命令与两个数据库类型别名的中英文说明，保留三种命令签名文本。（`KBE_SYMBOLS` 增加 `executeRawDatabaseCommand`、`DatabaseCommandCallback`、`DatabaseCommandResult` 中英文说明并绑定已核验的引擎桩锚点；角色查询仍返回清单中的三种原始命令签名，两个别名仅接口进程可见；生成覆盖报告同步更新；相关 Vitest 55/55 通过。）
 - [x] KAPI-10 [P1] （KAPI-08）补四个文件描述符注册与注销函数的说明，验证两种注册回调签名。（为读/写注册与注销各补中英文说明和引擎桩锚点；`tests/engineFileDescriptorDocs.test.ts` 锁定 base/cell 的 `Callback` 与其他服务进程的 `FileDescriptorCallback` 两类签名及 bots 不可见；覆盖报告同步；定向测试 55/55 通过。）
-- [ ] KAPI-11 [P1] （KAPI-08）补 `urlopen` 说明，验证四个重载的参数与跳转。
+- [x] KAPI-11 [P1] （KAPI-08）补 `urlopen` 说明，验证四个重载的参数与跳转。（增加请求/回调的中英文说明和引擎声明锚点；`tests/engineUrlopenDocs.test.ts` 对八个角色核对完整四重载签名、回调五元组与 POST 参数；覆盖报告同步；定向 Vitest 55/55 通过。）
 - [ ] KAPI-12 [P1] （KAPI-08）补 `addTimer/delTimer/callback/cancelCallback` 说明，验证返回 ID 与取消参数。
 - [ ] KAPI-13 [P1] （KAPI-08）补 `getResFullPath/hasRes/listPathRes/matchPath/open` 说明，核对资源路径和返回类型。
 - [ ] KAPI-14 [P1] （KAPI-08）补 `addBots/bots/disconnect/fireEvent/player` 说明，核对客户端与机器人角色边界。

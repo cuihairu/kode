@@ -525,6 +525,15 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 279
   },
   {
+    name: 'urlopen',
+    kind: 'function',
+    signature: 'def urlopen(url: str, callback: Union[Callback, None] = None, postData: Union[bytes, None] = None, headers: Union[Dict[str, str], None] = None) -> None',
+    summary: '异步发送 HTTP/HTTPS 请求；回调参数为状态码、响应数据、响应头、成功标记和最终 URL。提供 postData 时发送 POST，可附加请求头。',
+    summaryEn: 'Send an HTTP/HTTPS request asynchronously. The callback receives status code, response data, response headers, success flag, and final URL. Supplying postData sends POST; custom request headers are supported.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 303
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
