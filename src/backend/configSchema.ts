@@ -24,6 +24,75 @@ export interface MergedConfigSchema {
   fields: ConfigSchemaField[];
 }
 
+export interface ConfigGetChainDeclarationLike {
+  manager: string;
+  keys: readonly { key: string; type: string }[];
+  source?: string;
+}
+
+export interface ConfigTypedDictLike {
+  name: string;
+  sourceVar: string;
+  file: string;
+  line: number;
+  fields: readonly { name: string; type: string }[];
+  nested?: readonly ConfigTypedDictLike[];
+}
+
+function unpackOptional(typeText: string): { typeText: string; optional: boolean } {
+  const match = /^NotRequired\[(.*)\]$/.exec(typeText);
+  return match ? { typeText: match[1], optional: true } : { typeText, optional: false };
+}
+
+export function configTypedDictSchema(typedDicts: readonly ConfigTypedDictLike[]): ConfigSchemaContribution[] {
+  const out: ConfigSchemaContribution[] = [];
+  const visit = (record: ConfigTypedDictLike, target: string): void => {
+    out.push({
+      target,
+      fields: record.fields.map(field => ({
+        name: field.name,
+        ...unpackOptional(field.type),
+        origins: [{ kind: 'literal', file: record.file, line: record.line }]
+      }))
+    });
+    for (const child of record.nested ?? []) { visit(child, `${target}.${child.name}`); }
+  };
+  for (const record of typedDicts) { visit(record, record.sourceVar); }
+  return out;
+}
+
+export function declaredConfigSchema(declarations: readonly ConfigGetChainDeclarationLike[]): ConfigSchemaContribution[] {
+  return declarations.map(declaration => ({
+    target: declaration.manager,
+    fields: declaration.keys.map(({ key, type }) => ({
+      name: key,
+      ...unpackOptional(type),
+      origins: [{ kind: 'declaration' as const, ...(declaration.source ? { file: declaration.source } : {}) }]
+    }))
+  }));
+}
+
+export function applyMergedConfigSchemas<T extends ConfigTypedDictLike>(
+  typedDicts: readonly T[],
+  schemas: readonly MergedConfigSchema[]
+): T[] {
+  const byTarget = new Map(schemas.map(schema => [schema.target, schema]));
+  const apply = (record: T, target: string): T => {
+    const schema = byTarget.get(target);
+    const typeByField = new Map((schema?.fields ?? []).map(field => [field.name, field]));
+    const fields = record.fields.map(field => {
+      const merged = typeByField.get(field.name);
+      if (!merged) { return { ...field }; }
+      const baseType = field.type.replace(/^NotRequired\[(.*)\]$/, '$1');
+      const typeText = merged.optional ? `NotRequired[${merged.typeText}]` : merged.typeText;
+      return { ...field, type: typeText || baseType };
+    });
+    const nested = record.nested?.map(child => apply(child as T, `${target}.${child.name}`));
+    return { ...record, fields, ...(nested ? { nested } : {}) };
+  };
+  return typedDicts.map(record => apply(record, record.sourceVar));
+}
+
 /**
  * Merge source-derived and declared fields. A declaration is authoritative only
  * for fields that match a literal schema on the same binding; otherwise its

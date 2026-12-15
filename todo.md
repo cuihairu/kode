@@ -47,7 +47,7 @@
 - [x] KTYPE-05 [P0] 从 `activate/diagnostics.ts` 提取配置源发现服务。全量和增量订阅共用一份工作区快照，两个消费者只扫描一次。（新增 `backend/configSourceDiscovery.ts` 管理全量发现、增量更新及唯一文件/源快照；诊断索引和 TypedDict 导出均从该快照读取，编辑源每次只读一次；取消/删除/读取失败保留行为受测；相关测试 53/53、tsc 通过）
 - [x] KTYPE-06 [P0] （KTYPE-05）将配置诊断改成快照订阅者。关闭诊断不阻塞独立启用的类型生成，重载后无重复 watcher。（发现条件改为配置诊断或 `python.stubExport` 任一启用；TypedDict 收集不再继承诊断开关；抽出可替换/幂等销毁的 watcher scope，诊断与 TypedDict 导出从同一快照消费；测试覆盖独立开关、收集器门控与重复替换清理，50/50 + 独立门控测试、tsc 通过）
 - [x] KTYPE-07 [P0] （KTYPE-05）统一字面量与声明式配置的 Schema 合并。显式绑定只覆盖匹配字段，保留来源和可选性。（新增纯函数 `backend/configSchema.ts` 与统一字段/来源结构；显式声明按 target+字段名精确覆盖，类型改写时保留字面量 optional 状态及两侧来源，未匹配字段不误加入；声明独有 target 保留完整字段；测试 2/2、tsc 通过）
-- [ ] KTYPE-08 [P0] （KTYPE-07）让 TypedDict 生成读取统一 Schema。LF/CRLF、嵌套列表和重名字段样例保持一致，手写桩不被覆盖。
+- [x] KTYPE-08 [P0] （KTYPE-07）让 TypedDict 生成读取统一 Schema。LF/CRLF、嵌套列表和重名字段样例保持一致，手写桩不被覆盖。（TypedDict 汇总与影子桩生成统一经 literal/declaration schema 合并；`configData.schemas` 类型仅对名称匹配字段生效，NotRequired 可选性保留；覆盖显式声明、嵌套 list、重名字段合并、LF/CRLF 等价、关闭诊断不关闭导出及手写桩保护；测试 42/42、tsc 通过）
 - [ ] KTYPE-09 [P0] 定义基础输入就绪状态。无配置、关闭、失败、取消分别可测，失败不写完整缓存。
 - [ ] KTYPE-10 [P0] （KTYPE-08、KTYPE-09、KAPI-04）统一启动、手动、监听入口。人为延迟配置生成时 Pyrefly 在基础桩发布后才启动，编辑器查询可立即返回。
 - [ ] KTYPE-11 [P0] （KTYPE-07）验证管理器声明绑定到真实模块。使用业务原始 import 检查 get、下标和属性；同名无关对象不得获得声明。

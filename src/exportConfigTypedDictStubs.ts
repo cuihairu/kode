@@ -55,6 +55,14 @@ import {
   type ConfigTypedDict
 } from './backend/configTypedDict';
 import type { ConfigSourceInput, ConfigDataSettings } from './configDataMutation';
+import { readConfigGetChainSchemas } from './exportConfigGetChainStubs';
+import { parseConfigGetChainDeclarations } from './backend/configGetChainStubs';
+import {
+  applyMergedConfigSchemas,
+  configTypedDictSchema,
+  declaredConfigSchema,
+  mergeConfigSchemas
+} from './backend/configSchema';
 import {
   fileSystemStubExportDeps,
   readManagedDirSetting,
@@ -139,9 +147,12 @@ export interface ConfigTypedDictStubPlan {
  */
 export function buildConfigTypedDictStubContent(
   sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings
+  settings: ConfigDataSettings,
+  declarations: Parameters<typeof declaredConfigSchema>[0] = []
 ): ConfigTypedDictStubPlan {
-  const typedDicts = collectConfigTypedDicts(sources, settings);
+  const literalTypedDicts = collectConfigTypedDicts(sources, settings);
+  const schemas = mergeConfigSchemas(configTypedDictSchema(literalTypedDicts), declaredConfigSchema(declarations));
+  const typedDicts = applyMergedConfigSchemas(literalTypedDicts, schemas);
   if (typedDicts.length === 0) {
     return { content: null, typedDicts: [] };
   }
@@ -199,7 +210,8 @@ export async function exportConfigTypedDictStubs(
       reloadFunctionPatterns: ['reload*', 'hotUpdate*'],
       mutationExclude: []
     };
-    const plan = buildConfigTypedDictStubContent(sources, settings);
+    const declarations = parseConfigGetChainDeclarations(readConfigGetChainSchemas());
+    const plan = buildConfigTypedDictStubContent(sources, settings, declarations);
     if (plan.content === null) {
       continue;
     }

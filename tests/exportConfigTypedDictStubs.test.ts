@@ -94,15 +94,42 @@ describe('buildConfigTypedDictStubContent(纯逻辑·汇总面)', () => {
     expect(plan.content).toContain('GAME_ITEMS: dict[int, Item]');
   });
 
+  it('reads explicit field types through the unified schema and preserves literal optionality', () => {
+    const source: ConfigSourceInput = {
+      file: CONFIG_FILE,
+      text: "GAME_ITEMS = {1: {'itemId': 1, 'optionalName': 'one', 'nested': [{'value': 1}]}, 2: {'itemId': 2, 'nested': [{'value': 'two'}]}}\n"
+    };
+    const declarations = [{
+      manager: 'GAME_ITEMS',
+      keys: [{ key: 'itemId', type: 'str' }, { key: 'optionalName', type: 'bytes' }, { key: 'unmatched', type: 'int' }]
+    }];
+    const plan = buildConfigTypedDictStubContent([source], CONFIG_DATA_SETTINGS_DEFAULT, declarations);
+    const item = plan.typedDicts[0];
+    expect(item.fields.find(field => field.name === 'itemId')?.type).toBe('str');
+    expect(item.fields.find(field => field.name === 'optionalName')?.type).toBe('NotRequired[bytes]');
+    expect(item.fields.filter(field => field.name === 'itemId')).toHaveLength(1);
+    expect(plan.content).toContain('NotRequired[bytes]');
+    expect(plan.content).not.toContain('unmatched');
+    expect(plan.content).toContain('list[');
+  });
+
+  it('produces the same schema for LF and CRLF config sources', () => {
+    const lf = sources();
+    const crlf = lf.map(source => ({ ...source, text: source.text.replace(/\n/g, '\r\n') }));
+    expect(buildConfigTypedDictStubContent(crlf, CONFIG_DATA_SETTINGS_DEFAULT))
+      .toEqual(buildConfigTypedDictStubContent(lf, CONFIG_DATA_SETTINGS_DEFAULT));
+  });
+
   it('无 sources → content=null(不落盘)', () => {
     const plan = buildConfigTypedDictStubContent([], CONFIG_DATA_SETTINGS_DEFAULT);
     expect(plan.content).toBeNull();
     expect(plan.typedDicts).toEqual([]);
   });
 
-  it('开关关闭 → content=null', () => {
+  it('关闭配置诊断不关闭独立的 TypedDict 类型生成', () => {
     const plan = buildConfigTypedDictStubContent(sources(), { ...CONFIG_DATA_SETTINGS_DEFAULT, enabled: false });
-    expect(plan.content).toBeNull();
+    expect(plan.content).not.toBeNull();
+    expect(plan.content).toContain('GAME_ITEMS: dict[int, Item]');
   });
 });
 
@@ -132,10 +159,10 @@ describe('buildConfigShadowStubTargets(纯逻辑·影子面)', () => {
     expect(buildConfigShadowStubTargets([], CONFIG_DATA_SETTINGS_DEFAULT)).toEqual([]);
   });
 
-  it('开关关闭 → 无计划', () => {
+  it('关闭配置诊断仍保留 TypedDict 生成计划', () => {
     expect(
       buildConfigShadowStubTargets(sources(), { ...CONFIG_DATA_SETTINGS_DEFAULT, enabled: false })
-    ).toEqual([]);
+    ).toHaveLength(1);
   });
 
   it('配置目录外的源不产计划(影子桩只落配置目录)', () => {
