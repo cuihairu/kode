@@ -30,7 +30,7 @@ import { PYTHON_FAMILY_BASE, inferPythonLiteralAnnotation } from './backend/pyth
 // DEF-RETURN-STUB (user order 2026-12-12 "return inference belongs in the generated pyi typing"):
 // the entity_types.pyi method face's `->` annotation comes from the def <ReturnType> face when
 // declared, otherwise from the function-body inference shared with hover (DEF-RETURN-BODY task #75).
-import { inferDefReturnFromBody } from './backend/functionReturnBodyInference';
+import { collectReturnSites, inferDefReturnFromBody } from './backend/functionReturnBodyInference';
 import { extractDefReturnAnnotation } from './backend/pythonReturnTypeInference';
 import {
   childProcessPyrightRunner,
@@ -644,8 +644,8 @@ export async function buildEntityTypeMethodReturns(
       }
       const lines = source.split(/\r?\n/);
       const inferred = await inferDefReturnFromBody(lines, methodName, locator, annotate, dictValue);
-      if (inferred && inferred.annotation !== PYTHON_TYPE_STUB_FALLBACK) {
-        returns.set(`${mapping.name}.${methodName}`, inferred.annotation);
+      if (inferred || collectReturnSites(lines, methodName).some(site => site.expr)) {
+        returns.set(mapping.name + '.' + methodName, inferred?.annotation ?? 'Any');
       }
     }
   }
@@ -764,7 +764,7 @@ function renderEntityTypeStub(
     // The import set matches kbe_types.pyi (fixed full set): the annotation face may use
     // VECTORx→Vector2/3/4、PY_DICT→dict、PY_LIST→list、FIXED_DICT→TypedDict
     // and other typing names; with the import missing, Pylance reports them undefined outright (user-confirmed).
-    'from typing import Any, Callable, Dict, List, Tuple, TypedDict, Union',
+    'from typing import Any, Callable, Dict, List, Tuple, TypedDict, Union, Iterator',
     // Inheritance face (pyi 4 task 1): entity classes extend the KBEngine stub Entity; with a mailbox
     // face, EntityCall is imported from KBEngine too; when the annotation face references FixedArray/Vector,
     // those are imported as well (only names the annotation face really references).

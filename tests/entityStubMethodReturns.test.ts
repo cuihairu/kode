@@ -95,6 +95,8 @@ beforeAll(async () => {
     '      <ReturnType>UINT32</ReturnType>',
     '      <Exposed/>',
     '    </declWins>',
+    '    <items><Exposed/></items>',
+    '    <dynamic><Exposed/></dynamic>',
     '    <ghost>',
     '      <Exposed/>',
     '    </ghost>',
@@ -104,6 +106,10 @@ beforeAll(async () => {
 
   write(root, 'scripts/base/Demo.py', [
     'class Demo(object):',
+    '    def items(self):',
+    '        return [1, 2]',
+    '    def dynamic(self):',
+    '        return unknown()',
     '    def ping(self, arg):',
     '        return self.attr',
     '',
@@ -156,6 +162,8 @@ describe('DEF-RETURN-STUB entity_types.pyi method-face return annotations', () =
     await exportOnce();
     const stub = readStub();
 
+    expect(stub).toContain('def items() -> list[int]: ...');
+    expect(stub).toContain('def dynamic() -> Any: ...');
     // body inference (DEF-RETURN-BODY): return self.attr (UINT32) -> int
     expect(stub).toContain('def ping(arg1: int) -> int: ...');
     // def <ReturnType> declaration face: UINT32 -> int (body is just `pass`)

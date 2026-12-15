@@ -3,7 +3,6 @@ import {
   collectReturnSites,
   inferDefReturnFromBody
 } from '../src/backend/functionReturnBodyInference';
-import type { PythonSelfAccess } from '../src/backend/pythonLanguageUtils';
 
 // DEF-RETURN-BODY (task #75, 2026-12-11): infer return type from function body
 // `return` expressions when def has no `->` annotation. Acceptance, 7 shapes:
@@ -21,7 +20,7 @@ const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; de
   single_attr: { typeName: 'int', line: 16, defFile: '/ws/scripts/entity_defs/Hero.def' }
 };
 
-const locator = async (fullPath: string, _root: string) =>
+const locator = async (fullPath: string) =>
   DEF_PROPERTIES[fullPath] ?? null;
 
 const TYPES: Record<string, { annotation: string; reason: string | null }> = {
@@ -137,7 +136,7 @@ describe('DEF-RETURN-BODY 函数体返回类型推导', () => {
       '    return level, exp'
     ], 'getLevelExp');
     expect(result).not.toBeNull();
-    expect(result!.annotation).toBe('(int, int)');
+    expect(result!.annotation).toBe('tuple[int, int]');
   });
 
   it('⑥ return int + int → int', async () => {
@@ -185,11 +184,7 @@ describe('DEF-RETURN-BODY 函数体返回类型推导', () => {
       '    b = self.single_attr',
       '    return a * 1.0 + b'
     ], 'f');
-    // a * 1.0 → matchArithmetic splits on `*` first (left=a, right=1.0);
-    // right `1.0` is not a bare int/float resolvable via the chain → honest miss
-    // (numeric literals are not in the TYP chain). A pure `int + int` works (case ⑥).
-    // This documents the honesty boundary: literals are not fabricated.
-    expect(result).toBeNull();
+    expect(result?.annotation).toBe('float');
   });
 
   it('⑦ return mainData.get("index", 0) → int (literal default reverse-infers dict shape)', async () => {
@@ -269,5 +264,49 @@ describe('DEF-RETURN-BODY 函数体返回类型推导', () => {
     // (the "key may be missing" honesty lives in `reason`, matching the existing tests)
     expect(result).not.toBeNull();
     expect(result!.annotation).toBe('FUNNEL');
+  });
+});
+
+describe('Python container return types', () => {
+  it.each([
+    ['[1, 2]', 'list[int]'],
+    ['[]', 'list[Any]'],
+    ['[1, "a"]', 'list[int | str]'],
+    ['[[1], [2]]', 'list[list[int]]'],
+    ['{"id": 1}', 'dict[str, int]'],
+    ['{1, 2}', 'set[int]'],
+    ['(1,)', 'tuple[int]'],
+    ['1, "x"', 'tuple[int, str]'],
+    ['[str(i) for i in range(3)]', 'list[str]'],
+    ['[i.name for i in [1, 2]]', 'list[Any]'],
+    ['{i: str(i) for i in [1, 2]}', 'dict[int, str]'],
+    ['list(zip([1], ["a"]))', 'list[tuple[int, str]]'],
+    ['sorted([3, 2])', 'list[int]'],
+    ['list()', 'list[Any]'],
+    ['1 / 2', 'float']
+  ])('infers %s', async (expr, expected) => {
+    expect((await infer(['def f():', '    return ' + expr], 'f'))?.annotation).toBe(expected);
+  });
+
+  it('combines list mutations and respects reassignment and nested scope', async () => {
+    const result = await infer([
+      'def f():', '    ids = ["old"]', '    ids = [1]', '    ids.extend([2])',
+      '    def nested():', '        ids.append(False)', '    ids.insert(0, 3.5)', '    return ids'
+    ], 'f');
+    expect(result?.annotation).toBe('list[int | float]');
+  });
+
+  it('resolves a same-class call and an annotated parameter', async () => {
+    const result = await infer([
+      'class Other:', '    def source(self): return [False]',
+      'class Demo:', '    def source(self): return [1]', '    def f(self): return self.source()'
+    ], 'f');
+    expect(result?.annotation).toBe('list[int]');
+    expect((await infer(['def f(items: list[str]): return items'], 'f'))?.annotation).toBe('list[str]');
+  });
+
+  it('handles mutual recursion and reachable fallthrough', async () => {
+    expect(await infer(['def f(): return g()', 'def g(): return f()'], 'f')).toBeNull();
+    expect((await infer(['def f(x):', '    if x: return [1]'], 'f'))?.annotation).toBe('list[int] | None');
   });
 });

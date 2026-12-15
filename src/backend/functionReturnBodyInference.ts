@@ -10,7 +10,7 @@
  * ③ `for equipInfo in self.list.values(): return equipInfo` + `return None`
  *    → `TItemInfo | None` (multi-return union);
  * ④ `result = []; result.append(T); return result` → `list[T]`;
- * ⑤ `return level, exp` (two known int locals) → `(int, int)`;
+ * ⑤ `return level, exp` (two known int locals) → `tuple[int, int]`;
  * ⑥ `return int + int` → `int`;
  * ⑦ parameter `mainData["x"]` / `mainData.get(...)` reverse-infers a dict shape.
  *
@@ -49,8 +49,6 @@ import {
   stringLiteralText,
   assignmentParts,
   lineOfNode,
-  offsetOfLine,
-  scopeChain,
   walkDescendants,
   unwrapParens,
   type ExprAstContext
@@ -72,7 +70,20 @@ export interface DefReturnInferred {
 }
 
 /** max nesting depth for list-comprehension / tuple element resolution */
-const MAX_EXPR_DEPTH = 3;
+const MAX_EXPR_DEPTH = 12;
+const activeCalls = new WeakMap<ExprAstContext, Set<number>>();
+
+function alwaysExits(body: SyntaxNode): boolean {
+  for (let child = body.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'ReturnStatement' || child.name === 'RaiseStatement') {
+      return true;
+    }
+    if (child.name === 'IfStatement' && childByName(child, 'else') && childrenByName(child, 'Body').every(alwaysExits)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** A return statement node paired with its 0-based line (bare return → node null). */
 interface ReturnNodeSite {
@@ -82,7 +93,7 @@ interface ReturnNodeSite {
 
 /** expression children of a return statement (the `return` keyword excluded). */
 function returnExprChildren(node: SyntaxNode): SyntaxNode[] {
-  return expressionChildrenOf(node);
+  return expressionChildrenOf(node).filter(child => child.name !== 'Comment');
 }
 
 /**
@@ -91,8 +102,8 @@ function returnExprChildren(node: SyntaxNode): SyntaxNode[] {
  * its returns are walked from its Body — nested `def` / `class` bodies are not
  * descended into (scope honesty follows convertedObjMembers.collectReturnSites).
  */
-function collectReturnNodes(ctx: ExprAstContext, methodName: string): ReturnNodeSite[] {
-  const fn = findAllFunctions(ctx).find(node => functionName(ctx, node) === methodName) ?? null;
+function collectReturnNodes(ctx: ExprAstContext, methodName: string, target?: SyntaxNode): ReturnNodeSite[] {
+  const fn = target ?? findAllFunctions(ctx).find(node => functionName(ctx, node) === methodName) ?? null;
   if (!fn) {
     return [];
   }
@@ -108,7 +119,7 @@ function collectReturnNodes(ctx: ExprAstContext, methodName: string): ReturnNode
         line: lineOfNode(ctx, node),
         node: children.length > 0 ? (children[0] as SyntaxNode) : null
       });
-      if (children.length > 1) {
+      if (children.length > 1 || childByName(node, ',')) {
         // bare comma form (`return a, b`) has no wrapper node: stash every child
         // by re-marking the site through a synthetic tuple below
         (sites[sites.length - 1] as ReturnNodeSite & { extras?: SyntaxNode[] }).extras = children;
@@ -155,7 +166,7 @@ export function collectReturnSites(
  * Resolution per return site:
  * - empty (`bare return`) / `None` → `None`;
  * - list comprehension `[x for x in ITER ...]` → `list[elem(ITER)]`;
- * - tuple `(a, b, ...)` / bare `a, b` → `(type(a), type(b), ...)` (every element must resolve);
+ * - tuple `(a, b, ...)` / bare `a, b` → `tuple[type(a), type(b), ...]` (every element must resolve);
  * - binary arithmetic (`+ - * / // %` with no call/subscript tail) → the
  *   numeric promotion of the two operand types (`int`+`int`→`int`,
  *   anything with `float`→`float`; non-numeric → honest miss);
@@ -174,7 +185,12 @@ export async function inferDefReturnFromBody(
   resolveRuntimeValueType?: RuntimeValueTypeResolver
 ): Promise<DefReturnInferred | null> {
   const ctx = buildExprContext(lines);
-  const sites = collectReturnNodes(ctx, methodName);
+  const fn = findAllFunctions(ctx).find(node => functionName(ctx, node) === methodName);
+  if (!fn) {
+    return null;
+  }
+  activeCalls.set(ctx, new Set([fn.from]));
+  const sites = collectReturnNodes(ctx, methodName, fn);
   if (sites.length === 0) {
     return null;
   }
@@ -194,6 +210,10 @@ export async function inferDefReturnFromBody(
       }
     }
   }
+  const body = childByName(fn, 'Body');
+  if (body && !alwaysExits(body) && !annotations.includes('None')) {
+    annotations.push('None');
+  }
   return {
     annotation: annotations.join(' | '),
     returnLines
@@ -207,7 +227,8 @@ async function resolveReturnSite(
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue: DictValueResolver | undefined,
-  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined
+  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined,
+  depth = 0
 ): Promise<string | null> {
   const extras = (site as ReturnNodeSite & { extras?: SyntaxNode[] }).extras;
   if (extras) {
@@ -215,20 +236,20 @@ async function resolveReturnSite(
     const parts: string[] = [];
     for (const part of extras) {
       const resolved = await resolveReturnExprNode(
-        ctx, part, 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
+        ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
       );
       if (resolved === null) {
         return null;
       }
       parts.push(resolved);
     }
-    return `(${parts.join(', ')})`;
+    return 'tuple[' + parts.join(', ') + ']';
   }
   if (!site.node) {
     return 'None'; // bare `return`
   }
   return resolveReturnExprNode(
-    ctx, site.node, 0, locator, annotate, resolveDictValue, resolveRuntimeValueType
+    ctx, site.node, depth, locator, annotate, resolveDictValue, resolveRuntimeValueType
   );
 }
 
@@ -240,7 +261,8 @@ async function resolveReturnExprNode(
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue: DictValueResolver | undefined,
-  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined
+  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined,
+  bindings: ReadonlyMap<string, string> = new Map()
 ): Promise<string | null> {
   const node = unwrapParens(rawNode) ?? rawNode;
   if (node.name === 'None') {
@@ -249,54 +271,137 @@ async function resolveReturnExprNode(
   if (depth > MAX_EXPR_DEPTH) {
     return null;
   }
-  // list comprehension: `[x for x in ITER ...]` → `list[elem(ITER)]`
-  if (node.name === 'ArrayComprehensionExpression') {
-    const inToken = childByName(node, 'in');
-    if (!inToken) {
-      return null;
-    }
-    // a second `for` clause (flat nested comprehension) is not adopted
-    let forCount = 0;
-    let child = node.firstChild;
-    while (child) {
-      if (child.name === 'for') {
-        forCount += 1;
-      }
-      child = child.nextSibling;
-    }
-    if (forCount !== 1) {
-      return null;
-    }
-    const iterable = expressionChildrenOf(node).find(part => part.from > inToken.from) ?? null;
-    if (!iterable) {
-      return null;
-    }
-    const container = await resolveExpressionAnnotation(
-      ctx, iterable, locator, annotate, resolveDictValue, resolveRuntimeValueType
-    );
-    if (!container) {
-      return null;
-    }
-    const element = peelIterationElement(container.annotation);
-    return element !== null ? `list[${element}]` : null;
+  const literal = literalTypeOfNode(ctx, node);
+  if (literal) {
+    return literal;
   }
-  // tuple: `(a, b, ...)` → `(type(a), type(b), ...)`
-  if (node.name === 'TupleExpression') {
-    const parts = expressionChildrenOf(node);
-    if (parts.length === 1 && !hasTrailingComma(node)) {
-      return null; // `(x)` is a parenthesized single expression, not a tuple
+  const resolve = (part: SyntaxNode, env = bindings) => resolveReturnExprNode(
+    ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType, env
+  );
+  const parts = expressionChildrenOf(node).filter(part => part.name !== 'Comment');
+  if (node.name === 'VariableName') {
+    const name = nodeText(ctx.source, node);
+    if (bindings.has(name)) {
+      return bindings.get(name)!;
     }
-    const resolved: string[] = [];
+    const local = await resolveLocalValue(ctx, node, name, resolve);
+    if (local) {
+      return local;
+    }
+  }
+  if (node.name === 'ConditionalExpression' && parts.length === 3) {
+    const yes = await resolve(parts[0]);
+    const no = await resolve(parts[2]);
+    return yes && no ? unionOf([yes, no]) : null;
+  }
+  if (['ArrayExpression', 'SetExpression', 'TupleExpression', 'DictionaryExpression'].includes(node.name)) {
+    if (childByName(node, '*') || childByName(node, '**')) {
+      return null;
+    }
+    const types: string[] = [];
     for (const part of parts) {
-      const element = await resolveReturnExprNode(
-        ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
-      );
-      if (element === null) {
+      types.push(await resolve(part) ?? 'Any');
+    }
+    if (node.name === 'DictionaryExpression') {
+      const keys = types.filter((_, i) => i % 2 === 0);
+      const values = types.filter((_, i) => i % 2 === 1);
+      return 'dict[' + unionOf(keys) + ', ' + unionOf(values) + ']';
+    }
+    if (node.name === 'TupleExpression') {
+      return 'tuple[' + (types.join(', ') || '()') + ']';
+    }
+    return (node.name === 'SetExpression' ? 'set[' : 'list[') + unionOf(types) + ']';
+  }
+  if (['ArrayComprehensionExpression', 'SetComprehensionExpression', 'DictionaryComprehensionExpression'].includes(node.name)) {
+    const loop = childByName(node, 'for');
+    const input = childByName(node, 'in');
+    if (!loop || !input || childrenByName(node, 'for').length !== 1) {
+      return null;
+    }
+    const targets = parts.filter(part => part.from > loop.from && part.to <= input.from);
+    const iterable = parts.find(part => part.from > input.from);
+    if (!iterable || targets.length !== 1 || targets[0].name !== 'VariableName') {
+      return null;
+    }
+    const env = new Map(bindings);
+    env.set(nodeText(ctx.source, targets[0]), peelIterationElement(await resolve(iterable) ?? '') ?? 'Any');
+    const output = await resolve(parts[0], env) ?? 'Any';
+    if (node.name === 'DictionaryComprehensionExpression') {
+      return 'dict[' + output + ', ' + (await resolve(parts[1], env) ?? 'Any') + ']';
+    }
+    return (node.name === 'SetComprehensionExpression' ? 'set[' : 'list[') + output + ']';
+  }
+  if (node.name === 'CallExpression' && parts[0]) {
+    const callee = nodeText(ctx.source, parts[0]);
+    const args = childByName(node, 'ArgList');
+    const values = args ? argParts(args) : [];
+    const selfCall = /^self\.\w+$/.test(callee);
+    if (selfCall || /^\w+$/.test(callee)) {
+      const name = selfCall ? callee.slice(5) : callee;
+      const owner = enclosing(node, 'ClassDefinition');
+      const matches = findAllFunctions(ctx).filter(fn => functionName(ctx, fn) === name
+        && !enclosing(fn, 'FunctionDefinition')
+        && (selfCall ? owner && enclosing(fn, 'ClassDefinition')?.from === owner.from : !enclosing(fn, 'ClassDefinition')));
+      if (matches.length === 1) {
+        const fn = matches[0];
+        if (childByName(fn, 'async') || fn.from === enclosing(node, 'FunctionDefinition')?.from) {
+          return null;
+        }
+        const declared = childByName(fn, 'TypeDef');
+        if (declared) {
+          return nodeText(ctx.source, declared).replace(/^->\s*/, '');
+        }
+        const visiting = activeCalls.get(ctx);
+        if (!visiting || visiting.has(fn.from)) {
+          return null;
+        }
+        visiting.add(fn.from);
+        try {
+          const results: string[] = [];
+          for (const site of collectReturnNodes(ctx, name, fn)) {
+            const result = await resolveReturnSite(ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType, depth + 1);
+            if (!result) {
+              return null;
+            }
+            results.push(result);
+          }
+          const body = childByName(fn, 'Body');
+          if (results.length && body && !alwaysExits(body)) {
+            results.push('None');
+          }
+          return results.length ? unionOf(results) : null;
+        } finally {
+          visiting.delete(fn.from);
+        }
+      }
+      if (matches.length > 1) {
         return null;
       }
-      resolved.push(element);
     }
-    return `(${resolved.join(', ')})`;
+    if (['int', 'float', 'str', 'bool', 'bytes'].includes(callee)) {
+      return callee;
+    }
+    if (callee === 'len') {
+      return 'int';
+    }
+    if (callee === 'range') {
+      return 'range';
+    }
+    if (callee === 'zip') {
+      const elements: string[] = [];
+      for (const value of values) {
+        elements.push(peelIterationElement(await resolve(value) ?? '') ?? 'Any');
+      }
+      return 'Iterator[tuple[' + (elements.join(', ') || '()') + ']]';
+    }
+    if (['list', 'set', 'tuple', 'sorted', 'dict'].includes(callee)) {
+      const source = values.length ? await resolve(values[0]) : null;
+      if (callee === 'dict') {
+        return source?.startsWith('dict[') ? source : 'dict[Any, Any]';
+      }
+      const element = peelIterationElement(source ?? '') ?? 'Any';
+      return (callee === 'sorted' ? 'list' : callee) + '[' + element + (callee === 'tuple' ? ', ...]' : ']');
+    }
   }
   // binary arithmetic on two resolvable numeric operands
   if (node.name === 'BinaryExpression' && childByName(node, 'ArithOp')) {
@@ -304,26 +409,13 @@ async function resolveReturnExprNode(
     if (operands.length !== 2) {
       return null;
     }
-    const left = await resolveReturnExprNode(
-      ctx, operands[0] as SyntaxNode, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
-    );
-    const right = await resolveReturnExprNode(
-      ctx, operands[1] as SyntaxNode, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
-    );
+    const left = await resolve(operands[0]);
+    const right = await resolve(operands[1]);
     if (left === null || right === null) {
       return null;
     }
-    return promoteNumeric(left, right);
-  }
-  // `result = []` + `result.append(T)` accumulation (user case ④)
-  if (node.name === 'VariableName') {
-    const name = nodeText(ctx.source, node);
-    const accumulated = await resolveListAccumulation(
-      ctx, name, lineOfNode(ctx, node), locator, annotate, resolveDictValue, resolveRuntimeValueType
-    );
-    if (accumulated !== null) {
-      return accumulated;
-    }
+    const promoted = promoteNumeric(left, right);
+    return promoted && nodeText(ctx.source, childByName(node, 'ArithOp')!) === '/' ? 'float' : promoted;
   }
   // general expression chain (self.X / variables / .get / .values / subscripts)
   const chained = await resolveExpressionAnnotation(
@@ -345,26 +437,19 @@ async function resolveReturnExprNode(
   return null;
 }
 
-/** a TupleExpression with a comma after its last element (`(a,)`) → true */
-function hasTrailingComma(node: SyntaxNode): boolean {
-  let lastExprTo = -1;
-  let child = node.firstChild;
-  let trailingComma = false;
-  while (child) {
-    if (child.name === ',') {
-      if (lastExprTo >= 0 && child.from > lastExprTo) {
-        trailingComma = true;
-      }
-    } else if (!NON_TUPLE_TOKENS.has(child.name)) {
-      lastExprTo = child.to;
-      trailingComma = false;
-    }
-    child = child.nextSibling;
-  }
-  return trailingComma;
+function unionOf(types: string[]): string {
+  const atoms = [...new Set(types.flatMap(splitTopLevelPipe))];
+  return !atoms.length || atoms.includes('Any') ? 'Any' : atoms.join(' | ');
 }
 
-const NON_TUPLE_TOKENS = new Set(['(', ')', ',', 'Comment']);
+function enclosing(node: SyntaxNode, kind: string): SyntaxNode | null {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === kind) {
+      return parent;
+    }
+  }
+  return null;
+}
 
 /** numeric promotion: int⊕int→int; any float→float; non-numeric → null */
 function promoteNumeric(left: string, right: string): string | null {
@@ -381,7 +466,21 @@ function promoteNumeric(left: string, right: string): string | null {
 
 /** container annotation → iteration element (same rules as takeElement's view/array face) */
 function peelIterationElement(container: string): string | null {
-  const arrayMatch = /^(?:FixedArray|list)\[(.+)\]$/.exec(container);
+  if (container === 'range') {
+    return 'int';
+  }
+  if (container === 'str') {
+    return 'str';
+  }
+  const mapping = /^(?:dict|Dict)\[(.+)\]$/.exec(container);
+  if (mapping) {
+    return splitTopLevelCommaList(mapping[1])[0].trim();
+  }
+  const tuple = /^(?:tuple|Tuple)\[(.+)\]$/.exec(container);
+  if (tuple) {
+    return unionOf(splitTopLevelCommaList(tuple[1]).map(t => t.trim()).filter(t => t !== '...' && t !== '()'));
+  }
+  const arrayMatch = /^(?:FixedArray|list|List|set|Set|Iterator|Iterable|Sequence)\[(.+)\]$/.exec(container);
   if (arrayMatch) {
     const element = arrayMatch[1].trim();
     return element.length > 0 ? element : null;
@@ -421,11 +520,11 @@ function literalTypeOfNode(ctx: ExprAstContext, rawNode: SyntaxNode): string | n
     return 'str';
   }
   if (node.name === 'Number') {
-    const text = nodeText(ctx.source, node);
-    if (/^\d+$/.test(text)) {
+    const text = nodeText(ctx.source, node).replace(/_/g, '');
+    if (/^(?:\d+|0x[\da-f]+|0o[0-7]+|0b[01]+)$/i.test(text)) {
       return 'int';
     }
-    if (/^(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/.test(text)) {
+    if (/^(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?$/.test(text)) {
       return 'float';
     }
     return null;
@@ -646,100 +745,84 @@ function resolveParamDictAccess(
   return base;
 }
 
-/**
- * `name = []` + `name.append(T)` accumulation → `list[T]` (user case ④).
- * The nearest `name = []` write at or above `beforeLine` (same scope) anchors the
- * scan; every `name.append(expr)` call strictly between the write and the return
- * must resolve (union of the element types). No append → `list[Any]` is NOT
- * fabricated (honest miss, null).
- */
-async function resolveListAccumulation(
-  ctx: ExprAstContext,
-  name: string,
-  beforeLine: number,
-  locator: DefPropertyLocator,
-  annotate: AnnotationResolver,
-  resolveDictValue: DictValueResolver | undefined,
-  resolveRuntimeValueType: RuntimeValueTypeResolver | undefined
+// Only use writes in this function. Reassignments invalidate earlier mutations.
+async function resolveLocalValue(
+  ctx: ExprAstContext, use: SyntaxNode, name: string,
+  resolve: (part: SyntaxNode) => Promise<string | null>
 ): Promise<string | null> {
-  // nearest `name = []` (empty list literal) write at or above beforeLine, same scope
-  const queryChain = scopeChain(ctx, offsetOfLine(ctx, beforeLine));
-  let initLine = -1;
-  walkDescendants(ctx.parsed.root, node => {
-    if (node.name !== 'AssignStatement') {
-      return;
-    }
-    const parts = assignmentParts(ctx, node);
-    if (!parts || parts.targets.length !== 1) {
-      return;
-    }
-    const target = parts.targets[0] as SyntaxNode;
-    if (target.name !== 'VariableName' || nodeText(ctx.source, target) !== name) {
-      return;
-    }
-    if (parts.rhs.name !== 'ArrayExpression' || expressionChildrenOf(parts.rhs).length > 0) {
-      return;
-    }
-    const line = lineOfNode(ctx, node);
-    if (line > beforeLine || line <= initLine) {
-      return;
-    }
-    const writeChain = scopeChain(ctx, node.from);
-    const visible = writeChain.length <= queryChain.length
-      && writeChain.every((key, index) => queryChain[index] === key);
-    if (visible) {
-      initLine = line;
-    }
-  });
-  if (initLine < 0) {
+  const fn = enclosing(use, 'FunctionDefinition');
+  if (!fn) {
     return null;
   }
-  // every `name.append(expr)` strictly between the init write and the return
-  const appends: SyntaxNode[] = [];
-  walkDescendants(ctx.parsed.root, node => {
-    if (node.name !== 'CallExpression') {
+  const writes: SyntaxNode[] = [];
+  const mutations: SyntaxNode[] = [];
+  walkDescendants(fn, node => {
+    if (node.to > use.from || (node.name !== 'AssignStatement' && node.name !== 'CallExpression')
+        || enclosing(node, 'FunctionDefinition')?.from !== fn.from || enclosing(node, 'ClassDefinition')?.from !== enclosing(use, 'ClassDefinition')?.from) {
       return;
     }
-    const callee = expressionChildrenOf(node).find(child => child.name !== 'ArgList') ?? null;
-    if (!callee) {
-      return;
-    }
-    const split = splitMember(ctx, callee);
-    if (split.prop !== 'append' || !split.base || split.base.name !== 'VariableName') {
-      return;
-    }
-    if (nodeText(ctx.source, split.base) !== name) {
-      return;
-    }
-    const line = lineOfNode(ctx, node);
-    if (line > initLine && line < beforeLine) {
-      appends.push(node);
+    if (node.name === 'AssignStatement') {
+      const assignment = assignmentParts(ctx, node);
+      if (assignment?.targets.some(target => target.name === 'VariableName' && nodeText(ctx.source, target) === name)) {
+        writes.push(assignment.rhs);
+        mutations.length = 0;
+      }
+    } else {
+      const callee = node.firstChild;
+      if (callee?.name === 'MemberExpression') {
+        const member = splitMember(ctx, callee);
+        if (member.base && nodeText(ctx.source, member.base) === name) {
+          mutations.push(node);
+        }
+      }
     }
   });
-  const elementAnnotations: string[] = [];
-  for (const append of appends) {
-    const argList = childByName(append, 'ArgList');
-    if (!argList) {
-      return null;
+  const rhs = writes[writes.length - 1];
+  if (!rhs) {
+    const params = childByName(fn, 'ParamList');
+    for (const param of params ? childrenByName(params, 'VariableName') : []) {
+      if (nodeText(ctx.source, param) === name && param.nextSibling?.name === 'TypeDef') {
+        return nodeText(ctx.source, param.nextSibling).replace(/^:\s*/, '');
+      }
     }
-    const args = argParts(argList);
-    if (args.length !== 1) {
-      return null; // append takes exactly one argument
+    return null;
+  }
+  const initial = await resolve(rhs);
+  if (!initial || !mutations.length) {
+    return initial;
+  }
+  const list = initial.startsWith('list[');
+  const set = initial.startsWith('set[');
+  const dict = initial.startsWith('dict[');
+  if (!list && !set && !dict) {
+    return initial;
+  }
+  const empty = /^(?:\[\s*\]|\{\s*\}|(?:list|dict|set)\(\s*\))$/.test(nodeText(ctx.source, rhs));
+  const elements = empty ? [] : [peelIterationElement(initial) ?? 'Any'];
+  const values = empty || !dict ? [] : [splitTopLevelCommaList(initial.slice(5, -1))[1]?.trim() ?? 'Any'];
+  for (const mutation of mutations) {
+    const method = splitMember(ctx, mutation.firstChild!).prop;
+    const args = childByName(mutation, 'ArgList');
+    const parts = args ? argParts(args) : [];
+    if (!parts.length) {
+      continue;
     }
-    const resolved = await resolveReturnExprNode(
-      ctx, args[0] as SyntaxNode, 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
-    );
-    if (resolved === null) {
-      return null;
-    }
-    if (!elementAnnotations.includes(resolved)) {
-      elementAnnotations.push(resolved);
+    if ((list && (method === 'append' || method === 'insert')) || (set && method === 'add')) {
+      elements.push(await resolve(parts[parts.length - 1]) ?? 'Any');
+    } else if ((list && method === 'extend') || ((set || dict) && method === 'update')) {
+      for (const part of parts) {
+        const other = await resolve(part) ?? '';
+        elements.push(peelIterationElement(other) ?? 'Any');
+        if (dict) {
+          values.push(other.startsWith('dict[') ? splitTopLevelCommaList(other.slice(5, -1))[1]?.trim() ?? 'Any' : 'Any');
+        }
+      }
     }
   }
-  if (elementAnnotations.length === 0) {
-    return null; // `result = []` with no append: the element type is unknowable
+  if (dict) {
+    return 'dict[' + unionOf(elements) + ', ' + unionOf(values) + ']';
   }
-  return `list[${elementAnnotations.join(' | ')}]`;
+  return (list ? 'list[' : 'set[') + unionOf(elements) + ']';
 }
 
 /** top-level comma split (paren/bracket/brace aware; no string awareness — mis-split only under-infers) */
