@@ -181,6 +181,7 @@ background scan of 30,001 files continues ▶ finishes at U2=106.6s; interaction
 
 ## 7. Related documents
 
+- [Unified Python type inference](../design/python-typings-strategy.md)
 - Final performance report: docs/perf/2026-final-report.md
 - Baseline: docs/perf/2026-baseline.md; per-PR reports: docs/perf/2026-pr2/3/5/6-*.md
 - Lookup-order forensics: docs/review/2026-10-23-pr4-lookup-order-forensics.md

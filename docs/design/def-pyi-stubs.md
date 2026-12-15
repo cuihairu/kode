@@ -1,5 +1,7 @@
 # Def / custom type → `.pyi` type stubs: feasibility analysis (analysis only, no implementation)
 
+> [Unified Python type inference](./python-typings-strategy.md) governs method returns and generated annotations. The feasibility notes below are historical.
+
 > Source: user request on 2026-10-16 — "Can the extension generate `.pyi` files for the utype-defined types, producing type hints automatically; is that realistic?"
 > This round only settles design and conclusions, no implementation code is written; every judgment carries a `file:line`, and corpus limitations are stated as they are.
 > **2026-10-17 reconciliation update: the type surface is now implemented** — the `kbengine.python.exportTypeStubs` command plus a silent auto-export of `kbe_types.py` at activation (a real `.py`, i.e. option A, reusing the `kbengine.python.stubExport` switch and the `stubDir` three-tier directory, with the extraPaths managed segment joining the same directory); the types.xml watcher auto-regeneration mentioned in §4 is implemented (2026-10-17 batch 146: silent re-export on save/create/delete, no debouncing and no extra setting, upheld by the zero-write discipline); the §7 to-verify list is unchanged.
@@ -213,27 +215,11 @@
   形参注解引用自定义类型名(如 `respawn(arg1: ITEM_INFO)`)会悬挂裸名——
   本批补扫方法形参(MB 面与实体方法面共用同一批注解,一处补扫两处受益)。
 
-### 8.5 方法面返回类型(DEF-RETURN-STUB,2026-12-12 用户令)
+### 8.5 方法返回类型（DEF-RETURN-STUB）
 
-- **问题**:`methodFaceLines` 曾把每个生成方法硬编码成 `-> None`,函数体
-  再怎么返回值也不进 `entity_types.pyi` 的 typing 面——用户点名"返回值推断
-  应该是 pyi 中 typing 类型生成"。
-- **来源三级优先(先命中先用,逐级诚实落空)**:
-  1. `.def` 的 `<ReturnType>` 声明面(与属性面同一条
-     `resolveEntityAnnotationTypeWithReason` 注册表链);
-  2. python 实现自身的 `def ... -> X` 签名注解;
-  3. 函数体推导(DEF-RETURN-BODY 任务 #75 的 `inferDefReturnFromBody`,
-     与 hover 同引擎:TYP-DICTGET/列表推导/多 return 并集/累加/算术/
-     参数 dict 反推)。
-- **接线面**:`exportEntityTypeStubs` 在同步构建 plan 前按 workspace 解析
-  一次(`buildEntityTypeMethodReturns`),键为 `${实体名}.${方法名}`,
-  以 `methodReturns` 注入 `buildEntityTypeStubPlan`;实体类方法面与
-  mailbox MB 方法面共享同一批注解(同链同源)。实现定位走
-  `resolveMethodImplementation`(section 闸),读源每文件缓存一次。
-- **边界**:找不到实现/源读不出/推导不出 = 不写键,方法保持原 `-> None`
-  面(不臆造);富化整体 best-effort,任何异常降级为旧行为,导出不受影响;
-  `kbengine.python.entityStubMethods=false` 时整个方法面(含富化)让位。
-  kbe_types.pyi 无方法面,不受影响。
+按[统一类型推导架构](./python-typings-strategy.md)解析方法返回值。可解析的 DEF 声明优先，其次采用 Python 签名，最后分析函数体。已确认的空返回对应 `None`。有返回表达式但类型未知时，存根使用 `Any` 并保留未知原因供查询。缺少实现的旧导出路径仍可能显示 `None`，迁移时应区分未解析与确实无返回值。
+
+`buildEntityTypeMethodReturns` 目前按工作区收集注解，经 `methodReturns` 传给 `buildEntityTypeStubPlan`。实体和 mailbox 使用相同结果。迁移时将实体名与方法名组成的键扩展为带进程、模块和声明段的符号身份。关闭 `kbengine.python.entityStubMethods` 时不导出实体方法。
 
 ### 8.6 returnAnnotation 消费面接线(类型预览树 + 生成源 CodeLens)
 

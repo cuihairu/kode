@@ -1,5 +1,7 @@
 # .def / 自定义类型 → `.pyi` 类型桩 可行性分析(只分析,不实现)
 
+> [Python 统一类型推导架构](./python-typings-strategy.md)规定方法返回类型与存根的生成规则。下文保留早期可行性分析。
+
 > 来源:用户 2026-10-16 需求「能支持生成 utype 定义类型的 .pyi 文件吗,自动生成类型提示,现实吗?」。
 > 本轮只落设计与结论,不写实现代码;所有判断给 `file:line`,语料限制如实标注。
 > **2026-10-17 对账更新:类型面已实现**——`kbengine.python.exportTypeStubs` 命令 + 激活期静默自动导出 `kbe_types.py`(真 `.py` 即方案 A,复用 `kbengine.python.stubExport` 开关与 `stubDir` 三级目录,extraPaths 管理段同盘并入);§4 提的 types.xml watcher 自动重生成已实现(2026-10-17 批146:保存/新建/删除静默重导出,不设去抖不加开关,零写纪律兜底);§7 待证清单不变。

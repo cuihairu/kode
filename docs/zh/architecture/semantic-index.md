@@ -119,6 +119,7 @@
 
 ## 7. 关联文档
 
+- [Python 统一类型推导架构](../design/python-typings-strategy.md)
 - 性能最终报告:docs/perf/2026-final-report.md
 - 基线:docs/perf/2026-baseline.md;各 PR 报告:docs/perf/2026-pr2/3/5/6-*.md
 - 查找顺序取证:docs/review/2026-10-23-pr4-lookup-order-forensics.md
