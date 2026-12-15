@@ -534,6 +534,42 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 303
   },
   {
+    name: 'addTimer',
+    kind: 'function',
+    signature: 'def addTimer(initialOffset: float, repeatOffset: float, callbackObj: TimerCallback) -> int',
+    summary: '注册一次性或重复的进程级定时器并返回 timer ID；回调接收 timer ID。仅在接口清单列出的服务进程提供。',
+    summaryEn: 'Register a one-shot or repeating process-level timer and return its timer ID; the callback receives the timer ID. Available only in the server roles listed in the process catalog.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 267
+  },
+  {
+    name: 'delTimer',
+    kind: 'function',
+    signature: 'def delTimer(id: int) -> int',
+    summary: '按 `addTimer` 返回的 timer ID 注销进程级定时器；返回整数状态。',
+    summaryEn: 'Cancel a process-level timer by the ID returned from `addTimer`; returns an integer status.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 271
+  },
+  {
+    name: 'callback',
+    kind: 'function',
+    signature: 'def callback(initialOffset: float, callbackObj: Callable[[], Any]) -> int',
+    summary: '在 bots/client 脚本中注册无参数回调并返回 callback ID；初始延迟和重复间隔由 initialOffset 指定。',
+    summaryEn: 'Register a no-argument callback in bots/client scripts and return its callback ID; initialOffset controls its delay and repeat interval.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 79
+  },
+  {
+    name: 'cancelCallback',
+    kind: 'function',
+    signature: 'def cancelCallback(id: int) -> None',
+    summary: '按 `callback` 返回的 callback ID 取消 bots/client 回调。',
+    summaryEn: 'Cancel a bots/client callback by the ID returned from `callback`.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 82
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
@@ -1396,14 +1432,30 @@ function emitKbeDomainAliases(lines: string[]): void {
   lines.push('# KBEngine 引擎域公共类型别名(签名引用面,自洽定义)');
   lines.push('Address = int');
   lines.push('Callback = Callable[..., None]');
+  lines.push('TimerCallback = Callable[[int], Any]');
+  lines.push('FileDescriptorCallback = Callable[[int], Any]');
+  lines.push('DatabaseCommandResult = Union[List[List[str]], None]');
+  lines.push('DatabaseCommandCallback = Callable[[DatabaseCommandResult, Union[int, None], Union[int, None], Union[str, None]], Any]');
   lines.push('WatcherValue = Any');
   lines.push('Vector3Like = Union[Vector3, Tuple[float, float, float], List[float]]');
+}
+
+/** Signature aliases used by role-specific module APIs; kept local to the
+ * generated view so entries such as TimerCallback never become visible in a
+ * different process catalog. */
+function emitKbeProcessApiAliases(lines: string[]): void {
+  lines.push('Callback = Callable[..., Any]');
+  lines.push('TimerCallback = Callable[[int], Any]');
+  lines.push('FileDescriptorCallback = Callable[[int], Any]');
+  lines.push('DatabaseCommandResult = Union[List[List[str]], None]');
+  lines.push('DatabaseCommandCallback = Callable[[DatabaseCommandResult, Union[int, None], Union[int, None], Union[str, None]], Any]');
 }
 
 /** Generate read-only stub document: per-symbol class/def + docstring + engine typings anchor */
 export function buildKbeStubDocument(process?: PythonProcess | null): KbeStubDocument {
   if (process) {
     const lines = [`# KBEngine process: ${process}`, ...TYPING_IMPORT_LINES];
+    emitKbeProcessApiAliases(lines);
     const symbolLines: Record<string, number> = {};
     for (const symbol of filterKbeSymbols('', process)) {
       lines.push('');

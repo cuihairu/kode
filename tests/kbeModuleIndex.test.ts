@@ -391,7 +391,7 @@ describe.skipIf(!engineRoot)('kbe 符号索引 vs 引擎 typings 源码', () => 
       const stubPath = path.join(base, entry.sourceFile);
       const lines = fs.readFileSync(stubPath, 'utf8').split('\n');
       // a variable anchor is the declaration itself (the leading name of `entities: Entities`); class/def match by keyword
-      const declLine = lines[entry.sourceLine - 1];
+      const declLine = lines[entry.sourceLine - 1]?.trimStart();
       expect(
         declLine,
         `${entry.name} 锚点 ${entry.sourceFile}:${entry.sourceLine} 应存在`
