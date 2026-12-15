@@ -894,6 +894,72 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 41
   },
   {
+    name: 'SERVER_SUCCESS', kind: 'variable', signature: 'SERVER_SUCCESS: int = 0',
+    summary: '成功结果码 0；例如接口进程可用它提交登录校验通过。',
+    summaryEn: 'Success result code 0; for example, the interfaces process uses it to accept an account-login verdict.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 4
+  },
+  {
+    name: 'SERVER_ERR_USER1', kind: 'variable', signature: 'SERVER_ERR_USER1: int = 25',
+    summary: '值 25 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 25; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 29
+  },
+  {
+    name: 'SERVER_ERR_USER2', kind: 'variable', signature: 'SERVER_ERR_USER2: int = 26',
+    summary: '值 26 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 26; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 30
+  },
+  {
+    name: 'SERVER_ERR_USER3', kind: 'variable', signature: 'SERVER_ERR_USER3: int = 27',
+    summary: '值 27 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 27; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 31
+  },
+  {
+    name: 'SERVER_ERR_USER4', kind: 'variable', signature: 'SERVER_ERR_USER4: int = 28',
+    summary: '值 28 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 28; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 32
+  },
+  {
+    name: 'SERVER_ERR_USER5', kind: 'variable', signature: 'SERVER_ERR_USER5: int = 29',
+    summary: '值 29 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 29; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 33
+  },
+  {
+    name: 'SERVER_ERR_USER6', kind: 'variable', signature: 'SERVER_ERR_USER6: int = 30',
+    summary: '值 30 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 30; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 34
+  },
+  {
+    name: 'SERVER_ERR_USER7', kind: 'variable', signature: 'SERVER_ERR_USER7: int = 31',
+    summary: '值 31 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 31; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 35
+  },
+  {
+    name: 'SERVER_ERR_USER8', kind: 'variable', signature: 'SERVER_ERR_USER8: int = 32',
+    summary: '值 32 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 32; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 36
+  },
+  {
+    name: 'SERVER_ERR_USER9', kind: 'variable', signature: 'SERVER_ERR_USER9: int = 33',
+    summary: '值 33 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 33; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 37
+  },
+  {
+    name: 'SERVER_ERR_USER10', kind: 'variable', signature: 'SERVER_ERR_USER10: int = 34',
+    summary: '值 34 的游戏自定义错误码；具体含义由项目定义。',
+    summaryEn: 'Game-defined error code 34; its meaning is defined by the project.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 38
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',

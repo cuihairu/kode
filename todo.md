@@ -34,7 +34,7 @@
 - [x] KAPI-16 [P1] （KAPI-08）补 `debugTracing/genUUID64/kbassert/publish/scriptLogType` 说明，核对进程和返回值。（补充对象计数诊断、UUID 唯一性条件、kbassert 角色边界、发布模式返回值和 print 日志级别的中英文说明；`tests/engineUtilityApiDocs.test.ts` 按八角色核对清单签名和共享可见性；覆盖报告同步；定向 Vitest 55/55 通过。）
 - [x] KAPI-17 [P2] （KAPI-08）补九项登录、日志与控制常量说明，按清单检查名称与角色。（为三项重复登录结果、五个 print 日志级别和 NEXT_ONLY 哨兵补齐中英文说明；WAIT_FOR_DESTROY 文案按当前 fork 明确记录实际与拒绝同支；`tests/engineConstantsDocs.test.ts` 逐角色核对九项清单可见性；覆盖报告同步；定向 Vitest 55/55 通过。）
 - [x] KAPI-18 [P2] （KAPI-08）补 `SERVER_ERR_ACCOUNT_*` 说明。每项列出语义依据，不用常量名猜测实际行为。（为九个账号错误码登记引擎值、双语含义和 `_KBEngine_server_errors.pyi` 锚点，逐条对应 fork `server_errors.h` 注释；区分同进程其他位置登录与另一服务器登录；`tests/engineAccountErrorDocs.test.ts` 核对数值、角色签名和可见性；覆盖报告同步；定向 Vitest 55/55 通过。）
-- [ ] KAPI-19 [P2] （KAPI-08）补 `SERVER_ERR_USER1` 至 `USER10` 和 `SERVER_SUCCESS`，保留项目自定义含义。
+- [x] KAPI-19 [P2] （KAPI-08）补 `SERVER_ERR_USER1` 至 `USER10` 和 `SERVER_SUCCESS`，保留项目自定义含义。（`src/kbeModuleIndex.ts` 补齐值与中英说明；USER 含义明确标注由项目定义；覆盖率报告更新为 104/19；定向测试 55/55）
 - [ ] KAPI-20 [P2] （KAPI-08）补其余服务器结果码，按差异表核对 39 项均有说明或显式待证原因。
 - [ ] KAPI-21 [P1] （KAPI-07）对比 Rust 与 TS 的角色可见名称和签名，按角色列出差异，独立统计兼容别名。
 
