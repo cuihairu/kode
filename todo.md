@@ -40,7 +40,7 @@
 
 ### KTYPE · 基础快照与推导
 
-- [ ] KTYPE-01 [P0] 定义工作区、资产根、进程、模块和限定符号组成的查询键。两个根和 Base/Cell 同名方法互不命中。
+- [x] KTYPE-01 [P0] 定义工作区、资产根、进程、模块和限定符号组成的查询键。两个根和 Base/Cell 同名方法互不命中。（新增 `backend/typeQueryKey.ts`，以根路径、角色、模块与限定符号组成 JSON tuple key；根路径规范化；`tests/typeQueryKey.test.ts` 覆盖根、Base/Cell、模块、限定符号及分隔符隔离，3/3；tsc 通过）
 - [ ] KTYPE-02 [P0] 定义递归类型和证据结构。往返序列化保留嵌套容器、来源、版本、显式 Any、未知原因与 None。
 - [ ] KTYPE-03 [P0] （KTYPE-02）实现候选合并纯函数。精确元素能补未知，显式 Any 不收窄，声明冲突与回包顺序无关。
 - [ ] KTYPE-04 [P0] （KTYPE-01、KTYPE-02、KTYPE-03）建立按版本读取的 TypeQueryService。相同快照复用结果，旧版本不能覆盖新版本。
