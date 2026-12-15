@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import {
   collectConfigTypedDicts,
   renderConfigTypedDictPyi,
+  renderConfigShadowPyi,
+  fileToImportModule,
   bindingToTypeName
 } from '../src/backend/configTypedDict';
 import { CONFIG_DATA_SETTINGS_DEFAULT } from '../src/configDataMutation';
@@ -143,5 +145,108 @@ describe('renderConfigTypedDictPyi', () => {
     expect(pyi).toContain('GAME_ITEMS: dict[int, Item]');
     expect(pyi).toContain('class MallGood(TypedDict):');
     expect(pyi).toContain('GAME_MALL_GOODS: list[MallGood]');
+  });
+
+  it('空集合 → 空串(无可落盘物)', () => {
+    expect(renderConfigTypedDictPyi([])).toBe('');
+  });
+});
+
+describe('fileToImportModule', () => {
+  it('工作区相对路径 → 点分模块名', () => {
+    expect(fileToImportModule('scripts/data/config/GameTables.py')).toBe('scripts.data.config.GameTables');
+  });
+  it('已无 .py 后缀的路径原样点分', () => {
+    expect(fileToImportModule('scripts/config/GameTables')).toBe('scripts.config.GameTables');
+  });
+});
+
+describe('renderConfigShadowPyi(同目录影子桩)', () => {
+  const shadow = (text: string, file = CONFIG_FILE): string =>
+    renderConfigShadowPyi(collectConfigTypedDicts([{ file, text }], CONFIG_DATA_SETTINGS_DEFAULT), text);
+
+  it('table / record-list 绑定的字面量被声明类型替换(消费面的全部意义)', () => {
+    const pyi = shadow(GAME_TABLES);
+    expect(pyi).toContain('GAME_ITEMS: dict[int, Item]');
+    expect(pyi).not.toContain('GAME_ITEMS = {');
+    expect(pyi).toContain('GAME_MONSTERS: dict[int, Monster]');
+    expect(pyi).toContain('GAME_MALL_GOODS: list[MallGood]');
+    expect(pyi).not.toContain('GAME_MALL_GOODS = [');
+  });
+
+  it('scalar 表也替换为声明类型(裸字面量会被推成 dict[str, Unknown])', () => {
+    const pyi = shadow(GAME_TABLES);
+    expect(pyi).toContain('GAME_GLOBAL: Global');
+    expect(pyi).not.toContain('GAME_GLOBAL = {');
+    expect(pyi).toContain('class Global(TypedDict):');
+    expect(pyi).toContain('    attackCooldown: float');
+  });
+
+  it('import 改写为 as 再导出;__future__ 保持原样', () => {
+    const text = 'from __future__ import annotations\nimport math\nfrom math import pi\nGAME_XP = {1: {\'xp\' : 10}}\n';
+    const pyi = shadow(text, 'scripts/config/X.py');
+    expect(pyi).toContain('from __future__ import annotations');
+    expect(pyi).toContain('import math as math');
+    expect(pyi).toContain('from math import pi as pi');
+    expect(pyi).toContain('GAME_XP: dict[int, Xp]');
+  });
+
+  it('追加段置于源码之后,源码首行保持第一行(future/编码 cookie 位不破坏)', () => {
+    const pyi = shadow(GAME_TABLES);
+    expect(pyi.split('\n')[0]).toBe('# -*- coding: utf-8 -*-');
+    expect(pyi.indexOf('from typing import TypedDict')).toBeGreaterThan(pyi.indexOf('GAME_ITEMS: dict[int, Item]'));
+    expect(pyi).toContain('class Item(TypedDict):');
+    expect(pyi).toContain('    itemId: int');
+    expect(pyi).toContain('class Global(TypedDict):');
+  });
+
+  it('源码里的函数/类/其他语句逐字保留(影子桩不丢接口)', () => {
+    const text = 'GAME_ITEMS = {1: {\'itemId\' : 1}}\nMAX = 99\n\ndef reload() -> int:\n    return 1\n\nclass Cfg:\n    pass\n';
+    const pyi = shadow(text, 'scripts/config/X.py');
+    expect(pyi).toContain('MAX = 99');
+    expect(pyi).toContain('def reload() -> int:');
+    expect(pyi).toContain('    return 1');
+    expect(pyi).toContain('class Cfg:');
+    expect(pyi).toContain('    pass');
+  });
+
+  it('无 TypedDict → 空串(不落盘)', () => {
+    expect(shadow('MAX = 1\n')).toBe('');
+  });
+});
+
+describe('config literal inference regressions', () => {
+  const render = (text: string) => renderConfigShadowPyi(
+    collectConfigTypedDicts([{ file: 'scripts/data/config/Test.py', text }], CONFIG_DATA_SETTINGS_DEFAULT), text
+  );
+
+  it('keeps Windows offsets and ignores braces inside strings', () => {
+    const text = "# header\n".repeat(20) + "GAME_ITEMS = {1: {'label': '}', 'count': 2}}\n";
+    expect(render(text.replace(/\n/g, '\r\n'))).toEqual(render(text));
+    expect(render(text)).toContain('count: int');
+  });
+
+  it('merges row types, key types and missing fields', () => {
+    const stub = render("GAME_ITEMS = {'a': {'price': 1, 'tags': [1]}, 'b': {'price': 'free'}}");
+    expect(stub).toContain('GAME_ITEMS: dict[str, Item]');
+    expect(stub).toContain('price: Union[int, str]');
+    expect(stub).toContain('tags: NotRequired[list[int]]');
+    expect(stub).toContain('import NotRequired');
+  });
+
+  it('retains outer fields and nested record lists', () => {
+    const stub = render("GAME_GLOBAL = {'level': 1, 'bonus': {'xp': 5}, 'rewards': [{'count': 1}]}");
+    for (const part of ['GAME_GLOBAL: Global', 'level: int', 'bonus: GlobalBonus', 'xp: int',
+      'rewards: list[GlobalRewardElement]', 'count: int']) {
+      expect(stub).toContain(part);
+    }
+  });
+
+  it('escapes keyword fields, imports Any and disambiguates names', () => {
+    const stub = render("GAME_ITEMS = {1: {'class': 3, 'tags': []}}\nGAME_ITEM = {'name': 'a'}");
+    expect(stub).toContain('"class": int');
+    expect(stub).toContain('from typing import TypedDict, Any');
+    expect(stub).toContain('GAME_ITEM: Item2');
+    expect(stub).toContain('class Item2(TypedDict):');
   });
 });

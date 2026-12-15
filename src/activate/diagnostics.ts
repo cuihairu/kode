@@ -27,7 +27,7 @@ import {
 } from '../configDataMutation';
 import { ConfigSchemaHoverProvider } from '../configSchemaHover';
 import { exportConfigGetChainStubs } from '../exportConfigGetChainStubs';
-import { exportConfigTypedDictStubs } from '../exportConfigTypedDictStubs';
+import { exportConfigTypedDictStubs, partitionConfigSources } from '../exportConfigTypedDictStubs';
 import { RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT, receiverNoneDiagnosticItemsAsync, type ReceiverDiagnosticItem } from '../backend/receiverNoneDiagnostics';
 import { buildReceiverNoneItemsWithRust } from '../backend/receiverNoneRust';
 import { buildAttributeNoneItemsWithRust } from '../backend/attributeNoneRust';
@@ -793,6 +793,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     // set the index consumes) so the .pyi stub can be regenerated from the exact
     // current snapshot on every discover/incremental update.
     let configSources: ConfigSourceInput[] = [];
+    const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): void => {
+      const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+      const sources = partitionConfigSources(root, configSources, folders);
+      void exportConfigTypedDictStubs(undefined, { silent: true, sources, settings });
+    };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     let watchers: vscode.Disposable[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -924,7 +929,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           collection.clear();
           publishFindings(root, index.update(sources));
           schema = index.schema;
-          void exportConfigTypedDictStubs(undefined, { silent: true, sources: () => configSources, settings });
+          exportConfigSnapshot(root, settings);
           return;
         }
 
@@ -966,7 +971,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           }
           configSources = [...byFile.values()];
           const settings = readConfigDataSettings();
-          void exportConfigTypedDictStubs(undefined, { silent: true, sources: () => configSources, settings });
+          exportConfigSnapshot(root, settings);
         }
       } catch (error) {
         // discovery/update failure keeps the old diagnostics; needsDiscovery/changes consumed this round are not refilled

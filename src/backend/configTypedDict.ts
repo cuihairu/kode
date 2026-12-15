@@ -22,18 +22,19 @@
  * guessed beyond that (documented below).
  *
  * Honest boundaries:
- * - Row-field merge is union-only across rows; a key present in some rows and
- *   absent in others keeps its per-row type (absent rows are treated as
- *   Optional-like by the checker, we do NOT fabricate `| None`).
- * - Nesting is one record level deep; a dict value inside a record field stays
- *   an anonymous `dict[...]` / `list[...]` annotation (recursive TypedDict
- *   naming is a later batch).
+ * - Missing keys use NotRequired. Nested lists and records recurse to depth 12.
  * - Only module-level `NAME = <literal>` (zero indent, optional annotation) is
  *   collected; the same-name shadowing / cross-file import face is out of scope.
+ * - A scalar table materializes as its own TypedDict (`GAME_GLOBAL` →
+ *   `Global`); the shadow-stub face therefore stops widening where a literal
+ *   `dict[str, X]` is expected (pyright-verified trade-off — real code reads
+ *   these tables field-by-field).
  *
- * DISK NOTE (PYLANCE-CRASH-001): this module is generation-only. The disk-write /
- * stubPath wiring stays blocked by the Pylance crash forensics gate — nothing is
- * written to disk here; the caller decides when (and whether) to emit the pyi.
+ * DISK NOTE (PYLANCE-CRASH-001): this module is generation-only — nothing is
+ * written to disk here; the disk-write face lives in exportConfigTypedDictStubs
+ * (per-source shadow stub + merged summary), which opened after the 2026-12-08
+ * ruling (the crash was Pylance's own watcher→index recursion, already fixed
+ * upstream; kode's writes were exonerated).
  */
 import { maskPythonNonCode, type ConfigDataSettings, type ConfigSourceInput } from '../configDataMutation';
 
@@ -58,18 +59,10 @@ export interface ConfigTypedDict {
   /** 0-based line of the binding. */
   line: number;
   kind: ConfigTypedDictKind;
+  keyType?: string;
+  nested?: ConfigTypedDict[];
   /** Record fields (scalar table: the dict's own keys; table/list: the merged row fields). */
   fields: ConfigTypedDictField[];
-}
-
-/** A value parsed from the literal: either a leaf annotation or a nested dict literal. */
-interface ParsedValue {
-  /** Leaf annotation text, when this value is not an object literal. */
-  annotation: string | null;
-  /** Nested dict literal span (absolute start + close offsets), when the value is `{...}`. */
-  dictSpan: { open: number; close: number } | null;
-  /** Nested list literal span, when the value is `[...]`. */
-  listSpan: { open: number; close: number } | null;
 }
 
 const IDENT = /^[A-Za-z_]\w*$/;
@@ -82,6 +75,8 @@ const IDENT = /^[A-Za-z_]\w*$/;
 
 /** Best-effort singular of a PascalCase word (irregular plurals are a documented boundary). */
 const IRREGULAR_SINGULAR: Record<string, string> = {
+  bonus: 'bonus',
+  status: 'status',
   people: 'person',
   men: 'man',
   women: 'woman',
@@ -110,7 +105,7 @@ export function bindingToTypeName(binding: string): string {
   }
   // singularize the last token only (the head noun)
   const last = words[words.length - 1];
-  const singularHead = IRREGULAR_SINGULAR[last] ?? (/ies$/.test(last) ? last.slice(0, -3) + 'y' : /s$/.test(last) ? last.slice(0, -1) : last);
+  const singularHead = (Object.prototype.hasOwnProperty.call(IRREGULAR_SINGULAR, last) ? IRREGULAR_SINGULAR[last] : undefined) ?? (/ies$/.test(last) ? last.slice(0, -3) + 'y' : /s$/.test(last) ? last.slice(0, -1) : last);
   words[words.length - 1] = singularHead;
   const title = words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
   return IDENT.test(title) && /^[A-Z]/.test(title) ? title : 'ConfigRecord';
@@ -162,43 +157,6 @@ function leafAnnotation(src: string, start: number): string | null {
   return 'Any';
 }
 
-/**
- * Parse `key: value` of one dict literal entry, preserving the key string and
- * deciding whether the value is a nested dict/list literal (to merge as records)
- * or a leaf (annotation). Operates on the masked source so strings/comments are
- * spaces; keys are extracted from the RAW source slice for their literal text.
- */
-function parseDictEntry(
-  raw: string,
-  masked: string,
-  keyStart: number,
-  colon: number,
-  valueStart: number,
-  valueEnd: number
-): { key: string | null; value: ParsedValue } {
-  const rawKey = raw.slice(keyStart, colon).trim();
-  let key: string | null = null;
-  const sk = /^['"]([\s\S]*)['"]$/.exec(rawKey);
-  if (sk) {
-    key = sk[1];
-  } else if (/^[A-Za-z_]\w*$/.test(rawKey)) {
-    key = rawKey;
-  }
-  // inspect the raw value head for a brace/bracket literal (masked spaces don't hide the raw char)
-  const rawValue = raw.slice(valueStart, valueEnd);
-  const trimmed = rawValue.trimStart();
-  const first = trimmed[0];
-  if (first === '{') {
-    const close = findMatching(raw, valueStart + (trimmed.length - trimmed.trimStart().length), '{', '}');
-    return { key, value: { annotation: null, dictSpan: close >= 0 ? { open: valueStart + (rawValue.length - rawValue.trimStart().length), close } : null, listSpan: null } };
-  }
-  if (first === '[') {
-    const close = findMatching(raw, valueStart + (rawValue.length - rawValue.trimStart().length), '[', ']');
-    return { key, value: { annotation: null, dictSpan: null, listSpan: close >= 0 ? { open: valueStart + (rawValue.length - rawValue.trimStart().length), close } : null } };
-  }
-  return { key, value: { annotation: leafAnnotation(raw, valueStart), dictSpan: null, listSpan: null } };
-}
-
 /** Match a `{`/`[` opener to its closer (bracket-aware, no string awareness — masked strings are spaces). */
 function findMatching(src: string, openAt: number, openCh: string, closeCh: string): number {
   let depth = 0;
@@ -234,7 +192,7 @@ function splitDictEntries(masked: string, open: number, close: number): DictEntr
     if (ch === '{' || ch === '[' || ch === '(') {
       depth += 1;
     } else if (ch === '}' || ch === ']' || ch === ')') {
-      if (ch === '}' && depth === 0) {
+      if (i === close && depth === 0) {
         // closing the current dict — finalize the tail entry
         entries.push({ keyStart: entryStart, colon, valueStart: colon >= 0 ? colon + 1 : entryStart, valueEnd: i });
         return entries;
@@ -251,48 +209,106 @@ function splitDictEntries(masked: string, open: number, close: number): DictEntr
   return entries;
 }
 
-/** Walk a dict literal and merge `key → type` facts into `fields` (order-preserving, first-seen type wins on conflict). */
-function recordFields(
-  raw: string,
-  masked: string,
-  open: number,
-  close: number,
-  types: Map<string, string>
-): void {
-  for (const entry of splitDictEntries(masked, open, close)) {
-    if (entry.colon < 0) {
-      continue; // set-like entry (no colon): not a record field
-    }
-    const { key, value } = parseDictEntry(raw, masked, entry.keyStart, entry.colon, entry.valueStart, entry.valueEnd);
-    if (key === null) {
-      continue; // computed key: not a named field
-    }
-    if (value.annotation !== null) {
-      if (!types.has(key)) {
-        types.set(key, value.annotation);
-      }
-    } else if (value.dictSpan) {
-      if (!types.has(key)) {
-        types.set(key, 'dict[str, Any]');
-      }
-    } else if (value.listSpan) {
-      if (!types.has(key)) {
-        types.set(key, 'list[Any]');
-      }
-    }
+function uniqueName(base: string, taken: Set<string>): string {
+  let name = base;
+  for (let i = 2; taken.has(name); i++) {
+    name = base + i;
   }
+  taken.add(name);
+  return name;
 }
 
-/** Whether a value span (from `valueStart..valueEnd`) is a dict literal, and where its braces are. */
-function valueDictSpan(raw: string, valueStart: number, valueEnd: number): { open: number; close: number } | null {
-  const slice = raw.slice(valueStart, valueEnd);
-  const trimmed = slice.trimStart();
-  if (trimmed[0] !== '{') {
+function union(types: string[]): string {
+  const distinct = [...new Set(types)];
+  if (!distinct.length || distinct.includes('Any')) {
+    return 'Any';
+  }
+  return distinct.length === 1 ? distinct[0] : 'Union[' + distinct.join(', ') + ']';
+}
+
+function entriesOf(text: string) {
+  const masked = maskPythonNonCode(text);
+  const clean = (part: string) => part.replace(/^(?:\s*#[^\n]*\n)*/, '').trim();
+  return splitDictEntries(masked, 0, text.length - 1).map(span => ({
+    key: span.colon < 0 ? '' : clean(text.slice(span.keyStart, span.colon)),
+    value: clean(text.slice(span.valueStart, span.valueEnd))
+  })).filter(entry => entry.value);
+}
+
+function materializeLiteral(text: string, binding: string, file: string, line: number, taken: Set<string>): ConfigTypedDict | null {
+  const entries = entriesOf(text);
+  const list = text.startsWith('[');
+  const records = entries.every(entry => entry.value.startsWith('{'));
+  if (!entries.length || (list && !records) || (!list && entries.some(entry => !entry.key))) {
     return null;
   }
-  const open = valueStart + (slice.length - trimmed.length);
-  const close = findMatching(raw, open, '{', '}');
-  return close >= 0 && close <= valueEnd ? { open, close } : null;
+  const name = uniqueName(bindingToTypeName(binding), taken);
+  const nested: ConfigTypedDict[] = [];
+  function infer(values: string[], base: string, level: number): string {
+    if (level > 12) {
+      return 'Any';
+    }
+    const types: string[] = [];
+    const objects: string[] = [];
+    const elements: string[] = [];
+    let hasList = false;
+    for (const value of values) {
+      if (value.startsWith('{')) {
+        objects.push(value);
+      } else if (value.startsWith('[')) {
+        hasList = true;
+        for (const entry of entriesOf(value)) {
+          elements.push(entry.value);
+        }
+      } else {
+        types.push(leafAnnotation(value, 0) ?? 'Any');
+      }
+    }
+    if (hasList) {
+      types.push('list[' + infer(elements, base + 'Element', level + 1) + ']');
+    }
+    if (objects.length) {
+      const child = uniqueName(base, taken);
+      const fields = fieldsOf(objects, child, level + 1);
+      if (fields.length) {
+        nested.push({ name: child, file, line, sourceVar: binding, kind: 'scalar', fields });
+        types.push(child);
+      } else {
+        types.push('dict[Any, Any]');
+      }
+    }
+    return union(types);
+  }
+
+  function fieldsOf(rows: string[], parent: string, level: number): ConfigTypedDictField[] {
+    const columns = new Map<string, string[]>();
+    for (const row of rows) {
+      for (const { key, value } of entriesOf(row)) {
+        const match = /^(['"])(.*?)\1$/.exec(key);
+        if (!match) {
+          continue;
+        }
+        const column = columns.get(match[2]) ?? [];
+        column.push(value);
+        columns.set(match[2], column);
+      }
+    }
+    return [...columns].map(([field, values]) => {
+      const type = infer(values, parent + bindingToTypeName(field), level);
+      return { name: field, type: values.length < rows.length ? 'NotRequired[' + type + ']' : type };
+    });
+  }
+
+  const fields = fieldsOf(records ? entries.map(entry => entry.value) : [text], name, 0);
+  if (!fields.length) {
+    return null;
+  }
+  return {
+    name, sourceVar: binding, file, line, fields,
+    kind: list ? 'record-list' : records ? 'table' : 'scalar',
+    ...(records && !list ? { keyType: union(entries.map(entry => leafAnnotation(entry.key, 0) ?? 'Any')) } : {}),
+    ...(nested.length ? { nested } : {})
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -313,13 +329,19 @@ export function collectConfigTypedDicts(
     return [];
   }
   const out: ConfigTypedDict[] = [];
+  const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
   for (const source of sources) {
     if (!matchesAnyGlob(settings.configDirGlobs, source.file)) {
       continue;
     }
-    const raw = source.text;
+    const raw = source.text.replace(/\r\n/g, '\n');
     const masked = maskPythonNonCode(raw);
     const lines = raw.split(/\r?\n/);
+    const declarations = /^(?:(?:class|def)\s+)?([A-Za-z_]\w*)\s*[:=(]/gm;
+    let match: RegExpExecArray | null;
+    while ((match = declarations.exec(masked)) !== null) {
+      taken.add(match[1]);
+    }
     let lineOffset = 0;
     for (let line = 0; line < lines.length; line += 1) {
       const lineText = lines[line];
@@ -327,7 +349,7 @@ export function collectConfigTypedDicts(
         lineOffset += lineText.length + 1;
         continue;
       }
-      const bind = /^([A-Za-z_]\w*)\s*(?::[^=#]+)?=\s*(?!=)/.exec(lineText.trim());
+      const bind = /^([A-Za-z_]\w*)\s*(?::[^=#]+)?=\s*(?!=)/.exec(masked.slice(lineOffset, lineOffset + lineText.length));
       if (!bind) {
         lineOffset += lineText.length + 1;
         continue;
@@ -339,27 +361,14 @@ export function collectConfigTypedDicts(
       // skip annotation whitespace already handled by the regex; find RHS head
       const rhsHead = rhs.trimStart();
       const headChar = rhsHead[0];
-      if (headChar === '{') {
+      if (headChar === '{' || headChar === '[') {
         const open = rhsStartGlobal + (rhs.length - rhsHead.length);
-        const close = findMatching(raw, open, '{', '}');
-        if (close < 0) {
-          lineOffset += lineText.length + 1;
-          continue;
-        }
-        const td = materializeDictLiteral(raw, masked, binding, source.file, line, open, close);
-        if (td) {
-          out.push(td);
-        }
-      } else if (headChar === '[') {
-        const open = rhsStartGlobal + (rhs.length - rhsHead.length);
-        const close = findMatching(raw, open, '[', ']');
-        if (close < 0) {
-          lineOffset += lineText.length + 1;
-          continue;
-        }
-        const td = materializeListLiteral(raw, masked, binding, source.file, line, open, close);
-        if (td) {
-          out.push(td);
+        const close = findMatching(masked, open, headChar, headChar === '{' ? '}' : ']');
+        if (close >= 0) {
+          const td = materializeLiteral(raw.slice(open, close + 1), binding, source.file, line, taken);
+          if (td) {
+            out.push(td);
+          }
         }
       }
       lineOffset += lineText.length + 1;
@@ -368,143 +377,14 @@ export function collectConfigTypedDicts(
   return out;
 }
 
-/** A `{...}` binding → scalar-table TypedDict or a `dict[K, X]` table with a record TypeDict. */
-function materializeDictLiteral(
-  raw: string,
-  masked: string,
-  binding: string,
-  file: string,
-  line: number,
-  open: number,
-  close: number
-): ConfigTypedDict | null {
-  const entries = splitDictEntries(masked, open, close);
-  if (entries.length === 0) {
-    return null;
-  }
-  // classify: all values are dict literals (id→record table) vs mixed/scalar
-  let valueDictCount = 0;
-  let hasColonValue = false;
-  for (const entry of entries) {
-    if (entry.colon < 0) {
-      continue;
-    }
-    hasColonValue = true;
-    if (valueDictSpan(raw, entry.valueStart, entry.valueEnd)) {
-      valueDictCount += 1;
-    }
-  }
-  if (!hasColonValue) {
-    return null; // set literal, not a config table
-  }
-  // scalar table: every entry's value is NOT a dict → TypedDict of the dict's own keys
-  if (valueDictCount === 0) {
-    const fields = new Map<string, string>();
-    recordFields(raw, masked, open, close, fields);
-    if (fields.size === 0) {
-      return null;
-    }
-    return {
-      name: bindingToTypeName(binding),
-      sourceVar: binding,
-      file,
-      line,
-      kind: 'scalar',
-      fields: [...fields].map(([name, type]) => ({ name, type }))
-    };
-  }
-  // table: merge fields across the record dicts; build a record TypedDict
-  const fields = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.colon < 0) {
-      continue;
-    }
-    const span = valueDictSpan(raw, entry.valueStart, entry.valueEnd);
-    if (!span) {
-      continue;
-    }
-    recordFields(raw, masked, span.open, span.close, fields);
-  }
-  if (fields.size === 0) {
-    return null;
-  }
-  return {
-    name: bindingToTypeName(binding),
-    sourceVar: binding,
-    file,
-    line,
-    kind: 'table',
-    fields: [...fields].map(([name, type]) => ({ name, type }))
-  };
-}
-
-/** A `[...]` binding of dict literals → `list[X]` record list. */
-function materializeListLiteral(
-  raw: string,
-  masked: string,
-  binding: string,
-  file: string,
-  line: number,
-  open: number,
-  close: number
-): ConfigTypedDict | null {
-  // Walk the list literal once, capturing each element's dict span at top level.
-  const elements: Array<{ open: number; close: number }> = [];
-  let d = 0;
-  let start = open + 1;
-  for (let i = open + 1; i <= close; i += 1) {
-    const ch = masked[i];
-    if (ch === '[' || ch === '{' || ch === '(') {
-      d += 1;
-    } else if (ch === ']' || ch === '}' || ch === ')') {
-      if (ch === ']' && d === 0) {
-        break;
-      }
-      d -= 1;
-    } else if (ch === ',' && d === 0) {
-      // element spans [start, i)
-      const slice = raw.slice(start, i);
-      const trimmed = slice.trimStart();
-      if (trimmed[0] === '{') {
-        const elemOpen = start + (slice.length - trimmed.length);
-        const elemClose = findMatching(raw, elemOpen, '{', '}');
-        if (elemClose >= 0 && elemClose <= i) {
-          elements.push({ open: elemOpen, close: elemClose });
-        }
-      }
-      start = i + 1;
-    }
-  }
-  // trailing element (last before close)
-  {
-    const slice = raw.slice(start, close);
-    const trimmed = slice.trimStart();
-    if (trimmed[0] === '{') {
-      const elemOpen = start + (slice.length - trimmed.length);
-      const elemClose = findMatching(raw, elemOpen, '{', '}');
-      if (elemClose >= 0 && elemClose <= close) {
-        elements.push({ open: elemOpen, close: elemClose });
-      }
-    }
-  }
-  if (elements.length === 0) {
-    return null;
-  }
-  const fields = new Map<string, string>();
-  for (const elem of elements) {
-    recordFields(raw, masked, elem.open, elem.close, fields);
-  }
-  if (fields.size === 0) {
-    return null;
-  }
-  return {
-    name: bindingToTypeName(binding),
-    sourceVar: binding,
-    file,
-    line,
-    kind: 'record-list',
-    fields: [...fields].map(([name, type]) => ({ name, type }))
-  };
+/** `a/b/mod.py` → `a.b.mod` (import module name of a workspace-relative file). */
+export function fileToImportModule(file: string): string {
+  return file
+    .replace(/\\/g, '/')
+    .replace(/\.pyi?$/, '')
+    .split('/')
+    .filter(segment => segment.length > 0 && segment !== '.')
+    .join('.');
 }
 
 /** Minimal glob match (same semantics family as configDataMutation.anyGlobMatch; `**` recursive). */
@@ -531,29 +411,283 @@ function matchesAnyGlob(globs: readonly string[], file: string): boolean {
 // Render: TypedDict declarations -> .pyi text.
 // ---------------------------------------------------------------------------
 
-/** Render the collected TypedDicts (and their table bindings) into one .pyi text. */
+/** One `class <name>(TypedDict):` block (fields indented 4; empty field list → `...`). */
+function renderTypedDictClass(td: ConfigTypedDict): string[] {
+  const keywords = /^(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/;
+  const children = (td.nested ?? []).flatMap(child => [...renderTypedDictClass(child), '']);
+  if (td.fields.some(field => !IDENT.test(field.name) || keywords.test(field.name) || field.name.startsWith('__'))) {
+    const fields = td.fields.map(field => '    ' + JSON.stringify(field.name) + ': ' + field.type + ',');
+    return [...children, td.name + ' = TypedDict(' + JSON.stringify(td.name) + ', {', ...fields, '})'];
+  }
+  const lines = [...children, `class ${td.name}(TypedDict):`];
+  if (td.fields.length === 0) {
+    lines.push('    ...');
+  } else {
+    for (const field of td.fields) {
+      lines.push(`    ${field.name}: ${field.type}`);
+    }
+  }
+  return lines;
+}
+
+/**
+ * The binding's declared type: `table` → `dict[int, X]`, `record-list` →
+ * `list[X]`, `scalar` → `X` itself (the scalar table's TypedDict — the source
+ * literal alone would be inferred as anonymous `dict[str, Unknown]`, and the
+ * TypedDict form keeps every consumer pattern typed: subscript `float`,
+ * `.get(...)` `float`; pyright-verified. The cost — passing the table where a
+ * literal `dict[str, X]` is expected no longer widens — is pinned as an honest
+ * boundary: scalar tables are used as TypedDict records in real code).
+ */
+function declaredType(td: ConfigTypedDict): string {
+  if (td.kind === 'table') {
+    return `dict[${td.keyType ?? 'int'}, ${td.name}]`;
+  }
+  if (td.kind === 'record-list') {
+    return `list[${td.name}]`;
+  }
+  return td.name;
+}
+
+/** Net bracket delta of one masked line (strings/comments are spaces, only real code counts). */
+function bracketDelta(line: string): number {
+  let delta = 0;
+  for (const ch of line) {
+    if (ch === '(' || ch === '[' || ch === '{') {
+      delta += 1;
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      delta -= 1;
+    }
+  }
+  return delta;
+}
+
+/**
+ * Re-export an import statement so a consumer's `from mod import <name>`
+ * resolves through the shadow stub: `import a.b` → `import a.b as a.b`,
+ * `from x import a, b as c` → `from x import a as a, b as c` (pyright requires
+ * the `as` form inside a `.pyi` — a bare `from x import y` is NOT re-exported,
+ * verified under pyright 1.1.414). Returns null for shapes this transformer
+ * does not model (parenthesized multi-line, unknown syntax) → caller keeps the
+ * line verbatim: it stays inside the stub either way, never dropped.
+ */
+function importReExportLine(statement: string): string | null {
+  // import statements legally contain no `#` outside comments — strip the tail first
+  const code = statement.replace(/#[\s\S]*$/, '').trimEnd();
+  const from = /^(\s*)from\s+([\w.]+)\s+import\s+([\s\S]+)$/.exec(code);
+  if (from) {
+    const rest = from[3];
+    if (rest.includes('(') || rest.includes('{')) {
+      return null; // parenthesized multi-line form: keep verbatim
+    }
+    const names = rest.split(',').map(part => part.trim()).filter(part => part.length > 0);
+    if (names.length === 0) {
+      return null;
+    }
+    const reExports: string[] = [];
+    for (const name of names) {
+      const parsed = /^([A-Za-z_]\w*)(\s+as\s+[A-Za-z_]\w*)?$/.exec(name);
+      if (!parsed) {
+        return null;
+      }
+      // already aliased (`x as y`) is re-exported as-is; bare gains `as <same>`
+      reExports.push(parsed[2] ? name : `${parsed[1]} as ${parsed[1]}`);
+    }
+    return `${from[1]}from ${from[2]} import ${reExports.join(', ')}`;
+  }
+  const plain = /^(\s*)import\s+([\s\S]+)$/.exec(code);
+  if (plain) {
+    const names = plain[2].split(',').map(part => part.trim()).filter(part => part.length > 0);
+    if (names.length === 0) {
+      return null;
+    }
+    const reExports: string[] = [];
+    for (const name of names) {
+      const parsed = /^([\w.]+)(\s+as\s+[A-Za-z_]\w*)?$/.exec(name);
+      if (!parsed) {
+        return null;
+      }
+      // already aliased (`import a.b as c`) keeps its own alias; bare gains one
+      reExports.push(parsed[2] ? name : `${parsed[1]} as ${parsed[1]}`);
+    }
+    return `${plain[1]}import ${reExports.join(', ')}`;
+  }
+  return null;
+}
+
+function typingImports(lines: string[]): string[] {
+  const text = lines.join('\n');
+  const names = ['TypedDict', ...['Any', 'Union'].filter(name => new RegExp('\\b' + name + '\\b').test(text))];
+  const imports = ['from typing import ' + names.join(', ')];
+  if (text.includes('NotRequired[')) {
+    imports.push('from typing_extensions import NotRequired');
+  }
+  return imports;
+}
+
+/** Render the collected TypedDicts (and their table bindings) into one merged .pyi text. */
 export function renderConfigTypedDictPyi(typedDicts: readonly ConfigTypedDict[]): string {
   const header = ['# Generated by kode from config dict literals. Do not edit.'];
   const body: string[] = [];
-  const emitted = new Map<string, ConfigTypedDict>();
+  const emitted = new Set<string>();
   for (const td of typedDicts) {
     if (emitted.has(td.name)) {
       continue; // same-name records (e.g. two tables singularizing alike): first wins
     }
-    emitted.set(td.name, td);
-    body.push(`class ${td.name}(TypedDict):`);
-    for (const field of td.fields) {
-      body.push(`    ${field.name}: ${field.type}`);
-    }
-    body.push('');
+    emitted.add(td.name);
+    body.push(...renderTypedDictClass(td), '');
     // table/list binding: emit a module-level alias so consumers resolve
-    if (td.kind === 'table') {
-      body.push(`${td.sourceVar}: dict[int, ${td.name}]`);
-    } else if (td.kind === 'record-list') {
-      body.push(`${td.sourceVar}: list[${td.name}]`);
+    // (scalar tables keep no alias here — the merged summary's job is the
+    // record classes; the scalar table's own dict shape lives in its source)
+    if (td.kind !== 'scalar') {
+      body.push(`${td.sourceVar}: ${declaredType(td)}`, '');
     }
-    body.push('');
   }
-  const imports = ['from typing import TypedDict'];
+  if (body.length === 0) {
+    return '';
+  }
+  const imports = typingImports(body);
   return [...header, '', ...imports, '', body.join('\n').trimEnd() + '\n'].join('\n');
+}
+
+/** One planned per-source shadow stub: a same-directory `<name>.pyi` (pure: no IO). */
+export interface ConfigShadowPyiPlan {
+  /** Workspace-relative posix path of the stub (source path with `.py` → `.pyi`). */
+  stubFile: string;
+  /** Full module text ready to write. */
+  content: string;
+}
+
+/**
+ * Plan one shadow `.pyi` per config source that yielded TypedDicts. Sources
+ * with no emittable binding get no plan (no file). Pure: the assembly layer
+ * decides where to write them (config-dir sources only).
+ */
+export function collectShadowPyiSources(
+  sources: readonly ConfigSourceInput[],
+  settings: ConfigDataSettings
+): ConfigShadowPyiPlan[] {
+  const byFile = new Map<string, ConfigTypedDict[]>();
+  for (const td of collectConfigTypedDicts(sources, settings)) {
+    const list = byFile.get(td.file);
+    if (list) {
+      list.push(td);
+    } else {
+      byFile.set(td.file, [td]);
+    }
+  }
+  const textByFile = new Map(sources.map(source => [source.file, source.text]));
+  const plans: ConfigShadowPyiPlan[] = [];
+  for (const [file, typedDicts] of byFile) {
+    const text = textByFile.get(file);
+    if (text === undefined) {
+      continue;
+    }
+    const content = renderConfigShadowPyi(typedDicts, text);
+    if (content === '') {
+      continue;
+    }
+    plans.push({ stubFile: file.replace(/\.pyi?$/, '.pyi'), content });
+  }
+  return plans;
+}
+
+/**
+ * Render one source's shadow `.pyi`: a standalone sibling of the source `.py`
+ * that Pylance / pyright / pyrefly prefer over it for `from <mod> import …`.
+ *
+ * Construction (all pyright-verified):
+ * 1. the source text verbatim, with exactly two in-place transforms —
+ *    import statements gain `as` re-exports (bare `from x import y` inside a
+ *    `.pyi` is NOT re-exported), and a collected binding's literal is replaced
+ *    by its declared type (`GAME_ITEMS: dict[int, Item]` / `GAME_GLOBAL: Global`)
+ *    because the literal is the whole interface the checker would otherwise
+ *    keep inferring as anonymous `dict[str, Unknown]`;
+ * 2. an appended generated section: `TypedDict` import + the collected
+ *    TypedDict classes (first-wins on same-name). Appended — never prepended —
+ *    so a leading `from __future__ import …` / coding cookie keeps line 1;
+ *    module-level forward references resolve regardless of order.
+ *
+ * Comments, functions, classes and every other statement stay byte-identical
+ * (strings/comments blanked by maskPythonNonCode keep the raw slice aligned),
+ * so no runtime-facing interface is lost. Returns '' when nothing is
+ * emittable.
+ */
+export function renderConfigShadowPyi(
+  typedDicts: readonly ConfigTypedDict[],
+  sourceText: string
+): string {
+  const masked = maskPythonNonCode(sourceText);
+  const maskedLines = masked.split(/\r?\n/);
+  const sourceLines = sourceText.split(/\r?\n/);
+  if (maskedLines.length !== sourceLines.length) {
+    return ''; // defensive: cannot map lines safely → emit nothing rather than a wrong stub
+  }
+  // binding name → its TypedDict (first wins, mirrors collect order)
+  const byBinding = new Map<string, ConfigTypedDict>();
+  for (const td of typedDicts) {
+    if (!byBinding.has(td.sourceVar)) {
+      byBinding.set(td.sourceVar, td);
+    }
+  }
+
+  const outLines: string[] = [];
+  let depth = 0;
+  let skipping = false; // inside a replaced binding's multi-line literal: drop continuation lines
+  for (let i = 0; i < sourceLines.length; i += 1) {
+    const maskedLine = maskedLines[i];
+    const srcLine = sourceLines[i];
+    const delta = bracketDelta(maskedLine);
+    if (skipping) {
+      depth += delta;
+      if (depth <= 0) {
+        depth = 0;
+        skipping = false;
+      }
+      continue;
+    }
+    if (depth === 0) {
+      // import re-export (module level; `__future__` must stay plain syntax)
+      if (/^\s*(?:import|from)\s/.test(maskedLine) && !/^\s*from\s+__future__\s+import/.test(maskedLine)) {
+        outLines.push(importReExportLine(srcLine) ?? srcLine);
+        depth = Math.max(0, depth + delta);
+        continue;
+      }
+      // zero-indent top-level binding that has a materialized TypedDict
+      if (!/^\s/.test(maskedLine)) {
+        const bind = /^([A-Za-z_]\w*)\s*(?::[^=#]+)?=\s*(?!=)/.exec(maskedLine.trim());
+        const td = bind ? byBinding.get(bind[1]) : undefined;
+        if (td) {
+          // the literal IS the anonymous interface the checker would infer —
+          // replace it with the declared record type (comments above stay in
+          // place: they are pushed before this line, adjacency preserved)
+          outLines.push(`${td.sourceVar}: ${declaredType(td)}`);
+          depth = Math.max(0, depth + delta);
+          if (depth > 0) {
+            skipping = true;
+          }
+          continue;
+        }
+      }
+    }
+    outLines.push(srcLine);
+    depth = Math.max(0, depth + delta);
+  }
+
+  // appended generated section: TypedDict import + collected classes (first-wins)
+  const classLines: string[] = [];
+  const emitted = new Set<string>();
+  for (const td of typedDicts) {
+    if (emitted.has(td.name)) {
+      continue;
+    }
+    emitted.add(td.name);
+    classLines.push(...renderTypedDictClass(td), '');
+  }
+  if (classLines.length === 0) {
+    return '';
+  }
+  const head = outLines.join('\n');
+  const section = ['', ...typingImports(classLines.concat(outLines)), '', ...classLines].join('\n');
+  return (head.endsWith('\n') ? head : head + '\n') + section.replace(/\n+$/, '') + '\n';
 }

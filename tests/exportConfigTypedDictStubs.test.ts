@@ -1,13 +1,16 @@
-// KODE-CFG-TYPEDDICT disk-write / wiring face tests. Verifies the staged
-// `.pyi` export (config_gen_types.pyi) follows the same write discipline as
-// exportPythonTypeStubs: stubExport gate, user-owned no-overwrite, drift-only
-// rewrite (identical content -> zero write), and no TypedDict -> no file.
+// KODE-CFG-TYPEDDICT disk-write / wiring face tests. Verifies the TypedDict
+// export writes two faces: the per-source shadow stub (same-directory
+// `<name>.pyi` next to each config-dir source — the consumable face, since a
+// sibling .pyi replaces the module interface the import resolves) and the
+// merged summary module under the stub dir. Both follow the write discipline
+// of exportPythonTypeStubs: stubExport gate, user-owned no-overwrite,
+// drift-only rewrite (identical content -> zero write), no TypedDict -> no file.
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  CONFIG_TYPEDICT_STUB_FILE_NAME,
+  buildConfigShadowStubTargets,
   buildConfigTypedDictStubContent,
-  configTypedDictStubFilePath,
+  partitionConfigSources,
   exportConfigTypedDictStubs
 } from '../src/exportConfigTypedDictStubs';
 import { CONFIG_DATA_SETTINGS_DEFAULT, type ConfigSourceInput } from '../src/configDataMutation';
@@ -37,6 +40,9 @@ GAME_ITEMS = {
 const sources = (): ConfigSourceInput[] => [{ file: CONFIG_FILE, text: GAME_TABLES }];
 
 const folder = (fsPath: string) => ({ uri: Uri.file(fsPath), name: fsPath.replace(/^\//, ''), index: 0 });
+
+const SHADOW_PATH = '/ws/scripts/data/config/GameTables.pyi';
+const MERGED_PATH = '/ws/.kbengine/stubs/config_gen_types.pyi';
 
 interface DepsScript {
   existing?: string[];
@@ -79,7 +85,7 @@ const makeDeps = (script: DepsScript = {}): {
   };
 };
 
-describe('buildConfigTypedDictStubContent(纯逻辑)', () => {
+describe('buildConfigTypedDictStubContent(纯逻辑·汇总面)', () => {
   it('命中配置的 dict 字面量 → 产出可写 .pyi 文本', () => {
     const plan = buildConfigTypedDictStubContent(sources(), CONFIG_DATA_SETTINGS_DEFAULT);
     expect(plan.content).not.toBeNull();
@@ -100,10 +106,66 @@ describe('buildConfigTypedDictStubContent(纯逻辑)', () => {
   });
 });
 
-describe('configTypedDictStubFilePath(产物形态)', () => {
-  it('落在 stub 根下的单一合并模块 config_gen_types.pyi', () => {
-    expect(CONFIG_TYPEDICT_STUB_FILE_NAME).toBe('config_gen_types.pyi');
-    expect(configTypedDictStubFilePath('/ws/.kbengine/stubs')).toBe('/ws/.kbengine/stubs/config_gen_types.pyi');
+describe('buildConfigShadowStubTargets(纯逻辑·影子面)', () => {
+  it('配置目录源 → 同目录 .pyi 计划:声明类型替换 + 源码其余逐字保留 + 追加类段', () => {
+    const targets = buildConfigShadowStubTargets(sources(), CONFIG_DATA_SETTINGS_DEFAULT);
+    expect(targets).toHaveLength(1);
+    expect(targets[0].stubFile).toBe('scripts/data/config/GameTables.pyi');
+    const content = targets[0].content;
+    // table / scalar binding literals are both replaced by declared types (the whole point of the consumable face)
+    expect(content).toContain('GAME_ITEMS: dict[int, Item]');
+    expect(content).not.toContain('GAME_ITEMS = {');
+    expect(content).toContain('GAME_GLOBAL: Global');
+    expect(content).not.toContain('GAME_GLOBAL = {');
+    // the rest of the source stays verbatim (header comment)
+    expect(content).toContain('# -*- coding: utf-8 -*-');
+    // appended section: TypedDict import + classes
+    expect(content).toContain('from typing import TypedDict');
+    expect(content).toContain('class Item(TypedDict):');
+    expect(content).toContain('    itemId: int');
+    expect(content).toContain('class Global(TypedDict):');
+    // appended section comes after the source (line 1 future/coding cookie position stays intact)
+    expect(content.indexOf('from typing import TypedDict')).toBeGreaterThan(content.indexOf('GAME_ITEMS: dict[int, Item]'));
+  });
+
+  it('无 TypedDict → 无计划(不落盘)', () => {
+    expect(buildConfigShadowStubTargets([], CONFIG_DATA_SETTINGS_DEFAULT)).toEqual([]);
+  });
+
+  it('开关关闭 → 无计划', () => {
+    expect(
+      buildConfigShadowStubTargets(sources(), { ...CONFIG_DATA_SETTINGS_DEFAULT, enabled: false })
+    ).toEqual([]);
+  });
+
+  it('配置目录外的源不产计划(影子桩只落配置目录)', () => {
+    const out = buildConfigShadowStubTargets(
+      [{ file: 'scripts/base/Avatar.py', text: GAME_TABLES }],
+      CONFIG_DATA_SETTINGS_DEFAULT
+    );
+    expect(out).toEqual([]);
+  });
+
+  it('根 __main__.py 被跳过(没人能 from __main__ import)', () => {
+    const out = buildConfigShadowStubTargets(
+      [{ file: '__main__.py', text: GAME_TABLES }],
+      { ...CONFIG_DATA_SETTINGS_DEFAULT, configDirGlobs: ['**/*.py'] }
+    );
+    expect(out).toEqual([]);
+  });
+
+  it('多源 → 每源一个影子桩', () => {
+    const out = buildConfigShadowStubTargets(
+      [
+        { file: CONFIG_FILE, text: GAME_TABLES },
+        { file: 'scripts/config/Other.py', text: "GAME_XP = {1: {'xp': 10}}\n" }
+      ],
+      CONFIG_DATA_SETTINGS_DEFAULT
+    );
+    expect(out.map(target => target.stubFile)).toEqual([
+      'scripts/data/config/GameTables.pyi',
+      'scripts/config/Other.pyi'
+    ]);
   });
 });
 
@@ -145,26 +207,36 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
     expect(mkdirs).toHaveLength(0);
   });
 
-  it('默认目录首导出 → 写 config_gen_types.pyi,播报文件夹', async () => {
+  it('首导出 → 写同目录影子桩 + 汇总模块,播报文件夹', async () => {
     stubWorkspace.workspaceFolders = [folder('/ws')];
     const { deps, writes, mkdirs } = makeDeps();
 
     const written = await exportConfigTypedDictStubs(deps, { sources });
 
     expect(written).toEqual(['ws']);
-    expect(mkdirs).toEqual(['/ws/.kbengine/stubs']);
-    expect(writes).toHaveLength(1);
-    expect(writes[0].path).toBe('/ws/.kbengine/stubs/config_gen_types.pyi');
-    expect(writes[0].content).toBe(buildConfigTypedDictStubContent(sources(), CONFIG_DATA_SETTINGS_DEFAULT).content);
+    expect(writes).toHaveLength(2);
+    const paths = writes.map(write => write.path);
+    expect(paths).toContain(SHADOW_PATH);
+    expect(paths).toContain(MERGED_PATH);
+    expect(mkdirs).toContain('/ws/scripts/data/config');
+    expect(mkdirs).toContain('/ws/.kbengine/stubs');
+    const shadow = writes.find(write => write.path === SHADOW_PATH)!;
+    expect(shadow.content).toContain('GAME_ITEMS: dict[int, Item]');
+    expect(shadow.content).toContain('class Item(TypedDict):');
+    const merged = writes.find(write => write.path === MERGED_PATH)!;
+    expect(merged.content).toContain('class Item(TypedDict)');
     expect(messages.info[0]).toContain('ws');
-    expect(messages.info[0]).toContain('config_gen_types.pyi');
+    expect(messages.info[0]).toContain('影子桩');
   });
 
   it('内容一致 → 零写(自收敛,不触发 watch)', async () => {
     stubWorkspace.workspaceFolders = [folder('/ws')];
-    const existing = '/ws/.kbengine/stubs/config_gen_types.pyi';
-    const content = buildConfigTypedDictStubContent(sources(), CONFIG_DATA_SETTINGS_DEFAULT).content as string;
-    const { deps, writes, mkdirs } = makeDeps({ existing: [existing], initial: { [existing]: content } });
+    const shadowContent = buildConfigShadowStubTargets(sources(), CONFIG_DATA_SETTINGS_DEFAULT)[0].content;
+    const mergedContent = buildConfigTypedDictStubContent(sources(), CONFIG_DATA_SETTINGS_DEFAULT).content as string;
+    const { deps, writes, mkdirs } = makeDeps({
+      existing: [SHADOW_PATH, MERGED_PATH],
+      initial: { [SHADOW_PATH]: shadowContent, [MERGED_PATH]: mergedContent }
+    });
 
     const written = await exportConfigTypedDictStubs(deps, { silent: true, sources });
 
@@ -173,26 +245,91 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
     expect(mkdirs).toHaveLength(0);
   });
 
-  it('内容漂移 → 仅漂移时重写', async () => {
+  it('影子桩已存在(同目录文件归用户) → 永不覆盖;汇总照常写', async () => {
     stubWorkspace.workspaceFolders = [folder('/ws')];
-    const existing = '/ws/.kbengine/stubs/config_gen_types.pyi';
-    const { deps, writes } = makeDeps({ existing: [existing], initial: { [existing]: 'STALE' } });
+    const { deps, writes } = makeDeps({ existing: [SHADOW_PATH], initial: { [SHADOW_PATH]: 'USER FILE' } });
 
     const written = await exportConfigTypedDictStubs(deps, { silent: true, sources });
 
     expect(written).toEqual(['ws']);
     expect(writes).toHaveLength(1);
-    expect(writes[0].path).toBe(existing);
+    expect(writes[0].path).toBe(MERGED_PATH);
     expect(writes[0].content).toContain('class Item(TypedDict)');
   });
 
-  it('readFile 抛错 → 按漂移处理,仍然重写', async () => {
+  it('汇总内容漂移 → 仅漂移时重写(影子桩已同步,零写)', async () => {
     stubWorkspace.workspaceFolders = [folder('/ws')];
-    const existing = '/ws/.kbengine/stubs/config_gen_types.pyi';
-    const { deps, writes } = makeDeps({ existing: [existing], readFails: true });
+    const shadowContent = buildConfigShadowStubTargets(sources(), CONFIG_DATA_SETTINGS_DEFAULT)[0].content;
+    const { deps, writes } = makeDeps({
+      existing: [SHADOW_PATH, MERGED_PATH],
+      initial: { [SHADOW_PATH]: shadowContent, [MERGED_PATH]: 'STALE' }
+    });
+
+    const written = await exportConfigTypedDictStubs(deps, { silent: true, sources });
+
+    expect(written).toEqual(['ws']);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].path).toBe(MERGED_PATH);
+    expect(writes[0].content).toContain('class Item(TypedDict)');
+  });
+
+  it('readFile 抛错 → 按漂移处理,仍然重写汇总', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps({ existing: [SHADOW_PATH, MERGED_PATH], readFails: true });
 
     await exportConfigTypedDictStubs(deps, { silent: true, sources });
 
+    // shadow stub already exists (user asset, not read not written); merged read fails -> treated as drift, rewritten
     expect(writes).toHaveLength(1);
+    expect(writes[0].path).toBe(MERGED_PATH);
+  });
+
+  it('用户自有存根目录 → 汇总不写;影子桩仍写(首次)', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    configurationOverrides.set('kbengine', { 'python.stubDir': '/user/stubs' });
+    const { deps, writes } = makeDeps({ existing: ['/user/stubs/config_gen_types.pyi'] });
+
+    const written = await exportConfigTypedDictStubs(deps, { silent: true, sources });
+
+    expect(written).toEqual(['ws']);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].path).toBe(SHADOW_PATH);
+  });
+
+  it('updates only intact generated siblings on a second export', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const first = makeDeps();
+    await exportConfigTypedDictStubs(first.deps, { silent: true, sources });
+    const original = first.writes.find(write => write.path === SHADOW_PATH)!.content;
+    for (const suffix of ['', '# manual edit\n']) {
+      const next = makeDeps({ existing: [SHADOW_PATH], initial: { [SHADOW_PATH]: original + suffix } });
+      await exportConfigTypedDictStubs(next.deps, { silent: true, sources: () => [
+        { file: CONFIG_FILE, text: "GAME_ITEMS = {1: {'newField': 2}}" }
+      ] });
+      const shadow = next.writes.find(write => write.path === SHADOW_PATH);
+      if (suffix) {
+        expect(shadow).toBeUndefined();
+      } else {
+        expect(shadow?.content).toContain('newField: int');
+      }
+    }
+  });
+
+  it('rebases sources into the closest workspace and skips external files', async () => {
+    const roots = ['/ws', '/other', '/ws/nested'];
+    stubWorkspace.workspaceFolders = roots.map(folder);
+    const grouped = partitionConfigSources('/ws', [
+      ...sources(),
+      { file: '../other/' + CONFIG_FILE, text: "GAME_ITEMS = {1: {'other': 3}}" },
+      { file: 'nested/' + CONFIG_FILE, text: "GAME_ITEMS = {1: {'nested': 4}}" },
+      { file: '../external/' + CONFIG_FILE, text: GAME_TABLES }
+    ], roots);
+    const { deps, writes } = makeDeps();
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: grouped });
+    expect(writes).toHaveLength(6);
+    expect(writes.find(w => w.path === SHADOW_PATH)?.content).not.toContain('other: int');
+    expect(writes.find(w => w.path === '/other/scripts/data/config/GameTables.pyi')?.content).toContain('other: int');
+    expect(grouped('/ws/nested')).toHaveLength(1);
+    expect(grouped('/ws')).toHaveLength(1);
   });
 });
