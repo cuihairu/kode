@@ -28,7 +28,7 @@
 - [x] KAPI-10 [P1] （KAPI-08）补四个文件描述符注册与注销函数的说明，验证两种注册回调签名。（为读/写注册与注销各补中英文说明和引擎桩锚点；`tests/engineFileDescriptorDocs.test.ts` 锁定 base/cell 的 `Callback` 与其他服务进程的 `FileDescriptorCallback` 两类签名及 bots 不可见；覆盖报告同步；定向测试 55/55 通过。）
 - [x] KAPI-11 [P1] （KAPI-08）补 `urlopen` 说明，验证四个重载的参数与跳转。（增加请求/回调的中英文说明和引擎声明锚点；`tests/engineUrlopenDocs.test.ts` 对八个角色核对完整四重载签名、回调五元组与 POST 参数；覆盖报告同步；定向 Vitest 55/55 通过。）
 - [x] KAPI-12 [P1] （KAPI-08）补 `addTimer/delTimer/callback/cancelCallback` 说明，验证返回 ID 与取消参数。（补齐进程级定时器及 bots/client callback 的中英文说明；过程桩与通用虚拟桩补齐 TimerCallback、FileDescriptorCallback、DatabaseCommand* 等本地别名，避免新增签名生成未绑定类型；`tests/engineTimerApiDocs.test.ts` 核对角色边界、返回 ID 与取消参数；定向 Vitest 55/55 通过。）
-- [ ] KAPI-13 [P1] （KAPI-08）补 `getResFullPath/hasRes/listPathRes/matchPath/open` 说明，核对资源路径和返回类型。
+- [x] KAPI-13 [P1] （KAPI-08）补 `getResFullPath/hasRes/listPathRes/matchPath/open` 说明，核对资源路径和返回类型。（补五个共享资源 API 的中英文语义、返回值边界与引擎声明锚点；生成桩补齐 `Sequence`、`IO`、`TextIO`、`BinaryIO` 导入以保持签名自洽；`tests/engineResourceApiDocs.test.ts` 对八角色核对签名与返回类型；定向 Vitest 55/55 通过。）
 - [ ] KAPI-14 [P1] （KAPI-08）补 `addBots/bots/disconnect/fireEvent/player` 说明，核对客户端与机器人角色边界。
 - [ ] KAPI-15 [P1] （KAPI-08）补 `accountLoginResponse/createAccountResponse/chargeResponse` 说明，核对参数顺序。
 - [ ] KAPI-16 [P1] （KAPI-08）补 `debugTracing/genUUID64/kbassert/publish/scriptLogType` 说明，核对进程和返回值。

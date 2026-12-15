@@ -570,6 +570,51 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 82
   },
   {
+    name: 'getResFullPath',
+    kind: 'function',
+    signature: 'def getResFullPath(__res: str) -> str',
+    summary: '在 KBE_RES_PATH 中解析资源路径；找不到资源时返回 None，虽然桩签名标为 str。',
+    summaryEn: 'Resolve a resource path through KBE_RES_PATH; returns None when no resource matches, although the stub signature is str.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 258
+  },
+  {
+    name: 'hasRes',
+    kind: 'function',
+    signature: 'def hasRes(__res: str) -> bool',
+    summary: '检查资源路径是否能在 KBE_RES_PATH 中匹配到文件。',
+    summaryEn: 'Check whether a resource path resolves to a file through KBE_RES_PATH.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 259
+  },
+  {
+    name: 'listPathRes',
+    kind: 'function',
+    signature: "def listPathRes(__path: str, __extension: Union[str, Sequence[str]]='*') -> Tuple[str, ...]",
+    summary: '列出资源目录下符合扩展名过滤条件的资源路径；扩展名可用字符串或字符串序列。',
+    summaryEn: 'List resource paths under a resource directory, filtered by extension; the extension may be a string or a sequence of strings.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 260
+  },
+  {
+    name: 'matchPath',
+    kind: 'function',
+    signature: 'def matchPath(__res: str) -> str',
+    summary: '将相对资源路径映射到第一个匹配的资源根；无匹配时原样返回输入路径。',
+    summaryEn: 'Map a relative resource path to the first matching resource root; return the input path unchanged when none matches.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 261
+  },
+  {
+    name: 'open',
+    kind: 'function',
+    signature: "def open(__res: str, __mode: str='r') -> Union[IO[Any], TextIO, BinaryIO]",
+    summary: '按引擎资源路径规则打开文件；仅支持资源名和 mode 两个参数，不提供 Python 内置 open 的 encoding 参数。',
+    summaryEn: 'Open a file using engine resource-path rules. The API takes only the resource name and mode; it does not expose Python built-in open’s encoding argument.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 287
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
@@ -1415,8 +1460,8 @@ export function appendEngineApiMetadata(
  *  signatures) covered in one statement. Multi-line via parentheses implicit continuation (no trailing backslash -- PEP8 prefers bracket continuation,
  *  and backslash easily lets editors swallow trailing whitespace); imports placed as the artifact's first statement to avoid "use before import". */
 const TYPING_IMPORT_LINES: string[] = [
-  'from typing import (Any, Callable, Dict, Generic, Iterable, ItemsView, Iterator, KeysView,',
-  '    List, Mapping, Tuple, TypeVar, TypedDict, Union, ValuesView, overload)',
+  'from typing import (Any, BinaryIO, Callable, Dict, Generic, IO, Iterable, ItemsView, Iterator, KeysView,',
+  '    List, Mapping, Sequence, TextIO, Tuple, TypeVar, TypedDict, Union, ValuesView, overload)',
   ''
 ];
 
