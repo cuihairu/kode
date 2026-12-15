@@ -242,6 +242,24 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     version: 'pending'
   },
   {
+    name: 'DatabaseCommandResult',
+    kind: 'variable',
+    signature: 'DatabaseCommandResult: TypeAlias = list[list[str]] | None',
+    summary: '数据库命令回调的结果字段类型别名：二维行列表或 None。引擎运行时的结果单元可能是 bytes，需按接口数据解码。',
+    summaryEn: 'Type alias for a database callback result: a two-dimensional row list or None. Runtime result cells may be bytes and should be decoded according to the API data.',
+    sourceFile: 'typings/_KBEngine_interfaces.pyi',
+    sourceLine: 9
+  },
+  {
+    name: 'DatabaseCommandCallback',
+    kind: 'variable',
+    signature: 'DatabaseCommandCallback: TypeAlias = Callable[[DatabaseCommandResult, int | None, int | None, str | None], Any]',
+    summary: '数据库命令完成回调类型，参数依次为结果、受影响行数、插入 ID 和错误文本；具体值按结果形态可为 None。',
+    summaryEn: 'Callback type for database command completion. Arguments are result, affected-row count, insert ID, and error text; values may be None for result shapes where they do not apply.',
+    sourceFile: 'typings/_KBEngine_interfaces.pyi',
+    sourceLine: 10
+  },
+  {
     name: 'address',
     kind: 'function',
     signature: 'def address() -> Address',
@@ -460,6 +478,15 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     summaryEn: 'Submit a billing order (returns the billing result via callback).',
     sourceFile: BASEAPP_STUB,
     sourceLine: 75
+  },
+  {
+    name: 'executeRawDatabaseCommand',
+    kind: 'function',
+    signature: "def executeRawDatabaseCommand(__command: str, __callback: Union[Callback, None]=None, __threadID: int=0, __dbInterfaceName: str='default') -> None",
+    summary: '经 dbmgr 执行原始数据库命令并通过回调返回结果。直接 SQL 修改实体数据可能被后续实体归档覆盖；实体数据优先使用实体数据库 API。',
+    summaryEn: 'Execute a raw database command through dbmgr and receive its result through a callback. Direct SQL edits to entity data may be overwritten by a later entity archive; prefer the entity database API for entity data.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 280
   },
   {
     name: 'deleteEntityByDBID',
