@@ -615,6 +615,51 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 287
   },
   {
+    name: 'bots',
+    kind: 'variable',
+    signature: 'bots: PyBots',
+    summary: 'bots 进程中的全局机器人注册表对象，提供已连接 ClientObject 集合。',
+    summaryEn: 'Global bot registry object in the bots process, exposing its connected ClientObject collection.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 98
+  },
+  {
+    name: 'addBots',
+    kind: 'function',
+    signature: 'def addBots(__reqCreateAndLoginTotalCount: int, __reqCreateAndLoginTickCount: int=0, __reqCreateAndLoginTickTime: float=0.0) -> None',
+    summary: '向 bots 进程累计提交创建和登录客户端的请求；实际创建由定时器分批执行，返回 None。',
+    summaryEn: 'Accumulate a request for the bots process to create and log in clients; actual creation is rate-limited in timer batches. Returns None.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 100
+  },
+  {
+    name: 'fireEvent',
+    kind: 'function',
+    signature: 'def fireEvent(__eventName: str, *args: Any) -> None',
+    summary: 'bots/client 模块事件发送函数；首参为事件名，事件负载按引擎接口使用字符串。',
+    summaryEn: 'bots/client module event dispatch; the first argument is the event name and the event payload uses a string as required by the engine API.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 51
+  },
+  {
+    name: 'player',
+    kind: 'function',
+    signature: 'def player() -> Union[Entity, None]',
+    summary: '返回当前受控实体；尚无受控实体时返回 None。',
+    summaryEn: 'Return the currently controlled entity, or None when there is no controlled entity.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 77
+  },
+  {
+    name: 'disconnect',
+    kind: 'function',
+    signature: 'def disconnect() -> None',
+    summary: '断开当前 bots/client 客户端连接。',
+    summaryEn: 'Disconnect the current bots/client connection.',
+    sourceFile: 'typings/_KBEngine_bots.pyi',
+    sourceLine: 85
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
@@ -1481,6 +1526,7 @@ function emitKbeDomainAliases(lines: string[]): void {
   lines.push('FileDescriptorCallback = Callable[[int], Any]');
   lines.push('DatabaseCommandResult = Union[List[List[str]], None]');
   lines.push('DatabaseCommandCallback = Callable[[DatabaseCommandResult, Union[int, None], Union[int, None], Union[str, None]], Any]');
+  lines.push('PyBots = Any');
   lines.push('WatcherValue = Any');
   lines.push('Vector3Like = Union[Vector3, Tuple[float, float, float], List[float]]');
 }
@@ -1488,19 +1534,20 @@ function emitKbeDomainAliases(lines: string[]): void {
 /** Signature aliases used by role-specific module APIs; kept local to the
  * generated view so entries such as TimerCallback never become visible in a
  * different process catalog. */
-function emitKbeProcessApiAliases(lines: string[]): void {
+function emitKbeProcessApiAliases(lines: string[], role: PythonProcess): void {
   lines.push('Callback = Callable[..., Any]');
   lines.push('TimerCallback = Callable[[int], Any]');
   lines.push('FileDescriptorCallback = Callable[[int], Any]');
   lines.push('DatabaseCommandResult = Union[List[List[str]], None]');
   lines.push('DatabaseCommandCallback = Callable[[DatabaseCommandResult, Union[int, None], Union[int, None], Union[str, None]], Any]');
+  if (role === 'bots') { lines.push('PyBots = Any'); }
 }
 
 /** Generate read-only stub document: per-symbol class/def + docstring + engine typings anchor */
 export function buildKbeStubDocument(process?: PythonProcess | null): KbeStubDocument {
   if (process) {
     const lines = [`# KBEngine process: ${process}`, ...TYPING_IMPORT_LINES];
-    emitKbeProcessApiAliases(lines);
+    emitKbeProcessApiAliases(lines, process);
     const symbolLines: Record<string, number> = {};
     for (const symbol of filterKbeSymbols('', process)) {
       lines.push('');
