@@ -960,6 +960,100 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 38
   },
   {
+    name: 'SERVER_ERR_SRV_NO_READY', kind: 'variable', signature: 'SERVER_ERR_SRV_NO_READY: int = 1',
+    summary: '服务器尚未就绪。', summaryEn: 'The server is not ready.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 5
+  },
+  {
+    name: 'SERVER_ERR_SRV_OVERLOAD', kind: 'variable', signature: 'SERVER_ERR_SRV_OVERLOAD: int = 2',
+    summary: '服务器负载过重。', summaryEn: 'The server is overloaded.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 6
+  },
+  {
+    name: 'SERVER_ERR_ILLEGAL_LOGIN', kind: 'variable', signature: 'SERVER_ERR_ILLEGAL_LOGIN: int = 3',
+    summary: '登录请求不合法。', summaryEn: 'The login request is illegal.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 7
+  },
+  {
+    name: 'SERVER_ERR_NAME_PASSWORD', kind: 'variable', signature: 'SERVER_ERR_NAME_PASSWORD: int = 4',
+    summary: '用户名或密码不正确。', summaryEn: 'The username or password is incorrect.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 8
+  },
+  {
+    name: 'SERVER_ERR_NAME', kind: 'variable', signature: 'SERVER_ERR_NAME: int = 5',
+    summary: '用户名不正确。', summaryEn: 'The username is incorrect.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 9
+  },
+  {
+    name: 'SERVER_ERR_PASSWORD', kind: 'variable', signature: 'SERVER_ERR_PASSWORD: int = 6',
+    summary: '密码不正确。', summaryEn: 'The password is incorrect.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 10
+  },
+  {
+    name: 'SERVER_ERR_BUSY', kind: 'variable', signature: 'SERVER_ERR_BUSY: int = 8',
+    summary: '操作过于繁忙；引擎举例包括前一请求未完成时重复创建账号。',
+    summaryEn: 'The operation is too busy; the engine gives repeated account creation while a previous request is pending as an example.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 12
+  },
+  {
+    name: 'SERVER_ERR_PROXY_DESTROYED', kind: 'variable', signature: 'SERVER_ERR_PROXY_DESTROYED: int = 11',
+    summary: '与客户端关联的 Proxy 已在服务器销毁。',
+    summaryEn: 'The Proxy associated with the client has been destroyed on the server.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 15
+  },
+  {
+    name: 'SERVER_ERR_ENTITYDEFS_NOT_MATCH', kind: 'variable', signature: 'SERVER_ERR_ENTITYDEFS_NOT_MATCH: int = 12',
+    summary: '客户端与服务器的 EntityDefs 不匹配。', summaryEn: 'The client and server EntityDefs do not match.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 16
+  },
+  {
+    name: 'SERVER_ERR_IN_SHUTTINGDOWN', kind: 'variable', signature: 'SERVER_ERR_IN_SHUTTINGDOWN: int = 13',
+    summary: '服务器正在关闭。', summaryEn: 'The server is shutting down.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 17
+  },
+  {
+    name: 'SERVER_ERR_NAME_MAIL', kind: 'variable', signature: 'SERVER_ERR_NAME_MAIL: int = 14',
+    summary: '邮箱地址无效。', summaryEn: 'The email address is invalid.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 18
+  },
+  {
+    name: 'SERVER_ERR_VERSION_NOT_MATCH', kind: 'variable', signature: 'SERVER_ERR_VERSION_NOT_MATCH: int = 18',
+    summary: '客户端版本与服务器版本不匹配。', summaryEn: 'The client version does not match the server version.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 22
+  },
+  {
+    name: 'SERVER_ERR_OP_FAILED', kind: 'variable', signature: 'SERVER_ERR_OP_FAILED: int = 19',
+    summary: '操作失败。', summaryEn: 'The operation failed.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 23
+  },
+  {
+    name: 'SERVER_ERR_SRV_STARTING', kind: 'variable', signature: 'SERVER_ERR_SRV_STARTING: int = 20',
+    summary: '服务器正在启动。', summaryEn: 'The server is starting.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 24
+  },
+  {
+    name: 'SERVER_ERR_CANNOT_USE_MAIL', kind: 'variable', signature: 'SERVER_ERR_CANNOT_USE_MAIL: int = 22',
+    summary: '该邮箱地址不能使用。', summaryEn: 'This email address cannot be used.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 26
+  },
+  {
+    name: 'SERVER_ERR_NOT_FOUND_ACCOUNT', kind: 'variable', signature: 'SERVER_ERR_NOT_FOUND_ACCOUNT: int = 23',
+    summary: '找不到该账号。', summaryEn: 'The account cannot be found.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 27
+  },
+  {
+    name: 'SERVER_ERR_DB', kind: 'variable', signature: 'SERVER_ERR_DB: int = 24',
+    summary: '数据库错误；引擎提示检查 dbmgr 日志和数据库。',
+    summaryEn: 'Database error; the engine advises checking the dbmgr log and database.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 28
+  },
+  {
+    name: 'SERVER_ERR_LOCAL_PROCESSING', kind: 'variable', signature: 'SERVER_ERR_LOCAL_PROCESSING: int = 35',
+    summary: '本地处理结果，表示由 KBE 服务器自行处理，而非交给第三方。',
+    summaryEn: 'Local processing result, indicating KBE handles the matter itself instead of delegating it to a third party.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi', sourceLine: 39
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
