@@ -732,6 +732,87 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 257
   },
   {
+    name: 'LOG_ON_ACCEPT',
+    kind: 'variable',
+    signature: 'LOG_ON_ACCEPT: int',
+    summary: 'Proxy.onLogOnAttempt 返回值 1：允许新登录接管账号并替换旧连接。',
+    summaryEn: 'Return value 1 for Proxy.onLogOnAttempt: accept the new login and replace the existing connection.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 244
+  },
+  {
+    name: 'LOG_ON_REJECT',
+    kind: 'variable',
+    signature: 'LOG_ON_REJECT: int',
+    summary: 'Proxy.onLogOnAttempt 返回值 0：拒绝新的重复登录并保留当前连接。',
+    summaryEn: 'Return value 0 for Proxy.onLogOnAttempt: reject the duplicate login and keep the current connection.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 245
+  },
+  {
+    name: 'LOG_ON_WAIT_FOR_DESTROY',
+    kind: 'variable',
+    signature: 'LOG_ON_WAIT_FOR_DESTROY: int',
+    summary: 'Proxy.onLogOnAttempt 的值 2；当前 fork 的处理分支与默认拒绝同支，实际不会独立排队等待销毁。',
+    summaryEn: 'Value 2 for Proxy.onLogOnAttempt. In the current fork its branch falls through to the same handling as the default rejection; it does not queue a separate wait-for-destroy flow.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 246
+  },
+  {
+    name: 'LOG_TYPE_NORMAL',
+    kind: 'variable',
+    signature: 'LOG_TYPE_NORMAL: int',
+    summary: '传给 scriptLogType 的普通脚本输出日志级别。',
+    summaryEn: 'Normal script-output log level accepted by scriptLogType.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 247
+  },
+  {
+    name: 'LOG_TYPE_INFO',
+    kind: 'variable',
+    signature: 'LOG_TYPE_INFO: int',
+    summary: '传给 scriptLogType 的信息级脚本输出日志级别。',
+    summaryEn: 'Informational script-output log level accepted by scriptLogType.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 248
+  },
+  {
+    name: 'LOG_TYPE_ERR',
+    kind: 'variable',
+    signature: 'LOG_TYPE_ERR: int',
+    summary: '传给 scriptLogType 的错误级脚本输出日志级别。',
+    summaryEn: 'Error script-output log level accepted by scriptLogType.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 249
+  },
+  {
+    name: 'LOG_TYPE_DBG',
+    kind: 'variable',
+    signature: 'LOG_TYPE_DBG: int',
+    summary: '传给 scriptLogType 的调试级脚本输出日志级别。',
+    summaryEn: 'Debug script-output log level accepted by scriptLogType.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 250
+  },
+  {
+    name: 'LOG_TYPE_WAR',
+    kind: 'variable',
+    signature: 'LOG_TYPE_WAR: int',
+    summary: '传给 scriptLogType 的警告级脚本输出日志级别。',
+    summaryEn: 'Warning script-output log level accepted by scriptLogType.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 251
+  },
+  {
+    name: 'NEXT_ONLY',
+    kind: 'variable',
+    signature: 'NEXT_ONLY: int',
+    summary: 'shouldAutoArchive/shouldAutoBackup 的单次执行哨兵：下一个调度周期执行后自动置为 False。',
+    summaryEn: 'One-shot sentinel for shouldAutoArchive/shouldAutoBackup: run on the next scheduled pass, then automatically change to False.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 252
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
