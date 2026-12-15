@@ -43,7 +43,7 @@
 - [x] KTYPE-01 [P0] 定义工作区、资产根、进程、模块和限定符号组成的查询键。两个根和 Base/Cell 同名方法互不命中。（新增 `backend/typeQueryKey.ts`，以根路径、角色、模块与限定符号组成 JSON tuple key；根路径规范化；`tests/typeQueryKey.test.ts` 覆盖根、Base/Cell、模块、限定符号及分隔符隔离，3/3；tsc 通过）
 - [x] KTYPE-02 [P0] 定义递归类型和证据结构。往返序列化保留嵌套容器、来源、版本、显式 Any、未知原因与 None。（新增 `backend/typeFact.ts` 定义递归 named/union/literal/Any/unknown/None 类型及来源/位置/版本证据，附带运行时校验的 JSON 往返；测试涵盖嵌套 list/dict、显式 Any、unknown 原因、None 与坏载荷，1/1；tsc 通过）
 - [x] KTYPE-03 [P0] （KTYPE-02）实现候选合并纯函数。精确元素能补未知，显式 Any 不收窄，声明冲突与回包顺序无关。（新增 `backend/typeFactMerge.ts`；精确类型递归填充容器内未知，保留显式 Any，将多声明冲突编码为排序稳定的 conflict，非声明差异合并为 union；定向测试 5/5、tsc 通过）
-- [ ] KTYPE-04 [P0] （KTYPE-01、KTYPE-02、KTYPE-03）建立按版本读取的 TypeQueryService。相同快照复用结果，旧版本不能覆盖新版本。
+- [x] KTYPE-04 [P0] （KTYPE-01、KTYPE-02、KTYPE-03）建立按版本读取的 TypeQueryService。相同快照复用结果，旧版本不能覆盖新版本。（新增 `backend/typeQueryService.ts`，以完整查询键隔离缓存、按快照版本读取并去重并发请求；版本栅栏拒绝迟到的旧结果；相关单测 10/10、tsc 通过）
 - [ ] KTYPE-05 [P0] 从 `activate/diagnostics.ts` 提取配置源发现服务。全量和增量订阅共用一份工作区快照，两个消费者只扫描一次。
 - [ ] KTYPE-06 [P0] （KTYPE-05）将配置诊断改成快照订阅者。关闭诊断不阻塞独立启用的类型生成，重载后无重复 watcher。
 - [ ] KTYPE-07 [P0] （KTYPE-05）统一字面量与声明式配置的 Schema 合并。显式绑定只覆盖匹配字段，保留来源和可选性。
