@@ -114,6 +114,8 @@ function makeDeps(input: MakeDepsInput): InferPipelineDeps {
       (async (_command: string, args: readonly string[]) =>
         args[0] === '--version'
           ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
+          : args[0] === 'stubgen' && args[1] === '--help'
+            ? { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' }
           : { code: 0, stdout: '', stderr: '' })
   };
 }
@@ -123,6 +125,8 @@ const withVersionProbe = (spawn: InferPipelineDeps['spawn']): InferPipelineDeps[
   async (command, args, options) =>
     args[0] === '--version'
       ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
+      : args[0] === 'stubgen' && args[1] === '--help'
+        ? { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' }
       : spawn(command, args, options);
 
 // ---- 临时工作区:真 scripts 根供 candidates 发现,内容走内存 ----
@@ -171,6 +175,7 @@ afterEach(() => {
 
 beforeEach(() => {
   stubWorkspace.workspaceFolders = [];
+  resetInferLogForTests();
 });
 
 describe('applyManagedDirExclusions(隔离面执行器)', () => {
@@ -424,18 +429,19 @@ describe('runInfer(推断执行器)', () => {
     expect(result.status).toBe('ran');
     expect(result.pyreflyPath).toBe('/opt/pyrefly');
     expect(result.exitCodes).toEqual([0, 0]);
-    // First call = version-gate probe (INFER-VERSION-GATE-001), then two stubgen batches
-    expect(spawned).toHaveLength(3);
+    // Version gate, capability help probe, then two stubgen batches.
+    expect(spawned).toHaveLength(4);
     expect(spawned[0].args).toEqual(['--version']);
-    expect(spawned[1].cmd).toBe('/opt/pyrefly');
-    expect(spawned[1].args[0]).toBe('stubgen');
-    expect(spawned[1].args).toContain('--python-version');
-    expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs').replace(/\\/g, '/'));
-    expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs', 'base').replace(/\\/g, '/'));
-    expect(spawned[1].args).not.toContain(path.join(root, 'scripts', 'common'));
-    expect(spawned[1].args).toContain(path.join(root, '.kbengine', 'stubs', 'generated', 'base'));
-    expect(spawned[1].args.at(-1)).toBe(path.join(root, 'scripts', 'base', 'Avatar.py'));
-    expect(spawned[2].args.at(-1)).toBe(path.join(root, 'scripts', 'main.py'));
+    expect(spawned[1].args).toEqual(['stubgen', '--help']);
+    expect(spawned[2].cmd).toBe('/opt/pyrefly');
+    expect(spawned[2].args[0]).toBe('stubgen');
+    expect(spawned[2].args).toContain('--python-version');
+    expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs').replace(/\\/g, '/'));
+    expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs', 'base').replace(/\\/g, '/'));
+    expect(spawned[2].args).not.toContain(path.join(root, 'scripts', 'common'));
+    expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs', 'generated', 'base'));
+    expect(spawned[2].args.at(-1)).toBe(path.join(root, 'scripts', 'base', 'Avatar.py'));
+    expect(spawned[3].args.at(-1)).toBe(path.join(root, 'scripts', 'main.py'));
     expect([...files.keys()].some(file => file.endsWith('.py') && file.includes('.kbengine'))).toBe(false);
     // 红线锁(2026-12-02 用户令): `pyrefly infer`(就地改写用户码/镜像副本)
     // 子命令绝不出现 — 管道只产 stubgen 的 .pyi 桩。
@@ -462,10 +468,11 @@ describe('runInfer(推断执行器)', () => {
       }
     });
     await runInfer(makeContext(), deps, { silent: true });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     expect(calls[0]).toEqual(['--version']);
-    expect(calls[1]).toContain(outputDir);
-    expect(calls[1].at(-1)).toBe(source);
+    expect(calls[1]).toEqual(['stubgen', '--help']);
+    expect(calls[2]).toContain(outputDir);
+    expect(calls[2].at(-1)).toBe(source);
   });
 
   it('后台运行复用未变结果，源码保存后重新生成', async () => {
@@ -511,6 +518,28 @@ describe('runInfer(推断执行器)', () => {
     const result = await runInfer(makeContext(), deps, { silent: true });
     expect(result.status).toBe('ran');
     expect(result.exitCodes).toEqual([1, 1]);
+  });
+
+  it('memoizes legacy-option downgrade by binary version', async () => {
+    const { root, files } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    const binary = path.join(root, 'pyrefly-legacy-options');
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    let helpProbes = 0;
+    const spawn = async (_cmd: string, args: readonly string[]) => {
+      if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+      if (args[0] === 'stubgen' && args[1] === '--help') { helpProbes += 1; return { code: 0, stdout: '--include-private', stderr: '' }; }
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    const deps = makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate), spawn });
+    windowState.reset();
+    await runInfer(makeContext(), deps, { silent: true });
+    await runInfer(makeContext(), deps, { silent: true });
+    const lines = windowState.channels.find(entry => entry.name === 'KBEngine Infer')?.lines.join('') ?? '';
+    expect(helpProbes).toBe(1);
+    expect(lines.match(/pyrefly capability downgrade/g)).toHaveLength(1);
+    expect(lines).toContain('--check-unannotated-defs');
+    expect(lines).toContain('--infer-return-types');
   });
 
   it('pyrefly under a python < 3.8 install dir warns in the channel; a normal path stays quiet (PYREFLY-WIN37)', async () => {
@@ -1163,11 +1192,12 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
     const result = await runInfer(makeContext(), deps, { silent: true });
     expect(result.status).toBe('ran');
     expect(result.pyreflyPath).toBe('/opt/pyrefly-auto');
-    // pip install -> version probe -> two stubgen batches
-    expect(spawned).toHaveLength(4);
+    // pip install -> version probe -> capability help -> two stubgen batches
+    expect(spawned).toHaveLength(5);
     expect(spawned[0]).toEqual(['install', 'pyrefly']);
     expect(spawned[1]).toEqual(['--version']);
-    expect(spawned[2][0]).toBe('stubgen');
+    expect(spawned[2]).toEqual(['stubgen', '--help']);
+    expect(spawned[3][0]).toBe('stubgen');
     const text = inferLines();
     expect(text).toContain('attempting auto-install');
     expect(text).toContain('pyrefly auto-installed: /opt/pyrefly-auto');

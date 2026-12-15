@@ -27,6 +27,8 @@ import {
   isPyreflyVersionSufficient,
   minPyreflyVersion,
   parsePyreflyVersion,
+  probePyreflyStubgenCapabilities,
+  resetPyreflyStubgenCapabilityCacheForTests,
   pythonVersionFromBinaryPath,
   pyreflyManualDownloadUrls
 } from './backend/pyreflyInfer';
@@ -127,6 +129,7 @@ export function resetInferLogForTests(): void {
   inferLogChannel = null;
   pyreflyStderrNoticeShown = false;
   pyreflyAutoInstallAttempted = false;
+  resetPyreflyStubgenCapabilityCacheForTests();
 }
 
 // ---------------------------------------------------------------------------
@@ -539,6 +542,14 @@ export async function runInfer(
       }
     }
     return { status: 'not-found', exitCodes: [], message };
+  }
+  const capabilities = await probePyreflyStubgenCapabilities(pyreflyPath, version!, deps.spawn);
+  if (!capabilities.cached && (capabilities.unsupported.length > 0 || capabilities.probeError)) {
+    const missing = capabilities.unsupported.map(flag => `--${flag}`).join(', ');
+    const detail = capabilities.probeError
+      ? `${capabilities.probeError}; ${missing || 'capabilities unknown'}`
+      : `unsupported options: ${missing}`;
+    logInferLine(`pyrefly capability downgrade (${version}): ${detail}`);
   }
   const managedDir = managedDirName();
   const pythonVersion = vscode.workspace

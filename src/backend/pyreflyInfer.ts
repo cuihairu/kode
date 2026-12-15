@@ -172,6 +172,71 @@ export function parsePyreflyVersion(stdout: string, stderr = ''): string | null 
   return match ? match[0] : null;
 }
 
+export type PyreflyStubgenCapabilityName = 'check-unannotated-defs' | 'infer-return-types';
+
+export interface PyreflyStubgenCapabilities {
+  binaryPath: string;
+  version: string;
+  supported: ReadonlySet<PyreflyStubgenCapabilityName>;
+  unsupported: readonly PyreflyStubgenCapabilityName[];
+  probeError?: string;
+  cached: boolean;
+}
+
+const STUBGEN_CAPABILITY_FLAGS: readonly PyreflyStubgenCapabilityName[] = [
+  'check-unannotated-defs',
+  'infer-return-types'
+];
+const stubgenCapabilityCache = new Map<string, Omit<PyreflyStubgenCapabilities, 'cached'>>();
+
+function stubgenCapabilityCacheKey(binaryPath: string, version: string): string {
+  const normalizedPath = process.platform === 'win32' ? path.resolve(binaryPath).toLowerCase() : path.resolve(binaryPath);
+  return `${normalizedPath}\0${version}`;
+}
+
+/** Parse only actual option declarations; mentions in explanatory help text do not imply support. */
+export function parsePyreflyStubgenCapabilities(helpText: string): Set<PyreflyStubgenCapabilityName> {
+  const supported = new Set<PyreflyStubgenCapabilityName>();
+  for (const flag of STUBGEN_CAPABILITY_FLAGS) {
+    const declaration = new RegExp(`^\\s*--${flag}(?:[\\s=\\[<]|$)`, 'm');
+    if (declaration.test(helpText)) { supported.add(flag); }
+  }
+  return supported;
+}
+
+/**
+ * Probe and memoize the two inference flags by canonical binary path and exact
+ * version. The help command is deliberately separate from stubgen so callers
+ * can report a one-time downgrade before deciding which arguments to pass.
+ */
+export async function probePyreflyStubgenCapabilities(
+  binaryPath: string,
+  version: string,
+  spawn: SpawnFn
+): Promise<PyreflyStubgenCapabilities> {
+  const key = stubgenCapabilityCacheKey(binaryPath, version);
+  const cached = stubgenCapabilityCache.get(key);
+  if (cached) { return { ...cached, cached: true }; }
+
+  let supported = new Set<PyreflyStubgenCapabilityName>();
+  let probeError: string | undefined;
+  try {
+    const result = await spawn(binaryPath, ['stubgen', '--help'], {});
+    supported = parsePyreflyStubgenCapabilities(`${result.stdout}\n${result.stderr}`);
+    if (result.code !== 0) { probeError = `stubgen --help exited with code ${result.code}`; }
+  } catch (error) {
+    probeError = `stubgen --help probe failed: ${String(error)}`;
+  }
+  const unsupported = STUBGEN_CAPABILITY_FLAGS.filter(flag => !supported.has(flag));
+  const value = { binaryPath, version, supported, unsupported, ...(probeError ? { probeError } : {}) };
+  stubgenCapabilityCache.set(key, value);
+  return { ...value, cached: false };
+}
+
+export function resetPyreflyStubgenCapabilityCacheForTests(): void {
+  stubgenCapabilityCache.clear();
+}
+
 /**
  * Three-component numeric compare. null (unknown version) is treated as
  * insufficient — an unparsable binary gets the same upgrade hint, never a

@@ -14,11 +14,41 @@ import {
   isPyreflyVersionSufficient,
   minPyreflyVersion,
   parsePyreflyVersion,
+  parsePyreflyStubgenCapabilities,
+  probePyreflyStubgenCapabilities,
+  resetPyreflyStubgenCapabilityCacheForTests,
   pyreflyManualDownloadUrls,
   pythonVersionFromBinaryPath
 } from '../src/backend/pyreflyInfer';
 
 describe('pyreflyInfer', () => {
+  it('detects the two stubgen inference flags from option declarations, not prose', () => {
+    const capabilities = parsePyreflyStubgenCapabilities([
+      '  --check-unannotated-defs[=<BOOL>]',
+      '      --infer-return-types <MODE>',
+      '      Deprecated: use --unrelated-option instead'
+    ].join('\n'));
+    expect([...capabilities]).toEqual(['check-unannotated-defs', 'infer-return-types']);
+    expect([...parsePyreflyStubgenCapabilities('This help mentions --infer-return-types but does not declare it.')]).toEqual([]);
+  });
+
+  it('memoizes capability probes by canonical binary path and exact version', async () => {
+    resetPyreflyStubgenCapabilityCacheForTests();
+    const calls: string[][] = [];
+    const spawn = async (_command: string, args: readonly string[]) => {
+      calls.push([...args]);
+      return { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n', stderr: '' };
+    };
+    const first = await probePyreflyStubgenCapabilities('/tools/pyrefly', '1.5.2', spawn);
+    const same = await probePyreflyStubgenCapabilities('/tools/./pyrefly', '1.5.2', spawn);
+    const upgraded = await probePyreflyStubgenCapabilities('/tools/pyrefly', '1.6.0', spawn);
+    expect(first.cached).toBe(false);
+    expect(first.unsupported).toEqual(['infer-return-types']);
+    expect(same.cached).toBe(true);
+    expect(upgraded.cached).toBe(false);
+    expect(calls).toHaveLength(2);
+  });
+
   describe('assertWritable (write-scope gate)', () => {
     const ws = '/ws';
     const managed = '.kbengine';
