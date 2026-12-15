@@ -633,6 +633,33 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 100
   },
   {
+    name: 'accountLoginResponse',
+    kind: 'function',
+    signature: 'def accountLoginResponse(commitName: str, realAccountName: str, extraDatas: bytes, errorCode: int) -> None',
+    summary: '提交第三方账号登录校验结果；参数依次为请求 commitName、映射后的真实账号名、附加字节数据和错误码。该接口会转发 extraDatas。',
+    summaryEn: 'Submit the third-party account-login verdict. Arguments are request commitName, mapped real account name, extra bytes, and error code. This endpoint forwards extraDatas.',
+    sourceFile: 'typings/_KBEngine_interfaces.pyi',
+    sourceLine: 14
+  },
+  {
+    name: 'createAccountResponse',
+    kind: 'function',
+    signature: 'def createAccountResponse(commitName: str, realAccountName: str, extraDatas: bytes, errorCode: int) -> None',
+    summary: '提交第三方账号创建结果；参数顺序与 accountLoginResponse 相同。当前引擎实现接受 extraDatas，但不会转发它。',
+    summaryEn: 'Submit the third-party account-creation verdict. Arguments follow the same order as accountLoginResponse. The engine accepts extraDatas but does not forward it.',
+    sourceFile: 'typings/_KBEngine_interfaces.pyi',
+    sourceLine: 17
+  },
+  {
+    name: 'chargeResponse',
+    kind: 'function',
+    signature: 'def chargeResponse(orderID: str, extraDatas: bytes, errorCode: int) -> None',
+    summary: '提交订单计费校验结果；参数依次为订单 ID、附加字节数据和错误码，错误码需小于 SERVER_ERR_MAX。',
+    summaryEn: 'Submit the billing verdict for an order. Arguments are order ID, extra bytes, and error code; the code must be below SERVER_ERR_MAX.',
+    sourceFile: 'typings/_KBEngine_interfaces.pyi',
+    sourceLine: 20
+  },
+  {
     name: 'fireEvent',
     kind: 'function',
     signature: 'def fireEvent(__eventName: str, *args: Any) -> None',

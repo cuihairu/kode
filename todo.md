@@ -30,7 +30,7 @@
 - [x] KAPI-12 [P1] （KAPI-08）补 `addTimer/delTimer/callback/cancelCallback` 说明，验证返回 ID 与取消参数。（补齐进程级定时器及 bots/client callback 的中英文说明；过程桩与通用虚拟桩补齐 TimerCallback、FileDescriptorCallback、DatabaseCommand* 等本地别名，避免新增签名生成未绑定类型；`tests/engineTimerApiDocs.test.ts` 核对角色边界、返回 ID 与取消参数；定向 Vitest 55/55 通过。）
 - [x] KAPI-13 [P1] （KAPI-08）补 `getResFullPath/hasRes/listPathRes/matchPath/open` 说明，核对资源路径和返回类型。（补五个共享资源 API 的中英文语义、返回值边界与引擎声明锚点；生成桩补齐 `Sequence`、`IO`、`TextIO`、`BinaryIO` 导入以保持签名自洽；`tests/engineResourceApiDocs.test.ts` 对八角色核对签名与返回类型；定向 Vitest 55/55 通过。）
 - [x] KAPI-14 [P1] （KAPI-08）补 `addBots/bots/disconnect/fireEvent/player` 说明，核对客户端与机器人角色边界。（补 bots 注册表、批次创建请求、断开连接、事件负载和 player 返回语义的中英文说明；`tests/engineBotsApiDocs.test.ts` 核对 bots-only 与 bots/client API 边界并检查 PyBots 类型别名；覆盖报告同步；定向 Vitest 55/55 通过。）
-- [ ] KAPI-15 [P1] （KAPI-08）补 `accountLoginResponse/createAccountResponse/chargeResponse` 说明，核对参数顺序。
+- [x] KAPI-15 [P1] （KAPI-08）补 `accountLoginResponse/createAccountResponse/chargeResponse` 说明，核对参数顺序。（新增三个接口进程专属中英文说明，记录登录/建号 extraDatas 转发差异和 charge 错误码上界；`tests/engineInterfaceResponseDocs.test.ts` 锁定参数顺序、清单签名及接口进程边界；覆盖报告同步；定向 Vitest 55/55 通过。）
 - [ ] KAPI-16 [P1] （KAPI-08）补 `debugTracing/genUUID64/kbassert/publish/scriptLogType` 说明，核对进程和返回值。
 - [ ] KAPI-17 [P2] （KAPI-08）补九项登录、日志与控制常量说明，按清单检查名称与角色。
 - [ ] KAPI-18 [P2] （KAPI-08）补 `SERVER_ERR_ACCOUNT_*` 说明。每项列出语义依据，不用常量名猜测实际行为。
