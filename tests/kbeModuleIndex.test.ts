@@ -19,6 +19,7 @@ import {
   summaryForLanguage
 } from '../src/kbeModuleIndex';
 import { resolveEngineRoot } from './helpers/engineRoot';
+import { PYTHON_PROCESSES, processApiSymbols } from '../src/backend/pythonProcess';
 
 // kbe 模块符号索引(批108):别名解析、访问定位、补全语境、桩文档结构与
 // URI 组装。符号面以引擎 typings 为唯一事实源——带 KBEngine 检出时逐条
@@ -206,24 +207,33 @@ describe('kbe 模块符号索引(批108)', () => {
   });
 
   describe('符号过滤 filterKbeSymbols', () => {
-    it('空串返回全量', () => {
-      expect(filterKbeSymbols('')).toEqual(KBE_SYMBOLS);
+    it('无角色只返回跨进程共享 API 和 FixedDict 模型', () => {
+      const shared = new Set(processApiSymbols(PYTHON_PROCESSES[0]).map(symbol => symbol.name)
+        .filter(name => PYTHON_PROCESSES.every(role => processApiSymbols(role).some(symbol => symbol.name === name))));
+      const expected = KBE_SYMBOLS.filter(entry => shared.has(entry.name) || entry.name === 'FixedDict' ||
+        Boolean(entry.aliasOf && shared.has(entry.aliasOf)));
+      expect(filterKbeSymbols('')).toEqual(expected);
+      expect(filterKbeSymbols('addSpaceGeometryMapping')).toEqual([]);
+      expect(getKbeSymbol('addSpaceGeometryMapping')).not.toBeNull();
+      expect(filterKbeSymbols('addSpaceGeometryMapping', 'cell').map(entry => entry.name)).toContain('addSpaceGeometryMapping');
     });
 
-    it('前缀大小写不敏感', () => {
+    it('无角色前缀只匹配共享符号,大小写不敏感', () => {
       const names = filterKbeSymbols('kb').map(entry => entry.name);
-      expect(names).toEqual(['KBEntity']);
+      expect(names).toEqual([]);
+      expect(filterKbeSymbols('com').map(entry => entry.name)).toEqual(['component']);
     });
 
-    it('createEntity 前缀命中全部创建族函数', () => {
-      const names = filterKbeSymbols('createEntity').map(entry => entry.name);
+    it('无角色不显示进程专用创建 API,指定进程仍命中完整创建族', () => {
+      expect(filterKbeSymbols('createEntity')).toEqual([]);
+      const names = filterKbeSymbols('createEntity', 'base').map(entry => entry.name).sort();
       expect(names).toEqual([
         'createEntity',
-        'createEntityLocally',
         'createEntityAnywhere',
-        'createEntityRemotely',
-        'createEntityFromDBID',
         'createEntityAnywhereFromDBID',
+        'createEntityFromDBID',
+        'createEntityLocally',
+        'createEntityRemotely',
         'createEntityRemotelyFromDBID'
       ]);
     });

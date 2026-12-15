@@ -23,7 +23,7 @@
 - [x] KAPI-05 [P0] 验证生成目录存在同名 `KBEngine` 时的搜索顺序。Base、Cell、common 各自导入正确的 API，用户路径不被重写。（修复 `buildProcessEnvironments` 将 `stubs/generated/{role,common}` 暴露到 Pylance 导入路径的遮蔽冲突；`tests/pythonProcessStubs.test.ts` 强制 Base/Cell 先选角色桩、common 选共享桩、生成目录始终不入路径且自定义路径保留；`tests/inferredEnrichmentProviders.test.ts` T-04 禁遮蔽回归通过；共 29 passed、2 skipped。）
 - [ ] KAPI-06 [P0] （KAPI-04、KAPI-05）录制同工程迁移前后补全、悬停、签名与 F12 对照。变更配置并关闭 Pyrefly 后结果仍一致。
 - [x] KAPI-07 [P1] 生成可重复执行的精选表差异报告。对照 123 个清单名称、45 个交集和 78 个缺项，新增名称与签名差异单列。（`scripts/report-engine-api-coverage.mjs` 读取进程清单和 `KBE_SYMBOLS` AST，稳定生成 `docs/generated/engine-api-coverage.md`；新增 `report:engine-api-coverage` / `check:engine-api-coverage` 命令，逐角色列名称与签名，并单列精选签名差异；再生成一致，Vitest 通过。）
-- [ ] KAPI-08 [P1] （KAPI-02）分离精选说明和进程可见性。给角色专用 API 补说明不会扩大无角色补全集。
+- [x] KAPI-08 [P1] （KAPI-02）分离精选说明和进程可见性。给角色专用 API 补说明不会扩大无角色补全集。（`KBE_SYMBOLS` 仍提供精选说明；无角色 `filterKbeSymbols` 改由八角色清单交集控制，并保留 `FixedDict` 模型与共享目标别名；角色专属说明可经 `getKbeSymbol` 读取但不会进入共享补全。定向 Vitest 88/88、`tsc -p ./ --noEmit` 通过。）
 - [ ] KAPI-09 [P1] （KAPI-08）补数据库命令与两个数据库类型别名的中英文说明，保留三种命令签名文本。
 - [ ] KAPI-10 [P1] （KAPI-08）补四个文件描述符注册与注销函数的说明，验证两种注册回调签名。
 - [ ] KAPI-11 [P1] （KAPI-08）补 `urlopen` 说明，验证四个重载的参数与跳转。

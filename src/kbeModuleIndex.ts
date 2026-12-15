@@ -659,9 +659,19 @@ export const KBE_SYMBOL_CATALOG_NOTE =
   'KBE_SYMBOLS is a curated engine subset, not a complete engine API catalog.';
 
 const KBE_SYMBOL_BY_NAME = new Map(KBE_SYMBOLS.map(entry => [entry.name, entry]));
+const PROCESS_SHARED_SYMBOL_NAMES = new Set(
+  processApiSymbols(PYTHON_PROCESSES[0]).map(symbol => symbol.name)
+    .filter(name => PYTHON_PROCESSES.every(role => processApiSymbols(role).some(symbol => symbol.name === name)))
+);
+const isVisibleWithoutRole = (entry: KbeSymbolEntry): boolean =>
+  PROCESS_SHARED_SYMBOL_NAMES.has(entry.name) || entry.name === 'FixedDict' ||
+  Boolean(entry.aliasOf && PROCESS_SHARED_SYMBOL_NAMES.has(entry.aliasOf));
 
 export function getKbeSymbol(name: string, process?: PythonProcess | null): KbeSymbolEntry | null {
   if (process) { return filterKbeSymbols(name, process).find(entry => entry.name === name) ?? null; }
+  // Unqualified access retrieves curated documentation. It is not a claim
+  // that the symbol is visible in every process; completions use the shared
+  // visibility intersection below.
   return KBE_SYMBOL_BY_NAME.get(name) ?? null;
 }
 
@@ -1025,10 +1035,7 @@ export function filterKbeSymbols(partialSymbol: string, process?: PythonProcess 
       entry.name.toLowerCase().startsWith(partialLower));
     return [...entries, ...aliases];
   }
-  if (!partialLower) {
-    return KBE_SYMBOLS;
-  }
-  return KBE_SYMBOLS.filter(entry => entry.name.toLowerCase().startsWith(partialLower));
+  return KBE_SYMBOLS.filter(entry => isVisibleWithoutRole(entry) && entry.name.toLowerCase().startsWith(partialLower));
 }
 
 export interface KbeStubDocument {
