@@ -1,6 +1,6 @@
 # Def / custom type → `.pyi` type stubs: feasibility analysis (analysis only, no implementation)
 
-> [Unified Python type inference](./python-typings-strategy.md) governs method returns and generated annotations. The feasibility notes below are historical.
+> [Unified Python inference and configuration value hints](./python-typings-strategy.md) governs method returns and generated annotations. The feasibility notes below are historical.
 
 > Source: user request on 2026-10-16 — "Can the extension generate `.pyi` files for the utype-defined types, producing type hints automatically; is that realistic?"
 > This round only settles design and conclusions, no implementation code is written; every judgment carries a `file:line`, and corpus limitations are stated as they are.
@@ -217,7 +217,7 @@
 
 ### 8.5 方法返回类型（DEF-RETURN-STUB）
 
-按[统一类型推导架构](./python-typings-strategy.md)解析方法返回值。可解析的 DEF 声明优先，其次采用 Python 签名，最后分析函数体。已确认的空返回对应 `None`。有返回表达式但类型未知时，存根使用 `Any` 并保留未知原因供查询。缺少实现的旧导出路径仍可能显示 `None`，迁移时应区分未解析与确实无返回值。
+按[统一类型推导与配置值提示](./python-typings-strategy.md)解析方法返回值。可解析的 DEF 声明优先，其次采用 Python 签名，最后分析函数体。已确认的空返回对应 `None`。有返回表达式但类型未知时，存根使用 `Any` 并保留未知原因供查询。缺少实现的旧导出路径仍可能显示 `None`，迁移时应区分未解析与确实无返回值。
 
 `buildEntityTypeMethodReturns` 目前按工作区收集注解，经 `methodReturns` 传给 `buildEntityTypeStubPlan`。实体和 mailbox 使用相同结果。迁移时将实体名与方法名组成的键扩展为带进程、模块和声明段的符号身份。关闭 `kbengine.python.entityStubMethods` 时不导出实体方法。
 

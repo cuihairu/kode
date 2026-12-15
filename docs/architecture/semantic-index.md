@@ -1,57 +1,37 @@
-# Unified Semantic Index Architecture (after the 2026-10 refactor)
+# Unified semantic index architecture
 
-- Scope: the language service's data and scheduling surfaces after PR2–PR6
-  landed, as the architecture deliverable referenced by
-  docs/perf/2026-final-report.md §8 (review §11 deliverables 3/4/5).
-- Nature: describes **current code facts** (modules under src/ and their
-  locked tests); not a concept sketch.
-- Source index: src/documentStore.ts (342 lines), src/indexScheduler.ts (422), src/semanticIndex.ts (329), src/dependencyGraph.ts (164), src/diagnosticScheduler.ts (322), src/entityMapping.ts, src/pythonClassIndex.ts, src/scanRoots.ts, src/workspaceIndex.ts, src/languageServiceMetrics.ts.
+**Target design · 2026-12-15**. Types and configuration values share symbol identities, snapshots and invalidation. Sections 2–7 retain existing contracts and historical measurements. See [current ownership](./index-ownership.md) and [two-stage inference](../design/python-typings-strategy.md).
 
-## 1. Architecture diagram
+## 1. Layers and dependencies
 
-```text
-                       ┌──────────────────────────────────────────────┐
-                       │            VS Code Providers (entries)        │
-                       │  Hover / Definition / Completion / Diagnostics│
-                       └──────┬───────────────┬───────────────┬───────┘
-                              │               │               │
-                    ┌─────────▼──────┐ ┌──────▼───────┐ ┌─────▼──────────────┐
-   open doc (mem)──▶│ DocumentStore  │ │ SemanticIndex│ │ DiagnosticScheduler │
-   disk file────────▶│ (snapshot+    │ │ (entity/type/│ │ (version tokens+    │
-                    │  parse cache)  │ │  symbol find)│ │  layered accounting)│
-                    │ version=parse  │ │              │ │ same-URI new ver    │
-                    │       once     │ │              │ │ wins                │
-                    └─────────┬──────┘ └──────┬───────┘ └─────┬──────────────┘
-                              │               │               │
-                    ┌─────────▼───────────────▼───────────────▼───────┐
-                    │       SemanticDependencyGraph (invalidation)     │
-                    │  file→symbol deps; changes adjudicated by deps;  │
-                    │  fullRebuild always false                        │
-                    └─────────┬───────────────────────────────────────┘
-                              │ invalidation notice (notifySemanticFilesChanged)
-                    ┌─────────▼───────────────────────────────────────┐
-                    │              IndexScheduler (sole entry)          │
-                    │ priority queue + interactive cooldown + task     │
-                    │ merge + failure recovery                         │
-                    └──────┬──────────────┬──────────────┬────────────┘
-                           │              │              │
-                 ┌─────────▼───┐  ┌───────▼──────┐  ┌────▼──────────────┐
-                 │EntityMapping │  │PythonClassIndex│  │ WorkspaceIndex    │
-                 │Manager (.def)│  │(class/MRO/comp│  │(local symbol      │
-                 │              │  │  roots)       │  │  index)           │
-                 └─────────┬───┘  └───────┬──────┘  └────┬──────────────┘
-                           │              │              │
-                    ┌──────▼──────────────▼──────────────▼─────┐
-                    │  ScanRoots (file discovery, cross-root +  │
-                    │  external roots, cached results)          │
-                    └──────────────────────────────────────────┘
-                              │
-              languageServiceMetrics (instrumented on every path, P50/95/99)
+```mermaid
+flowchart TD
+  A["L0 Workspace, role and snapshots"] --> B["L1 Python AST, DEF and XML"]
+  B --> C["L2 Symbols, imports, inheritance and reverse dependencies"]
+  C --> D["L3 Entities, configuration, constants and translations"]
+  D --> E["L4 Kode contracts and local inference"]
+  E --> F["L4 Background Pyrefly inference"]
+  D --> G["L5 Shared type and value queries"]
+  E --> G
+  F --> G
+  G --> H["L6 Editor, diagnostics, previews and final stubs"]
 ```
 
-Key point: providers **only read snapshots and indexes** and never walk
-directories on the request path; full scans are background tasks inside the
-scheduler; every invalidation is adjudicated through the dependency graph.
+| Layer | Owns | Implementation and migration |
+| --- | --- | --- |
+| L0 | Roots, roles, file revisions and text | ScanRoots, DocumentStore and Rust VFS. Editor queries use buffers. Batch export uses stable snapshots |
+| L1 | Syntax and source ranges per revision | Python AST and DEF/XML parsers. Isolate malformed files |
+| L2 | Symbol binding, callers and importers | WorkspaceIndex, PythonClassIndex and the dependency graph. Qualify names by role and module |
+| L3 | KBEngine domain facts | EntityMappingManager, SemanticIndex, GlobalDataDictIndex and ConfigDataIndex. Share scans across schema, constants, values, foreign keys and translations |
+| L4 | Expression and function inference | Kode supplies foundational stubs and immediate results. Pyrefly adds business types in the background |
+| L5 | Revision checks, evidence merging and queries | The planned TypeQueryService reuses specialized indexes and exposes types, members, values and provenance |
+| L6 | Presentation and export | Hover, completion, hints, definitions, diagnostics, previews, MCP and final stubs |
+
+L0–L6 describe global dependencies. IDXRECON L1–L5 describe version propagation inside the Python class index. Its file parsing maps to global L0–L1, class graph and MRO to L2, composition roots to L2–L3, and consumer caches to L5–L6. Retain the existing revision checks, scheduler priorities and performance baselines.
+
+**Interactive queries** read the current snapshot and may return partial evidence or a pending state. The scheduler queues missing work. Localization can travel directly from L3 through L5 to L6 with Pyrefly disabled. Providers never scan directories or spawn processes on a request.
+
+**Updates** start at L0. Derived entries check their dependency revisions. Keep asset roots, Base and Cell modules, and buffer revisions distinct. Propagate public type changes to callers. Value and translation changes refresh dependent views only, unless a type query used that value for a Literal, narrowing or a return type.
 
 ## 2. Index data model
 

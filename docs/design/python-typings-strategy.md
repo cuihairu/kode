@@ -1,33 +1,72 @@
-# Unified Python type inference
+# Unified Python inference and configuration value hints
 
-**Design decision · 2026-12-15**. This specification replaces the November 2026 Python typing strategy (RUST-157). It describes the target architecture. The migration table below distinguishes the design from the current implementation.
+**Decision · 2026-12-15**. This replaces RUST-157 and the earlier single-stage diagram. The design preserves engine API lookup, prepares configuration contracts before Pyrefly, and makes translation hints independent of the external tool. The implementation notes below distinguish existing behavior from planned work.
 
-For a given workspace, process, document version and expression, Kode computes one structured type result. Hover, completion, inlay hints, diagnostics, previews and stub generation consume it. If `getItems()` returns `list[Item]`, the caller sees `list[Item]`, iteration yields `Item`, and the generated signature ends in `-> list[Item]`.
-
-## Data flow and ownership
+## 1. Two-stage inference
 
 ```mermaid
 flowchart TD
-  A["Python AST and lexical scopes"] --> D["Symbol resolution and dependency index"]
-  B["DEF, types.xml and engine APIs"] --> D
-  C["Config literals and declared schemas"] --> D
-  D --> E["Expression and control flow inference"]
-  E --> F["Type, provenance and unknown reasons"]
-  F --> G["Hover, completion, hints and diagnostics"]
-  F --> H["Entity, config and process stubs plus previews"]
-  H --> I["Pylance / Pyright"]
+  S["Snapshot, syntax, scopes and dependencies"] --> K["Existing engine APIs and process types"]
+  S --> D["DEF, types.xml, entities and shared data"]
+  S --> C["Schemas, constants, values and references"]
+  K --> A["Stage 1: Kode foundation snapshot"]
+  D --> A
+  C --> A
+  A --> P["Publish contracts by workspace and role"]
+  P --> B["Stage 2: Pyrefly stubgen"]
+  B --> V["Validate output, bind symbols and reject stale results"]
+  V --> Q["Unified type and value queries"]
+  A --> Q
+  C --> Q
+  Q --> H["Hover, completion, hints, diagnostics and navigation"]
+  Q --> O["Preview, final stubs and MCP"]
 ```
 
-The [semantic index](../architecture/semantic-index.md) supplies snapshots, symbol identities and dependencies. Consumers format or filter results. Pylance and Pyrefly retain their own analysis of project sources.
+**Stage 1** groups inputs by workspace, asset root and process. Read engine metadata, DEF and configuration concurrently. A configuration service owns discovery, schema merging and publication. Diagnostics subscribe to it. Local inference can answer unsaved edits immediately. Defer fields that need business logic so the foundation never waits for Pyrefly.
 
-| Layer | Responsibility | Existing code to migrate |
+**Readiness** requires a state for each required input. Ready or absent configuration permits progress. Record disabled inputs explicitly. On failure retain independent facts and mark missing sources. Never cache a partial result as complete. Discard cancelled or stale work. Startup, manual refresh and file events share the same scheduler. Interactive requests never wait for bulk analysis.
+
+**Stage 2** analyzes real scripts by role using foundational search paths. Write to managed `stubs/generated/`. Exclude prior business output and final stubs from the next input. Validate exit status, expected files, revision, module ownership and quality before publishing a batch. A failed batch cannot replace other roles. Kode queries remain available when Pyrefly is missing, incompatible or disabled.
+
+**Current implementation**. `src/activate/generators.ts` prepares engine, custom and entity stubs before starting Pyrefly. `src/activate/diagnostics.ts` scans configuration independently, so ordering is not guaranteed. `src/inferPipeline.ts` fingerprints script roots and batches by role. `src/inferredMirrorLookup.ts` checks dirty buffers and timestamps. `src/backend/inferredEnrichment.ts` filters imprecise annotations. Shared queries, precise cross-file invalidation and translation hints are planned.
+
+## 2. Preserve engine API lookup
+
+L3 of the [semantic index](../architecture/semantic-index.md) adapts existing facts. Keep role visibility from `typings/process-api.json` and `typings/<role>/KBEngine/`. The curated `KBE_SYMBOLS` subset in `src/kbeModuleIndex.ts` supplements documentation and compatibility aliases. Known roles use `processApiSymbols` and `filterKbeSymbols`. Preserve parameters, returns, documentation, source locations, the `kbe-stub` virtual document and version metadata from `src/backend/engineApiMetadata.ts`. Common scripts keep shared visibility.
+
+| Event | Refresh | Preserve |
 | --- | --- | --- |
-| Binding | Resolve imports, scopes, receivers and process roles | `typeExpressionAst.ts`, `kode-python/src/local_return.rs` |
-| Domain types | Resolve DEF properties, aliases, methods and config keys | `selfPropertyTypeInference.ts`, `configTypedDict.ts`, `configGetChainStubs.ts` |
-| Inference | Evaluate expressions, assignments, loops, branches and calls | `functionReturnBodyInference.ts`, `pythonReturnTypeInference.ts` |
-| Consumers | Produce editor results and valid Python annotations | `hover.ts`, `entityTypeStubs.ts`, `exportConfigTypedDictStubs.ts` |
+| Translation, locale or ordinary value edit | Affected records and visible hints | Engine APIs, role stubs and unrelated types |
+| Config field type, DEF property or business return change | Relevant contracts and reverse dependencies | Engine catalog, aliases, docs and unrelated roles |
+| Engine root, version, role or manifest change | Affected engine views and callers | Other workspaces and unaffected roles |
 
-## Query and type model
+Engine identity includes workspace, engine root, version, role and manifest fingerprint. Exclude translation and business generation counters. Preserve per-role `executionEnvironments` and the isolated `stubs/_shared`. Reject generated modules that shadow `KBEngine`, shared packages or foundational entity stubs. Report user path conflicts without replacing them. Compare completion, hover, signatures and F12 before and after migration. Keep Base-only symbols out of Cell and retain existing engine lookup if the new service fails.
+
+See [engine API coverage gaps](./engine-api-coverage.md). All 502 role lookups succeeded. Enrich the 78 distinct uncurated names without changing role-specific signatures.
+
+## 3. Pyrefly inputs and evidence
+
+Windows, Pyrefly 1.5.2, Python target 3.7. A fixture imported `Avatar` from `entity_types` with `get_ids() -> list[int]`. The five functions below lack explicit return annotations. An explicitly annotated control is excluded.
+
+| Extra arguments | Resolved | Observation |
+| --- | --- | --- |
+| None | 0/5 | All five returned `Incomplete` |
+| `--check-unannotated-defs=true` | 0/5 | Checking bodies alone was insufficient |
+| `--infer-return-types checked` | 1/5 | The call through an annotated `a: Avatar` succeeded |
+| Both | 4/5 | Literal list, local call, entity call and string comprehension succeeded. Empty list followed by `append(1)` stayed `Incomplete` |
+
+This is a small fixture. Verify capabilities and actual projects before deployment. Repeat search paths for each role. The planned invocation is shown across lines for readability.
+
+```text
+pyrefly stubgen --python-version <version> --include-private
+  --check-unannotated-defs=true --infer-return-types checked
+  --search-path <role-stubs> --search-path <shared-stubs>
+  --search-path <scripts> --output-dir <managed-batch> <source-files>
+```
+
+Keep `stubgen` writes inside the managed directory. `infer` may edit source, and `infer --dry-run` only reported counts in this experiment. Log fallback for unsupported flags. Include effective arguments and binary version in cache keys. A zero exit code cannot establish coverage when files are absent, stale or contain only `Incomplete`.
+
+## 4. Query and type model
 
 A query identifies the workspace root, process role, module, qualified symbol, document version and expression position. Resolve imports, receivers and inheritance before following a call. Method names alone cannot identify a callee. Resolve Base and Cell implementations separately.
 
@@ -51,7 +90,7 @@ type Type =
 - Preserve the container when its element is unknown. An empty list starts without element evidence. Emit `list[Any]` only if writes provide no further information. A value of unresolved type becomes `Any` in a stub and does not count as precise coverage.
 - Merge reachable branches and deduplicate unions. Missing fields and nullable fields are distinct. The renderer selects imports and syntax for the target Python version.
 
-## From a return statement to a caller
+## 5. From a return statement to a caller
 
 ```python
 def get_ids(self):
@@ -73,7 +112,7 @@ Given `getItems() -> list[Item]` and an integer `itemId` field, iteration binds 
 | Comprehensions and builtins | Bind the iteration variable before evaluating the output. Check shadowing before using signatures for `list`, `sorted`, `range` and `zip` |
 | Calls | Follow the resolved symbol and record dependency edges. Bound recursion and report why inference stopped |
 
-## Configuration and stub ownership
+## 6. Configuration and stub ownership
 
 Combine literal evidence with `kbengine.configData.schemas` in a schema keyed by module and binding. Preserve key type, row fields and provenance. Explicit declarations override matching fields only. Union observed field types and mark missing keys as optional.
 
@@ -81,21 +120,59 @@ Render dictionary records as `TypedDict`. Bind manager overloads and methods to 
 
 Keep engine, process, entity and custom type stubs. Isolate process-specific `extraPaths` and preserve user JSONC, explicit paths and Python version. Exclude Pyrefly output in `.kbengine/stubs/generated/` from subsequent source scans. Analyze scripts in place without mirroring the source tree. Refresh sibling configuration stubs only when their generated checksum matches. Preserve edited and unmarked files.
 
-## Invalidation and backend migration
+## 7. Constants, configuration values and localization
 
-Use open buffers for editor requests. Export from a consistent snapshot and recheck versions before writing. Invalidate dependent callers on edits, renames, deletions, import changes or DEF and schema updates. Discard cancelled and stale results.
+One scan produces five queryable facts. Share parsed files and dependency edges.
 
-Rust will own reusable semantic queries. TypeScript will handle VS Code integration, protocol adaptation and rendering. During migration, `ts` and `rust` share a result contract. In `shadow` mode compare normalized types, symbols and unknown reasons on identical snapshots. Retire each old rule after parity checks.
+| Fact | Identity and payload |
+| --- | --- |
+| Constant | Qualified symbol → literal, alias target and definition span. Stop at cycles and dynamic expressions |
+| Schema | Module and table binding → key type, fields, optionality and provenance. Override only declared fields |
+| Value | Workspace, table, typed key and field path → static value and range. Keep integer `1` distinct from string `"1"` |
+| Reference | Constant, qualified argument position or field → target table and field. Record reverse edges, cycles and ambiguity |
+| Translation | Table, ID and locale → text, placeholders and location. Game language is independent of editor locale |
 
-## Implementation status and acceptance
+Start with Python configuration and statically known constants. Parse without executing project code. Direct Excel and JSON readers and arbitrary runtime loaders require separate decisions. Names and signatures in this example are illustrative.
 
-TypeScript currently supplies body inference for some hovers and entity exports. Rust same-file call resolution primarily relies on annotations. Config literals and declared managers still have separate generators. The shared protocol, cross-file data flow and backend parity remain planned.
+```python
+# i18n.py
+GOLD_NOT_ENOUGH = 10001
 
-| Phase | Scope | Acceptance |
-| --- | --- | --- |
-| 1 | Values, containers and returns | Nested lists, mixed elements, fixed tuples and unknown values produce valid annotations |
-| 2 | Local flow, comprehensions and same-file calls | The example passes alongside reassignment, name collision, fallthrough and recursion cases |
-| 3 | Configuration, cross-file calls and entities | Field edits update callers and stubs. Workspace roots and Base/Cell symbols remain isolated |
-| 4 | Rust queries and consumers | Compare all three modes. Hover, previews and stubs agree, and Pyright resolves real imports |
+# Language.py
+LANGUAGE = {10001: {"zh_CN": "金币不足", "en_US": "Insufficient gold"}}
 
-See [DEF and custom type stubs](./def-pyi-stubs.md).
+# Avatar.py
+from common import i18n
+self.sendError(i18n.GOLD_NOT_ENOUGH)
+self.addGold(10001)
+```
+
+Display **金币不足** next to the constant for Chinese. Hover shows the ID, translations, definition and record, with separate navigation targets. Visible-range hints never modify the document. Suppress hints for `addGold(10001)`. Show one for `sendError(10001)` only with a verified receiver and argument binding.
+
+1. Resolve the qualified symbol or field before reading the value. Follow imports, aliases and unambiguous local assignments. Suppress hints when reaching values disagree.
+2. Follow declared relations such as `ITEMS[1001].nameId → LANGUAGE[20001]`. A number, short method name or field suffix alone cannot identify a table.
+3. Use the selected locale, then a labeled explicit fallback. Keep the ID when both are missing. Do not choose arbitrary winners for duplicate keys, cycles or dynamic IDs.
+4. Truncate long inline text and retain full hover text. Substitute only known static arguments with a recognized placeholder syntax. Preserve dynamic placeholders and render plain text.
+5. Diagnose missing IDs, duplicate keys, missing translations and placeholder mismatches separately. Require a complete bound table before reporting missing keys. Dynamic uses prevent reliable unused-entry deletion.
+
+Source paths, names, locale columns, fallback order, formatting conventions and manager methods require project examples. No new VS Code setting ships with this design. Items, skills, quests and maps can reuse the same reference queries.
+
+## 8. Merging, invalidation and acceptance
+
+`TypeQueryService` exposes scoped and versioned symbol, expression, return, member, iterable, constant and provenance queries. Keep contracts, inferred candidates and presentation distinct. Record dependencies, revisions and reasons. Never bind an ambiguous receiver by short name.
+
+| Evidence | Result |
+| --- | --- |
+| DEF conflicts with an implementation annotation | Use the resolved engine contract and record both locations. Keep ordinary Python annotations authoritative |
+| Kode inferred `list[Any]`, Pyrefly reports `list[Item]` | Refine an unknown element only. Preserve explicitly declared `Any` |
+| Known `list[Item]`, external `Incomplete` | Keep the precise result and prevent weak stubs from hiding source |
+| Incompatible precise candidates | Retain both origins. Prefer authoritative declarations or report ambiguity independently of arrival order |
+
+Scope caches by workspace, asset root, role, module, symbol, source revision, engine and tool versions, configuration and input dependencies. Disk results cannot replace dirty buffers. Retract bindings and reverse edges on deletion, rename or configuration changes. Recheck revisions before publishing.
+
+- **Value edits** such as a price changing from 100 to 200 or a translation edit update dependent views. Skip business inference unless a type query depends on that literal.
+- **Shape edits** such as `price: int` becoming `str` invalidate dependent field queries and modules. Propagate only changed public signatures.
+- **Bounded refinement** runs only for new public evidence. Stop on stable signatures, cycle, time or iteration limits. Keep final outputs out of foundational discovery.
+- **Migration** moves reusable queries to Rust while TypeScript owns interaction and rendering. Compare types, provenance, process boundaries and unknown reasons in `shadow` mode. Retain fallback until parity is established.
+
+Verify real imports, Pyright results, editor hints and invalidation scope. Measure cold startup, single-file saves, language switching and schema edits. Record latency, reanalyzed files and discarded stale replies. See KAPI, KTYPE and KVAL in the repository's `todo.md`.
