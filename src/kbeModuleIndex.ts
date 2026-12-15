@@ -687,6 +687,51 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 85
   },
   {
+    name: 'debugTracing',
+    kind: 'function',
+    signature: 'def debugTracing() -> None',
+    summary: '打印引擎跟踪的扩展对象计数；进程干净退出时计数非零可提示包装对象泄漏。',
+    summaryEn: 'Print engine-tracked extended-object counters; non-zero counts at clean shutdown can indicate leaked wrapped objects.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 263
+  },
+  {
+    name: 'genUUID64',
+    kind: 'function',
+    signature: 'def genUUID64() -> int',
+    summary: '生成 64 位唯一 ID；跨进程唯一性依赖有效的组件全局序号。',
+    summaryEn: 'Generate a 64-bit ID; cross-process uniqueness depends on a valid component global order.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 264
+  },
+  {
+    name: 'kbassert',
+    kind: 'function',
+    signature: 'def kbassert() -> None',
+    summary: '客户端与 base/cell 实体应用注册的调试断言钩子；不在 thin server roles 注册。',
+    summaryEn: 'Debug assertion hook registered on client and base/cell entity applications; it is absent from thin server roles.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 291
+  },
+  {
+    name: 'publish',
+    kind: 'function',
+    signature: 'def publish() -> int',
+    summary: '返回当前引擎进程的发布模式标记：0 为 debug，1 为 release。',
+    summaryEn: 'Return the current engine process publish-mode flag: 0 for debug and 1 for release.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 256
+  },
+  {
+    name: 'scriptLogType',
+    kind: 'function',
+    signature: 'def scriptLogType(logType: int) -> None',
+    summary: '设置脚本 print 输出使用的日志级别；logType 应为 LOG_TYPE_* 常量之一。',
+    summaryEn: 'Set the log level used for script print output; logType should be one of the LOG_TYPE_* constants.',
+    sourceFile: 'typings/_KBEngine_common.pyi',
+    sourceLine: 257
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
