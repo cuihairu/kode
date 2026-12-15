@@ -16,8 +16,8 @@ describe('engine API coverage report', () => {
     expect(generated).toBe(checkedIn);
     expect(generated).toContain('- Role/name pairs: 502');
     expect(generated).toContain('- Distinct manifest names: 123');
-    expect(generated).toContain('- Curated names in manifest: 84');
-    expect(generated).toContain('- Uncurated manifest names: 39');
+    expect(generated).toContain('- Curated names in manifest: 93');
+    expect(generated).toContain('- Uncurated manifest names: 30');
     expect(generated).toContain('## Curated signature differences');
     expect(generated).toContain('## Uncurated names and role signatures');
   });

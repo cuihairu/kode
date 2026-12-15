@@ -813,6 +813,87 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceLine: 252
   },
   {
+    name: 'SERVER_ERR_ACCOUNT_CREATE_FAILED',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_CREATE_FAILED: int = 7',
+    summary: '错误码 7：创建账号失败。',
+    summaryEn: 'Error code 7: account creation failed.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 11
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_LOGIN_ANOTHER',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_LOGIN_ANOTHER: int = 9',
+    summary: '错误码 9：当前账号已在另一处登录。',
+    summaryEn: 'Error code 9: the account is already logged in elsewhere.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 13
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_IS_ONLINE',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_IS_ONLINE: int = 10',
+    summary: '错误码 10：当前用户已登录，服务器拒绝再次登录。',
+    summaryEn: 'Error code 10: the user is already logged in, so the server rejects another login.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 14
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_LOCK',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_LOCK: int = 15',
+    summary: '错误码 15：账号被冻结。',
+    summaryEn: 'Error code 15: the account is locked.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 19
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_DEADLINE',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_DEADLINE: int = 16',
+    summary: '错误码 16：账号已过期。',
+    summaryEn: 'Error code 16: the account has expired.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 20
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_NOT_ACTIVATED',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_NOT_ACTIVATED: int = 17',
+    summary: '错误码 17：账号尚未激活。',
+    summaryEn: 'Error code 17: the account is not activated.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 21
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_REGISTER_NOT_AVAILABLE',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_REGISTER_NOT_AVAILABLE: int = 21',
+    summary: '错误码 21：账号注册功能未开放。',
+    summaryEn: 'Error code 21: account registration is not available.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 25
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_RESET_PASSWORD_NOT_AVAILABLE',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_RESET_PASSWORD_NOT_AVAILABLE: int = 36',
+    summary: '错误码 36：账号密码重置功能未开放。',
+    summaryEn: 'Error code 36: account password reset is not available.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 40
+  },
+  {
+    name: 'SERVER_ERR_ACCOUNT_LOGIN_ANOTHER_SERVER',
+    kind: 'variable',
+    signature: 'SERVER_ERR_ACCOUNT_LOGIN_ANOTHER_SERVER: int = 37',
+    summary: '错误码 37：当前账号已在另一台服务器登录，与同服务器重复登录的错误码区分。',
+    summaryEn: 'Error code 37: the account is logged in on another server; distinct from the duplicate-login code for another location on this server.',
+    sourceFile: 'typings/_KBEngine_server_errors.pyi',
+    sourceLine: 41
+  },
+  {
     name: 'deleteEntityByDBID',
     kind: 'function',
     signature: 'def deleteEntityByDBID(entityType: str, dbID: int, callback: Union[Callback, None] = None, dbInterfaceName: str = "default") -> None',
