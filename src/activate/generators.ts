@@ -59,6 +59,7 @@ export interface GeneratorsDeps {
   pythonClassIndex: PythonClassIndex;
   pythonDocumentSelector: ReadonlyArray<vscode.DocumentFilter | string>;
   watchPythonIndex: () => void;
+  prepareConfigTypeStubs: () => Promise<void>;
 }
 
 export interface GeneratorsShared {
@@ -66,7 +67,7 @@ export interface GeneratorsShared {
 }
 
 export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
-  const { context, entityMappingManager, quickActionManager, pythonClassIndex, pythonDocumentSelector, watchPythonIndex } = deps;
+  const { context, entityMappingManager, quickActionManager, pythonClassIndex, pythonDocumentSelector, watchPythonIndex, prepareConfigTypeStubs } = deps;
   const templateRoot = resolveKbengineStubTemplateRoot(context.extensionPath);
   const generatePythonStubs = async (manual = false): Promise<boolean> => {
     const enabled = vscode.workspace.getConfiguration('kbengine')
@@ -159,6 +160,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     'kbengine.python.exportStubs',
     async () => {
       await generatePythonStubs(true);
+      await prepareConfigTypeStubs();
       typePreviewHandle.refresh();
     }
   );
@@ -266,12 +268,14 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       );
     }).catch(() => undefined);
   }
-  const generateProjectStubs = activateInferPipeline(context, async () => { await generatePythonStubs(); });
+  const generateProjectStubs = activateInferPipeline(context, async () => {
+    await generatePythonStubs();
+    await prepareConfigTypeStubs();
+  });
   void (async () => {
     await runStubExportChainSteps(
       [
         { label: 'JSONC 关联', run: async () => { await syncJsoncAssociation(context, { silent: true }); } },
-        { label: 'Python 桩导出', run: async () => { await generatePythonStubs(); } },
         // The infer pipeline ignition (generateProjectStubs) must fire even
         // when an earlier step throws: it has its own master switch
         // (kbengine.infer.enabled, default on) and used to be swallowed by the
@@ -281,7 +285,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
         // happy path: python stubs complete before pyrefly (search paths
         // ready); with stubExport=false the missing search-path dirs are
         // already skipped downstream.
-        { label: '项目桩/推断点火', run: async () => { await generateProjectStubs(); } }
+        { label: '基础桩与配置类型后启动项目推断', run: async () => { await generateProjectStubs(); } }
       ],
       (label, error) => {
         console.error(`[kbengine] stub export step failed (${label}):`, error);

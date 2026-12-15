@@ -904,6 +904,7 @@
   "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly 不可用:请运行 pip install pyrefly 或设置 kbengine.infer.pyreflyPath",
   "pyrefly output: {tail}": "pyrefly 输出:{tail}",
   "pyrefly pipeline idle: project stubs not ready yet; watcher events are held": "pyrefly 管道空转:项目桩尚未就绪,watcher 事件暂被持留",
+  "base type inputs were not ready; Pyrefly was not started: {reason}": "基础类型输入尚未就绪，未启动 Pyrefly：{reason}",
   "pyrefly stubgen done: {batches} batches, exit codes: {codes}": "pyrefly stubgen 完成:{batches} 批,退出码:{codes}",
   "pyrefly stubgen exited non-zero; stderr is in the KBEngine Infer output": "pyrefly stubgen 非零退出:stderr 已写入 KBEngine Infer 输出通道",
   "pyrefly stubgen found no python scripts": "未发现可生成类型桩的 Python 脚本",

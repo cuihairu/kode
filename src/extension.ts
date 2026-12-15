@@ -374,7 +374,8 @@ export function activate(context: vscode.ExtensionContext) {
     scalarAssignScheduler,
     retriggerCellDataDiagnosticsForDefChange,
     processTopologyDiagnostics,
-    processTopologyScheduler
+    processTopologyScheduler,
+    prepareConfigTypeStubs
   } = activateDiagnostics({
     context,
     entityMappingManager,
@@ -1682,7 +1683,8 @@ export function activate(context: vscode.ExtensionContext) {
     quickActionManager,
     pythonClassIndex,
     pythonDocumentSelector,
-    watchPythonIndex
+    watchPythonIndex,
+    prepareConfigTypeStubs
   });
   // SRC-001 L10:utility command layer (.def static-analysis suggestions, semantic doctor, symbol reference graph,
   // snippet generation, discovery report, extension identity, dual-activation warning, reproduction summary, service status, profile

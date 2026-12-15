@@ -49,7 +49,7 @@
 - [x] KTYPE-07 [P0] （KTYPE-05）统一字面量与声明式配置的 Schema 合并。显式绑定只覆盖匹配字段，保留来源和可选性。（新增纯函数 `backend/configSchema.ts` 与统一字段/来源结构；显式声明按 target+字段名精确覆盖，类型改写时保留字面量 optional 状态及两侧来源，未匹配字段不误加入；声明独有 target 保留完整字段；测试 2/2、tsc 通过）
 - [x] KTYPE-08 [P0] （KTYPE-07）让 TypedDict 生成读取统一 Schema。LF/CRLF、嵌套列表和重名字段样例保持一致，手写桩不被覆盖。（TypedDict 汇总与影子桩生成统一经 literal/declaration schema 合并；`configData.schemas` 类型仅对名称匹配字段生效，NotRequired 可选性保留；覆盖显式声明、嵌套 list、重名字段合并、LF/CRLF 等价、关闭诊断不关闭导出及手写桩保护；测试 42/42、tsc 通过）
 - [x] KTYPE-09 [P0] 定义基础输入就绪状态。无配置、关闭、失败、取消分别可测，失败不写完整缓存。（新增 `backend/baseInputReadiness.ts` 的 ready/no-config/disabled/failed/cancelled 状态与版本栅栏；仅 ready 写完整快照，失败会清除同版本完整缓存；测试 3/3、tsc 通过）
-- [ ] KTYPE-10 [P0] （KTYPE-08、KTYPE-09、KAPI-04）统一启动、手动、监听入口。人为延迟配置生成时 Pyrefly 在基础桩发布后才启动，编辑器查询可立即返回。
+- [x] KTYPE-10 [P0] （KTYPE-08、KTYPE-09、KAPI-04）统一启动、手动、监听入口。人为延迟配置生成时 Pyrefly 在基础桩发布后才启动，编辑器查询可立即返回。（启动、手动命令与源码 watcher 均在基础输入准备后运行 Pyrefly；配置类型桩导出改为可等待，失败时阻止推导并记录原因；新增 3 条延迟门控测试通过，tsc 通过。）
 - [ ] KTYPE-11 [P0] （KTYPE-07）验证管理器声明绑定到真实模块。使用业务原始 import 检查 get、下标和属性；同名无关对象不得获得声明。
 - [ ] KTYPE-12 [P0] （KTYPE-11）把已确认的管理器方法映射为真实签名。验证 `getItem(id)` 的行类型和缺失返回路径，禁止虚构不存在的方法。
 - [ ] KTYPE-13 [P0] 检测 Pyrefly 对两个推导参数的支持，按二进制版本缓存能力，旧版本只记录一次降级原因。

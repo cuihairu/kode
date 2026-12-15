@@ -17,6 +17,7 @@ import {
 import { normalizeFileIdentity } from '../backend/pathIdentity';
 import { readConfigScanSourceText } from '../backend/configDataScanSource';
 import { ConfigSourceDiscovery, ConfigSourceWatchScope, shouldDiscoverConfigSources, type ConfigSourceFile } from '../backend/configSourceDiscovery';
+import { BaseInputReadinessStore } from '../backend/baseInputReadiness';
 import { CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT, computeConfigContractFindings } from '../backend/configContractDiagnostics';
 import {
   ConfigDataIndex,
@@ -234,10 +235,12 @@ export interface DiagnosticsShared {
   retriggerCellDataDiagnosticsForDefChange: (defDocument: vscode.TextDocument) => void;
   processTopologyDiagnostics: vscode.DiagnosticCollection;
   processTopologyScheduler: DiagnosticScheduler;
+  prepareConfigTypeStubs: () => Promise<void>;
 }
 
 export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   const { context, entityMappingManager, pythonClassIndex, isDefDocument, isPythonDocument, isTypesXmlDocument, isAliasXmlDocument } = deps;
+  let prepareConfigTypeStubs: () => Promise<void> = async () => undefined;
   // PR1 instrumentation: diagnostics = the synchronous time of validateDocument/validateEntitiesXmlDocument
   // (kept synchronous, publishing order unchanged).
   const validateDocumentTimed = (document: vscode.TextDocument, collection: vscode.DiagnosticCollection): void => {
@@ -789,19 +792,20 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const configSourceDiscovery = new ConfigSourceDiscovery();
     let index: ConfigDataIndex | undefined;
     let schema: readonly ConfigSchemaEntry[] = [];
-    const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): void => {
+    const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): Promise<void> => {
       const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
       const sources = partitionConfigSources(root, configSourceDiscovery.snapshot().sources, folders);
-      void exportConfigTypedDictStubs(undefined, { silent: true, sources, settings });
+      return exportConfigTypedDictStubs(undefined, { silent: true, sources, settings }).then(() => undefined);
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     const watchScope = new ConfigSourceWatchScope<vscode.Disposable>();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let running = false;
+    let running: Promise<void> | undefined;
     let disposed = false;
     let needsDiscovery = true;
     let projectReady = false;
     let generation = 0;
+    const baseInputReadiness = new BaseInputReadinessStore<ReturnType<ConfigSourceDiscovery['snapshot']>>();
 
     const describeFile = (root: string, uri: vscode.Uri): ConfigSourceFile => ({
       key: normalizeFileIdentity(uri.fsPath),
@@ -863,11 +867,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }));
     };
 
-    const updateConfigData = async (): Promise<void> => {
-      if (running || disposed) {
-        return;
-      }
-      running = true;
+    const runConfigDataUpdate = async (): Promise<void> => {
+      if (disposed) { return; }
       const current = generation;
       const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
       let discover = needsDiscovery || index === undefined;
@@ -884,7 +885,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           // content), so it is exported before the configData enabled gate —
           // switching the config diagnostics off must not swallow a declared
           // schema, and it never needs the scanned sources.
-          void exportConfigGetChainStubs(undefined, { silent: true });
+          await exportConfigGetChainStubs(undefined, { silent: true });
           if (!root || !shouldDiscoverConfigSources(settings.enabled, typedDictExportEnabled)) {
             scope = undefined;
             watchRoots([]);
@@ -893,6 +894,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             configSourceDiscovery.clear();
             schema = [];
             collection.clear();
+            baseInputReadiness.publish(root ?? '', {
+              status: root ? 'disabled' : 'no-config', version: current
+            });
             return;
           }
           await ensureAnchorScanRoot().catch(() => null);
@@ -922,7 +926,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           collection.clear();
           publishFindings(root, index.update([...snapshot.sources]));
           schema = index.schema;
-          exportConfigSnapshot(root, settings);
+          await exportConfigSnapshot(root, settings);
+          baseInputReadiness.publish(root, hasLayout && scanFiles.length > 0
+            ? { status: 'ready', version: current, snapshot }
+            : { status: 'no-config', version: current });
           return;
         }
 
@@ -944,19 +951,62 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         schema = index.schema;
         if (update.updated.length > 0 || update.removed.length > 0) {
           const settings = readConfigDataSettings();
-          exportConfigSnapshot(root, settings);
+          await exportConfigSnapshot(root, settings);
         }
+        baseInputReadiness.publish(root, update.snapshot.sources.length > 0
+          ? { status: 'ready', version: current, snapshot: update.snapshot }
+          : { status: 'no-config', version: current });
       } catch (error) {
         // discovery/update failure keeps the old diagnostics; needsDiscovery/changes consumed this round are not refilled
         // (no automatic full rescan — 2026-11-24 Navigation screen-flood batch ruling); the next input through
         // index === undefined / changes triggers again. Failures are logged so a missing diagnostic can be located.
         console.log(`[kbengine configData] discovery/update failed, keeping previous diagnostics: ${String(error)}`);
         if (discover) { index = undefined; }
+        if (root) {
+          baseInputReadiness.publish(root, { status: 'failed', version: current, reason: String(error) });
+        }
       } finally {
-        running = false;
         if (!disposed && (needsDiscovery || changes.size > 0) && timer === undefined) {
           scheduleUpdate();
         }
+      }
+    };
+
+    const updateConfigData = (): Promise<void> => {
+      if (disposed) { return Promise.resolve(); }
+      if (running) { return running; }
+      running = runConfigDataUpdate().finally(() => { running = undefined; });
+      return running;
+    };
+
+    prepareConfigTypeStubs = async (): Promise<void> => {
+      if (disposed) { return; }
+      const currentRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (currentRoot && baseInputReadiness.getState(currentRoot)?.status === 'failed') {
+        needsDiscovery = true;
+      }
+      while (!disposed && (needsDiscovery || changes.size > 0 || running)) {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+        if (running) {
+          await running;
+        } else {
+          await updateConfigData();
+        }
+      }
+      if (disposed) { return; }
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const readiness = baseInputReadiness.getState(root ?? '');
+      if (readiness?.status === 'failed') {
+        throw new Error(`Config base inputs failed: ${readiness.reason}`);
+      }
+      await exportConfigGetChainStubs(undefined, { silent: true });
+      const settings = readConfigDataSettings();
+      const enabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
+      if (root && enabled && shouldDiscoverConfigSources(settings.enabled, enabled)) {
+        await exportConfigSnapshot(root, settings);
       }
     };
 
@@ -2515,6 +2565,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     cellDataCallbackScheduler,
     retriggerCellDataDiagnosticsForDefChange,
     processTopologyDiagnostics,
-    processTopologyScheduler
+    processTopologyScheduler,
+    prepareConfigTypeStubs
   };
 }

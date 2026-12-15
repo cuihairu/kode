@@ -873,7 +873,14 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
       return;
     }
     if (generatedInferencesEnabled()) {
-      await generate(true);
+      try {
+        await prepareStubs?.();
+        await generate(true);
+      } catch (error) {
+        logInferLine(l10nText('base type inputs were not ready; Pyrefly was not started: {reason}', {
+          reason: String(error)
+        }));
+      }
     }
   }, 1200);
   const watcher = vscode.workspace.createFileSystemWatcher('**/scripts/**/*.py');
@@ -900,6 +907,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   })();
   return async () => {
+    await prepareStubs?.();
     projectReady = true;
     await generate(true);
   };
