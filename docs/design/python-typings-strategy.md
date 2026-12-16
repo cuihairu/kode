@@ -71,6 +71,8 @@ Inference cache inputs separate per-module type signatures from ordinary source 
 
 Each changed-module batch recomputes generated stub signatures until they stop changing. Repeated signatures are treated as a cycle; each batch is limited to three rounds and 60 seconds, including a process-level timeout. Cycle, timeout, and round-limit exits are recorded and fail the batch so the incomplete result cannot enter the complete cache.
 
+Function body return analysis continues to use `functionReturnBodyInference`; `functionBodyTypeAdapter` converts its annotation and return-site evidence into the shared recursive `TypeFact` and queries it through `TypeQueryService`. An unresolved body remains a cache miss. The existing list mutation, nested tuple, and explicit `None` behavior is preserved.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

@@ -71,6 +71,8 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 每个变化模块批次都会根据生成桩的签名补算，直到签名稳定。重复签名视为递归环；每批最多三轮、60 秒，并为子进程设置超时。环、超时和轮数上限都会记录退出原因，并使批次失败，避免不完整结果进入完整缓存。
 
+函数体返回分析继续复用 `functionReturnBodyInference`；`functionBodyTypeAdapter` 将已有注解和返回位置证据转换为共享递归 `TypeFact`，并通过 `TypeQueryService` 查询。无法解析的函数体保持缓存未命中。原有列表追加、嵌套元组和显式 `None` 行为保持一致。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

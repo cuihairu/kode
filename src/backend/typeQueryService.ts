@@ -70,7 +70,7 @@ export class TypeQueryService {
   async query(
     key: TypeQueryKey,
     version: number,
-    resolve: () => TypeFact | Promise<TypeFact>
+    resolve: () => TypeFact | null | Promise<TypeFact | null>
   ): Promise<TypeFact | null> {
     if (!Number.isInteger(version) || version < 0) {
       throw new RangeError('Type query version must be a non-negative integer');
@@ -86,6 +86,7 @@ export class TypeQueryService {
 
     const revision = this.revision;
     const pending = Promise.resolve().then(resolve).then(fact => {
+      if (!fact) { return null; }
       if (revision !== this.revision) { return null; }
       const current = this.facts.get(id);
       if (current && current.version > version) { return null; }
