@@ -14,10 +14,14 @@ import { extractFileReturnAnnotationsAsync } from '../src/backend/pythonReturnTy
 
 const SOURCE = 'def a() -> int:\n    return 1\ndef b():\n    return 2\n';
 
-const validFacts = () => [
-  { name: 'a', annotation: 'int' },
-  { name: 'b', annotation: null }
-];
+const validFacts = () => ({
+  facts: [
+    { name: 'a', annotation: 'int' },
+    { name: 'b', annotation: null }
+  ],
+  imports: { names: [], receivers: [] },
+  localAssignmentCalls: []
+});
 
 describe('extractFileReturnAnnotationFactsFromRust(注解事实 Rust 主路径契约)', () => {
   it('Rust 在场:精确方法名 + params {text: 原文},事实直传', async () => {
@@ -27,13 +31,13 @@ describe('extractFileReturnAnnotationFactsFromRust(注解事实 Rust 主路径�
       runInRust: async (method: string, params: unknown) => {
         calledMethod = method;
         calledParams = params;
-        return { ok: true, result: { facts: validFacts() } };
+        return { ok: true, result: validFacts() };
       }
     } as unknown as KodeCoreGate;
     setKodeCoreShadowGate(fakeGate);
     try {
       const facts = await extractFileReturnAnnotationFactsFromRust(SOURCE);
-      expect(facts).toEqual(validFacts());
+      expect(facts).toEqual(validFacts().facts);
       expect(calledMethod).toBe('$/kode/python/returnAnnotations');
       expect(calledParams).toEqual({ text: SOURCE });
     } finally {
@@ -100,10 +104,13 @@ describe('extractFileReturnAnnotationFactsFromRust(注解事实 Rust 主路径�
   });
 
   it('装配切换:门在时信 Rust 事实建表(插入序=事实序,无注解不入表)', async () => {
+    let compared: unknown[] | null = null;
     const fakeGate = {
+      compareObservedResult: (...args: unknown[]) => { compared = args; },
       runInRust: async () => ({
         ok: true,
         result: {
+          ...validFacts(),
           facts: [
             { name: 'zeta', annotation: 'list' },
             { name: 'alpha', annotation: null },
@@ -120,6 +127,18 @@ describe('extractFileReturnAnnotationFactsFromRust(注解事实 Rust 主路径�
         ['zeta', 'list'],
         ['mid', 'dict']
       ]);
+      expect(compared).not.toBeNull();
+      expect(compared?.[0]).toBe('$/kode/python/returnAnnotations');
+      expect(compared?.[1]).toMatchObject({
+        facts: [{ name: 'a', annotation: 'int' }, { name: 'b', annotation: null }],
+        imports: { names: [], receivers: [] },
+        localAssignmentCalls: []
+      });
+      expect(compared?.[2]).toMatchObject({ facts: [
+        { name: 'zeta', annotation: 'list' },
+        { name: 'alpha', annotation: null },
+        { name: 'mid', annotation: 'dict' }
+      ] });
     } finally {
       setKodeCoreShadowGate(null);
     }

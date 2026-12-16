@@ -297,6 +297,17 @@ describe('KodeCoreGate shadow 影像比对(fake stdio server)', () => {
     return gate;
   };
 
+  it('已取得 Rust 结果时直接记录规范化对照,不额外发起请求', () => {
+    const gate = makeGate();
+    const tsFace = { facts: [{ name: 'f', annotation: 'list[int]' }] };
+    gate.compareObservedResult('$/kode/python/returnAnnotations', tsFace, tsFace, URI);
+    expect(gate.diffLog.entries()).toMatchObject([
+      { method: '$/kode/python/returnAnnotations', uri: URI, verdict: 'match' }
+    ]);
+    gate.compareObservedResult('$/kode/python/returnAnnotations', tsFace, { facts: [] }, URI);
+    expect(gate.diffLog.entries()[1].verdict).toBe('diff');
+  });
+
   it('verdict=match:同参同结果只记一致,ts 结果原引用返回', async () => {
     const gate = makeGate();
     const client = new KodeCoreClient({ binaryPath: process.execPath, args: [FAKE_SERVER] });

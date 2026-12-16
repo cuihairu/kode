@@ -46,6 +46,12 @@ See [engine API coverage gaps](./engine-api-coverage.md). All 502 role lookups s
 
 ## 3. Pyrefly inputs and evidence
 
+### Rust and TypeScript shadow comparison for same-file return facts
+
+The first migrated same-file Python return-annotation face keeps Rust as the selected extraction result whenever its complete response validates; an unavailable or malformed Rust response falls back to cooperative TypeScript extraction. In `shadow` mode, the already-obtained Rust response is compared with the TypeScript result and recorded in the existing shadow diff log under `$/kode/python/returnAnnotations`. This reuses the Rust response and does not issue a second RPC.
+
+Before comparison, imports are converted from maps/arrays to arrays sorted by local binding and target, avoiding ordering-only differences. Return facts retain source order because first-definition-wins is semantic; local assignment calls retain line order. The comparison includes annotation facts, from-import bindings, bare-import receivers, and single-hop local assignment calls. It never replaces the selected result and cannot affect the TS fallback. The initial implementation has no URI attribution because the cold-build caller currently passes source text without its file path.
+
 Windows, Pyrefly 1.5.2, Python target 3.7. A fixture imported `Avatar` from `entity_types` with `get_ids() -> list[int]`. The five functions below lack explicit return annotations. An explicitly annotated control is excluded.
 
 | Extra arguments | Resolved | Observation |

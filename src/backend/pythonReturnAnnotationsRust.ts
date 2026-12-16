@@ -23,6 +23,17 @@ export interface RustReturnAnnotationFact {
   annotation: string | null;
 }
 
+export interface RustReturnAnnotationsFace {
+  facts: RustReturnAnnotationFact[];
+  imports: {
+    names: Array<{ local: string; module: string; symbol: string }>;
+    receivers: Array<{ local: string; module: string }>;
+  };
+  localAssignmentCalls: Array<{
+    line: number; target: string; receiver: string | null; methodName: string;
+  }>;
+}
+
 /**
  * Rust-first annotation facts: no gate / zero `def` clue in the source / failure / malformed ->
  * null or a legitimately empty face ([] for zero clues, the same output as the fallback, no
@@ -31,12 +42,17 @@ export interface RustReturnAnnotationFact {
 export async function extractFileReturnAnnotationFactsFromRust(
   source: string
 ): Promise<RustReturnAnnotationFact[] | null> {
+  if (!source.includes('def')) return getKodeCoreShadowGate() ? [] : null;
+  const face = await extractFileReturnAnnotationsFaceFromRust(source);
+  return face?.facts ?? null;
+}
+
+export async function extractFileReturnAnnotationsFaceFromRust(
+  source: string
+): Promise<RustReturnAnnotationsFace | null> {
   const gate = getKodeCoreShadowGate();
   if (!gate) {
     return null;
-  }
-  if (!source.includes('def')) {
-    return [];
   }
   const response = await gate.runInRust<unknown>(RETURN_ANNOTATIONS_RUST_METHOD, {
     text: source
@@ -44,8 +60,13 @@ export async function extractFileReturnAnnotationFactsFromRust(
   if (!response.ok) {
     return null;
   }
-  const facts = (response.result as { facts?: unknown }).facts;
-  if (!Array.isArray(facts)) {
+  const payload = response.result as Record<string, unknown>;
+  const facts = payload.facts;
+  const imports = payload.imports as Record<string, unknown> | undefined;
+  const names = imports?.names;
+  const receivers = imports?.receivers;
+  const calls = payload.localAssignmentCalls;
+  if (!Array.isArray(facts) || !Array.isArray(names) || !Array.isArray(receivers) || !Array.isArray(calls)) {
     return null;
   }
   for (const fact of facts) {
@@ -60,8 +81,29 @@ export async function extractFileReturnAnnotationFactsFromRust(
       return null;
     }
   }
-  return facts.map(fact => {
+  const validBinding = (value: unknown, needsSymbol: boolean): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    const row = value as Record<string, unknown>;
+    return typeof row.local === 'string' && row.local.length > 0 && typeof row.module === 'string'
+      && (!needsSymbol || typeof row.symbol === 'string');
+  };
+  if (!names.every(value => validBinding(value, true)) || !receivers.every(value => validBinding(value, false))
+    || !calls.every(value => {
+      if (!value || typeof value !== 'object') return false;
+      const row = value as Record<string, unknown>;
+      return Number.isInteger(row.line) && typeof row.target === 'string'
+        && (row.receiver === null || typeof row.receiver === 'string')
+        && typeof row.methodName === 'string';
+    })) return null;
+  return {
+    facts: facts.map(fact => {
     const record = fact as { name: string; annotation: string | null };
     return { name: record.name, annotation: record.annotation };
-  });
+    }),
+    imports: {
+      names: names as RustReturnAnnotationsFace['imports']['names'],
+      receivers: receivers as RustReturnAnnotationsFace['imports']['receivers']
+    },
+    localAssignmentCalls: calls as RustReturnAnnotationsFace['localAssignmentCalls']
+  };
 }

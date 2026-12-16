@@ -5,7 +5,8 @@ import * as path from 'path';
 import { recordLanguageServiceOperation } from '../languageServiceMetrics';
 import { annotationSourceLog } from './annotationSourceLog';
 import { maskPythonNonCode } from './pythonLexicalMask';
-import { extractFileReturnAnnotationFactsFromRust } from './pythonReturnAnnotationsRust';
+import { extractFileReturnAnnotationsFaceFromRust } from './pythonReturnAnnotationsRust';
+import { getKodeCoreShadowGate } from './kodeCoreShadowFaces';
 
 /**
  * Local variable return type inference (user order 2026-10-21: "data = activity_data.get_data()
@@ -320,10 +321,36 @@ async function collectFileAnnotationFactsAsync(
  * same convention, insertion order = fact order; no gate / failure / malformed null -> cooperative
  * TS extraction as the fallback). */
 export async function extractFileReturnAnnotationsAsync(source: string): Promise<PythonReturnAnnotationIndex> {
-  const rustFacts = await extractFileReturnAnnotationFactsFromRust(source);
-  if (rustFacts !== null) {
+  const rustFace = await extractFileReturnAnnotationsFaceFromRust(source);
+  if (rustFace !== null) {
+    const lines = source.split(/\r?\n/);
+    const tsFacts: Array<{ name: string; annotation: string | null }> = [];
+    collectFileAnnotationFacts(source, (name, annotation) => tsFacts.push({ name, annotation }));
+    const bindings = extractFileImports(lines);
+    const calls = maskPythonNonCode(source).split('\n').flatMap((line, index) => {
+      const call = parseLocalAssignmentCall(line);
+      return call ? [{ line: index, ...call }] : [];
+    });
+    const sortBy = <T>(rows: T[], key: (row: T) => string): T[] => rows.sort((a, b) => key(a).localeCompare(key(b)));
+    const tsFace = {
+      facts: tsFacts,
+      imports: {
+        names: sortBy([...bindings.names].map(([local, value]) => ({ local, ...value })), row => `${row.local}\0${row.module}\0${row.symbol}`),
+        receivers: sortBy([...bindings.receivers].map(([local, module]) => ({ local, module })), row => `${row.local}\0${row.module}`)
+      },
+      localAssignmentCalls: calls
+    };
+    const gate = getKodeCoreShadowGate();
+    gate?.compareObservedResult('$/kode/python/returnAnnotations', tsFace, {
+      facts: rustFace.facts,
+      imports: {
+        names: sortBy([...rustFace.imports.names], row => `${row.local}\0${row.module}\0${row.symbol}`),
+        receivers: sortBy([...rustFace.imports.receivers], row => `${row.local}\0${row.module}`)
+      },
+      localAssignmentCalls: rustFace.localAssignmentCalls
+    });
     const rustResult: PythonReturnAnnotationIndex = new Map();
-    for (const fact of rustFacts) {
+    for (const fact of rustFace.facts) {
       if (fact.annotation !== null) { rustResult.set(fact.name, fact.annotation); }
     }
     return rustResult;

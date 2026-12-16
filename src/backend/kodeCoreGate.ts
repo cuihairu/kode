@@ -1141,32 +1141,54 @@ export class KodeCoreGate {
   async compare<T>(method: string, params: unknown, tsResult: T, uri?: string): Promise<T> {
     // shadow comparison happens only in shadow mode; neither the rust serving
     // track nor the ts track goes through compare.
+    if (this.mode !== 'shadow') return tsResult;
+    const result = await this.requestShadowResult(method, params, uri);
+    if (result.ok) this.recordObservedComparison(method, tsResult, result.result, uri);
+    return tsResult;
+  }
+
+  /** Record a comparison against a Rust result already obtained by the caller. */
+  compareObservedResult<T>(method: string, tsResult: T, rustResult: unknown, uri?: string): void {
+    if (this.mode === 'shadow') this.recordObservedComparison(method, tsResult, rustResult, uri);
+  }
+
+  private recordObservedComparison(method: string, tsResult: unknown, rustResult: unknown, uri?: string): void {
+    const diffAt = firstDiffPath(tsResult, rustResult);
+    if (diffAt === null) this.diffLog.record({ method, uri, verdict: 'match' });
+    else this.diffLog.record({ method, uri, verdict: 'diff', detail: `${diffAt} ts=${preview(tsResult)} rust=${preview(rustResult)}` });
+  }
+
+  private async requestShadowResult(
+    method: string, params: unknown, uri?: string
+  ): Promise<{ ok: true; result: unknown } | { ok: false }> {
+    // shadow comparison happens only in shadow mode; neither the rust serving
+    // track nor the ts track goes through compare.
     if (this.mode !== 'shadow') {
-      return tsResult;
+      return { ok: false };
     }
     const fail = (verdict: ShadowVerdict, detail?: string): void => {
       this.diffLog.record({ method, uri, verdict, detail });
     };
     if (!this.config.serverPath) {
       fail('rust-unavailable', 'kbengine.core.serverPath 未配置,影子比对不可用');
-      return tsResult;
+      return { ok: false };
     }
     if (this.now() < this.nextAttemptAt) {
       fail('rust-unavailable', 'spawn 冷却中(上次启动失败 30s 内不重试)');
-      return tsResult;
+      return { ok: false };
     }
     const client = this.ensureClient();
     if (!client) {
       this.nextAttemptAt = this.now() + SPAWN_COOLDOWN_MS;
       fail('rust-unavailable', 'shadow client 创建失败');
-      return tsResult;
+      return { ok: false };
     }
     try {
       await client.start();
     } catch (error) {
       this.nextAttemptAt = this.now() + SPAWN_COOLDOWN_MS;
       fail('rust-unavailable', `rust server 启动失败: ${truncate((error as Error).message, 120)}`);
-      return tsResult;
+      return { ok: false };
     }
     // after an automatic restart, replay the corpus snapshots first, otherwise
     // this comparison would hit an empty corpus (E-2)
@@ -1175,17 +1197,7 @@ export class KodeCoreGate {
       const rustResult = await client.request(method, params, {
         timeoutMs: this.config.shadowTimeoutMs,
       });
-      const diffAt = firstDiffPath(tsResult, rustResult);
-      if (diffAt === null) {
-        this.diffLog.record({ method, uri, verdict: 'match' });
-      } else {
-        this.diffLog.record({
-          method,
-          uri,
-          verdict: 'diff',
-          detail: `${diffAt} ts=${preview(tsResult)} rust=${preview(rustResult)}`,
-        });
-      }
+      return { ok: true, result: rustResult };
     } catch (error) {
       if (
         error instanceof KodeCoreTransportError &&
@@ -1199,7 +1211,7 @@ export class KodeCoreGate {
         fail('rust-error', truncate((error as Error).message, 160));
       }
     }
-    return tsResult;
+    return { ok: false };
   }
 
   /** stops the Rust process; the diff log is kept (fallback drills read it) */
