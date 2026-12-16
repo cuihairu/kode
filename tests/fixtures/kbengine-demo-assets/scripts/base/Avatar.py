@@ -2483,6 +2483,11 @@ class Avatar(KBEngine.Proxy):
 		"has cell, please destroyCellEntity() first"), then destroy the entity itself
 		in onLoseCell.
 		"""
+		# Disconnection must not strand the other participant in an invite
+		# or offer phase. A confirmed in-flight settlement owns its outcome.
+		trade = self._activeTrade(getattr(self, "tradeId", 0))
+		if trade is not None:
+			trade.onTradeCancel(self.databaseID)
 		# DEMO-GAME-045 friend face: my logout clears the online bit in
 		# every loaded friend's roster copy of me.
 		self._friendOnlineBit(0)
@@ -5327,34 +5332,80 @@ class Avatar(KBEngine.Proxy):
 		return min(free, key=lambda e: int(e.databaseID)) is self
 
 	def reqTradeCancel(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		trade = self._activeTrade(a1)
+		if trade is not None:
+			trade.onTradeCancel(self.databaseID)
 
 	def reqTradeConfirm(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		trade = self._activeTrade(a1)
+		if trade is not None:
+			trade.onTradeConfirm(self.databaseID)
 
 	def reqTradeLock(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		trade = self._activeTrade(a1)
+		if trade is not None:
+			trade.onTradeLock(self.databaseID)
 
 	def reqTradeReply(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		trade = self._activeTrade(a1)
+		if trade is not None:
+			trade.onTradeReply(self.databaseID, a2)
 
 	def reqTradeSetOffer(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		trade = self._activeTrade(a1)
+		if trade is not None:
+			trade.onTradeSetOffer(self.databaseID, a2)
+
+	def _activeTrade(self, tradeId):
+		"""Resolve only the session linked to this Avatar and its dbid."""
+		if isinstance(tradeId, bool) or not isinstance(tradeId, int) or tradeId <= 0:
+			return None
+		trade = KBEngine.entities.get(tradeId)
+		if (trade is None or getattr(trade, "className", "") != "Trade"
+				or getattr(self, "tradeId", 0) != tradeId
+				or int(self.databaseID) not in
+					(int(getattr(trade, "initiatorDbid", 0)),
+					 int(getattr(trade, "acceptorDbid", 0)))):
+			return None
+		return trade
+
+	def onTradeInviteRequested(self, targetEntityId, targetName):
+		"""Cell distance-gated invite relay; create a transient session."""
+		if (getattr(self, "tradeId", 0) or getattr(self, "cell", None) is None
+				or self.client is None
+				or int(getattr(self, "databaseID", 0) or 0) <= 0):
+			return
+		target = KBEngine.entities.get(targetEntityId)
+		if (target is None or getattr(target, "className", "") != "Avatar"
+				or target is self or getattr(target, "tradeId", 0)
+				or getattr(target, "cell", None) is None
+				or target.client is None
+				or int(getattr(target, "databaseID", 0) or 0) <= 0):
+			return
+		trade = KBEngine.createEntityLocally("Trade", {
+			"initiatorDbid": self.databaseID,
+			"initiatorName": self.name,
+			"acceptorDbid": target.databaseID,
+			"acceptorName": targetName,
+			"initiatorOffers": [],
+			"acceptorOffers": [],
+		})
+		if trade is None:
+			WARNING_MSG("Avatar[%i] TRADE INVITE failed to create session" % self.id)
+			return
+		self.tradeId = trade.id
+		target.tradeId = trade.id
+		trade._notify(1, self.databaseID)
+		if target.client is not None:
+			target.client.onTradeInvite(trade.id, self.name, self.databaseID)
+		INFO_MSG("Avatar[%i] TRADE INVITE id=%i target=%i" % (
+			self.id, trade.id, target.databaseID))
+
+	def onTradeSettled(self, tradeId, ok):
+		"""Cell transaction receipt forwarded to the transient coordinator."""
+		trade = self._activeTrade(tradeId)
+		if trade is not None:
+			trade.onTradeSettled(self.databaseID, ok)
 
 	def reqTurnInBounty(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

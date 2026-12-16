@@ -607,14 +607,17 @@ class Avatar(KBEngine.Entity):
 		msg = f"bots Avatar[{self.id}] TITLE GAINED titleId={titleId}"
 		INFO_MSG(msg)
 
-	def onTradeEvent(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onTradeEvent(self, tradeId, event, actorDbid, state, lockMask,
+			confirmMask, initiatorOffers, acceptorOffers):
+		"""Record the server-authoritative trade state for headless runs."""
+		INFO_MSG("bots Avatar[%i] TRADE EVENT id=%i event=%i actor=%i state=%i "
+			"locks=%i confirms=%i left=%s right=%s" % (
+			self.id, tradeId, event, actorDbid, state, lockMask, confirmMask,
+			list(initiatorOffers), list(acceptorOffers)))
 
-	def onTradeInvite(self, a1, a2, a3):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onTradeInvite(self, tradeId, initiatorName, initiatorDbid):
+		"""Accept a server-issued trade invite in deterministic bot runs."""
+		INFO_MSG("bots Avatar[%i] TRADE INVITE id=%i from=%s(%i)" % (
+			self.id, tradeId, initiatorName, initiatorDbid))
+		if getattr(self, "base", None) is not None:
+			self.base.reqTradeReply(tradeId, 1)

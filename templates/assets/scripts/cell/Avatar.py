@@ -2,6 +2,7 @@
 import KBEngine
 import time
 import cultivation
+import trading
 import npcs
 import skills
 from KBEDebug import *
@@ -706,10 +707,40 @@ class Avatar(KBEngine.Entity):
 			attacker.base.onSeizeVerdict(verdict)
 
 	def reqTradeInvite(self, a1):
-		"""Avatar cell Cell face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. Invite a selected nearby Avatar to a bag trade."""
+		if isinstance(a1, bool) or not isinstance(a1, int) or a1 == self.id:
+			return
+		target = next((entity for entity in
+			self.entitiesInRange(dao.DAO_RANGE, "Avatar")
+			if entity.id == a1 and getattr(entity, "hp", 1) > 0), None)
+		if target is None or getattr(target, "base", None) is None:
+			INFO_MSG("Avatar[%i] TRADE INVITE DENY target=%s reason=not-nearby" % (self.id, a1))
+			return
+		self.base.onTradeInviteRequested(target.id, target.name)
+
+	def settleTrade(self, tradeId, acceptorEntityId,
+			initiatorOffers, acceptorOffers):
+		"""Base-to-cell all-or-nothing exchange on one cellapp."""
+		acceptor = KBEngine.entities.get(acceptorEntityId)
+		if (acceptor is None or getattr(acceptor, "className", "") != "Avatar"
+				or getattr(acceptor, "base", None) is None
+				or getattr(self, "bag", None) is None
+				or getattr(acceptor, "bag", None) is None):
+			INFO_MSG("Avatar[%i] TRADE SETTLE DENY id=%i reason=cell-state" % (self.id, tradeId))
+			self.base.onTradeSettled(tradeId, 0)
+			return
+		plan = trading.plan_exchange(
+			self.bag.items, acceptor.bag.items,
+			initiatorOffers, acceptorOffers, DEMO_BAG_CAPACITY)
+		if plan is None:
+			INFO_MSG("Avatar[%i] TRADE SETTLE DENY id=%i reason=inventory-or-capacity" % (self.id, tradeId))
+			self.base.onTradeSettled(tradeId, 0)
+			return
+		# Both snapshots are validated before either bag is changed.
+		self.bag.items, acceptor.bag.items = plan
+		INFO_MSG("Avatar[%i] TRADE CELL COMMIT id=%i partner=%i" % (
+			self.id, tradeId, acceptorEntityId))
+		self.base.onTradeSettled(tradeId, 1)
 
 	def mailGrantItems(self, mailDbid, attachments):
 		"""Avatar cell Cell face (MailUser.def, DEMO-GAME-037): the base

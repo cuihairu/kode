@@ -24,12 +24,27 @@
 			<Flags> BASE </Flags>
 			<DatabaseLength> 64 </DatabaseLength>
 		</acceptorName>
-		<!-- 0=offering, 1=both locked, 2=confirmed/executed -->
+		<!-- 0=offering, 1=both locked, 2=executed, 3=closed, 4=settling -->
 		<state>
 			<Type> UINT8 </Type>
 			<Flags> BASE </Flags>
 			<Default> 0 </Default>
 		</state>
+		<accepted>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</accepted>
+		<lockMask>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</lockMask>
+		<confirmMask>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</confirmMask>
 		<initiatorOffers>
 			<Type> TRADE_OFFERS </Type>
 			<Flags> BASE </Flags>
@@ -58,6 +73,10 @@
 		<onTradeCancel>
 			<Arg> UINT64 </Arg>
 		</onTradeCancel>
+		<onTradeSettled>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onTradeSettled>
 	</BaseMethods>
 
 </root>

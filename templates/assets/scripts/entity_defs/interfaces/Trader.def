@@ -5,15 +5,30 @@
 	     (entitydef.cpp loadInterfaces). -->
 	<ClientMethods>
 		<onTradeInvite>
-			<Arg> UINT64 </Arg>
-			<Arg> STRING </Arg>
 			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT64 </Arg>
 		</onTradeInvite>
 		<onTradeEvent>
 			<Arg> UINT32 </Arg>
 			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> TRADE_OFFERS </Arg>
+			<Arg> TRADE_OFFERS </Arg>
 		</onTradeEvent>
 	</ClientMethods>
+
+	<Properties>
+		<!-- Active non-persistent trade session; 0 means not trading. -->
+		<tradeId>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+		</tradeId>
+	</Properties>
 
 	<BaseMethods>
 		<!-- Face-to-face trade (DEMO-GAME-046): tradeId = Trade entity id.
@@ -40,6 +55,15 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqTradeCancel>
+		<!-- Cell-to-base invite relay and settlement receipt. -->
+		<onTradeInviteRequested>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onTradeInviteRequested>
+		<onTradeSettled>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</onTradeSettled>
 	</BaseMethods>
 
 	<CellMethods>
@@ -50,5 +74,11 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqTradeInvite>
+		<settleTrade>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> TRADE_OFFERS </Arg>
+			<Arg> TRADE_OFFERS </Arg>
+		</settleTrade>
 	</CellMethods>
 </root>

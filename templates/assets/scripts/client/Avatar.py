@@ -196,14 +196,18 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onTradeEvent(self, a1, a2):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onTradeEvent(self, tradeId, event, actorDbid, state, lockMask,
+			confirmMask, initiatorOffers, acceptorOffers):
+		"""Client snapshot for the active transient trade session."""
+		self.tradeSnapshot = {
+			"tradeId": tradeId, "event": event, "actorDbid": actorDbid,
+			"state": state, "lockMask": lockMask, "confirmMask": confirmMask,
+			"initiatorOffers": list(initiatorOffers),
+			"acceptorOffers": list(acceptorOffers),
+		}
 
 	def onTradeInvite(self, a1, a2, a3):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Remember the incoming invite for the client trade view."""
+		self.pendingTradeInvite = {
+			"tradeId": a1, "initiatorName": a2, "initiatorDbid": a3,
+		}
