@@ -208,7 +208,7 @@ describe('extension activate 装配', () => {
     // 复制属性提示再一份(淡色小字,永不下划线,propertyShadow 开关);
     // 批 ③ Proxy 内部属性提示(内部属性 · Proxy + 项目副本 Proxy.pyi 导航)
     // 再一份独立注册(proxyInternalAttrHints 开关)
-    expect(languagesRegistry.inlayHintsRegistrations).toHaveLength(7);
+    expect(languagesRegistry.inlayHintsRegistrations).toHaveLength(8);
   // RUST-144 批 4:python 结构符号语义 token 单注册(默认关,RUST-148
   // 冲突矩阵裁定前 opt-in;legend 与决策核常量同源)
   expect(languagesRegistry.semanticTokensRegistrations).toHaveLength(1);

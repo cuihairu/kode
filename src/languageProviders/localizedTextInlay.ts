@@ -1,0 +1,107 @@
+import * as vscode from 'vscode';
+import { descendantsNamed, lineAtOffset, lineStarts, nodeText, parsePythonAst } from '../backend/pythonAst';
+import type { LocalizedConstantBindingResult } from '../backend/localizedConstantBinding';
+import type { SyntaxNode } from '@lezer/common';
+
+export const LOCALIZED_TEXT_INLAY_MAX_LABEL_CHARS = 80;
+const LOCALIZED_VALUE_TEXT_BUDGET = 72;
+
+export interface LocalizedTextReference {
+  name: string;
+  line: number;
+  endCharacter: number;
+}
+
+function isDeclarationOrWriteTarget(node: SyntaxNode, root: SyntaxNode): boolean {
+  let parent = node.parent;
+  while (parent && parent !== root) {
+    if (parent.name === 'ImportStatement') return true;
+    // Function/method names are not localized value references (e.g. skip `print` in
+    // `print(MESSAGE_ID)` while keeping the argument reference).
+    if (parent.name === 'CallExpression') {
+      const args = descendantsNamed(parent, 'ArgList')[0];
+      if (args && node.to <= args.from) return true;
+    }
+    if (parent.name === 'AssignStatement' || parent.name === 'UpdateStatement') {
+      const operator = descendantsNamed(parent, 'AssignOp')[0] ?? descendantsNamed(parent, 'UpdateOp')[0];
+      if (operator && node.from < operator.from) return true;
+    }
+    if (parent.name === 'FunctionDefinition' || parent.name === 'ClassDefinition') {
+      const declarationName = descendantsNamed(parent, 'VariableName')[0];
+      if (declarationName?.from === node.from && declarationName.to === node.to) return true;
+    }
+    parent = parent.parent;
+  }
+  return false;
+}
+
+/** Collect only symbol references on visible lines; import/declaration/write targets are excluded. */
+export function collectLocalizedTextReferences(
+  source: string,
+  startLine: number,
+  endLine: number
+): LocalizedTextReference[] {
+  const ast = parsePythonAst(source);
+  const starts = lineStarts(source);
+  const refs: LocalizedTextReference[] = [];
+  for (const node of descendantsNamed(ast.root, 'VariableName')) {
+    if (isDeclarationOrWriteTarget(node, ast.root)) continue;
+    const line = lineAtOffset(starts, node.from);
+    if (line < startLine || line > endLine) continue;
+    refs.push({ name: nodeText(source, node), line, endCharacter: node.to - (starts[line] ?? 0) });
+  }
+  return refs;
+}
+
+function truncateLocalizedText(text: string, maxChars = LOCALIZED_VALUE_TEXT_BUDGET): string {
+  const characters = Array.from(text);
+  if (characters.length <= maxChars) return text;
+  return `${characters.slice(0, Math.max(0, maxChars - 1)).join('')}…`;
+}
+
+export type LocalizedTextReferenceResolver = (
+  document: vscode.TextDocument,
+  symbol: string,
+  token: vscode.CancellationToken
+) => Promise<LocalizedConstantBindingResult | null>;
+
+/** Read-only, visible-range localization hints. It does not consult Pyrefly or mutate source text. */
+export class LocalizedTextInlayHintsProvider implements vscode.InlayHintsProvider {
+  constructor(private readonly resolve: LocalizedTextReferenceResolver = async () => null) {}
+
+  async provideInlayHints(
+    document: vscode.TextDocument,
+    range: vscode.Range,
+    token: vscode.CancellationToken
+  ): Promise<vscode.InlayHint[]> {
+    const cancelled = (): boolean => token.isCancellationRequested || document.isClosed;
+    if (cancelled() || document.languageId !== 'python') return [];
+    const source = document.getText();
+    const references = collectLocalizedTextReferences(source, range.start.line, range.end.line);
+    const resolvedByName = new Map<string, LocalizedConstantBindingResult | null>();
+    const hints: vscode.InlayHint[] = [];
+    for (const reference of references) {
+      if (cancelled()) return [];
+      let result = resolvedByName.get(reference.name);
+      if (!resolvedByName.has(reference.name)) {
+        try {
+          result = await this.resolve(document, reference.name, token);
+        } catch {
+          result = null;
+        }
+        resolvedByName.set(reference.name, result ?? null);
+      }
+      if (cancelled()) return [];
+      if (result?.status !== 'resolved') continue;
+      const text = truncateLocalizedText(result.value);
+      const suffix = result.usedFallback ? ' ↩' : '';
+      const label = ` · ${text}${suffix}`;
+      hints.push(new vscode.InlayHint(
+        new vscode.Position(reference.line, reference.endCharacter),
+        label,
+        vscode.InlayHintKind.Type
+      ));
+    }
+    return cancelled() ? [] : hints;
+  }
+}
