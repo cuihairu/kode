@@ -19,6 +19,7 @@ import { clearRecentHoverTimeouts, getRecentHoverTimeouts } from './hoverBudget'
 import { setAnnotationSourceLogEnabled } from './backend/annotationSourceLog';
 import { activateInfrastructure } from './activate/infrastructure';
 import { FingerprintStats } from './backend/hotReloadFingerprintStats';
+import { LocalizedTextRuntime } from './backend/localizedTextRuntime';
 
 import { OperationStatus } from './languageServiceMetrics';
 import { releaseAllDocumentSnapshots, releaseDocument, updateDocumentSnapshot } from './backend/documentStore';
@@ -261,6 +262,9 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(...coreServicesDisposables);
   markActivateStage('l1-core-services');
 
+  const localizedTextRuntime = new LocalizedTextRuntime();
+  context.subscriptions.push(localizedTextRuntime);
+
   // AI-001 (plan C): lazy registration of the AI base — with no endpoint configured and no lm model on the host,
   // zero commands and zero cost; a failed registration stays silent and does not block the main chain.
   void registerAiCommands(context, context.secrets).catch(() => undefined);
@@ -304,7 +308,11 @@ export function activate(context: vscode.ExtensionContext) {
     defDocumentSelector,
     definitionNavigationSelector,
     pythonDocumentSelector,
-    emptyResultStatus
+    emptyResultStatus,
+    localizedTextResolver: localizedTextRuntime.inlayResolver,
+    localizedTextHoverResolver: localizedTextRuntime.hoverResolver,
+    localizedTextDefinitionResolver: localizedTextRuntime.definitionResolver,
+    localizedTextChanged: localizedTextRuntime.onDidChange
   });
   markActivateStage('l2-language-services');
 

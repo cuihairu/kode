@@ -1,0 +1,73 @@
+import * as vscode from 'vscode';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LocalizedTextRuntime } from '../src/backend/localizedTextRuntime';
+import { configurationOverrides, memoryFileSystem, workspace, workspaceEvents } from './helpers/vscodeStub';
+
+const root = 'D:/game';
+const sourceFiles = new Map([
+  ['D:/game/scripts/i18n.py', 'ERROR_ID = 10001\n'],
+  ['D:/game/scripts/data/lang.py', 'LANG = {10001: {"id": 10001, "en": "Error", "zh": "错误"}}\n']
+]);
+
+describe('localized text runtime settings bridge', () => {
+  const oldFolders = workspace.workspaceFolders.slice();
+  const oldFindFiles = workspace.findFiles;
+  const oldReadFile = workspace.fs.readFile;
+
+  afterEach(() => {
+    workspace.workspaceFolders.splice(0, workspace.workspaceFolders.length, ...oldFolders);
+    workspace.findFiles = oldFindFiles;
+    workspace.fs.readFile = oldReadFile;
+    configurationOverrides.delete('kbengine.localization');
+    memoryFileSystem.reset();
+  });
+
+  it('uses configured language IDs, module allowlist and table columns; language changes refresh results', async () => {
+    workspace.workspaceFolders.splice(0, workspace.workspaceFolders.length,
+      { uri: vscode.Uri.file(root), name: 'game', index: 0 });
+    let scans = 0;
+    workspace.findFiles = async () => {
+      scans += 1;
+      return [...sourceFiles.keys()].map(file => vscode.Uri.file(file));
+    };
+    for (const [file, text] of sourceFiles) memoryFileSystem.set(file, text);
+    configurationOverrides.set('kbengine.localization', {
+      enabled: true, inlayHints: true, hover: true, tableName: 'LANG', idColumn: 'id',
+      languages: [{ id: 'en', column: 'en' }, { id: 'zh', column: 'zh' }],
+      selectedLanguageId: 'zh', fallbackLanguageIds: ['en'], constantModules: ['scripts/i18n.py']
+    });
+    const runtime = new LocalizedTextRuntime();
+    let refreshes = 0;
+    const refreshSubscription = runtime.onDidChange(() => { refreshes += 1; });
+    const doc = {
+      ...makeDoc('D:/game/scripts/caller.py', 'from scripts.i18n import ERROR_ID\nprint(ERROR_ID)\n'),
+      languageId: 'python'
+    } as unknown as vscode.TextDocument;
+    try {
+      const hints = await runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token);
+      expect(hints).toMatchObject({ status: 'resolved', value: '错误', usedFallback: false });
+      const hover = await runtime.hoverResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token);
+      expect(hover).toMatchObject({ id: '10001', originalText: '错误', translations: [
+        { languageId: 'en', text: 'Error' }, { languageId: 'zh', text: '错误' }
+      ] });
+      configurationOverrides.get('kbengine.localization')!.selectedLanguageId = 'en';
+      workspaceEvents.configurationChanged.fire({ affectsConfiguration: section => section === 'kbengine.localization' });
+      const next = await runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token);
+      expect(next).toMatchObject({ status: 'resolved', value: 'Error' });
+      expect(scans).toBe(1);
+      expect(refreshes).toBe(1);
+    } finally {
+      refreshSubscription.dispose();
+      runtime.dispose();
+    }
+  });
+});
+
+function makeDoc(uri: string, text: string) {
+  return {
+    uri: vscode.Uri.file(uri), fileName: uri, languageId: 'python', isClosed: false,
+    getText: () => text,
+    getWordRangeAtPosition: () => undefined
+  };
+}
+

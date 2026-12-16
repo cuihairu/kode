@@ -510,5 +510,15 @@
   "kbengine.command.rwReferences.refresh": "Refresh Read/Write References",
   "kbengine.command.rwReferences.jump": "Jump to Reference Site",
   "kbengine.command.memoryTrace.show.title": "Show Memory Tracing",
-  "kbengine.config.memoryTrace.intervalSeconds.description": "Baseline + N-second tracemalloc diff on a live component over a short-lived telnet :python session (MEMTRACE-001); the probe self-destructs after capture, so each capture needs a fresh start.\n\n默认值：`30`\n\n详见 [配置指南](https://cuihairu.github.io/kode/guide/configuration#memory-monitor)"
+  "kbengine.config.memoryTrace.intervalSeconds.description": "Baseline + N-second tracemalloc diff on a live component over a short-lived telnet :python session (MEMTRACE-001); the probe self-destructs after capture, so each capture needs a fresh start.\n\n默认值：`30`\n\n详见 [配置指南](https://cuihairu.github.io/kode/guide/configuration#memory-monitor)",
+  "kbengine.configuration.localization.title": "Game Text Localization",
+  "kbengine.config.localization.enabled.description": "Enable localization lookup using the explicit table and language settings below. Disabled by default because project conventions vary.",
+  "kbengine.config.localization.inlayHints.description": "Show translated text as Python inlay hints.",
+  "kbengine.config.localization.hover.description": "Show the game text ID and configured translations in Hover.",
+  "kbengine.config.localization.tableName.description": "Python global variable name of the language table.",
+  "kbengine.config.localization.idColumn.description": "Field containing the game text ID in each language table row.",
+  "kbengine.config.localization.languages.description": "Explicit mapping from game language IDs to language table columns.",
+  "kbengine.config.localization.selectedLanguageId.description": "Selected game language ID. Leave empty to disable lookup.",
+  "kbengine.config.localization.fallbackLanguageIds.description": "Fallback game language IDs in lookup order.",
+  "kbengine.config.localization.constantModules.description": "Workspace-relative Python files allowed to define language ID constants."
 }

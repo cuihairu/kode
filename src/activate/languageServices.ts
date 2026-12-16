@@ -107,6 +107,7 @@ export interface LanguageServicesDeps
   localizedTextResolver?: LocalizedTextReferenceResolver;
   localizedTextHoverResolver?: LocalizedTextHoverResolver;
   localizedTextDefinitionResolver?: LocalizedTextDefinitionResolver;
+  localizedTextChanged?: vscode.Event<void>;
 }
 
 /** Shared instances/handles produced by L2 assembly — event wiring, commands, and probe surfaces consume them via composition-root injection */
@@ -911,11 +912,15 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
 
   // KVAL-08: translation inlays are read-only and operate on the visible Python range. Until a
   // workspace supplies an explicit localization binding resolver, this provider returns no hints.
+  const localizedTextInlayProviderInstance = new LocalizedTextInlayHintsProvider(
+    deps.localizedTextResolver, deps.localizedTextChanged
+  );
   const localizedTextInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
-    new LocalizedTextInlayHintsProvider(deps.localizedTextResolver)
+    localizedTextInlayProviderInstance
   );
   context.subscriptions.push(localizedTextInlayHintsProvider);
+  context.subscriptions.push({ dispose: () => localizedTextInlayProviderInstance.dispose() });
   const localizedTextHoverProvider = vscode.languages.registerHoverProvider(
     pythonDocumentSelector,
     new LocalizedTextHoverProvider(deps.localizedTextHoverResolver)

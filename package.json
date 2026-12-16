@@ -3211,6 +3211,26 @@
             "markdownDescription": "%kbengine.config.memoryTrace.intervalSeconds.description%"
           }
         }
+      },
+      {
+        "title": "%kbengine.configuration.localization.title%",
+        "order": 11,
+        "properties": {
+          "kbengine.localization.enabled": { "type": "boolean", "default": false, "markdownDescription": "%kbengine.config.localization.enabled.description%" },
+          "kbengine.localization.inlayHints": { "type": "boolean", "default": true, "markdownDescription": "%kbengine.config.localization.inlayHints.description%" },
+          "kbengine.localization.hover": { "type": "boolean", "default": true, "markdownDescription": "%kbengine.config.localization.hover.description%" },
+          "kbengine.localization.tableName": { "type": "string", "default": "", "markdownDescription": "%kbengine.config.localization.tableName.description%" },
+          "kbengine.localization.idColumn": { "type": "string", "default": "", "markdownDescription": "%kbengine.config.localization.idColumn.description%" },
+          "kbengine.localization.languages": {
+            "type": "array", "default": [], "markdownDescription": "%kbengine.config.localization.languages.description%",
+            "items": { "type": "object", "required": ["id", "column"], "properties": {
+              "id": { "anyOf": [{ "type": "string" }, { "type": "number" }] }, "column": { "type": "string" }
+            } }
+          },
+          "kbengine.localization.selectedLanguageId": { "anyOf": [{ "type": "string" }, { "type": "number" }], "default": "", "markdownDescription": "%kbengine.config.localization.selectedLanguageId.description%" },
+          "kbengine.localization.fallbackLanguageIds": { "type": "array", "default": [], "items": { "anyOf": [{ "type": "string" }, { "type": "number" }] }, "markdownDescription": "%kbengine.config.localization.fallbackLanguageIds.description%" },
+          "kbengine.localization.constantModules": { "type": "array", "default": [], "items": { "type": "string" }, "markdownDescription": "%kbengine.config.localization.constantModules.description%" }
+        }
       }
     ],
     "problemMatchers": [

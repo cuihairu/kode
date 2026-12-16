@@ -67,7 +67,19 @@ export type LocalizedTextReferenceResolver = (
 
 /** Read-only, visible-range localization hints. It does not consult Pyrefly or mutate source text. */
 export class LocalizedTextInlayHintsProvider implements vscode.InlayHintsProvider {
-  constructor(private readonly resolve: LocalizedTextReferenceResolver = async () => null) {}
+  private readonly changeEmitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeInlayHints = this.changeEmitter.event;
+  private readonly subscription?: vscode.Disposable;
+
+  constructor(private readonly resolve: LocalizedTextReferenceResolver = async () => null,
+    changed?: vscode.Event<void>) {
+    if (changed) this.subscription = changed(() => this.changeEmitter.fire());
+  }
+
+  dispose(): void {
+    this.subscription?.dispose();
+    this.changeEmitter.dispose();
+  }
 
   async provideInlayHints(
     document: vscode.TextDocument,
