@@ -9,6 +9,7 @@ import cultivation
 import quests
 import mall
 import dao
+import rides as ride_rules
 from KBEDebug import *
 
 import Evidence
@@ -2399,6 +2400,7 @@ class Avatar(KBEngine.Proxy):
 		# DEMO-GAME-040: a freshly created cell must learn the live
 		# activity multipliers before its first kill settles.
 		self._pushActivityMult()
+		self._syncRideCellSpeed()
 
 	def onLoseCell(self):
 		"""
@@ -2423,6 +2425,13 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG("Avatar[%i].onClientEnabled: client=%s" % (self.id, self.client))
 		msg = "Avatar[%i].onClientEnabled: client handed over (giveClientTo done)" % self.id
 		INFO_MSG(msg)
+		# DEMO-GAME-050: old rows (and new characters) get a persistent
+		# starter flying-sword roster exactly once. Never replace a non-empty
+		# roster on reconnect.
+		if not getattr(self, "rides", None):
+			self.rides = ride_rules.starter_rides()
+			self.writeToDB()
+			INFO_MSG("Avatar[%i] RIDE ROSTER seeded count=%i" % (self.id, len(self.rides)))
 		# DEMO-GAME-037 login pull: unread mail headers ride every
 		# client handover (the mailbox is the database; the base is
 		# the reader -- no live Mail entity is ever loaded).
@@ -3747,17 +3756,37 @@ class Avatar(KBEngine.Proxy):
 			return
 		self._settleReincarnate(True)
 
+	def _syncRideCellSpeed(self):
+		"""Restore the persisted mount speed whenever the cell is created."""
+		if self.cell is None:
+			return
+		state = ride_rules.mount_state(getattr(self, "rides", ()), getattr(self, "ridingId", 0))
+		speed = state[1] if state is not None else 0
+		self.cell.setFlySpeed(speed)
+
 	def reqRideOff(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Ride.def BaseMethods) Return to walking and persist it."""
+		if not getattr(self, "ridingId", 0):
+			return
+		self.ridingId = 0
+		self._syncRideCellSpeed()
+		self.writeToDB()
+		INFO_MSG("Avatar[%i] RIDE OFF (writeToDB)" % self.id)
 
 	def reqRideOn(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Ride.def BaseMethods) Mount only an owned catalog ride."""
+		state = ride_rules.mount_state(getattr(self, "rides", ()), a1)
+		if state is None:
+			INFO_MSG("Avatar[%i] RIDE ON DENY rideId=%s reason=not-owned-or-invalid" % (self.id, a1))
+			return
+		ride_id, speed = state
+		if getattr(self, "ridingId", 0) == ride_id:
+			self._syncRideCellSpeed()
+			return
+		self.ridingId = ride_id
+		self._syncRideCellSpeed()
+		self.writeToDB()
+		INFO_MSG("Avatar[%i] RIDE ON rideId=%i speed=%i (writeToDB)" % (self.id, ride_id, speed))
 
 	def reqSetAppearance(self, a1):
 		"""Exposed. (Fashion.def, DEMO-GAME-053) Paint the character look

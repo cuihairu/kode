@@ -49,6 +49,22 @@ class Avatar(KBEngine.Entity):
 		# (bots-process client entities have no addTimer; the bots side only counterattacks in onHPChanged)
 		self.addTimer(DEMO_ATTACK_COOLDOWN, DEMO_ATTACK_COOLDOWN, self.TIMER_AUTOATTACK)
 
+	def setFlySpeed(self, speed):
+		"""Base-to-cell ride relay (Ride.def CellMethods)."""
+		if isinstance(speed, bool) or not isinstance(speed, int) or not 0 <= speed <= 65535:
+			INFO_MSG("Avatar[%i] RIDE SPEED DENY speed=%r" % (self.id, speed))
+			return
+		self.flySpeed = speed
+		INFO_MSG("Avatar[%i] RIDE SPEED cell=%i" % (self.id, speed))
+
+	def _movementVelocity(self, walkingSpeed):
+		"""Mounted speed applies to server-authoritative movement requests."""
+		try:
+			rideSpeed = int(getattr(self, "flySpeed", 0))
+		except (TypeError, ValueError):
+			rideSpeed = 0
+		return max(walkingSpeed, rideSpeed) if rideSpeed > 0 else walkingSpeed
+
 	def activityMultChanged(self, dropMult, expMult):
 		"""KBEngine method.(ActivityGoer.def CellMethods, base -> cell relay
 		for DEMO-GAME-040) The Monster death settlement reads the live
@@ -274,7 +290,7 @@ class Avatar(KBEngine.Entity):
 		self.aiMoving = True
 		self.moveToPoint(
 			(npc.position.x, npc.position.y, npc.position.z),
-			NPC_WALK_SPEED, 0.0, None, True, False,
+			self._movementVelocity(NPC_WALK_SPEED), 0.0, None, True, False,
 		)
 		msg = "Avatar[%i] NPC WALK npc=%i to (%.1f,%.1f)" % (
 			self.id, npcId, npc.position.x, npc.position.z,
@@ -432,7 +448,7 @@ class Avatar(KBEngine.Entity):
 		INFO_MSG(msg)
 		self.moveToPoint(
 			(target.position.x, self.position.y, target.position.z),
-			DEMO_BOTS_MOVE_VELOCITY, 0.0, None, False, False,
+			self._movementVelocity(DEMO_BOTS_MOVE_VELOCITY), 0.0, None, False, False,
 		)
 
 	def onMoveOver(self, controllerId, userarg):
@@ -538,7 +554,7 @@ class Avatar(KBEngine.Entity):
 				INFO_MSG(f"Avatar[{self.id}] DAO APPROACH dist={d:.1f} "
 					f"target={target.id}")
 				self.moveToPoint(target.position,
-					dao.DAO_APPROACH_VELOCITY, 0.0, None,
+					self._movementVelocity(dao.DAO_APPROACH_VELOCITY), 0.0, None,
 					True, False)
 				return
 			self.base.onDaoVerdict(proposalId, 0)
@@ -640,7 +656,7 @@ class Avatar(KBEngine.Entity):
 				INFO_MSG(f"Avatar[{self.id}] SEIZE APPROACH "
 					f"dist={dist:.1f} target={target.id}")
 				self.moveToPoint(target.position,
-					cultivation.SEIZE_APPROACH_VELOCITY, 0.0, None,
+					self._movementVelocity(cultivation.SEIZE_APPROACH_VELOCITY), 0.0, None,
 					True, False)
 				return
 			self.base.onSeizeVerdict(0)

@@ -35,4 +35,12 @@
 			<Exposed> true </Exposed>
 		</reqRideOff>
 	</BaseMethods>
+
+	<CellMethods>
+		<!-- Base-to-cell speed relay; the cell owns the CELL_PUBLIC value. -->
+		<setFlySpeed>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+		</setFlySpeed>
+	</CellMethods>
 </root>
