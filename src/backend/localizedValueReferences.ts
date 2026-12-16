@@ -20,22 +20,80 @@ export type LocalizedValueReferenceResult =
   | { status: 'missing' | 'dynamic' | 'duplicate' | 'unbound' | 'cycle'; detail?: string };
 
 function typed(value: PythonConfigPrimaryKey): string { return JSON.stringify(value); }
+interface SnapshotLookup {
+  tablesByName: Map<string, string[]>;
+  rowsByTable: Map<string, PythonConfigValueFact[]>;
+  rowsByKey: Map<string, PythonConfigValueFact[]>;
+  fieldsByRowAndName: Map<string, PythonConfigValueFact[]>;
+  rowsByFieldValue: Map<string, Array<{ row: PythonConfigValueFact; fact: PythonConfigValueFact }>>;
+}
+const snapshotLookups = new WeakMap<PythonConfigValueSnapshot, SnapshotLookup>();
+let snapshotLookupBuilds = 0;
+
+function tableRowKey(table: string, key: PythonConfigPrimaryKey): string { return `${table}\0${typed(key)}`; }
+function lookupFor(snapshot: PythonConfigValueSnapshot): SnapshotLookup {
+  const cached = snapshotLookups.get(snapshot);
+  if (cached) return cached;
+  const lookup: SnapshotLookup = {
+    tablesByName: new Map(), rowsByTable: new Map(), rowsByKey: new Map(),
+    fieldsByRowAndName: new Map(), rowsByFieldValue: new Map()
+  };
+  for (const fact of snapshot.facts) {
+    const tables = lookup.tablesByName.get(fact.tableName) ?? [];
+    if (!tables.includes(fact.table)) { tables.push(fact.table); lookup.tablesByName.set(fact.tableName, tables); }
+    if (fact.fieldPath.length === 0) {
+      const rows = lookup.rowsByTable.get(fact.table) ?? [];
+      rows.push(fact);
+      lookup.rowsByTable.set(fact.table, rows);
+      const rowKey = tableRowKey(fact.table, fact.primaryKey);
+      const keyed = lookup.rowsByKey.get(rowKey) ?? [];
+      keyed.push(fact);
+      lookup.rowsByKey.set(rowKey, keyed);
+    }
+    if (fact.fieldPath.length === 1 && fact.fieldPath[0].kind === 'field') {
+      const fieldName = String(fact.fieldPath[0].value);
+      const fieldKey = `${tableRowKey(fact.table, fact.primaryKey)}\0${fieldName}`;
+      const rowFields = lookup.fieldsByRowAndName.get(fieldKey) ?? [];
+      rowFields.push(fact);
+      lookup.fieldsByRowAndName.set(fieldKey, rowFields);
+      const id = typedValue(fact.value);
+      if (id !== null) {
+        const valueKey = `${fact.table}\0${fieldName}\0${id}`;
+        const matches = lookup.rowsByFieldValue.get(valueKey) ?? [];
+        const rows = lookup.rowsByKey.get(tableRowKey(fact.table, fact.primaryKey)) ?? [];
+        for (const row of rows) matches.push({ row, fact });
+        lookup.rowsByFieldValue.set(valueKey, matches);
+      }
+    }
+  }
+  snapshotLookups.set(snapshot, lookup);
+  snapshotLookupBuilds += 1;
+  return lookup;
+}
+
+export function localizedReferenceLookupStats(snapshot: PythonConfigValueSnapshot): { factCount: number; tableCount: number; lookupBuilds: number } {
+  const lookup = lookupFor(snapshot);
+  return { factCount: snapshot.facts.length, tableCount: lookup.rowsByTable.size, lookupBuilds: snapshotLookupBuilds };
+}
 function isPrimaryKey(value: PythonConfigValueFact['value']): value is PythonConfigPrimaryKey {
   return value !== null && (value.kind === 'int' || value.kind === 'float' || value.kind === 'str' || value.kind === 'bool');
 }
 
 function tablesNamed(snapshot: PythonConfigValueSnapshot, name: string): string[] {
-  return [...new Set(snapshot.facts.filter(fact => fact.tableName === name).map(fact => fact.table))];
+  return lookupFor(snapshot).tablesByName.get(name) ?? [];
 }
 
 function rowFacts(snapshot: PythonConfigValueSnapshot, table: string): PythonConfigValueFact[] {
-  return snapshot.facts.filter(fact => fact.table === table && fact.fieldPath.length === 0);
+  return lookupFor(snapshot).rowsByTable.get(table) ?? [];
 }
 
 function fields(snapshot: PythonConfigValueSnapshot, table: string, rowKey: PythonConfigPrimaryKey,
   field: string): PythonConfigValueFact[] {
-  return snapshot.facts.filter(fact => fact.table === table && typed(fact.primaryKey) === typed(rowKey)
-    && fact.fieldPath.length === 1 && fact.fieldPath[0].kind === 'field' && fact.fieldPath[0].value === field);
+  return lookupFor(snapshot).fieldsByRowAndName.get(`${tableRowKey(table, rowKey)}\0${field}`) ?? [];
+}
+
+function rowsForValue(snapshot: PythonConfigValueSnapshot, table: string, field: string, value: PythonConfigPrimaryKey) {
+  return lookupFor(snapshot).rowsByFieldValue.get(`${table}\0${field}\0${typed(value)}`) ?? [];
 }
 
 /** Follow configured static foreign-key fields to the localization table. Never selects a duplicate row. */
@@ -80,10 +138,8 @@ export function resolveLocalizedValueReference(
         if (localized.status === 'dynamic') return { status: 'dynamic', detail: `language ${JSON.stringify(localized.languageId)} is dynamic` };
         return { status: 'missing' };
       }
-      const languageRecords = rowFacts(snapshot, targetTable).filter(row => {
-        const idFields = fields(snapshot, targetTable, row.primaryKey, edge.targetIdColumn);
-        return idFields.length === 1 && typedValue(idFields[0].value) === typed(sourceId);
-      });
+      const languageRecords = rowsForValue(snapshot, targetTable, edge.targetIdColumn, sourceId)
+        .map(match => match.row).filter((row, index, all) => all.findIndex(other => typed(other.primaryKey) === typed(row.primaryKey)) === index);
       if (languageRecords.length !== 1) return { status: languageRecords.length ? 'duplicate' : 'missing', detail: `target ID '${String(sourceId.value)}' does not resolve uniquely` };
       const idFacts = fields(snapshot, targetTable, languageRecords[0].primaryKey, edge.targetIdColumn);
       const target = idFacts[0];
@@ -95,8 +151,7 @@ export function resolveLocalizedValueReference(
         usedFallback: localized.usedFallback, source, target, trace
       };
     }
-    const targetRows = rowFacts(snapshot, targetTable).flatMap(row => fields(snapshot, targetTable, row.primaryKey, edge.targetIdColumn)
-      .filter(fact => typedValue(fact.value) === typed(sourceId)).map(fact => ({ row, fact })));
+    const targetRows = rowsForValue(snapshot, targetTable, edge.targetIdColumn, sourceId);
     if (targetRows.length === 0) return { status: 'missing', detail: `target ID column '${edge.targetIdColumn}' has no match` };
     if (targetRows.length !== 1) return { status: 'duplicate', detail: `target ID column '${edge.targetIdColumn}' has duplicate matches` };
     currentTableName = edge.targetTableName;

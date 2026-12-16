@@ -5,6 +5,20 @@ import {
 } from './pythonConfigValueIndex';
 import { validateLanguageTableBinding, type LanguageTableBindingConfig } from './languageTableBinding';
 
+const bindingCache = new WeakMap<PythonConfigValueSnapshot, Map<string, ReturnType<typeof validateLanguageTableBinding>>>();
+
+function cachedBinding(snapshot: PythonConfigValueSnapshot, config: LanguageTableBindingConfig) {
+  let byConfig = bindingCache.get(snapshot);
+  if (!byConfig) { byConfig = new Map(); bindingCache.set(snapshot, byConfig); }
+  const key = JSON.stringify(config);
+  let result = byConfig.get(key);
+  if (!result) {
+    result = validateLanguageTableBinding(snapshot, config);
+    byConfig.set(key, result);
+  }
+  return result;
+}
+
 export type LocalizedValueResult =
   | {
       status: 'resolved'; text: string; languageId: PythonConfigPrimaryKey;
@@ -31,7 +45,7 @@ export function queryLocalizedValue(
   selectedLanguageId: PythonConfigPrimaryKey,
   fallbackLanguageIds: readonly PythonConfigPrimaryKey[] = []
 ): LocalizedValueResult {
-  const binding = validateLanguageTableBinding(snapshot, bindingConfig);
+  const binding = cachedBinding(snapshot, bindingConfig);
   if (binding.status !== 'active') {
     if (binding.reason === 'duplicate-id') return { status: 'duplicate', reason: binding.detail };
     return { status: 'unbound', reason: `${binding.reason}: ${binding.detail}` };

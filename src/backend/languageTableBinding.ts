@@ -47,15 +47,6 @@ function typedId(value: PythonConfigPrimaryKey): string {
   return JSON.stringify(value);
 }
 
-function fieldValue(facts: readonly PythonConfigValueFact[], table: string,
-  tableKey: PythonConfigPrimaryKey, field: string): PythonConfigValueFact[] {
-  return facts.filter(fact => fact.table === table
-    && typedId(fact.primaryKey) === typedId(tableKey)
-    && fact.fieldPath.length === 1
-    && fact.fieldPath[0].kind === 'field'
-    && fact.fieldPath[0].value === field);
-}
-
 /** Validate an explicitly configured localization table against the current workspace snapshot. */
 export function validateLanguageTableBinding(
   snapshot: PythonConfigValueSnapshot,
@@ -67,6 +58,19 @@ export function validateLanguageTableBinding(
   if (config.languages.length === 0) return { status: 'inactive', reason: 'language-columns-empty', detail: 'no language columns are configured' };
   const table = candidates[0];
   const rows = snapshot.facts.filter(fact => fact.table === table && fact.fieldPath.length === 0);
+  const byRowAndField = new Map<string, PythonConfigValueFact[]>();
+  const columnNames = new Set<string>();
+  for (const fact of snapshot.facts) {
+    if (fact.table !== table || fact.fieldPath.length !== 1 || fact.fieldPath[0].kind !== 'field') continue;
+    const field = String(fact.fieldPath[0].value);
+    columnNames.add(field);
+    const key = `${typedId(fact.primaryKey)}\0${field}`;
+    const values = byRowAndField.get(key) ?? [];
+    values.push(fact);
+    byRowAndField.set(key, values);
+  }
+  const fieldValue = (tableKey: PythonConfigPrimaryKey, field: string): PythonConfigValueFact[] =>
+    byRowAndField.get(`${typedId(tableKey)}\0${field}`) ?? [];
   const rowKeys = new Map<string, PythonConfigPrimaryKey>();
   for (const row of rows) {
     const id = typedId(row.primaryKey);
@@ -76,7 +80,7 @@ export function validateLanguageTableBinding(
   const records = new Map<string, LanguageRecordLookup>();
   let idKind: PythonConfigPrimaryKey['kind'] | undefined;
   for (const tableKey of rowKeys.values()) {
-    const idFacts = fieldValue(snapshot.facts, table, tableKey, config.idColumn);
+    const idFacts = fieldValue(tableKey, config.idColumn);
     if (idFacts.length === 0) return { status: 'inactive', reason: 'id-column-missing', detail: `row omits ID column '${config.idColumn}'` };
     if (idFacts.length !== 1) return { status: 'inactive', reason: 'id-column-ambiguous', detail: `ID column '${config.idColumn}' is ambiguous` };
     const fact = idFacts[0];
@@ -94,13 +98,10 @@ export function validateLanguageTableBinding(
     const id = typedId(language.languageId);
     if (languageIds.has(id)) return { status: 'inactive', reason: 'language-id-ambiguous', detail: 'a language ID is configured more than once' };
     languageIds.add(id);
-    if ([...rowKeys.values()].some(tableKey => fieldValue(snapshot.facts, table, tableKey, language.column).length > 1)) {
+    if ([...rowKeys.values()].some(tableKey => fieldValue(tableKey, language.column).length > 1)) {
       return { status: 'inactive', reason: 'language-column-ambiguous', detail: `language column '${language.column}' is duplicated` };
     }
-    const hasColumn = snapshot.facts.some(fact => fact.table === table
-      && fact.fieldPath.length === 1
-      && fact.fieldPath[0].kind === 'field'
-      && fact.fieldPath[0].value === language.column);
+    const hasColumn = columnNames.has(language.column);
     if (!hasColumn) return { status: 'inactive', reason: 'language-column-missing', detail: `language column '${language.column}' was not found` };
   }
   return { status: 'active', table, tableName: config.tableName, idColumn: config.idColumn,
