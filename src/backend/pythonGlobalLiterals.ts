@@ -14,6 +14,8 @@ export type PythonLiteralValue =
 export interface PythonGlobalLiteralFact {
   name: string;
   value: PythonLiteralValue | null;
+  /** RHS source for later static alias resolution; never evaluated. */
+  expression?: string;
   /** 0-based definition position of the assigned name. */
   line: number;
   character: number;
@@ -171,6 +173,7 @@ export function collectPythonGlobalLiteralFacts(source: string, uri?: string): P
     const line = lineAtOffset(starts, name.from);
     facts.push({
       name: nodeText(source, name), value, line, character: name.from - (starts[line] ?? 0), uri,
+      ...(rhs ? { expression: nodeText(source, rhs) } : {}),
       ...(value ? {} : { reason: rhs ? 'dynamic-expression' as const : 'unsupported-literal' as const })
     });
   }
