@@ -56,6 +56,7 @@ import activities
 import rankings
 import chat
 import party_core
+import bounties
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -71,6 +72,12 @@ from cultivation import DRILL_POLL_SECS as EQUIP_DRILL_POLL_SECS
 # The equip stage machine walks 14 beats (0-13), the wait legs can spend
 # two polls each: 15 (the generic drill budget) starves it mid-tail.
 EQUIP_DRILL_TRIES = 30
+BOUNTY_RESULT_FAILED = 0
+BOUNTY_RESULT_POSTED = 1
+BOUNTY_RESULT_ACCEPTED = 2
+BOUNTY_RESULT_PROGRESS = 3
+BOUNTY_RESULT_READY = 4
+BOUNTY_RESULT_PAID = 5
 from activities import DRILL_POLL_SECS as ACTIVITY_DRILL_POLL_SECS
 from activities import DRILL_TRIES as ACTIVITY_DRILL_TRIES
 from Spaces import spaceByIndex
@@ -2401,6 +2408,7 @@ class Avatar(KBEngine.Proxy):
 		# activity multipliers before its first kill settles.
 		self._pushActivityMult()
 		self._syncRideCellSpeed()
+		self._restoreBountyAcceptance()
 
 	def onLoseCell(self):
 		"""
@@ -2436,6 +2444,12 @@ class Avatar(KBEngine.Proxy):
 		# client handover (the mailbox is the database; the base is
 		# the reader -- no live Mail entity is ever loaded).
 		self.reqMailFetch()
+		# DEMO-GAME-061: resend the durable live bounty board on login.
+		for bounty in KBEngine.entities.values():
+			if (getattr(bounty, "className", "") == "Bounty"
+					and getattr(bounty, "status", 4) not in (4, 5)):
+				bounty.pushTo(self)
+		self._restoreBountyAcceptance()
 		# DEMO-GAME-045 friend face: my login flips the online bit in every
 		# loaded friend's roster and refreshes my own rows against live
 		# client handles (a crashed boot leaves stale persisted bits).
@@ -3347,7 +3361,44 @@ class Avatar(KBEngine.Proxy):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs
 		the name and signature to exist)."""
-		pass
+		if (isinstance(a1, bool) or not isinstance(a1, int) or a1 <= 0
+				or getattr(self, "acceptedBountyId", 0)
+				or getattr(self, "_bountyAcceptPending", 0)):
+			self._pushBountyResult(BOUNTY_RESULT_FAILED,
+				a1 if isinstance(a1, int) and not isinstance(a1, bool) else 0)
+			return
+		bounty = self._bountyByDbid(a1)
+		if bounty is None:
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
+			return
+		ok, _reason = bounties.can_accept(
+			bounty.status, bounty.posterDbid, self.databaseID,
+			getattr(self, "acceptedBountyId", 0))
+		if not ok or self.databaseID == 0:
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
+			return
+		old = (bounty.status, bounty.acceptorDbid, bounty.acceptorName)
+		bounty.status = 1
+		bounty.acceptorDbid = self.databaseID
+		bounty.acceptorName = self.name
+		self._bountyAcceptPending = a1
+
+		def onSaved(success, saved):
+			if self._bountyAcceptPending != a1:
+				return
+			self._bountyAcceptPending = 0
+			if not success:
+				bounty.status, bounty.acceptorDbid, bounty.acceptorName = old
+				bounty.writeToDB()
+				self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
+				return
+			self.acceptedBountyId = saved.databaseID
+			self.writeToDB()
+			bounty.broadcastBoard()
+			self._pushBountyResult(BOUNTY_RESULT_ACCEPTED, saved.databaseID)
+			INFO_MSG("Avatar[%i] BOUNTY ACCEPT dbid=%i" % (self.id, saved.databaseID))
+
+		bounty.writeToDB(onSaved, 1)
 
 	def reqAddFriend(self, a1):
 		"""Exposed. (DEMO-GAME-045 add a friend by name; the roster is
@@ -3745,10 +3796,150 @@ class Avatar(KBEngine.Proxy):
 		party.onPartyStartVoteReply(self.databaseID, a2)
 
 	def reqPostBounty(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Persist a pending bounty before touching the poster's gold."""
+		ok, normalized = bounties.validate_post(a1, a2)
+		pending_for_poster = any(
+			getattr(entity, "className", "") == "Bounty"
+			and int(getattr(entity, "posterDbid", 0) or 0) == int(self.databaseID)
+			and getattr(entity, "status", 0) == 5
+			for entity in KBEngine.entities.values())
+		if (not ok or self.cell is None or self.databaseID == 0
+				or getattr(self, "_bountyPending", None) or pending_for_poster):
+			INFO_MSG("Avatar[%i] BOUNTY POST DENY reason=%s" % (
+				self.id, normalized if not ok else "busy-or-no-cell"))
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, 0)
+			return
+		bounty = KBEngine.createEntityLocally("Bounty", {
+			"posterDbid": self.databaseID, "posterName": self.name,
+			"description": normalized, "rewardGold": a2, "status": 5,
+			"acceptorDbid": 0, "acceptorName": "", "killProgress": 0,
+		})
+		if bounty is None:
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, 0)
+			return
+		self._bountyPending = int(bounty.id)
+
+		def onSaved(success, saved):
+			if getattr(self, "_bountyPending", 0) != int(bounty.id):
+				return
+			if not success:
+				self._bountyPending = 0
+				self._pushBountyResult(BOUNTY_RESULT_FAILED, 0)
+				return
+			if self.cell is None:
+				return
+			self.cell.bountyEscrow(saved.databaseID, saved.rewardGold)
+
+		bounty.writeToDB(onSaved, 1)
+
+	def _pushBountyResult(self, result, bountyDbid):
+		if self.client is not None:
+			self.client.onBountyResult(result, bountyDbid)
+
+	def _bountyByDbid(self, bountyDbid):
+		return next((entity for entity in KBEngine.entities.values()
+			if getattr(entity, "className", "") == "Bounty"
+			and int(getattr(entity, "databaseID", 0) or 0) == int(bountyDbid)), None)
+
+	def _restoreBountyAcceptance(self):
+		"""Repair acceptance index and resume pending durable escrow/payout."""
+		if (self.cell is not None
+				and not getattr(self, "_bountyEscrowWritePending", 0)):
+			pending = [entity for entity in KBEngine.entities.values()
+				if getattr(entity, "className", "") == "Bounty"
+				and int(getattr(entity, "posterDbid", 0) or 0) == int(self.databaseID)
+				and getattr(entity, "status", 0) == 5]
+			if len(pending) == 1:
+				self._bountyEscrowPending = int(pending[0].databaseID)
+				self.cell.bountyEscrow(pending[0].databaseID, pending[0].rewardGold)
+		owned = [entity for entity in KBEngine.entities.values()
+			if getattr(entity, "className", "") == "Bounty"
+			and int(getattr(entity, "acceptorDbid", 0) or 0) == int(self.databaseID)
+			and getattr(entity, "status", 0) in (1, 2, 3)]
+		if len(owned) == 1:
+			bounty_id = int(owned[0].databaseID)
+			if getattr(self, "acceptedBountyId", 0) != bounty_id:
+				self.acceptedBountyId = bounty_id
+				self.writeToDB()
+			if owned[0].status == 3:
+				self._resumeBountyPayout(owned[0])
+		elif len(owned) > 1:
+			WARNING_MSG("Avatar[%i] BOUNTY RECOVERY ambiguous count=%i" % (
+				self.id, len(owned)))
+		elif getattr(self, "acceptedBountyId", 0):
+			self.acceptedBountyId = 0
+			self.writeToDB()
+
+	def onBountyEscrowDone(self, bountyDbid, ok):
+		bounty = self._bountyByDbid(bountyDbid)
+		if bounty is None or bounty.status != 5 or int(bounty.posterDbid) != int(self.databaseID):
+			return
+		if not ok:
+			self._bountyEscrowPending = 0
+			bounty.status = 4
+			bounty.writeToDB()
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, bountyDbid)
+			return
+		if getattr(self, "_bountyEscrowWritePending", 0) == bountyDbid:
+			return
+		self._bountyEscrowPending = bountyDbid
+		self._bountyEscrowWritePending = bountyDbid
+
+		def onAvatarSaved(success, saved):
+			self._bountyEscrowWritePending = 0
+			if not success:
+				return
+			bounty.status = 0
+
+			def onBountySaved(bounty_success, saved_bounty):
+				self._bountyEscrowPending = 0
+				if not bounty_success:
+					return
+				saved_bounty.broadcastBoard()
+				self._pushBountyResult(BOUNTY_RESULT_POSTED, saved_bounty.databaseID)
+
+			bounty.writeToDB(onBountySaved, 1)
+
+		self.writeToDB(onAvatarSaved, 1)
+
+	def onBountyKill(self):
+		bountyDbid = int(getattr(self, "acceptedBountyId", 0) or 0)
+		bounty = self._bountyByDbid(bountyDbid) if bountyDbid else None
+		if (bounty is not None and bounty.status == 1
+				and int(bounty.acceptorDbid) == int(self.databaseID)):
+			bounty.onBountyKill(self.databaseID)
+
+	def _resumeBountyPayout(self, bounty):
+		if self.cell is None or getattr(self, "_bountyPayoutPending", 0):
+			return
+		bountyDbid = int(bounty.databaseID)
+		self._bountyPayoutPending = bountyDbid
+		last_credit = getattr(getattr(self, "bag", None), "lastBountyCreditId", 0)
+		if last_credit == bountyDbid:
+			self.onBountyPaid(bountyDbid, 1)
+		else:
+			self.cell.bountyPay(bountyDbid, bounty.rewardGold)
+
+	def onBountyPaid(self, bountyDbid, ok):
+		bounty = self._bountyByDbid(bountyDbid)
+		if (bounty is None or bounty.status != 3
+				or int(bounty.acceptorDbid) != int(self.databaseID)):
+			return
+		if not ok:
+			self._bountyPayoutPending = 0
+			bounty.onBountyPaid(self.databaseID, 0)
+			return
+		if getattr(self, "_bountyWritePending", 0) == bountyDbid:
+			return
+		self._bountyPayoutPending = bountyDbid
+		self._bountyWritePending = bountyDbid
+
+		def onSaved(success, saved):
+			self._bountyPayoutPending = 0
+			self._bountyWritePending = 0
+			bounty.onBountyPaid(self.databaseID, 1 if success else 0)
+
+		self.writeToDB(onSaved, 1)
 
 	def reqReincarnate(self):
 		"""Exposed. (Cultivation.def BaseMethods, DEMO-GAME-056) Client
@@ -5411,7 +5602,31 @@ class Avatar(KBEngine.Proxy):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs
 		the name and signature to exist)."""
-		pass
+		if (isinstance(a1, bool) or not isinstance(a1, int)
+				or a1 <= 0 or a1 != getattr(self, "acceptedBountyId", 0)):
+			self._pushBountyResult(BOUNTY_RESULT_FAILED,
+				a1 if isinstance(a1, int) and not isinstance(a1, bool) else 0)
+			return
+		bounty = self._bountyByDbid(a1)
+		if (bounty is None or bounty.status != 2
+				or int(bounty.acceptorDbid) != int(self.databaseID)
+				or self.cell is None):
+			self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
+			return
+		bounty.status = 3  # durable claim reservation before crediting gold
+		self._bountyPayoutPending = a1
+
+		def onReserved(success, saved):
+			if not success:
+				self._bountyPayoutPending = 0
+				bounty.status = 2
+				bounty.writeToDB()
+				self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
+				return
+			saved.broadcastBoard()
+			self.cell.bountyPay(saved.databaseID, saved.rewardGold)
+
+		bounty.writeToDB(onReserved, 1)
 
 	def reqWearCostume(self, costumeId):
 		"""Exposed. (Fashion.def, DEMO-GAME-054) Wear one owned costume

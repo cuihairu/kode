@@ -15,6 +15,21 @@
 			<Flags> CELL_PUBLIC </Flags>
 			<Persistent> true </Persistent>
 		</items>
+		<!-- Idempotency receipt for the one active bounty claim. Gold and
+		     this ID persist together, so retries cannot pay it twice. -->
+		<!-- Idempotency receipt paired with the bounty escrow debit. -->
+		<lastBountyEscrowId>
+			<Type> UINT64 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</lastBountyEscrowId>
+		<lastBountyCreditId>
+			<Type> UINT64 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</lastBountyCreditId>
 	</Properties>
 
 	<CellMethods>

@@ -26,17 +26,22 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onBountyPosted(self, a1, a2, a3, a4):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onBountyPosted(self, bountyDbid, posterName, description,
+			rewardGold, status, killProgress):
+		"""Add/update a server bounty-board row in the client snapshot."""
+		board = getattr(self, "bountyBoard", {})
+		if status == 4:
+			board.pop(bountyDbid, None)
+		else:
+			board[bountyDbid] = {
+				"posterName": posterName, "description": description,
+				"rewardGold": rewardGold, "status": status,
+				"killProgress": killProgress,
+			}
+		self.bountyBoard = board
 
-	def onBountyResult(self, a1, a2):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onBountyResult(self, result, bountyDbid):
+		self.lastBountyResult = (result, bountyDbid)
 
 	def onBuyResult(self, a1, a2):
 		"""Avatar client Client face declared in Avatar.def; implementation lands

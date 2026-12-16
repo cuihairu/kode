@@ -475,17 +475,16 @@ class Avatar(KBEngine.Entity):
 		       f"name={a2}")
 		INFO_MSG(msg)
 
-	def onBountyPosted(self, a1, a2, a3, a4):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onBountyPosted(self, bountyDbid, posterName, description,
+			rewardGold, status, killProgress):
+		INFO_MSG("bots Avatar[%i] BOUNTY BOARD id=%i status=%i progress=%i/%i "
+			"reward=%i poster=%s desc=%s" % (
+			self.id, bountyDbid, status, killProgress, 1,
+			rewardGold, posterName, description))
 
-	def onBountyResult(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onBountyResult(self, result, bountyDbid):
+		INFO_MSG("bots Avatar[%i] BOUNTY RESULT result=%i id=%i" % (
+			self.id, result, bountyDbid))
 
 	def onBuyResult(self, result, goodsId):
 		"""Mall purchase receipt push (Shopper.def ClientMethods,

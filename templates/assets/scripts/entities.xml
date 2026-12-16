@@ -51,6 +51,8 @@
 	     destroys keeping the row; recipients act on rows via
 	     executeRawDatabaseCommand). -->
 	<Mail hasBase="true"></Mail>
+	<!-- Persistent bounty board row (DEMO-GAME-061). -->
+	<Bounty hasBase="true"></Bounty>
 	<!-- Activity (DEMO-GAME-040): base-only persistent activity rows
 	     (double drop / double exp). Created by kbemain.onBaseAppReady;
 	     ALL_CLIENTS banner syncs to loaded clients. -->

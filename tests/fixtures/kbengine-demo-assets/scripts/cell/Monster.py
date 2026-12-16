@@ -116,6 +116,8 @@ class Monster(Avatar):
 				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
 				# base side advance by one per kill.
 				killer.base.questAddKill()
+				# DEMO-GAME-061: accepted bounties require one Monster kill.
+				killer.base.onBountyKill()
 				# DEMO-GAME-036 arena hook: settles a custodied entrant's
 				# round (arenaState gate inside; no-op otherwise).
 				killer.base.onArenaKill()

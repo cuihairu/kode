@@ -974,6 +974,36 @@ class Avatar(KBEngine.Entity):
 			f"bagGold={self.bag.gold}")
 		INFO_MSG(msg)
 
+	def bountyEscrow(self, bountyDbid, reward):
+		"""Debit once per durable pending Bounty DBID."""
+		if getattr(self.bag, "lastBountyEscrowId", 0) == bountyDbid:
+			self.base.onBountyEscrowDone(bountyDbid, 1)
+			return
+		if (isinstance(reward, bool) or not isinstance(reward, int)
+				or reward <= 0 or self.bag.gold < reward):
+			self.base.onBountyEscrowDone(bountyDbid, 0)
+			return
+		self.bag.gold -= reward
+		self.bag.lastBountyEscrowId = bountyDbid
+		INFO_MSG("Avatar[%i] BOUNTY ESCROW dbid=%i gold=-%i" % (
+			self.id, bountyDbid, reward))
+		self.base.onBountyEscrowDone(bountyDbid, 1)
+
+	def bountyPay(self, bountyDbid, reward):
+		"""Deliver a reward at most once; persist a receipt beside bag gold."""
+		if getattr(self.bag, "lastBountyCreditId", 0) == bountyDbid:
+			self.base.onBountyPaid(bountyDbid, 1)
+			return
+		if (isinstance(reward, bool) or not isinstance(reward, int)
+				or reward <= 0 or self.bag.gold + reward > 0xFFFFFFFF):
+			self.base.onBountyPaid(bountyDbid, 0)
+			return
+		self.bag.gold += reward
+		self.bag.lastBountyCreditId = bountyDbid
+		INFO_MSG("Avatar[%i] BOUNTY PAY dbid=%i gold=+%i" % (
+			self.id, bountyDbid, reward))
+		self.base.onBountyPaid(bountyDbid, 1)
+
 	def castSkill(self, skillId):
 		"""Avatar cell Cell face (Combat.def, DEMO-GAME-039): the mana
 		and cooldown gates live here (the mana property is a cell face);

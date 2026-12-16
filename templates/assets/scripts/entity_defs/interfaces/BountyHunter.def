@@ -9,31 +9,33 @@
 		     entities (def lands with the implementation batch, same
 		     as Mall). -->
 		<acceptedBountyId>
-			<Type> UINT32 </Type>
+			<Type> UINT64 </Type>
 			<Flags> BASE_AND_CLIENT </Flags>
 			<Default> 0 </Default>
+			<Persistent> true </Persistent>
 		</acceptedBountyId>
 	</Properties>
 
 	<ClientMethods>
-		<!-- Bounty board (DEMO-GAME-061): a new bounty was posted
-		     (bountyId, posterName, desc, reward); result pushes
-		     (1 = success) for post/accept/turn-in entries. -->
+		<!-- Bounty board snapshots: status 0=open, 1=accepted, 2=ready,
+		     3=payout reserved, 4=closed, 5=escrow pending; progress counts Monster kills. -->
 		<onBountyPosted>
-			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
 			<Arg> STRING </Arg>
 			<Arg> STRING </Arg>
 			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
 		</onBountyPosted>
 		<onBountyResult>
 			<Arg> UINT8 </Arg>
-			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
 		</onBountyResult>
 	</ClientMethods>
 
 	<BaseMethods>
-		<!-- Bounty board (DEMO-GAME-061): post (desc + reward escrow on
-		     base), accept, turn in for the reward. -->
+		<!-- Result codes: 0=failed, 1=posted, 2=accepted, 3=progress,
+		     4=ready to turn in, 5=paid. -->
 		<reqPostBounty>
 			<Exposed> true </Exposed>
 			<Arg> STRING </Arg>
@@ -41,11 +43,32 @@
 		</reqPostBounty>
 		<reqAcceptBounty>
 			<Exposed> true </Exposed>
-			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
 		</reqAcceptBounty>
 		<reqTurnInBounty>
 			<Exposed> true </Exposed>
-			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
 		</reqTurnInBounty>
+		<onBountyKill></onBountyKill>
+		<onBountyEscrowDone>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onBountyEscrowDone>
+		<onBountyPaid>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onBountyPaid>
 	</BaseMethods>
+
+	<!-- Base <-> cell gold transfer receipts; never client exposed. -->
+	<CellMethods>
+		<bountyEscrow>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+		</bountyEscrow>
+		<bountyPay>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+		</bountyPay>
+	</CellMethods>
 </root>
