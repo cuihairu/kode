@@ -59,6 +59,8 @@ The four groups were rerun on Windows with Pyrefly 1.5.2 and Python target 3.7. 
 
 The [`pyrefly-business-import`](../../../tests/fixtures/pyrefly-business-import) fixture checks the business import forms `from config.GameTables import GAME_ITEMS` and `from Avatar import Avatar`. With Pyrefly 1.5.2 and Python target 3.7, the existing `scripts/base` + `scripts` paths left the config field `Incomplete` while the entity method call inferred `list[int]`; adding `scripts/data` inferred the field as `int`. `runInfer` now passes `scripts/data` when that directory exists. Stubgen targets still come only from original scripts sources; `.kbengine/stubs/generated` remains the output location and previous generated files are not target inputs.
 
+Batch success is verified against the exact .py to .pyi mapping under each role's output directory. A zero exit is rejected when an expected stub is absent, lands under another role, or predates the current batch/source; failed batches do not update the complete cache fingerprint.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

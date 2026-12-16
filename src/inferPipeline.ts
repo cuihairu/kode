@@ -690,14 +690,36 @@ export async function runInfer(
         }
         const startedAt = Date.now();
         const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd });
-        if (outcome.code !== 0) {
+        let batchCode = outcome.code;
+        if (outcome.code === 0) {
+          // A zero process exit is not evidence that stubgen wrote the files
+          // requested for this role. Verify exact source-to-stub mappings and
+          // reject stale outputs left by an earlier run/version.
+          const missingOrStale = targets.filter(target => {
+            const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
+            const generated = paths.join(output, relative);
+            try {
+              const sourceStat = fs.statSync(target);
+              const generatedStat = fs.statSync(generated);
+              return generatedStat.mtimeMs < Math.max(sourceStat.mtimeMs, startedAt);
+            } catch {
+              return true;
+            }
+          });
+          if (missingOrStale.length > 0) {
+            batchCode = -1;
+            pyreflyFailed = true;
+            logInferLine(`stubgen output validation failed: ${missingOrStale.join(', ')}`);
+          }
+        }
+        if (batchCode !== 0) {
           console.warn('[kbengine] pyrefly stubgen:', outcome.stderr || outcome.stdout);
           pyreflyFailed = true;
         }
         logInferLine(l10nText('stubgen {count} files -> {output} (exit {code}, {ms}ms)', {
           count: targets.length,
           output,
-          code: outcome.code,
+          code: batchCode,
           ms: Date.now() - startedAt
         }));
         if (outcome.code !== 0) {
@@ -705,7 +727,7 @@ export async function runInfer(
             tail: (outcome.stderr || outcome.stdout).slice(-800)
           }));
         }
-        exitCodes.push(outcome.code);
+        exitCodes.push(batchCode);
       };
 
       const exitStart = exitCodes.length;

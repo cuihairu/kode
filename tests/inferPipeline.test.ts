@@ -111,15 +111,34 @@ function makeDeps(input: MakeDepsInput): InferPipelineDeps {
     // stays a per-case override.
     spawn:
       input.spawn ??
-      (async (_command: string, args: readonly string[]) =>
-        args[0] === '--version'
+      (async (_command: string, args: readonly string[]) => {
+        if (args[0] === 'stubgen' && args[1] !== '--help') { writeFakeStubgenOutputs(args); }
+        return args[0] === '--version'
           ? { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }
           : args[0] === 'stubgen' && args[1] === '--help'
             ? { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' }
-          : { code: 0, stdout: '', stderr: '' })
+            : { code: 0, stdout: '', stderr: '' };
+      })
   };
 }
 
+function writeFakeStubgenOutputs(args: readonly string[]): void {
+  const outputIndex = args.indexOf('--output-dir');
+  if (outputIndex < 0) { return; }
+  const output = args[outputIndex + 1];
+  const targets = args.filter(arg => arg.endsWith('.py') && fs.existsSync(arg));
+  if (!output || targets.length === 0) { return; }
+  let commonParent = path.dirname(targets[0]);
+  for (const target of targets) {
+    while (path.relative(commonParent, target).startsWith(`..${path.sep}`)) { commonParent = path.dirname(commonParent); }
+  }
+  for (const target of targets) {
+    const relative = path.relative(commonParent, target).replace(/\.py$/i, '.pyi');
+    const stub = path.join(output, relative);
+    fs.mkdirSync(path.dirname(stub), { recursive: true });
+    fs.writeFileSync(stub, '# generated\n');
+  }
+}
 /** Version-gate stub wrapper: answers the --version probe, delegates the rest. */
 const withVersionProbe = (spawn: InferPipelineDeps['spawn']): InferPipelineDeps['spawn'] =>
   async (command, args, options) =>
@@ -426,6 +445,11 @@ describe('runInfer(推断执行器)', () => {
         if (args[0] === 'stubgen' && args[1] === '--help') {
           return { code: 0, stdout: '--check-unannotated-defs[=<BOOL>]\n--infer-return-types <MODE>', stderr: '' };
         }
+        const output = args[args.indexOf('--output-dir') + 1];
+        for (const target of args.filter(arg => arg.endsWith('.py'))) {
+          fs.mkdirSync(output, { recursive: true });
+          fs.writeFileSync(path.join(output, path.basename(target).replace(/\.py$/i, '.pyi')), '# generated\n');
+        }
         return { code: 0, stdout: '', stderr: '' };
       }
     });
@@ -561,6 +585,63 @@ describe('runInfer(推断执行器)', () => {
     expect(fs.existsSync(path.join(scriptsRoot, 'base', 'Avatar.py'))).toBe(true);
   });
 
+  it('zero exit with no matching stub outputs is rejected', async () => {
+    const { root, files } = makeTmpWorkspace();
+    const binary = path.join(root, 'pyrefly');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    const deps = { ...makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate), spawn: withVersionProbe(async () => ({ code: 0, stdout: '', stderr: '' })) }), listInferenceFiles: fileSystemInferDeps.listInferenceFiles };
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.exitCodes).toEqual([-1, -1]);
+
+  });
+  it('zero exit with outputs written to the wrong role is rejected', async () => {
+    const { root, files } = makeTmpWorkspace();
+    const binary = path.join(root, 'pyrefly-wrong-role');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    const spawn = withVersionProbe(async (_cmd, args) => {
+      const output = args[args.indexOf('--output-dir') + 1]!;
+      const targets = args.filter(arg => arg.endsWith('.py'));
+      const wrongRole = path.resolve(output, '..');
+      fs.mkdirSync(wrongRole, { recursive: true });
+      for (const target of targets) {
+        fs.writeFileSync(path.join(wrongRole, path.basename(target).replace(/\.py$/i, '.pyi')), '# wrong role\n');
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    });
+    const deps = {
+      ...makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate), spawn }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles
+    };
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.exitCodes).toEqual([-1, -1]);
+  });
+  it('zero exit with pre-existing outputs from an older run is rejected', async () => {
+    const { root, files } = makeTmpWorkspace();
+    const binary = path.join(root, 'pyrefly-stale-output');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    const spawn = withVersionProbe(async (_cmd, args) => {
+      const output = args[args.indexOf('--output-dir') + 1]!;
+      for (const target of args.filter(arg => arg.endsWith('.py'))) {
+        fs.mkdirSync(output, { recursive: true });
+        const stub = path.join(output, path.basename(target).replace(/\.py$/i, '.pyi'));
+        fs.writeFileSync(stub, '# stale output\n');
+        fs.utimesSync(stub, new Date(1), new Date(1));
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    });
+    const deps = {
+      ...makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate), spawn }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles
+    };
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.exitCodes).toEqual([-1, -1]);
+  });
   it('非零退出码如实入账', async () => {
     const { root, files } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
@@ -1324,6 +1405,7 @@ describe('INFER-VERSION-GATE-002 stderr 版本面/拒绝回显/unknown 文案', 
       files,
       spawn: async (_cmd, args) => {
         spawned.push([...args]);
+        if (args[0] === 'stubgen' && args[1] !== '--help') { writeFakeStubgenOutputs(args); }
         // Banner comes from stderr only; the version must clear the platform
         // floor (win32 is 1.5.2, not 1.2.0) to prove the gate parses stderr.
         return args[0] === '--version'

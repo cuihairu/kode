@@ -59,6 +59,8 @@ flowchart TD
 
 按真实业务 import 形态另测了 [`pyrefly-business-import`](../../../tests/fixtures/pyrefly-business-import)：`from config.GameTables import GAME_ITEMS` 和 `from Avatar import Avatar`。在 Pyrefly 1.5.2、目标 Python 3.7 下，原有 scripts/base + scripts 搜索路径使配置字段返回 `Incomplete`，实体方法调用已推为 `list[int]`；加入 `scripts/data` 后，配置字段也推为 `int`。因此 `runInfer` 在该目录存在时把 `scripts/data` 传给每个角色批次。stubgen 的目标仍只来自原始 scripts 源文件，`.kbengine/stubs/generated` 仍只作为输出目录，前轮产物不加入目标清单。
 
+每批还会核对 `.py` 到 `.pyi` 的精确映射及角色输出目录。即使进程退出码为 0，缺少目标桩、桩写入其他角色，或输出早于本批次/源文件的结果都会判失败；失败批次不会更新完整缓存指纹。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

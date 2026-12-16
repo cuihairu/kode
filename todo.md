@@ -55,7 +55,7 @@
 - [x] KTYPE-13 [P0] 检测 Pyrefly 对两个推导参数的支持，按二进制版本缓存能力，旧版本只记录一次降级原因。（`stubgen --help` 仅识别真实选项声明；按规范化二进制路径+精确版本缓存两个参数能力，缺失/探测失败只在首次记录降级原因；1.5.2 实机 help 确认两项均支持；缓存、版本隔离、文案去重测试通过，定向测试通过，tsc 通过。完整 inferPipeline 54/55；唯一失败是 Windows 环境既有 `sh -c` 进程测试返回 3221225794。）
 - [x] KTYPE-14 [P0] （KTYPE-13）将两个参数接入 `stubgen` 并更新缓存键。复跑文档四组实验，保留显式注解对照和源码哈希。（仅在能力探测确认支持时传 `--check-unannotated-defs=true` 与 `--infer-return-types checked`；缓存版本升至 v2，指纹包含 Pyrefly 版本和支持参数集合，能力变化会重跑。Windows/Pyrefly 1.5.2/Python 3.7 四组实验均零退出；显式注解一直为 `list[int]`，结果为 0/5、0/5、2/5、4/5，样例 LF SHA-256=`b0c861c94ca500e2277ca5fa46ad97a179fe5f8e30b5d2db31348e3c87617790`，同步修正文档中旧的 infer-only 计数。参数接入、能力变更缓存失效及旧能力降级测试 3/3，Pyrefly 单测 25/25，tsc 通过。）
 - [x] KTYPE-15 [P0] （KTYPE-10、KTYPE-14）检查真实进程搜索路径。配置字段和实体方法经业务原始 import 推导出具体类型，上一轮 generated 不进输入。（真实 Pyrefly 1.5.2/Python 3.7 fixture 验证：原路径下 `from config.GameTables import GAME_ITEMS` 字段为 Incomplete、`Avatar` 方法为 list[int]；加入 scripts/data 后字段推为 int。runInfer 在目录存在时加入该搜索路径；测试确认目标仅含原始 scripts 源，generated 不作为目标/搜索路径。定向回归通过，git diff --check 通过；tsc 在本机运行超时未完成。）
-- [ ] KTYPE-16 [P0] （KTYPE-15）校验批次输出清单。零退出零文件、缺失目标、错误角色、过期版本均不能提交为完整结果。
+- [x] KTYPE-16 [P0] （KTYPE-15）校验批次输出清单。零退出零文件、缺失目标、错误角色、过期版本均不能提交为完整结果。（每批按目标源文件精确映射预期 `.pyi`，校验目标在正确角色输出目录且 mtime 不早于源文件和当前批次；缺失/错角色/旧产物将批次记为 -1，失败不更新完整缓存指纹。新增 3 类负例；inferPipeline 58 项通过，唯一失败为 Windows `sh -c` 环境进程测试退出 3221225794；git diff --check 通过，tsc 本机运行超时未完成。）
 - [ ] KTYPE-17 [P0] （KTYPE-16、KAPI-05）隔离低质量业务桩。Incomplete、缺失成员或模块遮蔽不得降低已有精确类型，失败批次保留独立角色结果。
 - [ ] KTYPE-18 [P0] （KTYPE-04、KTYPE-17）按限定符号将 Pyrefly 候选写入统一查询。未保存缓冲区和更新后的依赖拒收旧磁盘结果。
 
