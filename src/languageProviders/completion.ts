@@ -32,6 +32,8 @@ import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath, pro
 import { EngineApiCatalog } from '../backend/engineApiMetadata';
 import { getEngineVersion } from '../engineVersion';
 import { getLanguageFeatureConfig } from './shared';
+import { queryPyreflyTypeFact } from '../inferredMirrorLookup';
+import { inferredElementMembers, inferredMemberContext, inferredMemberProducer } from '../backend/inferredMemberCompletion';
 import {
   getKodeCoreShadowGate,
   serveCompletionFromRust,
@@ -1291,6 +1293,25 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
         );
         return item;
       });
+    }
+
+    const inferredMember = inferredMemberContext(linePrefix);
+    if (inferredMember && inferredMember.receiver !== 'self') {
+      const source = document.getText();
+      const producer = inferredMemberProducer(source, inferredMember.receiver);
+      const fact = producer ? queryPyreflyTypeFact(document, producer, position.line) : null;
+      const members = fact ? inferredElementMembers(source, inferredMember.receiver, fact.type) : [];
+      if (members.length > 0) {
+        const prefix = inferredMember.partial.toLowerCase();
+        return members
+          .filter(member => !prefix || member.name.toLowerCase().startsWith(prefix))
+          .map(member => {
+            const kind = member.kind === 'method' ? vscode.CompletionItemKind.Method : vscode.CompletionItemKind.Field;
+            const item = new vscode.CompletionItem(member.name, kind);
+            item.detail = 'Inferred iterable element member';
+            return item;
+          });
+      }
     }
 
     const completionContext = getPythonSelfCompletionContext(

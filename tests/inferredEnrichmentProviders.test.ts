@@ -5,6 +5,7 @@ import * as path from 'path';
 
 import { KBEngineHoverProvider } from '../src/languageProviders';
 import { InferredMirrorTypeInlayHintsProvider } from '../src/languageProviders/inlay';
+import { PythonCompletionProvider } from '../src/languageProviders/completion';
 import { createInferredMirrorHover, queryPyreflyTypeFact } from '../src/inferredMirrorLookup';
 import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady, pyreflyTypeQueries, pyreflyTypeQueryVersion } from '../src/backend/pyreflyTypeFacts';
 import { planPythonExtraPaths } from '../src/pythonExtraPaths';
@@ -236,6 +237,34 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
       languageId: 'kbengine-def'
     });
     expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(defDoc, WHOLE)).toEqual([]);
+  });
+});
+
+describe('统一类型事实驱动的迭代元素成员补全', () => {
+  it('对 list[Item] 的整数下标访问补 Item 成员', () => {
+    const root = makeRoot('iterable-member-completion');
+    const source = [
+      'class Item:',
+      '    name: str',
+      '    def save(self) -> None: ...',
+      '',
+      'def make_items():',
+      '    return [Item()]',
+      'items = make_items()',
+      'items[0].na'
+    ].join('\n');
+    const file = path.join(root, 'scripts', 'foo.py');
+    const stub = path.join(root, '.kbengine', 'stubs', 'generated', 'foo.pyi');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(path.dirname(stub), { recursive: true });
+    fs.writeFileSync(file, source);
+    fs.writeFileSync(stub, 'class Item:\n    name: str\n    def save(self) -> None: ...\ndef make_items() -> list[Item]: ...\n');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    markPyreflyTypeRoleReady(root, 'base');
+    const document = makeTextDocument(source, { fileName: file, languageId: 'python', version: 1 });
+    const provider = new PythonCompletionProvider({} as never);
+    const hints = provider.provideCompletionItems(document, new Position(7, source.split('\n')[7]!.length)) as Array<{ label: string }>;
+    expect(hints.map(item => item.label)).toEqual(['name']);
   });
 });
 

@@ -71,7 +71,7 @@
 - [x] KTYPE-26 [P1] （KTYPE-19、KTYPE-24）沿跨文件导入边查询返回值。别名导入、循环导入和同名跨进程调用各有反例。（函数体适配器使用既有导入绑定建立显式模块/符号关系，通过提供器查询目标模块，校验工作区/资产根/进程一致性，记录调用依赖边并用活动查询键阻断循环。测试覆盖 from-import 别名、A→B→A 环和同名 Cell/Base 隔离。模块提供器由后续 Hover 接线提供。）
 - [x] KTYPE-27 [P1] （KTYPE-18、KTYPE-23）将 Hover 改为统一查询。未保存编辑优先，能显示来源，外部推导关闭时保留本地结果。（局部返回 Hover 结果写入共享 `TypeQueryService`，查询键包含当前文档哈希和版本，未保存内容直接参与推导；返回 evidence 带来源 URI/行并显示在 Hover；Pyrefly `infer.enabled=false` 时本地推导仍工作。测试用磁盘 int 与未保存 str 对照，并验证关闭外部推导仍返回 list[str]；另验收显式导入别名跨文件 Hover。）
 - [x] KTYPE-28 [P1] （KTYPE-18、KTYPE-23）迁移行内类型提示。返回值与 Hover 一致，已有显式注解不重复展示。（返回类型提示读取与 Hover 相同的 `queryPyreflyTypeFact`，镜像差异仅用于定位插入点；多行签名、Base/Cell 同名隔离、未知结果抑制、可见范围和显式注解不重复均有回归覆盖。参数/变量提示暂保留镜像差异路径，避免扩大本项验收边界。）
-- [ ] KTYPE-29 [P1] （KTYPE-23）迁移成员补全。遍历 `list[Item]` 的元素获得 Item 字段，未知元素不推送错误候选。
+- [x] KTYPE-29 [P1] （KTYPE-23）迁移成员补全。遍历 `list[Item]` 的元素获得 Item 字段，未知元素不推送错误候选。（completion 对 `items[0].` 通过共享 TypeFact 查询 `items = make_items()` 的返回容器，仅在元素类型唯一且当前文件唯一声明元素类时展示其成员；未知、Any、歧义联合、动态下标、缺生产者或类定义时均不产生推导候选。新增端到端 provider 与纯逻辑用例。）
 - [ ] KTYPE-30 [P1] （KTYPE-18、KTYPE-23）将实体和 mailbox 桩接入统一结果。区分缺实现、未知值和已确认 None，校验目标 Python 版本下的注解导入。
 - [ ] KTYPE-31 [P1] （KTYPE-30）让类型预览复用导出的同一版本和符号，验证方法标签与生成源跳转。
 - [ ] KTYPE-32 [P1] （KTYPE-07、KTYPE-23）让类型诊断读取统一结果。无法确定的调用不误报，明确冲突指向两处声明。
