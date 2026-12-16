@@ -150,6 +150,25 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
     expect(hints.map(h => h.position.line)).toEqual([4]);
   });
 
+  it('缺少成员或只有 Incomplete 时不产生提示，也不覆盖原符号', () => {
+    for (const [label, stub] of [
+      ['missing', 'class Player:\n    def other(self) -> str: ...\n'],
+      ['incomplete', 'from _typeshed import Incomplete\n\nclass Player:\n    def value(self) -> Incomplete: ...\n']
+    ]) {
+      const root = makeRoot(`quality-${label}`);
+      const file = path.join(root, 'scripts', 'foo.py');
+      const generated = path.join(root, '.kbengine', 'stubs', 'generated', 'foo.pyi');
+      const source = 'class Player:\n    def value(self):\n        return 1\n';
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.mkdirSync(path.dirname(generated), { recursive: true });
+      fs.writeFileSync(file, source);
+      fs.writeFileSync(generated, stub);
+      stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+      const document = makeTextDocument(source, { fileName: file, languageId: 'python', version: 1 });
+      expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+      expect(createInferredMirrorHover(document, 'value', 1)).toBeNull();
+    }
+  });
   it('同名 Base 和 Cell 脚本使用各自的桩，忽略 Incomplete', () => {
     const root = makeRoot('roles');
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];

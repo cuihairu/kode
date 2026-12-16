@@ -585,6 +585,34 @@ describe('runInfer(推断执行器)', () => {
     expect(fs.existsSync(path.join(scriptsRoot, 'base', 'Avatar.py'))).toBe(true);
   });
 
+  it('a failed role batch does not block a valid sibling role result', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const main = path.join(scriptsRoot, 'main.py');
+    fs.rmSync(main, { force: true });
+    files.delete(main);
+    const cell = path.join(scriptsRoot, 'cell', 'Avatar.py');
+    fs.mkdirSync(path.dirname(cell), { recursive: true });
+    fs.writeFileSync(cell, 'class Avatar: pass\n');
+    files.set(cell, 'class Avatar: pass\n');
+    const binary = path.join(root, 'pyrefly-role-isolation');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    const spawn = async (_cmd: string, args: readonly string[]) => {
+      if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+      if (args[0] === 'stubgen' && args[1] === '--help') { return { code: 0, stdout: '--infer-return-types <MODE>', stderr: '' }; }
+      const target = args.at(-1)!;
+      if (target.includes(`${path.sep}base${path.sep}`)) { return { code: 2, stdout: '', stderr: 'base failed' }; }
+      const output = args[args.indexOf('--output-dir') + 1]!;
+      fs.mkdirSync(output, { recursive: true });
+      fs.writeFileSync(path.join(output, path.basename(target).replace(/\.py$/i, '.pyi')), 'class Avatar: ...\n');
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    const result = await runInfer(makeContext(), makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate), spawn }), { silent: true });
+    expect(result.exitCodes).toEqual([2, 0]);
+    expect(fs.existsSync(path.join(root, '.kbengine', 'stubs', 'generated', 'cell', 'Avatar.pyi'))).toBe(true);
+    expect(fs.existsSync(path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi'))).toBe(false);
+  });
   it('zero exit with no matching stub outputs is rejected', async () => {
     const { root, files } = makeTmpWorkspace();
     const binary = path.join(root, 'pyrefly');

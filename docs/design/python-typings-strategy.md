@@ -61,6 +61,8 @@ The [`pyrefly-business-import`](../../../tests/fixtures/pyrefly-business-import)
 
 Batch success is verified against the exact .py to .pyi mapping under each role's output directory. A zero exit is rejected when an expected stub is absent, lands under another role, or predates the current batch/source; failed batches do not update the complete cache fingerprint.
 
+Generated business stubs remain source-mapped hint candidates and never enter Python import search paths. Declarations bind one-to-one by scope/name; `Incomplete`, `Any`, and `Unknown` are discarded. Each role writes to its own output tree, so a failed batch does not block another role.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

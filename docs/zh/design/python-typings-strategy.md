@@ -61,6 +61,8 @@ flowchart TD
 
 每批还会核对 `.py` 到 `.pyi` 的精确映射及角色输出目录。即使进程退出码为 0，缺少目标桩、桩写入其他角色，或输出早于本批次/源文件的结果都会判失败；失败批次不会更新完整缓存指纹。
 
+业务 generated 桩只作为源文件映射后的提示候选，不加入 Python import 搜索路径。声明按作用域和名称一对一绑定；`Incomplete`、`Any`、`Unknown` 均丢弃。每个角色写入独立输出目录，一个批次失败不会阻断其他角色。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked
