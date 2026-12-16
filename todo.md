@@ -82,7 +82,7 @@
 
 ### KVAL · 配置值和游戏国际化
 
-- [ ] KVAL-01 [P0] 采集脱敏的常量、语言表和调用样例。记录真实模块、ID 类型、语种列、回退顺序和占位符格式，未确认项保持可配置。
+- [ ] KVAL-01 [P0] 采集脱敏的常量、语言表和调用样例。记录真实模块、ID 类型、语种列、回退顺序和占位符格式，未确认项保持可配置。（仓库 KBEngine demo fixture 只有普通配置表，没有 i18n 常量/语言表/解析调用，已将证据与未知项列入 `docs/design/kval-i18n-evidence.md`；等待真实项目的脱敏常量、调用点和表头/样例行，收到后完成事实记录，不按猜测闭行。）
 - [x] KVAL-02 [P0] （KTYPE-01）在已有 AST 上收集全局字面量与定义位置。动态表达式返回未知，不执行用户模块。（新增 `collectPythonGlobalLiteralFacts`：只读 Lezer AST 的模块顶层简单赋值/注解赋值，支持标量、负数、列表、元组和保持键类型的字典字面量；动态 RHS、增量赋值及歧义目标返回 unknown 并保留定义行列。不会导入或执行 Python 模块；`npx tsc -p . --noEmit` 通过。）
 - [x] KVAL-03 [P0] （KVAL-02）解析导入别名及常量别名。环、同名遮蔽和重赋值均有反例。（新增基于 AST 的 top-level import binding 和 `resolvePythonModuleConstant`，支持 from-import/module import alias 与简单常量别名；事件按位置建模，动态重赋值遮蔽旧值，赋值后别名固定读取当时绑定；函数局部赋值不污染模块常量，循环/不可用模块返回 unknown。6 个回归用例覆盖导入、定义跳转位置、别名快照、局部遮蔽、循环及动态重赋值；tsc 与定向 Vitest 通过。）
 - [x] KVAL-04 [P0] （KTYPE-05）按表、带类型主键和字段路径索引值及行列范围。整数 1 与字符串 "1"、不同根同名表独立。（新增 Python 模块字面量 dict 表的 `buildPythonConfigValueSnapshot`/精确查询；整数和字符串键保留类型，嵌套 dict/list 路径分段有类型，字段名和值均带 0 基 UTF-16 range 与源文件。不同 workspace root 使用不同快照；重复主键保留多行而查询返回空值，不最后写覆盖；动态值保留 unknown。tsc 与定向 4/4 Vitest 通过。）
