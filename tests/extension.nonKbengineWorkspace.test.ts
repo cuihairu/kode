@@ -37,6 +37,8 @@ describe('RUST-036 无 KBEngine 工作区负案例', () => {
       // ①激活不崩:onLanguage:python 在无资产工作区照常完成装配
       expect(() => activate(context)).not.toThrow();
       await getDiagnosticScheduler().pendingComputations();
+      await new Promise(resolve => setTimeout(resolve, 25));
+      expect(fs.existsSync(path.join(root, '.kbengine'))).toBe(false);
       // 非空守卫:装配确实发生(诊断集合与悬停提供器已注册)——否则下面的
       // 「零产出」断言会在空注册表上 vacuous 通过,负案例失去意义
       expect(languagesRegistry.diagnosticCollections.length).toBeGreaterThan(0);

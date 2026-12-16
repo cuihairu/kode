@@ -10,7 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { DEBUG_CONFIG_CHANNEL_NAME, ensureDebugConfig, fileSystemBootstrapDeps } from '../backend/debugConfigBootstrap';
+import { DEBUG_CONFIG_CHANNEL_NAME, ensureDebugConfig, fileSystemBootstrapDeps, type EnsureDebugConfigResult } from '../backend/debugConfigBootstrap';
 import { GeneratedSourceCodeLensProvider } from '../generatedSourceLenses';
 import { KBEngineCodeGenerator } from '../codeGenerator';
 import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DEFAULT, PYTHON_STUB_EXPORT_SETTING, readManagedDirSetting, resetKbeStubs, resolveKbengineStubTemplateRoot, resolveManagedDirName } from '../pythonStubExport';
@@ -270,7 +270,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   }
   const generateProjectStubs = activateInferPipeline(context, async () => {
     await generatePythonStubs();
-    await prepareConfigTypeStubs();
+    if (await shouldStartKbEngineIndexing()) {
+      await prepareConfigTypeStubs();
+    }
   });
   void (async () => {
     await runStubExportChainSteps(
@@ -300,18 +302,34 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   // the first-install scan no longer asks the user again. The effective working directory and source land on the OUTPUT channel.
   const debugConfigChannel = vscode.window.createOutputChannel(DEBUG_CONFIG_CHANNEL_NAME);
   context.subscriptions.push(debugConfigChannel);
-  const bootstrap = ensureDebugConfig(
-    { ...fileSystemBootstrapDeps, log: (line: string): void => debugConfigChannel.appendLine(line) },
-    {
-      workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
-        name: folder.name,
-        fsPath: folder.uri.fsPath
-      })),
-      scanRoots: (vscode.workspace.workspaceFolders ?? []).slice(0, 1)
-        .map(folder => resolveAssetsRootForWorkspace(folder.uri.fsPath))
-        .filter((root): root is string => root.length > 0),
-      managedDirName: resolveManagedDirName(readManagedDirSetting()).name
-    }
+  let bootstrap: EnsureDebugConfigResult = {
+    status: 'no-workspace',
+    workspaceRoot: '',
+    workspaceSource: null,
+    scannedActions: 0
+  };
+  const bootstrapForKbEngineWorkspace = async (): Promise<void> => {
+    if (!(await shouldStartKbEngineIndexing())) { return; }
+    bootstrap = ensureDebugConfig(
+      { ...fileSystemBootstrapDeps, log: (line: string): void => debugConfigChannel.appendLine(line) },
+      {
+        workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
+          name: folder.name,
+          fsPath: folder.uri.fsPath
+        })),
+        scanRoots: (vscode.workspace.workspaceFolders ?? []).slice(0, 1)
+          .map(folder => resolveAssetsRootForWorkspace(folder.uri.fsPath))
+          .filter((root): root is string => root.length > 0),
+        managedDirName: resolveManagedDirName(readManagedDirSetting()).name
+      }
+    );
+    const firstRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+    const assetsRoot = firstRoot ? resolveAssetsRootForWorkspace(firstRoot) : '';
+    quickActionManager.setConfigurationRoots(bootstrap.workspaceRoot, assetsRoot ? [assetsRoot] : []);
+    if (context.workspaceState) { void quickActionManager.offerScanOnActivate(); }
+  };
+  void bootstrapForKbEngineWorkspace().catch(error =>
+    console.error('[kbengine] project bootstrap probe failed:', error)
   );
   // Managed dir auto-rebuild (task B, user order 2026-10-21): after the .kbengine dir (kbengine.managedDir
   // is configurable) is deleted, no window reload is needed; the next related event rebuilds the whole chain — KBEngine.pyi /
@@ -328,6 +346,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     managedDirName: resolveManagedDirName(readManagedDirSetting()).name
   });
   const regenerateManagedDirAssets = async (): Promise<void> => {
+    if (!(await shouldStartKbEngineIndexing())) { return; }
     ensureDebugConfig(
       { ...fileSystemBootstrapDeps, log: (line: string): void => debugConfigChannel.appendLine(line) },
       bootstrapOptions()
@@ -369,17 +388,6 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       void regenerateManagedDirAssets().catch(error => console.error('[kbengine] stub export chain failed:', error));
     })
   );
-  const firstWorkspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
-  const assetsRoot = firstWorkspaceRoot ? resolveAssetsRootForWorkspace(firstWorkspaceRoot) : '';
-  quickActionManager.setConfigurationRoots(
-    bootstrap.workspaceRoot,
-    assetsRoot ? [assetsRoot] : []
-  );
-  // The first-install scan reads/writes workspaceState (cancel memory); if the host does not provide it (embedding / smoke-test stub), skip the scan
-  if (context.workspaceState) {
-    void quickActionManager.offerScanOnActivate();
-  }
-
   // Initialize the code generator
   const codeGenerator = new KBEngineCodeGenerator(context);
 
