@@ -5,7 +5,8 @@ import * as path from 'path';
 
 import { KBEngineHoverProvider } from '../src/languageProviders';
 import { InferredMirrorTypeInlayHintsProvider } from '../src/languageProviders/inlay';
-import { createInferredMirrorHover } from '../src/inferredMirrorLookup';
+import { createInferredMirrorHover, queryPyreflyTypeFact } from '../src/inferredMirrorLookup';
+import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady, pyreflyTypeQueries, pyreflyTypeQueryVersion } from '../src/backend/pyreflyTypeFacts';
 import { planPythonExtraPaths } from '../src/pythonExtraPaths';
 import {
   configurationOverrides,
@@ -168,6 +169,22 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
       expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
       expect(createInferredMirrorHover(document, 'value', 1)).toBeNull();
     }
+  });
+  it('限定符号进入 TypeQuery，dirty 文档和依赖失效期间拒绝旧磁盘桩', () => {
+    const { root, document } = makeScene('unified-query', STUB_TEXT);
+    const fact = queryPyreflyTypeFact(document, 'foo', 3);
+    expect(fact?.type).toEqual({ kind: 'named', name: 'int' });
+    expect(fact?.evidence[0]).toMatchObject({ source: 'pyrefly', version: expect.any(Number) });
+
+    document.isDirty = true;
+    expect(queryPyreflyTypeFact(document, 'foo', 3)).toBeNull();
+    document.isDirty = false;
+    invalidatePyreflyTypeQueries(root);
+    expect(pyreflyTypeQueryVersion(root, 'base')).toBeNull();
+    expect(queryPyreflyTypeFact(document, 'foo', 3)).toBeNull();
+    markPyreflyTypeRoleReady(root, 'base');
+    expect(queryPyreflyTypeFact(document, 'foo', 3)?.type).toEqual({ kind: 'named', name: 'int' });
+    pyreflyTypeQueries.clear();
   });
   it('同名 Base 和 Cell 脚本使用各自的桩，忽略 Incomplete', () => {
     const root = makeRoot('roles');

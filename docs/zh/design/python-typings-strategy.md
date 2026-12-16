@@ -63,6 +63,8 @@ flowchart TD
 
 业务 generated 桩只作为源文件映射后的提示候选，不加入 Python import 搜索路径。声明按作用域和名称一对一绑定；`Incomplete`、`Any`、`Unknown` 均丢弃。每个角色写入独立输出目录，一个批次失败不会阻断其他角色。
 
+Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `TypeQueryService`。未保存文档会被拒绝；Python 文档编辑立即使工作区推导代次失效，只有对应角色批次成功或完整缓存校验命中后才重新开放磁盘候选，避免依赖已更新时继续使用旧事实。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

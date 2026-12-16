@@ -134,8 +134,17 @@ interface MutableDoc {
 // updateWorkspaceConfiguration 记账(pythonExtraPaths 写 python.analysis.extraPaths)
 const workspaceConfigurationUpdates: Array<Record<string, unknown>> = [];
 
+const workspaceFolders: Array<{ uri: Uri; name: string; index: number }> = [];
+
 export const workspace = {
-  workspaceFolders: [] as Array<{ uri: Uri; name: string; index: number }>,
+  workspaceFolders,
+  getWorkspaceFolder: (uri: Uri) => {
+    const file = uri.fsPath.replace(/\\/g, '/').toLowerCase();
+    return workspaceFolders.find(folder => {
+      const root = folder.uri.fsPath.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
+      return file === root || file.startsWith(`${root}/`);
+    }) ?? null;
+  },
   textDocuments: [] as unknown[],
   fs,
   findFiles: async () => [] as Uri[],

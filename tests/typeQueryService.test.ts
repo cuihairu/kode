@@ -29,4 +29,14 @@ describe('versioned TypeQueryService', () => {
     expect(service.read(key, 2)).toEqual(fact('Item'));
     expect(service.write(key, 1, fact('Stale'))).toBe(false);
   });
+  it('clear fences a resolver that was pending before dependency invalidation', async () => {
+    const service = new TypeQueryService();
+    let resolvePending!: (value: TypeFact) => void;
+    const pending = service.query(key, 3, () => new Promise<TypeFact>(resolve => { resolvePending = resolve; }));
+    await Promise.resolve();
+    service.clear();
+    resolvePending(fact('StaleDependency'));
+    expect(await pending).toBeNull();
+    expect(service.read(key, 3)).toBeNull();
+  });
 });

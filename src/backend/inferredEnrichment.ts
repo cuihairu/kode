@@ -401,6 +401,7 @@ export function diffGeneratedStubAnnotations(source: string, stub: string): Infe
 }
 
 export function generatedStubSymbol(source: string, stub: string, name: string, line?: number): {
+  qualifiedSymbol: string;
   returnType?: string;
   variableType?: string;
   params: Array<{ name: string; type: string }>;
@@ -416,7 +417,8 @@ export function generatedStubSymbol(source: string, stub: string, name: string, 
     const type = knownType(param.type);
     return type ? [{ name: param.name, type }] : [];
   });
-  return returnType || item.type || params.length ? { returnType, variableType: item.type, params } : null;
+  const qualifiedSymbol = item.key.slice(item.key.indexOf(':') + 1).replace(/^\./, '');
+  return returnType || item.type || params.length ? { qualifiedSymbol, returnType, variableType: item.type, params } : null;
 }
 
 /**

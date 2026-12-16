@@ -35,6 +35,7 @@ import {
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
 import { generatedStubPath } from './backend/inferredEnrichment';
+import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
 import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
 import { spawnProcess } from './backend/processManager';
 import { PythonStubStateCodeLensProvider } from './pythonStubStateLens';
@@ -597,6 +598,7 @@ export async function runInfer(
       }));
       continue;
     }
+    invalidatePyreflyTypeQueries(workspaceRoot);
     for (const scriptsRoot of scriptRoots) {
       // Discovery is visible: every root that enters the pipeline shows up
       // in the channel (a custom assetsRoot run must name its root, the
@@ -637,6 +639,7 @@ export async function runInfer(
             return stub && (outputTimes.get(paths.normalize(stub)) ?? -1) >= mtime;
           })) {
             logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
+            for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base'); }
             enrichWireSignatures();
             continue;
           }
@@ -735,6 +738,7 @@ export async function runInfer(
         const cwd = paths.join(scriptsRoot, directory);
         const role = directory ? pythonProcessFromPath(cwd) : null;
         const searchPaths = role ? [cwd, processStubRoot(stubDir, role), ...sharedPaths] : sharedPaths;
+        const roleExitStart = exitCodes.length;
         let targets: string[] = [];
         let length = 0;
         for (const source of files) {
@@ -747,6 +751,9 @@ export async function runInfer(
           length += source.length + 3;
         }
         await runBatch(cwd, searchPaths, targets);
+        if (exitCodes.slice(roleExitStart).every(code => code === 0)) {
+          markPyreflyTypeRoleReady(workspaceRoot, role ?? 'base');
+        }
       }
       if (fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
         await cache?.update(cacheKey, fingerprint);
@@ -934,11 +941,23 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   }, 1200);
   const watcher = vscode.workspace.createFileSystemWatcher('**/scripts/**/*.py');
+  const invalidateScriptPath = (file: string): void => {
+    const normalized = file.replace(/\\/g, '/');
+    if (!normalized.includes('/scripts/') || !/\.py$/i.test(normalized)) { return; }
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+    if (folder) { invalidatePyreflyTypeQueries(folder.uri.fsPath); }
+  };
   const onSourceFile = (uri: vscode.Uri): void => {
+    invalidateScriptPath(uri.fsPath);
     if (!uri.fsPath.replace(/\\/g, '/').includes(`/${managedDirName()}/`)) { refresh.schedule(); }
   };
   context.subscriptions.push(watcher, watcher.onDidCreate(onSourceFile),
-    watcher.onDidChange(onSourceFile), watcher.onDidDelete(onSourceFile), refresh,
+    watcher.onDidChange(onSourceFile), watcher.onDidDelete(onSourceFile),
+    vscode.workspace.onDidChangeTextDocument(event => invalidateScriptPath(event.document.fileName)),
+    vscode.workspace.onDidSaveTextDocument(document => {
+      invalidateScriptPath(document.fileName);
+      if (document.fileName.replace(/\\/g, '/').includes('/scripts/') && /\.py$/i.test(document.fileName)) { refresh.schedule(); }
+    }), refresh,
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.infer.enabled')) { generatedStubsDidChange.fire(); }
       if (['kbengine.infer.enabled', 'kbengine.infer.pyreflyPath', 'kbengine.infer.pythonVersion']

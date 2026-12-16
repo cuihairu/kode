@@ -63,6 +63,8 @@ Batch success is verified against the exact .py to .pyi mapping under each role'
 
 Generated business stubs remain source-mapped hint candidates and never enter Python import search paths. Declarations bind one-to-one by scope/name; `Incomplete`, `Any`, and `Unknown` are discarded. Each role writes to its own output tree, so a failed batch does not block another role.
 
+Pyrefly candidates are published into `TypeQueryService` under workspace/assets root, process, module and qualified symbol. Dirty documents are rejected. Python document edits invalidate the workspace generation immediately; only a successful role batch or a verified cache hit re-enables disk candidates, so changed dependencies cannot keep serving the previous fact.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

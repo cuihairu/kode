@@ -57,7 +57,7 @@
 - [x] KTYPE-15 [P0] （KTYPE-10、KTYPE-14）检查真实进程搜索路径。配置字段和实体方法经业务原始 import 推导出具体类型，上一轮 generated 不进输入。（真实 Pyrefly 1.5.2/Python 3.7 fixture 验证：原路径下 `from config.GameTables import GAME_ITEMS` 字段为 Incomplete、`Avatar` 方法为 list[int]；加入 scripts/data 后字段推为 int。runInfer 在目录存在时加入该搜索路径；测试确认目标仅含原始 scripts 源，generated 不作为目标/搜索路径。定向回归通过，git diff --check 通过；tsc 在本机运行超时未完成。）
 - [x] KTYPE-16 [P0] （KTYPE-15）校验批次输出清单。零退出零文件、缺失目标、错误角色、过期版本均不能提交为完整结果。（每批按目标源文件精确映射预期 `.pyi`，校验目标在正确角色输出目录且 mtime 不早于源文件和当前批次；缺失/错角色/旧产物将批次记为 -1，失败不更新完整缓存指纹。新增 3 类负例；inferPipeline 58 项通过，唯一失败为 Windows `sh -c` 环境进程测试退出 3221225794；git diff --check 通过，tsc 本机运行超时未完成。）
 - [x] KTYPE-17 [P0] （KTYPE-16、KAPI-05）隔离低质量业务桩。Incomplete、缺失成员或模块遮蔽不得降低已有精确类型，失败批次保留独立角色结果。（消费端只用源文件映射的候选生成悬停/内联提示，不把 generated 加入 import 搜索路径；按作用域/名称一对一绑定，过滤 Incomplete/Any/Unknown；KAPI-05 已锁定模块不遮蔽；新增缺少成员/Incomplete 不提示、Base 失败不影响 Cell 成功且角色输出独立测试。provider 15/15、inferPipeline 59/60；唯一失败为 Windows `sh -c` 环境测试退出 3221225794。）
-- [ ] KTYPE-18 [P0] （KTYPE-04、KTYPE-17）按限定符号将 Pyrefly 候选写入统一查询。未保存缓冲区和更新后的依赖拒收旧磁盘结果。
+- [x] KTYPE-18 [P0] （KTYPE-04、KTYPE-17）按限定符号将 Pyrefly 候选写入统一查询。未保存缓冲区和更新后的依赖拒收旧磁盘结果。（`queryPyreflyTypeFact` 将候选写入/读取 `TypeQueryService`，键含工作区/资产根、进程、模块与限定符号；source change/save/watcher 立即失效工作区代次，角色批次成功或缓存校验命中后恢复，dirty 文档不读磁盘候选；Service.clear 版本栅栏阻止失效前 pending resolver 回写。新增查询、dirty/依赖失效和 pending 回包测试；TypeQuery/Provider 22/22，inferPipeline 59/60（唯一既有 Windows `sh -c` 失败，3221225794），tsc -p ./ --noEmit 通过。）
 
 ### KTYPE · 增量更新与消费者迁移
 

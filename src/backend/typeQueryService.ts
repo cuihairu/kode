@@ -10,6 +10,14 @@ interface VersionedFact {
 export class TypeQueryService {
   private readonly facts = new Map<string, VersionedFact>();
   private readonly pending = new Map<string, Promise<TypeFact | null>>();
+  private revision = 0;
+
+  /** Drop every cached fact and fence off resolvers started before invalidation. */
+  clear(): void {
+    this.revision += 1;
+    this.facts.clear();
+    this.pending.clear();
+  }
 
   read(key: TypeQueryKey, version: number): TypeFact | null {
     const entry = this.facts.get(typeQueryKeyId(key));
@@ -44,7 +52,9 @@ export class TypeQueryService {
     const existing = this.pending.get(pendingKey);
     if (existing) { return existing.then(fact => fact && deserializeTypeFact(serializeTypeFact(fact))); }
 
+    const revision = this.revision;
     const pending = Promise.resolve().then(resolve).then(fact => {
+      if (revision !== this.revision) { return null; }
       const current = this.facts.get(id);
       if (current && current.version > version) { return null; }
       if (!current || current.version < version) {
