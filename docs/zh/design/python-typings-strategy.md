@@ -67,7 +67,7 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 `TypeQueryService` 同时维护符号依赖有向边和反向调用方查询。符号删除/改名会清理关联边并淘汰依赖结果；移除工作区时按规范化根路径隔离清理。
 
-推导缓存将每个模块的类型签名与普通源码值分开。`PRICE = 100` 改为 `PRICE = 200` 时签名不变，改为 `PRICE = '200'` 时签名变化。显式 `Literal[...]` 的值仍参与签名，并单独记录 Literal 指纹。`comparePythonTypeFingerprints` 只报告签名或 Literal 依赖变化的模块；KTYPE-21 将用该模块列表选择性调度 stubgen。Python 解析不确定时保守地对完整源码做哈希，避免漏掉类型变化。
+推导缓存将每个模块的类型签名与普通源码值分开。`PRICE = 100` 改为 `PRICE = 200` 时签名不变，改为 `PRICE = '200'` 时签名变化。显式 `Literal[...]` 的值仍参与签名，并单独记录 Literal 指纹。后台运行按文件比较签名，仅对变化模块调用 stubgen；无关桩文件的时间戳保持不变。已有防抖调度器会合并连续保存，并在批次执行期间有新保存时，结束后仅补一轮最新状态。工具、配置和基础桩变更仍会使整个脚本根目录失效。Python 解析不确定时保守地对完整源码做哈希，避免漏掉类型变化。
 
 ```text
 pyrefly stubgen --python-version <version> --include-private

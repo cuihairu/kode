@@ -568,15 +568,18 @@ describe('runInfer(推断执行器)', () => {
     const options = { silent: true, reuse: true };
     await runInfer(context, deps, options);
     const firstRuns = stubgenRuns;
+    const unrelatedStub = path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi');
+    const unrelatedMtime = fs.statSync(unrelatedStub).mtimeMs;
     fs.writeFileSync(main, 'import KBEngine\nPRICE = 200\n');
     await runInfer(context, deps, options);
     expect(stubgenRuns).toBe(firstRuns);
     fs.writeFileSync(main, "import KBEngine\nPRICE = '200'\n");
     await runInfer(context, deps, options);
-    expect(stubgenRuns).toBe(firstRuns + 2);
+    expect(stubgenRuns).toBe(firstRuns + 1);
     fs.writeFileSync(main, 'import KBEngine\nPRICE: Literal[300] = 300\n');
     await runInfer(context, deps, options);
-    expect(stubgenRuns).toBe(firstRuns + 4);
+    expect(stubgenRuns).toBe(firstRuns + 2);
+    expect(fs.statSync(unrelatedStub).mtimeMs).toBe(unrelatedMtime);
   });
   it('reuse fingerprint includes inference capabilities and reruns when they change', async () => {
     const { root, scriptsRoot, files } = makeTmpWorkspace();

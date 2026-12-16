@@ -617,14 +617,16 @@ export async function runInfer(
         logInferLine(l10nText('no python sources under {root}; skipped', { root: scriptsRoot }));
         continue;
       }
-      const cacheKey = `infer.generated.v3:${scriptsRoot}`;
+      const cacheKey = `infer.generated.v4:${scriptsRoot}`;
+      const moduleCachePrefix = `infer.module.v1:${scriptsRoot}:`;
       let fingerprint: string | undefined;
       let valueFingerprint: string | undefined;
+      let pythonTypeInputs: Array<readonly [string, string, string, string]> | undefined;
       const valueCacheKey = `infer.values.v1:${scriptsRoot}`;
       if (cache && deps.listInferenceFiles) {
         const sourceMeta = new Map(sourceTree.map(([file, mtime, size]) => [file, { mtime, size }]));
         const nonPythonInputs = sourceTree.filter(([file]) => !file.endsWith('.py'));
-        const pythonTypeInputs = sources.map(source => {
+        pythonTypeInputs = sources.map(source => {
           const meta = sourceMeta.get(source) ?? { mtime: 0, size: 0 };
           try {
             const fingerprints = pythonTypeFingerprints(fs.readFileSync(source, 'utf8'));
@@ -645,24 +647,8 @@ export async function runInfer(
         }));
         fingerprint = createHash('sha256').update(JSON.stringify([
           pyreflyPath, version, binary.mtimeMs, [...capabilities.supported].sort(),
-          pythonVersion, managedDir, stubDir, configs, nonPythonInputs, pythonTypeInputs.map(([file, signature, literals]) => [file, signature, literals]), stubTree
+          pythonVersion, managedDir, stubDir, configs, nonPythonInputs, stubTree
         ])).digest('hex');
-        if (options.reuse && cache.get(cacheKey) === fingerprint) {
-          const outputRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
-          const output = deps.exists(outputRoot) ? await deps.listInferenceFiles(outputRoot, /\.pyi$/) : [];
-          const outputFiles = new Set(output.map(([file]) => paths.normalize(file)));
-          if (sourceTree.every(([source]) => {
-            if (!source.endsWith('.py')) { return true; }
-            const stub = generatedStubPath(workspaceRoot, managedDir, source);
-            return stub && outputFiles.has(paths.normalize(stub));
-          })) {
-            logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
-            for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base'); }
-            if (valueFingerprint) { await cache?.update(valueCacheKey, valueFingerprint); }
-            enrichWireSignatures();
-            continue;
-          }
-        }
       }
       // KBEngine demo/business scripts commonly use `from config.X import ...`
       // for generated tables stored under scripts/data/config. Python's runtime
@@ -683,6 +669,32 @@ export async function runInfer(
         if (group) { group.push(source); }
         else { byRole.set(key, [source]); }
       }
+      let targetsToRun = sources;
+      if (options.reuse && cache && deps.listInferenceFiles && fingerprint) {
+        const previousEnvironment = cache.get<string>(cacheKey);
+        const environmentChanged = previousEnvironment !== fingerprint;
+        const signatureByFile = new Map(pythonTypeInputs?.map(([file, signature, literals]) => [file, `${signature}:${literals}`]) ?? []);
+        const outputRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
+        const output = deps.exists(outputRoot) ? await deps.listInferenceFiles(outputRoot, /\.pyi$/) : [];
+        const outputFiles = new Set(output.map(([file]) => paths.normalize(file)));
+        targetsToRun = sources.filter(source => {
+          const generated = generatedStubPath(workspaceRoot, managedDir, source);
+          const moduleKey = `${moduleCachePrefix}${createHash('sha1').update(source).digest('hex')}`;
+          const unchanged = cache.get<string>(moduleKey) === signatureByFile.get(source);
+          return environmentChanged || !unchanged || !generated || !outputFiles.has(paths.normalize(generated));
+        });
+        if (targetsToRun.length === 0) {
+          logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
+          for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base'); }
+          if (valueFingerprint) { await cache.update(valueCacheKey, valueFingerprint); }
+          enrichWireSignatures();
+          continue;
+        }
+        logInferLine(l10nText('incremental stubgen: {count} of {total} modules changed', { count: targetsToRun.length, total: sources.length }));
+      }
+      const targetsSet = new Set(targetsToRun);
+      for (const [directory, files] of byRole) { byRole.set(directory, files.filter(file => targetsSet.has(file))); }
+      for (const [directory, files] of [...byRole]) { if (files.length === 0) { byRole.delete(directory); } }
 
       const runBatch = async (cwd: string, searchPaths: string[], targets: string[]): Promise<void> => {
         // Stubgen writes paths relative to the common parent of the files in this invocation.
@@ -714,9 +726,9 @@ export async function runInfer(
         const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd });
         let batchCode = outcome.code;
         if (outcome.code === 0) {
-          // A zero process exit is not evidence that stubgen wrote the files
-          // requested for this role. Verify exact source-to-stub mappings and
-          // reject stale outputs left by an earlier run/version.
+      // A zero process exit is not evidence that stubgen wrote the files
+      // requested for this role. Verify exact source-to-stub mappings and
+      // reject stale outputs left by an earlier run/version.
           const missingOrStale = targets.filter(target => {
             const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
             const generated = paths.join(output, relative);
@@ -776,6 +788,11 @@ export async function runInfer(
       }
       if (fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
         await cache?.update(cacheKey, fingerprint);
+        for (const [file, signature, literals] of pythonTypeInputs ?? []) {
+          if (!targetsSet.has(file)) { continue; }
+          const moduleKey = `${moduleCachePrefix}${createHash('sha1').update(file).digest('hex')}`;
+          await cache?.update(moduleKey, `${signature}:${literals}`);
+        }
         if (valueFingerprint) { await cache?.update(valueCacheKey, valueFingerprint); }
       }
     }
