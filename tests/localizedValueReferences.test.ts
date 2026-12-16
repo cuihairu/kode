@@ -39,6 +39,20 @@ describe('localized configuration value references', () => {
     expect(result).toMatchObject({ status: 'resolved', text: '地图' });
   });
 
+  it('uses the same field-edge resolver for item, skill and map data tables', () => {
+    for (const example of [
+      { table: 'ITEMS', field: 'nameId', text: 'ITEMS = {1: {"nameId": 10001}}\n', translation: 'Sword' },
+      { table: 'SKILLS', field: 'descriptionId', text: 'SKILLS = {1: {"descriptionId": 10001}}\n', translation: 'Fireball' },
+      { table: 'MAPS', field: 'titleId', text: 'MAPS = {1: {"titleId": 10001}}\n', translation: 'Forest' }
+    ]) {
+      const result = resolve([
+        { file: 'source.py', text: example.text },
+        { file: 'lang.py', text: `LANG = {0: {"id": 10001, "en": "${example.translation}", "zh": "${example.translation}"}}\n` }
+      ], [{ sourceTableName: example.table, sourceField: example.field, targetTableName: 'LANG', targetIdColumn: 'id' }], example.table, 1);
+      expect(result).toMatchObject({ status: 'resolved', text: example.translation });
+    }
+  });
+
   it('returns explicit cycle, dynamic, missing, duplicate and unbound states', () => {
     expect(resolve([
       { file: 'a.py', text: 'A = {1: {"id": 1, "next": 2}}\n' }, { file: 'b.py', text: 'B = {2: {"id": 2, "next": 1}}\n' }
