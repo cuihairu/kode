@@ -1,5 +1,7 @@
+import * as path from 'path';
 import { deserializeTypeFact, serializeTypeFact, type TypeFact } from './typeFact';
 import { typeQueryKeyId, type TypeQueryKey } from './typeQueryKey';
+import { TypeDependencyGraph } from './typeDependencyGraph';
 
 interface VersionedFact {
   version: number;
@@ -10,13 +12,43 @@ interface VersionedFact {
 export class TypeQueryService {
   private readonly facts = new Map<string, VersionedFact>();
   private readonly pending = new Map<string, Promise<TypeFact | null>>();
+  private readonly dependencies = new TypeDependencyGraph();
   private revision = 0;
 
-  /** Drop every cached fact and fence off resolvers started before invalidation. */
+  /** Drop all facts and fence off resolvers started before invalidation. */
   clear(): void {
     this.revision += 1;
     this.facts.clear();
     this.pending.clear();
+    this.dependencies.clear();
+  }
+
+  recordDependencies(dependent: TypeQueryKey, dependencies: readonly TypeQueryKey[]): void {
+    for (const dependency of dependencies) { this.dependencies.record(dependent, dependency); }
+  }
+
+  dependentsOf(key: TypeQueryKey, transitive = false): TypeQueryKey[] {
+    return this.dependencies.dependentsOf(key, transitive);
+  }
+
+  /** Delete a renamed/removed symbol and evict facts that depended on it. */
+  remove(key: TypeQueryKey): TypeQueryKey[] {
+    const id = typeQueryKeyId(key);
+    const affected = this.dependencies.remove(key);
+    this.deleteFact(id);
+    for (const dependent of affected) { this.deleteFact(typeQueryKeyId(dependent)); }
+    return affected;
+  }
+
+  removeWorkspace(workspaceRoot: string): number {
+    const resolved = path.resolve(workspaceRoot).replace(/[\\/]+$/, '');
+    const normalized = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    const ids = [...this.facts.keys()].filter(id => {
+      try { return JSON.parse(id)[0] === normalized; } catch { return false; }
+    });
+    const removedNodes = this.dependencies.removeWorkspace(workspaceRoot);
+    for (const id of ids) { this.deleteFact(id); }
+    return Math.max(removedNodes, ids.length);
   }
 
   read(key: TypeQueryKey, version: number): TypeFact | null {
@@ -66,5 +98,12 @@ export class TypeQueryService {
     });
     this.pending.set(pendingKey, pending);
     return pending;
+  }
+
+  private deleteFact(id: string): void {
+    this.facts.delete(id);
+    for (const key of this.pending.keys()) {
+      if (key.startsWith(`${id}\u0000`)) { this.pending.delete(key); }
+    }
   }
 }

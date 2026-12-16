@@ -39,4 +39,43 @@ describe('versioned TypeQueryService', () => {
     expect(await pending).toBeNull();
     expect(service.read(key, 3)).toBeNull();
   });
+  it('records reverse and transitive caller edges, then clears them on delete without crossing roots', () => {
+    const service = new TypeQueryService();
+    const field: TypeQueryKey = { ...key, qualifiedSymbol: 'GameTables.GAME_ITEMS.price' };
+    const expression: TypeQueryKey = { ...key, qualifiedSymbol: 'Avatar.getPrice' };
+    const caller: TypeQueryKey = { ...key, moduleName: 'Shop', qualifiedSymbol: 'Shop.buy' };
+    const otherRoot: TypeQueryKey = { ...caller, workspaceRoot: 'D:/other', qualifiedSymbol: 'Shop.buy' };
+    service.recordDependencies(expression, [field]);
+    service.recordDependencies(caller, [expression]);
+    service.recordDependencies(otherRoot, [{ ...otherRoot, qualifiedSymbol: 'Shop.tax' }]);
+
+    expect(service.dependentsOf(field).map(item => item.qualifiedSymbol)).toEqual(['Avatar.getPrice']);
+    expect(service.dependentsOf(field, true).map(item => item.qualifiedSymbol).sort()).toEqual(['Avatar.getPrice', 'Shop.buy']);
+    service.write(field, 1, fact('int'));
+    service.write(expression, 1, fact('int'));
+    service.write(caller, 1, fact('None'));
+    const removed = service.remove(field);
+    expect(removed.map(item => item.qualifiedSymbol).sort()).toEqual(['Avatar.getPrice', 'Shop.buy']);
+    expect(service.read(field, 1)).toBeNull();
+    expect(service.read(expression, 1)).toBeNull();
+    expect(service.read(caller, 1)).toBeNull();
+    expect(service.dependentsOf(field, true)).toEqual([]);
+    expect(service.dependentsOf({ ...otherRoot, qualifiedSymbol: 'Shop.tax' })).toEqual([otherRoot]);
+  });
+
+  it('removes only one workspace dependency graph and its cached facts', () => {
+    const service = new TypeQueryService();
+    const local: TypeQueryKey = { ...key, qualifiedSymbol: 'Avatar.a' };
+    const localCaller: TypeQueryKey = { ...key, qualifiedSymbol: 'Avatar.b' };
+    const remote: TypeQueryKey = { ...key, workspaceRoot: 'D:/other', qualifiedSymbol: 'Avatar.a' };
+    const remoteCaller: TypeQueryKey = { ...remote, qualifiedSymbol: 'Avatar.b' };
+    service.recordDependencies(localCaller, [local]);
+    service.recordDependencies(remoteCaller, [remote]);
+    service.write(local, 1, fact('int'));
+    service.write(remote, 1, fact('str'));
+    expect(service.removeWorkspace('D:/project')).toBe(2);
+    expect(service.read(local, 1)).toBeNull();
+    expect(service.read(remote, 1)).toEqual(fact('str'));
+    expect(service.dependentsOf(remote)).toEqual([remoteCaller]);
+  });
 });

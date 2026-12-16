@@ -65,6 +65,8 @@ Generated business stubs remain source-mapped hint candidates and never enter Py
 
 Pyrefly candidates are published into `TypeQueryService` under workspace/assets root, process, module and qualified symbol. Dirty documents are rejected. Python document edits invalidate the workspace generation immediately; only a successful role batch or a verified cache hit re-enables disk candidates, so changed dependencies cannot keep serving the previous fact.
 
+`TypeQueryService` also records directed symbol dependencies with reverse caller lookup. Removing a renamed/deleted symbol clears its incident edges and evicts dependent facts; workspace removal is scoped by normalized root.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

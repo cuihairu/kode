@@ -65,6 +65,8 @@ flowchart TD
 
 Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `TypeQueryService`。未保存文档会被拒绝；Python 文档编辑立即使工作区推导代次失效，只有对应角色批次成功或完整缓存校验命中后才重新开放磁盘候选，避免依赖已更新时继续使用旧事实。
 
+`TypeQueryService` 同时维护符号依赖有向边和反向调用方查询。符号删除/改名会清理关联边并淘汰依赖结果；移除工作区时按规范化根路径隔离清理。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked
