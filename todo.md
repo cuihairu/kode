@@ -88,7 +88,7 @@
 - [x] KVAL-04 [P0] （KTYPE-05）按表、带类型主键和字段路径索引值及行列范围。整数 1 与字符串 "1"、不同根同名表独立。（新增 Python 模块字面量 dict 表的 `buildPythonConfigValueSnapshot`/精确查询；整数和字符串键保留类型，嵌套 dict/list 路径分段有类型，字段名和值均带 0 基 UTF-16 range 与源文件。不同 workspace root 使用不同快照；重复主键保留多行而查询返回空值，不最后写覆盖；动态值保留 unknown。tsc 与定向 4/4 Vitest 通过。）
 - [x] KVAL-05 [P0] （KVAL-01、KVAL-04）定义语言表绑定。验证表名、ID 和语种列，缺失或歧义时停用该绑定并提示原因。（新增显式 `LanguageTableBindingConfig` 与 `validateLanguageTableBinding`；不提供未采集的默认值。按确切表名检测缺失/跨文件歧义，检查 ID 列存在、静态且类型统一/无重复，语言 ID 唯一、语种列存在且单义；失败返回停用 reason/detail。4 组测试覆盖绑定通过与缺表、重名表、ID 异常和语言列异常；tsc 与 Vitest 通过。真实项目默认 binding 留待 KVAL-01 样例确认。）
 - [x] KVAL-06 [P0] （KVAL-05）建立语言记录查询。验证选定语言、明确回退、双缺失、重复 ID 四种结果。（新增 `queryLocalizedValue`：所选语言和有序 fallback ID 由调用方显式传入；区分选中命中、按序 fallback、双缺失、重复 ID、未配置语言与动态文本。空字符串按存在值返回，不猜空值语义；动态文本不会被静默 fallback 遮盖。5 个用例验证命中/回退顺序/双缺失/重复 ID/动态与空串；tsc 和定向测试通过。）
-- [ ] KVAL-07 [P0] （KVAL-03、KVAL-06、KTYPE-04）将常量引用绑定到语言记录。返回常量与记录两处位置，普通数字和无关模块同名常量不匹配。
+- [x] KVAL-07 [P0] （KVAL-03、KVAL-06、KTYPE-04）将常量引用绑定到语言记录。返回常量与记录两处位置，普通数字和无关模块同名常量不匹配。（新增 `resolveLocalizedConstantReference`：沿 import/赋值 alias 解析常量，来源模块必须显式 allowlist；拒绝非标识符、动态/循环/非标量，关联显式语言表绑定与选中/回退查询，结果携带调用方绑定、字面量定义、记录 ID 与文本 range。普通数字不作为常量符号，无关模块同名 ID 不匹配。3 组绑定测试与 KVAL-03 解析回归共 9/9，tsc 通过。）
 - [ ] KVAL-08 [P0] （KVAL-07）为可见范围注册语言行内提示。长文本截断，取消请求丢弃，源码哈希不变，禁用 Pyrefly 仍可显示。
 - [ ] KVAL-09 [P0] （KVAL-07）实现游戏文本 Hover。显示 ID、原文、多语言与回退标识，特殊 Markdown 字符按纯文本展示。
 - [ ] KVAL-10 [P1] （KVAL-09）分别提供常量与配置记录跳转。编辑或移动文件后仍定位新行，旧 URI 不再可用。

@@ -12,7 +12,11 @@ export interface PythonImportBinding {
 }
 
 export type PythonConstantResolution =
-  | { status: 'known'; value: PythonLiteralValue; definition: PythonGlobalLiteralFact; origin?: PythonGlobalLiteralFact }
+  | {
+      status: 'known'; value: PythonLiteralValue; definition: PythonGlobalLiteralFact;
+      /** Local binding visible to the caller (literal, assignment alias or import alias). */
+      binding: { uri: string; name: string; line: number; character: number };
+    }
   | { status: 'unknown'; reason: 'dynamic' | 'cycle' | 'ambiguous' | 'unavailable' };
 
 export interface PythonConstantSourceAccess {
@@ -146,16 +150,27 @@ export function resolvePythonModuleConstant(
     if (event.import) {
       const targetUri = access.resolveImport(uri, event.import.module);
       if (!targetUri) return { status: 'unknown', reason: 'unavailable' };
-      if (event.import.symbol) return resolve(targetUri, event.import.symbol, Number.POSITIVE_INFINITY, new Set([...stack, cycleKey]));
+      if (event.import.symbol) {
+        const imported = resolve(targetUri, event.import.symbol, Number.POSITIVE_INFINITY, new Set([...stack, cycleKey]));
+        return imported.status === 'known'
+          ? { ...imported, binding: { uri, name: event.import.local, line: event.import.line, character: event.import.character } }
+          : imported;
+      }
       return { status: 'unknown', reason: 'dynamic' };
     }
     const fact = event.fact!;
-    if (fact.value) return { status: 'known', value: fact.value, definition: fact };
+    if (fact.value) return {
+      status: 'known', value: fact.value, definition: fact,
+      binding: { uri, name: fact.name, line: fact.line, character: fact.character }
+    };
     const segments = expressionSegments(fact.expression);
     if (!segments) return { status: 'unknown', reason: 'dynamic' };
     const nextStack = new Set([...stack, cycleKey]);
     if (segments.length === 1) {
-      return resolve(uri, segments[0], event.offset, nextStack);
+      const alias = resolve(uri, segments[0], event.offset, nextStack);
+      return alias.status === 'known'
+        ? { ...alias, binding: { uri, name: fact.name, line: fact.line, character: fact.character } }
+        : alias;
     }
     const firstEvent = [...events].filter(candidate => candidate.local === segments[0] && candidate.offset < event.offset).at(-1);
     if (!firstEvent?.import) return { status: 'unknown', reason: 'unavailable' };
@@ -165,14 +180,22 @@ export function resolvePythonModuleConstant(
     if (imported.symbol) {
       const nestedPath = [imported.symbol, ...segments.slice(1, -1)].join('.');
       const nestedModule = access.resolveImport(baseUri, nestedPath);
-      if (nestedModule) return resolve(nestedModule, segments[segments.length - 1], Number.POSITIVE_INFINITY, nextStack);
+      if (nestedModule) {
+        const alias = resolve(nestedModule, segments[segments.length - 1], Number.POSITIVE_INFINITY, nextStack);
+        return alias.status === 'known'
+          ? { ...alias, binding: { uri, name: fact.name, line: fact.line, character: fact.character } }
+          : alias;
+      }
       return { status: 'unknown', reason: 'unavailable' };
     }
     const submodule = segments.length > 2
       ? access.resolveImport(baseUri, segments.slice(1, -1).join('.'))
       : baseUri;
     if (!submodule) return { status: 'unknown', reason: 'unavailable' };
-    return resolve(submodule, segments[segments.length - 1], Number.POSITIVE_INFINITY, nextStack);
+    const alias = resolve(submodule, segments[segments.length - 1], Number.POSITIVE_INFINITY, nextStack);
+    return alias.status === 'known'
+      ? { ...alias, binding: { uri, name: fact.name, line: fact.line, character: fact.character } }
+      : alias;
   };
 
   return resolve(moduleUri, name, Number.POSITIVE_INFINITY, new Set());
