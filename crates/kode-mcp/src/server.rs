@@ -155,6 +155,12 @@ impl KodeMcpServer {
                     limit.max(1),
                 )
             }
+            "query_type" => match arg_str("symbol") {
+                Some(symbol) => {
+                    crate::semantic_model::query_type_fact(&knowledge, &self.assets_root, &symbol)
+                }
+                None => Err("missing argument: symbol".to_string()),
+            },
             "index_status" => {
                 // P1 semantic face + P2 storage face merged; P1 keys kept as-is
                 // (do not break existing assertions).
@@ -271,7 +277,7 @@ impl ServerHandler for KodeMcpServer {
                  get_entity_model, get_type_graph, validate_defs, get_message_entry, \
                  encode_decode_sample, db_schema_preview, explain, get_final_config, \
                  get_entry_scripts, get_database_schema, why_setting, list_config_settings, \
-                 search_docs, search_symbols, protocol_frame, find_symbol, index_status, \
+                 search_docs, search_symbols, protocol_frame, find_symbol, query_type, index_status, \
                  find_references, query_xml, read_node, search, query_assets.",
             )
     }
@@ -448,6 +454,16 @@ impl ServerHandler for KodeMcpServer {
                             "limit": {"type": "integer", "description": "max matches (default 20)"}
                         }),
                         &["query"],
+                    ),
+                ),
+                Self::tool(
+                    "query_type",
+                    "Read one exact type fact from the already loaded DEF/types.xml/alias.xml snapshot. Accepts Entity.property, Entity.BaseMethods|CellMethods|ClientMethods.method, or type:Name. Returns a qualified symbol, recursive type expression, evidence location, and content version. This read-only query never triggers Python symbol discovery or a workspace scan; unsupported or dynamic resolution returns an explicit unknown fact.",
+                    schema_of(
+                        serde_json::json!({
+                            "symbol": {"type": "string", "description": "exact qualified symbol, e.g. Avatar.health, Avatar.CellMethods.onHit, or type:ITEMS"}
+                        }),
+                        &["symbol"],
                     ),
                 ),
                 Self::tool(

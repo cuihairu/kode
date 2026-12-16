@@ -199,6 +199,7 @@ verify:
 | ---------------- | -------- | ------------------------------------------------ |
 | `search`         | P1 (unify) | unified search, format + path filters           |
 | `find_symbol`    | P1       | Python class/function, XML type, def property definition |
+| `query_type`     | KTYPE-33 | exact DEF property/method or types.xml symbol → recursive type fact, evidence and content version; reads the loaded snapshot only |
 | `find_references`| P1       | references to a symbol/config across formats     |
 | `read_node`      | P1       | precise read of a section/function/XML element   |
 | `query_xml`      | P1       | element by path / attribute / namespace          |

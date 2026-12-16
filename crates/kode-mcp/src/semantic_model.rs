@@ -297,6 +297,230 @@ fn resolve_prop(
     resolve_with(kb, py, root, type_name, impl_full)
 }
 
+/// Read one exact symbol from the already loaded KB. This deliberately avoids
+/// `collect_symbols` and any workspace discovery: MCP type queries are bounded
+/// to the requested DEF/type declaration and the in-memory type tables.
+pub fn query_type_fact(kb: &AssetKnowledge, root: &Path, symbol: &str) -> Result<Value, String> {
+    let symbol = symbol.trim();
+    if symbol.is_empty() {
+        return Err("empty qualified symbol".into());
+    }
+    let mut source: Option<(String, usize, String)> = None;
+    let mut annotation: Option<Value> = None;
+    let mut via = Vec::new();
+    if let Some(type_name) = symbol.strip_prefix("type:") {
+        if let Some(decl) = kb.types.types.iter().find(|decl| decl.name == type_name) {
+            source = Some((
+                root.join("scripts/entity_defs/types.xml")
+                    .to_string_lossy()
+                    .into_owned(),
+                decl.line,
+                "types.xml declaration".into(),
+            ));
+            annotation = Some(type_expression_for_name(
+                kb,
+                type_name,
+                0,
+                &mut Vec::new(),
+                &mut via,
+            ));
+        } else if let Some(alias) = kb
+            .alias
+            .aliases
+            .iter()
+            .find(|alias| alias.name == type_name)
+        {
+            source = Some((
+                root.join("scripts/entity_defs/alias.xml")
+                    .to_string_lossy()
+                    .into_owned(),
+                alias.line,
+                "alias.xml declaration".into(),
+            ));
+            annotation = Some(type_expression_for_name(
+                kb,
+                &alias.alias_type,
+                0,
+                &mut Vec::new(),
+                &mut via,
+            ));
+        }
+    } else {
+        let parts: Vec<&str> = symbol.split('.').collect();
+        if parts.len() == 2 {
+            if let Some(def) = kb.defs.get(parts[0]) {
+                let matches: Vec<_> = def
+                    .model
+                    .properties
+                    .iter()
+                    .filter(|property| property.name == parts[1])
+                    .collect();
+                if matches.len() == 1 {
+                    let property = matches[0];
+                    source = Some((
+                        root.join(&def.rel_path).to_string_lossy().into_owned(),
+                        property.line.saturating_sub(1),
+                        format!("{}.{} DEF property", def.name, property.name),
+                    ));
+                    annotation = Some(type_expression_for_property(kb, property, &mut via));
+                } else if matches.len() > 1 {
+                    let candidates: Vec<_> = matches
+                        .iter()
+                        .map(|property| type_expression_for_property(kb, property, &mut via))
+                        .collect();
+                    let evidence: Vec<_> = matches.iter().map(|property| json!({
+                        "source": "engine", "uri": root.join(&def.rel_path),
+                        "line": property.line.saturating_sub(1), "version": fact_version(kb, &def.text),
+                        "detail": format!("duplicate declaration {}.{}", def.name, property.name)
+                    })).collect();
+                    return Ok(json!({
+                        "qualifiedSymbol": symbol,
+                        "type": {"kind": "conflict", "candidates": candidates},
+                        "evidence": evidence,
+                        "version": fact_version(kb, &def.text)
+                    }));
+                }
+            }
+        } else if parts.len() == 3 {
+            if let Some(def) = kb.defs.get(parts[0]) {
+                let (methods, section) = match parts[1] {
+                    "BaseMethods" => (&def.model.base_methods, "BaseMethods"),
+                    "CellMethods" => (&def.model.cell_methods, "CellMethods"),
+                    "ClientMethods" => (&def.model.client_methods, "ClientMethods"),
+                    _ => return Err(
+                        "qualified method must include BaseMethods, CellMethods, or ClientMethods"
+                            .into(),
+                    ),
+                };
+                let matches: Vec<_> = methods
+                    .iter()
+                    .filter(|method| method.name == parts[2])
+                    .collect();
+                if matches.len() == 1 {
+                    let method = matches[0];
+                    source = Some((
+                        root.join(&def.rel_path).to_string_lossy().into_owned(),
+                        method.line.saturating_sub(1),
+                        format!("{}.{}.{} DEF return", def.name, section, method.name),
+                    ));
+                    if let Some(return_type) = method.return_type.as_deref() {
+                        annotation = Some(type_expression_for_name(
+                            kb,
+                            return_type,
+                            0,
+                            &mut Vec::new(),
+                            &mut via,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    let Some((uri, line, detail)) = source else {
+        return Ok(json!({
+            "qualifiedSymbol": symbol,
+            "type": {"kind": "unknown", "reason": "exact symbol not found in loaded DEF/type declarations"},
+            "evidence": [],
+            "version": 0
+        }));
+    };
+    let source_text = if uri.ends_with("types.xml") {
+        kb.types_text.as_deref().unwrap_or("")
+    } else if uri.ends_with("alias.xml") {
+        kb.alias_text.as_deref().unwrap_or("")
+    } else {
+        kb.defs
+            .values()
+            .find(|def| root.join(&def.rel_path).to_string_lossy() == uri)
+            .map(|def| def.text.as_str())
+            .unwrap_or("")
+    };
+    let version = fact_version(kb, source_text);
+    Ok(json!({
+        "qualifiedSymbol": symbol,
+        "type": annotation.unwrap_or_else(|| json!({"kind": "unknown", "reason": "declaration has no supported type"})),
+        "evidence": [{"source": "engine", "uri": uri, "line": line, "version": version, "detail": format!("{detail}; via {}", via.join(" -> "))}],
+        "version": version
+    }))
+}
+
+fn fact_version(kb: &AssetKnowledge, source_text: &str) -> u64 {
+    let mut input = Vec::with_capacity(
+        source_text.len()
+            + kb.types_text.as_deref().unwrap_or("").len()
+            + kb.alias_text.as_deref().unwrap_or("").len()
+            + 2,
+    );
+    input.extend_from_slice(source_text.as_bytes());
+    input.push(0);
+    input.extend_from_slice(kb.types_text.as_deref().unwrap_or("").as_bytes());
+    input.push(0);
+    input.extend_from_slice(kb.alias_text.as_deref().unwrap_or("").as_bytes());
+    u64::from_le_bytes(
+        blake3::hash(&input).as_bytes()[..8]
+            .try_into()
+            .unwrap_or([0; 8]),
+    ) & ((1_u64 << 53) - 1)
+}
+
+fn type_expression_for_property(
+    kb: &AssetKnowledge,
+    property: &kode_parser::model::PropertyDef,
+    via: &mut Vec<String>,
+) -> Value {
+    match property.type_name.as_deref().unwrap_or("STRING") {
+        "ARRAY" => property.array_element.as_deref()
+            .map(|element| json!({"kind": "named", "name": "list", "args": [type_expression_for_property(kb, element, via)]}))
+            .unwrap_or_else(|| json!({"kind": "unknown", "reason": "array element type is missing"})),
+        "FIXED_DICT" => json!({"kind": "named", "name": "dict"}),
+        name => type_expression_for_name(kb, name, 0, &mut Vec::new(), via),
+    }
+}
+
+fn type_expression_for_name(
+    kb: &AssetKnowledge,
+    name: &str,
+    depth: usize,
+    seen: &mut Vec<String>,
+    via: &mut Vec<String>,
+) -> Value {
+    if depth > 8 || seen.iter().any(|visited| visited == name) {
+        return json!({"kind": "unknown", "reason": "type alias cycle or depth limit"});
+    }
+    if let Some((display, confidence)) = builtin_py(name) {
+        via.push(format!("builtin:{name}"));
+        return if confidence == Confidence::Unknown {
+            json!({"kind": "unknown", "reason": format!("{name} is dynamic")})
+        } else {
+            json!({"kind": "named", "name": display})
+        };
+    }
+    seen.push(name.to_string());
+    if let Some(decl) = kb.types.types.iter().find(|decl| decl.name == name) {
+        via.push(format!("types.xml:{name}"));
+        let result = match decl.kind {
+            TypeKind::Array => decl.element_ref.as_deref()
+                .map(|element| json!({"kind": "named", "name": "list", "args": [type_expression_for_name(kb, element, depth + 1, seen, via)]}))
+                .unwrap_or_else(|| json!({"kind": "unknown", "reason": "array element type is missing"})),
+            TypeKind::FixedDict if decl.implemented_by_symbol.is_some() => json!({"kind": "unknown", "reason": "implementedBy requires Python symbol indexing"}),
+            TypeKind::FixedDict => json!({"kind": "named", "name": "dict"}),
+            TypeKind::Builtin => decl.directive.as_deref()
+                .map(|target| type_expression_for_name(kb, target, depth + 1, seen, via))
+                .unwrap_or_else(|| json!({"kind": "unknown", "reason": "built-in type has no directive"})),
+        };
+        seen.pop();
+        return result;
+    }
+    if let Some(alias) = kb.alias.aliases.iter().find(|alias| alias.name == name) {
+        via.push(format!("alias.xml:{name}"));
+        let result = type_expression_for_name(kb, &alias.alias_type, depth + 1, seen, via);
+        seen.pop();
+        return result;
+    }
+    seen.pop();
+    json!({"kind": "unknown", "reason": format!("unresolved type {name}")})
+}
+
 /// single resolution for tests (builds the complete implementedBy symbol table).
 #[cfg(test)]
 fn res(kb: &AssetKnowledge, py: &[PySymbol], root: &Path, name: &str) -> ResolvedPyType {

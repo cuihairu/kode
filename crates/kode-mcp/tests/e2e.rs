@@ -52,7 +52,7 @@ fn payload_of(result: CallToolResult) -> Value {
 }
 
 #[tokio::test]
-async fn list_tools_exposes_all_twenty_five() {
+async fn list_tools_exposes_all_twenty_six() {
     let client = connect().await;
     let tools = client.list_all_tools().await.expect("list_tools");
     let mut names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
@@ -76,6 +76,7 @@ async fn list_tools_exposes_all_twenty_five() {
             "list_config_settings",
             "protocol_frame",
             "query_assets",
+            "query_type",
             "query_excel",
             "query_xml",
             "read_node",

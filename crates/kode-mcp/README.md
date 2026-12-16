@@ -19,6 +19,7 @@ no Node dependency.
 | `get_final_config` | — | kode-parser `resolve_config` over `{root}/res/server/kbengine.xml` (+ vendored defaults): merged tree with source comments, telnet summary, built-in engine default ports, dbmgr interface (passwords never returned) |
 | `get_entry_scripts` | — | per-component entry module (config `entryScriptFile` override or engine default `kbemain`), `scripts/<role>/<module>.py` existence, shared `scripts/kbengine.py` wrapper (CFG-006 same convention) |
 | `get_database_schema` | optional `entity` | kode-server `databaseSchema/build` (C-16 same source): tables/columns with type labels + def source refs + table index |
+| `query_type` | exact `symbol` (`Entity.property`, `Entity.CellMethods.method`, or `type:Name`) | Read-only `TypeFact` from the loaded DEF/types.xml/alias.xml snapshot; returns the qualified symbol, recursive type, source evidence and content version without scanning Python or the workspace |
 
 Tool-level failures (unknown entity/type) come back as `is_error: true`
 results with the reason — never a fake success.
