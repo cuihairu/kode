@@ -1,6 +1,7 @@
 // KODE-ARCH-001 pure-move split from src/languageProviders.ts (zero behavior change).
 import * as nodeFs from 'fs';
 import * as path from 'path';
+import { createHash } from 'crypto';
 import * as vscode from 'vscode';
 import { documentEventCacheKey, findEventCallsCached } from '../eventApi';
 import { EntityMappingManager } from '../entityMapping';
@@ -17,6 +18,17 @@ import { apiDocDomainsForFace, formatApiDocHover, formatApiDocSupplement, getKbe
 import { currentHoverLanguageEnv, readHoverLanguageSetting, resolveHoverLanguage } from '../hoverLocale';
 import { hasLocalReturnCandidate, matchingAssignments, resolveLocalVariableReturnTypeFromSnapshot } from '../backend/pythonReturnTypeInference';
 import { inferDefReturnFromBody } from '../backend/functionReturnBodyInference';
+import {
+  annotationFromTypeExpression,
+  createImportedCallTypeResolver,
+  typeExpressionFromAnnotation,
+  uniqueQualifiedFunctionName,
+  type FunctionBodyInferenceResolvers,
+  type ImportedPythonModule
+} from '../backend/functionBodyTypeAdapter';
+import { pyreflyTypeQueries } from '../backend/pyreflyTypeFacts';
+import type { TypeFact } from '../backend/typeFact';
+import type { TypeQueryKey } from '../backend/typeQueryKey';
 import { inferLocalReturnTypeFromRust } from '../backend/localReturnTypeRust';
 import { serveSignatureHelpFromRust } from '../backend/kodeCoreShadowFaces';
 import { flowVersionKeyForDocument } from '../flowVersionKey';
@@ -267,6 +279,8 @@ async function attachCellDataLifecycleNote(
   // No existing hover: the annotation becomes its own hover (drop the leading separator)
   return new vscode.Hover(new vscode.MarkdownString(note.replace(/^\n\n---\n\n/, '')));
 }
+
+const importedTypeSourceVersions = new Map<string, { digest: string; version: number }>();
 
 export class KBEngineHoverProvider implements vscode.HoverProvider {
   // The entity def method annotation surface (user order: marking KBEngine functions by name alone is unsound) needs the
@@ -569,7 +583,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       const docLines = getDocumentLines(document);
       if (!localReturnAttempted && hasLocalReturnCandidate(docLines, position.line, word)) {
         const stopQuery = timer?.start('annotation-query');
-        const resolveInferred = async (): Promise<ReturnType<typeof resolveLocalVariableReturnTypeFromSnapshot>> => {
+        const resolveRaw = async (): Promise<ReturnType<typeof resolveLocalVariableReturnTypeFromSnapshot>> => {
           try {
             const fromRust = await inferLocalReturnTypeFromRust(
               docLines,
@@ -618,31 +632,135 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           }
           const candidates = matchingAssignments(docLines, position.line, word);
           for (const candidate of candidates) {
-            const bodyLocator: DefPropertyLocator = (fullPath, rootSymbol) =>
-              typeof bodyManager.resolvePropertyDefinitionInfo !== 'function'
-                ? Promise.resolve(null)
-                : bodyManager.resolvePropertyDefinitionInfo(document.fileName, fullPath, rootSymbol);
-            const bodyAnnotate = (raw: string) => resolveEntityAnnotationTypeWithReason(bodyRoot, raw);
-            const bodyDictValue = (containerAnnotation: string, keyLiteral?: string | null) => {
-              if (keyLiteral != null) {
-                const fieldType = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, keyLiteral, false);
-                if (fieldType !== null) {
-                  return fieldType;
+            const bodyResolversFor = (sourceFile: string): FunctionBodyInferenceResolvers => ({
+              locator: (fullPath, rootSymbol) =>
+                typeof bodyManager.resolvePropertyDefinitionInfo !== 'function'
+                  ? Promise.resolve(null)
+                  : bodyManager.resolvePropertyDefinitionInfo(sourceFile, fullPath, rootSymbol),
+              annotate: raw => resolveEntityAnnotationTypeWithReason(bodyRoot, raw),
+              resolveDictValue: (containerAnnotation, keyLiteral) => {
+                if (keyLiteral != null) {
+                  const fieldType = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, keyLiteral, false);
+                  if (fieldType !== null) { return fieldType; }
                 }
+                const withNone = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, 'get', true);
+                return withNone !== null && withNone.endsWith(' | None')
+                  ? withNone.slice(0, -' | None'.length)
+                  : null;
               }
-              const withNone = resolveEntityFixedDictMember(bodyRoot, containerAnnotation, 'get', true);
-              return withNone !== null && withNone.endsWith(' | None')
-                ? withNone.slice(0, -' | None'.length)
-                : null;
+            });
+            const bodyResolvers = bodyResolversFor(document.fileName);
+            const callerProcess = queryKey.process;
+            const moduleProvider = async (_importer: TypeQueryKey, importName: string): Promise<ImportedPythonModule | null> => {
+              const relative = importName.replace(/\\/g, '/').replace(/^\.+/, '').split('/').filter(Boolean);
+              if (relative.length === 0) { return null; }
+              const moduleFile = relative.join(path.sep);
+              const moduleRoots = [path.join(scriptsRoot, 'data'), scriptsRoot, path.join(scriptsRoot, 'common')];
+              let importedFile: string | undefined;
+              for (const importRoot of moduleRoots) {
+                for (const candidateFile of [
+                  path.join(importRoot, `${moduleFile}.py`),
+                  path.join(importRoot, moduleFile, '__init__.py')
+                ]) {
+                  if (nodeFs.existsSync(candidateFile)) { importedFile = candidateFile; break; }
+                }
+                if (importedFile) { break; }
+              }
+              if (!importedFile) { return null; }
+              const role = pythonProcessFromPath(importedFile);
+              if (role && role !== callerProcess) { return null; }
+              const openDocument = vscode.workspace.textDocuments.find(item =>
+                path.resolve(item.uri.fsPath).toLowerCase() === path.resolve(importedFile!).toLowerCase()
+              );
+              const source = openDocument?.getText() ?? nodeFs.readFileSync(importedFile, 'utf8');
+              const versionKey = `${queryKey.workspaceRoot}\u0000${callerProcess}\u0000${importedFile}`;
+              const digest = createHash('sha1').update(source).digest('hex');
+              const prior = importedTypeSourceVersions.get(versionKey);
+              const editorVersion = openDocument && Number.isInteger(openDocument.version) ? openDocument.version : 0;
+              const version = prior && prior.digest === digest
+                ? Math.max(prior.version, editorVersion)
+                : Math.max((prior?.version ?? 0) + 1, editorVersion);
+              importedTypeSourceVersions.set(versionKey, { digest, version });
+              const moduleName = relative.join('.');
+              return {
+                key: { ...queryKey, moduleName, qualifiedSymbol: '' },
+                version: openDocument ? Math.max(version, openDocument.version) : version,
+                lines: source.split(/\r?\n/),
+                uri: openDocument?.uri.toString() ?? vscode.Uri.file(importedFile).toString(),
+                resolvers: bodyResolversFor(importedFile)
+              };
             };
+            const importedCall = createImportedCallTypeResolver(
+              pyreflyTypeQueries, queryKey, docLines, bodyResolvers, moduleProvider
+            );
+            const qualifiedMethod = uniqueQualifiedFunctionName(docLines, candidate.methodName);
+            if (!qualifiedMethod) { continue; }
             const bodyInferred = await inferDefReturnFromBody(
-              docLines, candidate.methodName, bodyLocator, bodyAnnotate, bodyDictValue
+              docLines, candidate.methodName,
+              bodyResolvers.locator, bodyResolvers.annotate,
+              bodyResolvers.resolveDictValue,
+              undefined,
+              qualifiedMethod,
+              importedCall
             );
             if (bodyInferred && bodyInferred.annotation !== 'Any') {
-              return { target: word, annotation: bodyInferred.annotation, methodName: candidate.methodName };
+              return {
+                target: word,
+                annotation: bodyInferred.annotation,
+                methodName: candidate.methodName,
+                sourceUri: document.uri.toString(),
+                sourceLine: bodyInferred.returnLines[0]
+              };
             }
           }
           return null;
+        };
+        const workspaceRoot = getWorkspaceRootForDocument(document) ?? path.dirname(document.fileName);
+        const configuredAssetsRoot = (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
+        let scriptsRoot = path.dirname(document.fileName);
+        while (path.basename(scriptsRoot).toLowerCase() !== 'scripts') {
+          const parent = path.dirname(scriptsRoot);
+          if (parent === scriptsRoot) { scriptsRoot = workspaceRoot; break; }
+          scriptsRoot = parent;
+        }
+        const relativeModule = path.relative(scriptsRoot, document.fileName).replace(/\\/g, '/').replace(/\.py$/i, '');
+        const moduleName = relativeModule.split('/').filter(Boolean).join('.') || path.basename(document.fileName, '.py');
+        const assetsRoot = configuredAssetsRoot
+          ? path.resolve(workspaceRoot, configuredAssetsRoot)
+          : scriptsRoot;
+        const queryKey: TypeQueryKey = {
+          workspaceRoot,
+          assetsRoot,
+          process: pythonProcessFromPath(document.fileName) ?? 'base',
+          moduleName,
+          qualifiedSymbol: `hover-return:${word}:${position.line}:${position.character}:v${Number.isInteger(document.version) ? document.version : 0}:${createHash('sha1').update(document.getText()).digest('hex')}`
+        };
+        const queryVersion = Number.isInteger(document.version) ? Math.max(0, document.version) : 0;
+        const resolveInferred = async (): Promise<ReturnType<typeof resolveLocalVariableReturnTypeFromSnapshot>> => {
+          const fact = await pyreflyTypeQueries.query(queryKey, queryVersion, async (): Promise<TypeFact | null> => {
+            const inferred = await resolveRaw();
+            if (!inferred) { return null; }
+            return {
+              type: typeExpressionFromAnnotation(inferred.annotation),
+              evidence: [{
+                source: 'inference',
+                uri: inferred.sourceUri ?? document.uri.toString(),
+                line: inferred.sourceLine ?? position.line,
+                version: queryVersion,
+                detail: inferred.methodName
+              }]
+            };
+          });
+          if (!fact) { return null; }
+          const annotation = annotationFromTypeExpression(fact.type);
+          if (!annotation) { return null; }
+          return {
+            target: word,
+            annotation,
+            methodName: fact.evidence.find(item => item.detail)?.detail ?? '',
+            sourceUri: fact.evidence[0]?.uri,
+            sourceLine: fact.evidence[0]?.line
+          };
         };
         return resolveInferred().then(inferred => {
           deadline.dispose();
@@ -652,7 +770,12 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
             return this.provideHoverTimed(document, position, token, timer, rustHoverAttempted, true);
           }
           const markdown = new vscode.MarkdownString();
-          markdown.appendMarkdown(formatInferredReturnHover(inferred.target, inferred.annotation, inferred.methodName));
+          const sourceName = inferred.sourceUri
+            ? `${path.basename(inferred.sourceUri)}:${(inferred.sourceLine ?? 0) + 1}`
+            : undefined;
+          markdown.appendMarkdown(formatInferredReturnHover(
+            inferred.target, inferred.annotation, inferred.methodName, sourceName
+          ));
           return new vscode.Hover(markdown);
         });
       }

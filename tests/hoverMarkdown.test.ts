@@ -66,6 +66,9 @@ describe('hover 文本格式化(IDE-ARC-003)', () => {
     expect(formatInferredReturnHover('data', 'Dict[str, int]', 'get_data')).toBe(
       '**data: Dict[str, int]**\n\n推导自 get_data() 返回注解'
     );
+    expect(formatInferredReturnHover('data', 'list[int]', 'get_data', 'Avatar.py:12')).toBe(
+      '**data: list[int]**\n\n推导自 get_data() 返回注解（Avatar.py:12）'
+    );
   });
 
   it('事件统计标注:注册/触发计数一行', () => {

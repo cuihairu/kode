@@ -79,6 +79,8 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 跨模块函数调用使用显式导入绑定（包括别名）和模块提供器。候选目标必须与调用方的工作区、资产根和进程角色一致。调用方到被调用方的依赖边写入 `TypeQueryService`；活动遍历再次遇到相同键时停止递归并返回未知。模块缺失或身份不唯一时保持未命中。
 
+局部返回类型 Hover 现在以带版本的 `TypeFact` 写入统一查询服务。键包含源码缓冲区哈希，未保存编辑优先；重新打开且内容已变化的缓冲区也不会复用旧结果。关闭 Pyrefly 生成后，本地解析仍可运行；证据记录推导来源位置，Hover 会显示来源。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

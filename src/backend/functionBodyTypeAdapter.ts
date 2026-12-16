@@ -14,6 +14,7 @@ import { typeQueryKeyId, type TypeQueryKey } from './typeQueryKey';
 import { TypeQueryService } from './typeQueryService';
 import { extractFileImports } from './pythonReturnTypeInference';
 import type { ImportedCallTypeResolver } from './functionReturnBodyInference';
+import { buildExprContext, findAllFunctions, functionName, functionQualifiedName } from './typeExpressionAst';
 
 export interface FunctionBodyInferenceResolvers {
   locator: DefPropertyLocator;
@@ -27,12 +28,20 @@ export interface ImportedPythonModule {
   version: number;
   lines: readonly string[];
   uri?: string;
+  resolvers?: FunctionBodyInferenceResolvers;
 }
 
 export type ImportedPythonModuleProvider = (
   importer: TypeQueryKey,
   moduleName: string
 ) => Promise<ImportedPythonModule | null>;
+
+/** Return the AST scope path only when the name identifies one function in this module. */
+export function uniqueQualifiedFunctionName(lines: readonly string[], name: string): string | null {
+  const context = buildExprContext(lines);
+  const matches = findAllFunctions(context).filter(fn => functionName(context, fn) === name);
+  return matches.length === 1 ? functionQualifiedName(context, matches[0]) : null;
+}
 
 function splitTopLevel(text: string, separator: string): string[] {
   const result: string[] = [];
@@ -88,7 +97,7 @@ export function functionBodyInferenceToFact(
   return { type: typeExpressionFromAnnotation(inferred.annotation), evidence: [evidence] };
 }
 
-function annotationFromTypeExpression(type: TypeExpression): string | null {
+export function annotationFromTypeExpression(type: TypeExpression): string | null {
   switch (type.kind) {
     case 'named':
       return type.args?.length
@@ -145,17 +154,18 @@ export function createImportedCallTypeResolver(
     active.add(targetId);
     service.recordDependencies(callerKey, [targetKey]);
     try {
+      const targetResolvers = imported.resolvers ?? resolvers;
       const fact = await service.query(targetKey, imported.version, async () => {
         const nestedResolver = createImportedCallTypeResolver(
-          service, targetKey, imported.lines, resolvers,
+          service, targetKey, imported.lines, targetResolvers,
           async (_nestedImporter, moduleName) => moduleProvider(targetKey, moduleName),
           active
         );
         const parts = binding!.symbol.split('.');
         const methodName = parts[parts.length - 1];
         const inferred = await inferDefReturnFromBody(
-          imported.lines, methodName, resolvers.locator, resolvers.annotate,
-          resolvers.resolveDictValue, resolvers.resolveRuntimeValueType,
+          imported.lines, methodName, targetResolvers.locator, targetResolvers.annotate,
+          targetResolvers.resolveDictValue, targetResolvers.resolveRuntimeValueType,
           binding!.symbol, nestedResolver
         );
         return inferred ? functionBodyInferenceToFact(inferred, imported.version, imported.uri) : null;

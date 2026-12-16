@@ -797,6 +797,9 @@ export interface LocalVariableReturnType {
   target: string;
   annotation: string;
   methodName: string;
+  sourceUri?: string;
+  /** 0-based source line */
+  sourceLine?: number;
 }
 
 /** IDE-HOV-017: file-level explicit import bindings -- `from X import n [as a]` binds the name

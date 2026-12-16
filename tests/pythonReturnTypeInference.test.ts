@@ -108,6 +108,45 @@ describe('返回类型推导(局部变量 hover)', () => {
       configurationOverrides.delete('kbengine');
     }
   });
+  it('外部 Pyrefly 关闭时，返回 Hover 仍优先使用未保存文档的函数体结果', async () => {
+    const { root, put } = setupWorkspace();
+    const file = put('scripts/base/Avatar.py', [
+      'def make_items():', '    return [1]', '', 'items = make_items()', ''
+    ].join('\n'));
+    workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'return-type' }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': false, 'hover.returnTypeInference': true });
+    const unsaved = [
+      'def make_items():', '    return ["draft"]', '', 'items = make_items()', ''
+    ].join('\n');
+    const document = pyDoc(unsaved, file);
+    const provider = new KBEngineHoverProvider(makeManager());
+    try {
+      const hover = await provider.provideHover(document, new Position(3, 1));
+      expect(hoverText(hover)).toContain('list[str]');
+      expect(hoverText(hover)).toContain('Avatar.py:2');
+    } finally {
+      configurationOverrides.delete('kbengine');
+    }
+  });
+  it('统一 Hover 通过显式导入和别名跨文件读取函数体结果', async () => {
+    const { root, put } = setupWorkspace();
+    const caller = put('scripts/base/Avatar.py', [
+      'from pkg.tables import get_items as fetch',
+      'def make_items():', '    return fetch()', '', 'items = make_items()', ''
+    ].join('\n'));
+    put('scripts/data/pkg/tables.py', [
+      'def get_items():', '    return [1]', ''
+    ].join('\n'));
+    workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'return-type' }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': false, 'hover.returnTypeInference': true });
+    try {
+      const document = pyDoc(fs.readFileSync(caller, 'utf8'), caller);
+      const hover = await new KBEngineHoverProvider(makeManager()).provideHover(document, new Position(4, 1));
+      expect(hoverText(hover)).toContain('list[int]');
+    } finally {
+      configurationOverrides.delete('kbengine');
+    }
+  });
   it('单个大文件解析在处理长行时让出事件循环且结果与同步提取一致', async () => {
     const source = `def long_method(value: ${'A'.repeat(150000)}) -> Result:\n    pass\n`;
     let yielded = false;

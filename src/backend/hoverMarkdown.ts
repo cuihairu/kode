@@ -38,8 +38,8 @@ export function formatEntityDefMethodHover(input: EntityDefMethodHoverInput): st
 }
 
 /** Local variable return type inference annotation: `**target: annotation**` + source method segment */
-export function formatInferredReturnHover(target: string, annotation: string, methodName: string): string {
-  return `**${target}: ${annotation}**\n\n推导自 ${methodName}() 返回注解`;
+export function formatInferredReturnHover(target: string, annotation: string, methodName: string, source?: string): string {
+  return `**${target}: ${annotation}**\n\n推导自 ${methodName}() 返回注解${source ? `（${source}）` : ''}`;
 }
 
 /** Event statistics annotation: registration / trigger counts in the current file */

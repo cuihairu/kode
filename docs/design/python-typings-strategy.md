@@ -79,6 +79,8 @@ Local return values use writes from the current function only. A later unconditi
 
 Cross-module function calls use explicit import bindings (including aliases) and a module provider. A candidate is accepted only when workspace, assets root and process role match. The caller-to-callee edge is recorded in `TypeQueryService`; a repeated key in the active traversal ends the import cycle as unresolved. Ambiguous or missing modules remain misses.
 
+Local-return Hover now stores its result as a versioned `TypeFact` in the same query service. Its key includes the source-buffer hash, so unsaved edits are authoritative and reopening a changed buffer cannot reuse an old result. The resolver continues to run when Pyrefly generation is disabled; evidence records the inferred source location and the Hover shows it.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked
