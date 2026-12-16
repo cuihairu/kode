@@ -163,7 +163,7 @@ describe('extension activate 装配', () => {
     expect(languagesRegistry.hoverRegistrations).toHaveLength(4);
     // 定义跳转 3(.def + Python,KSEM-CFG-06 起配置来源跳转再一份)
     // + alias.xml 别名目标跳转再一份(KODE-SYN-003)
-    expect(languagesRegistry.definitionRegistrations).toHaveLength(4);
+    expect(languagesRegistry.definitionRegistrations).toHaveLength(5);
     // Reference providers (Shift+F12), five registrations: IDE-NAV-001 def
     // document selector, GLOBDATA-001 python data-dict key selector (one
     // instance, dual selector registration), IDE-NAV-017 types.xml symbol
