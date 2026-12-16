@@ -520,5 +520,6 @@
   "kbengine.config.localization.languages.description": "Explicit mapping from game language IDs to language table columns.",
   "kbengine.config.localization.selectedLanguageId.description": "Selected game language ID. Leave empty to disable lookup.",
   "kbengine.config.localization.fallbackLanguageIds.description": "Fallback game language IDs in lookup order.",
-  "kbengine.config.localization.constantModules.description": "Workspace-relative Python files allowed to define language ID constants."
+  "kbengine.config.localization.constantModules.description": "Workspace-relative Python files allowed to define language ID constants.",
+  "kbengine.config.localization.callBindings.description": "Only these function, optional receiver and argument positions can show localized text inlay hints."
 }

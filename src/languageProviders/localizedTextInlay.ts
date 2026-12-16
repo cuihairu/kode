@@ -10,6 +10,13 @@ export interface LocalizedTextReference {
   name: string;
   line: number;
   endCharacter: number;
+  call?: LocalizedTextCallContext;
+}
+
+export interface LocalizedTextCallContext {
+  functionName: string;
+  receiver: string | null;
+  argumentIndex: number;
 }
 
 function isDeclarationOrWriteTarget(node: SyntaxNode, root: SyntaxNode): boolean {
@@ -48,9 +55,29 @@ export function collectLocalizedTextReferences(
     if (isDeclarationOrWriteTarget(node, ast.root)) continue;
     const line = lineAtOffset(starts, node.from);
     if (line < startLine || line > endLine) continue;
-    refs.push({ name: nodeText(source, node), line, endCharacter: node.to - (starts[line] ?? 0) });
+    refs.push({ name: nodeText(source, node), line, endCharacter: node.to - (starts[line] ?? 0), call: callContext(node, source) });
   }
   return refs;
+}
+
+function callContext(reference: SyntaxNode, source: string): LocalizedTextCallContext | undefined {
+  let call: SyntaxNode | null = reference.parent;
+  while (call && call.name !== 'CallExpression') call = call.parent;
+  if (!call) return undefined;
+  let argList: SyntaxNode | null = call.firstChild;
+  while (argList && argList.name !== 'ArgList') argList = argList.nextSibling;
+  const callee: SyntaxNode[] = [];
+  for (let child = call.firstChild; child; child = child.nextSibling) if (child.name !== 'ArgList') callee.push(child);
+  if (!argList || callee.length === 0) return undefined;
+  let argumentIndex = 0;
+  for (let child = argList.firstChild; child; child = child.nextSibling) {
+    if (child.name === ',' && child.from < reference.from) argumentIndex += 1;
+  }
+  const calleeText = nodeText(source, callee[0]).trim();
+  const parts = calleeText.split('.');
+  const functionName = parts.pop();
+  if (!functionName) return undefined;
+  return { functionName, receiver: parts.length ? parts.join('.') : null, argumentIndex };
 }
 
 function truncateLocalizedText(text: string, maxChars = LOCALIZED_VALUE_TEXT_BUDGET): string {
@@ -62,7 +89,8 @@ function truncateLocalizedText(text: string, maxChars = LOCALIZED_VALUE_TEXT_BUD
 export type LocalizedTextReferenceResolver = (
   document: vscode.TextDocument,
   symbol: string,
-  token: vscode.CancellationToken
+  token: vscode.CancellationToken,
+  call?: LocalizedTextCallContext
 ) => Promise<LocalizedConstantBindingResult | null>;
 
 /** Read-only, visible-range localization hints. It does not consult Pyrefly or mutate source text. */
@@ -94,14 +122,15 @@ export class LocalizedTextInlayHintsProvider implements vscode.InlayHintsProvide
     const hints: vscode.InlayHint[] = [];
     for (const reference of references) {
       if (cancelled()) return [];
-      let result = resolvedByName.get(reference.name);
-      if (!resolvedByName.has(reference.name)) {
+      const resolutionKey = JSON.stringify([reference.name, reference.call ?? null]);
+      let result = resolvedByName.get(resolutionKey);
+      if (!resolvedByName.has(resolutionKey)) {
         try {
-          result = await this.resolve(document, reference.name, token);
+          result = await this.resolve(document, reference.name, token, reference.call);
         } catch {
           result = null;
         }
-        resolvedByName.set(reference.name, result ?? null);
+        resolvedByName.set(resolutionKey, result ?? null);
       }
       if (cancelled()) return [];
       if (result?.status !== 'resolved') continue;

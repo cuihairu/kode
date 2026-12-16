@@ -5,7 +5,7 @@ import { resolvePythonModuleConstant } from './pythonConstantResolver';
 import { resolveLocalizedConstantReference, type LocalizedConstantBindingConfig } from './localizedConstantBinding';
 import { validateLanguageTableBinding } from './languageTableBinding';
 import { queryPythonConfigValue } from './pythonConfigValueIndex';
-import type { LocalizedTextReferenceResolver } from '../languageProviders/localizedTextInlay';
+import type { LocalizedTextCallContext, LocalizedTextReferenceResolver } from '../languageProviders/localizedTextInlay';
 import type { LocalizedTextHoverResolver } from '../languageProviders/localizedTextHover';
 import type { LocalizedTextDefinitionResolver } from '../languageProviders/localizedTextDefinition';
 
@@ -19,6 +19,7 @@ interface LocalizationSettings {
   selectedLanguageId: string | number;
   fallbackLanguageIds: Array<string | number>;
   constantModules: string[];
+  callBindings: Array<{ functionName: string; receiver?: string; argumentIndex: number }>;
 }
 
 interface CachedRoot { promise: Promise<Map<string, string>>; }
@@ -31,6 +32,15 @@ function typedId(value: string | number): { kind: 'str'; value: string } | { kin
 function pathKey(value: string): string {
   const normalized = value.replace(/\\/g, '/');
   return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+}
+
+function matchesCallBinding(
+  binding: { functionName: string; receiver?: string; argumentIndex: number },
+  call: LocalizedTextCallContext
+): boolean {
+  return binding.functionName === call.functionName
+    && (binding.receiver ?? null) === call.receiver
+    && binding.argumentIndex === call.argumentIndex;
 }
 
 /** Workspace-scoped, explicit-config bridge for localization editor features. */
@@ -56,9 +66,10 @@ export class LocalizedTextRuntime implements vscode.Disposable {
     this.subscriptions.push(vscode.workspace.onDidRenameFiles(() => this.invalidate()));
   }
 
-  readonly inlayResolver: LocalizedTextReferenceResolver = async (document, symbol, token) => {
+  readonly inlayResolver: LocalizedTextReferenceResolver = async (document, symbol, token, call) => {
     const prepared = await this.prepare(document, token, 'inlay');
     if (!prepared) return null;
+    if (!call || !prepared.callBindings.some(binding => matchesCallBinding(binding, call))) return null;
     const result = resolveLocalizedConstantReference(
       prepared.snapshot, document.uri.fsPath, symbol, prepared.sourceAccess, prepared.bindingConfig
     );
@@ -134,7 +145,8 @@ export class LocalizedTextRuntime implements vscode.Disposable {
       languages: config.get<Array<{ id: string | number; column: string }>>('languages', []),
       selectedLanguageId: config.get<string | number>('selectedLanguageId', ''),
       fallbackLanguageIds: config.get<Array<string | number>>('fallbackLanguageIds', []),
-      constantModules: config.get<string[]>('constantModules', [])
+      constantModules: config.get<string[]>('constantModules', []),
+      callBindings: config.get<Array<{ functionName: string; receiver?: string; argumentIndex: number }>>('callBindings', [])
     };
     if (feature === 'inlay' && !settings.inlayHints) return null;
     if (feature === 'hover' && !settings.hover) return null;
@@ -188,7 +200,7 @@ export class LocalizedTextRuntime implements vscode.Disposable {
         return candidates.find(candidate => current.has(pathKey(candidate))) ?? null;
       }
     };
-    return { snapshot, bindingConfig, sourceAccess };
+    return { snapshot, bindingConfig, sourceAccess, callBindings: settings.callBindings };
   }
 
   private async loadSources(folder: vscode.WorkspaceFolder, root: string): Promise<Map<string, string>> {

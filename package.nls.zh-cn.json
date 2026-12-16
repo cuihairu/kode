@@ -520,5 +520,6 @@
   "kbengine.config.localization.languages.description": "游戏语言 ID 到语言表字段名的显式映射。",
   "kbengine.config.localization.selectedLanguageId.description": "当前游戏语言 ID。留空时不执行查询。",
   "kbengine.config.localization.fallbackLanguageIds.description": "按查询顺序排列的回退游戏语言 ID。",
-  "kbengine.config.localization.constantModules.description": "允许定义语言 ID 常量的工作区相对 Python 文件白名单。"
+  "kbengine.config.localization.constantModules.description": "允许定义语言 ID 常量的工作区相对 Python 文件白名单。",
+  "kbengine.config.localization.callBindings.description": "仅在这些函数、可选接收者及参数位置显示游戏文本行内提示。"
 }

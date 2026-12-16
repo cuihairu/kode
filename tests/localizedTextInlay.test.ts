@@ -16,7 +16,25 @@ describe('localized text inlay hints', () => {
   it('only collects references inside the visible range, excluding writes and declarations', () => {
     const source = 'HELLO = 1\nprint(HELLO)\ndef HELLO():\n    return HELLO\n';
     expect(collectLocalizedTextReferences(source, 1, 1).map(ref => ref.name)).toEqual(['HELLO']);
+    expect(collectLocalizedTextReferences(source, 1, 1)[0].call).toEqual({
+      functionName: 'print', receiver: null, argumentIndex: 0
+    });
+    const callRefs = collectLocalizedTextReferences('sendError(prefix, ERROR_ID)\nself.sendError(ERROR_ID)\n', 0, 1);
+    expect(callRefs.map(ref => ref.call)).toEqual([
+      { functionName: 'sendError', receiver: null, argumentIndex: 0 },
+      { functionName: 'sendError', receiver: null, argumentIndex: 1 },
+      { functionName: 'sendError', receiver: 'self', argumentIndex: 0 }
+    ]);
     expect(collectLocalizedTextReferences(source, 0, 3).map(ref => ref.line)).toEqual([1, 3]);
+  });
+
+  it('does not reuse a valid call resolution for the same constant in a different call', async () => {
+    const doc = makeTextDocument('sendError(ERROR_ID)\naddGold(ERROR_ID)\n', { languageId: 'python' }) as unknown as vscode.TextDocument;
+    const provider = new LocalizedTextInlayHintsProvider(async (_document, _symbol, _token, call) =>
+      call?.functionName === 'sendError' ? resolved('error text') : null);
+    const hints = await provider.provideInlayHints(doc,
+      new vscode.Range(new vscode.Position(0, 0), new vscode.Position(1, 20)), new CancellationTokenSource().token);
+    expect(hints).toHaveLength(1);
   });
 
   it('truncates long labels and leaves source text/hash unchanged', async () => {

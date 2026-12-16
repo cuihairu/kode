@@ -3229,7 +3229,13 @@
           },
           "kbengine.localization.selectedLanguageId": { "anyOf": [{ "type": "string" }, { "type": "number" }], "default": "", "markdownDescription": "%kbengine.config.localization.selectedLanguageId.description%" },
           "kbengine.localization.fallbackLanguageIds": { "type": "array", "default": [], "items": { "anyOf": [{ "type": "string" }, { "type": "number" }] }, "markdownDescription": "%kbengine.config.localization.fallbackLanguageIds.description%" },
-          "kbengine.localization.constantModules": { "type": "array", "default": [], "items": { "type": "string" }, "markdownDescription": "%kbengine.config.localization.constantModules.description%" }
+          "kbengine.localization.constantModules": { "type": "array", "default": [], "items": { "type": "string" }, "markdownDescription": "%kbengine.config.localization.constantModules.description%" },
+          "kbengine.localization.callBindings": {
+            "type": "array", "default": [], "markdownDescription": "%kbengine.config.localization.callBindings.description%",
+            "items": { "type": "object", "required": ["functionName", "argumentIndex"], "properties": {
+              "functionName": { "type": "string" }, "receiver": { "type": "string" }, "argumentIndex": { "type": "integer", "minimum": 0 }
+            } }
+          }
         }
       }
     ],
