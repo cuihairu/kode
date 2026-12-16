@@ -104,7 +104,7 @@
 - [x] KVAL-20 [P1] （KVAL-16）检查各语种占位符集合和已知调用参数数量，参数重排不误报。（新增 `checkLocalizedPlaceholderConsistency`，仅按显式语法分析 indexed/named braces 与 Python percent 占位符；按 token 多重集合比较，不因翻译中参数重排报错，检测缺失/多余占位符及 indexed 参数数量不匹配，未知格式整体降级为 unknown。2 个回归用例与 `tsc` 通过。）
 - [x] KVAL-21 [P2] （KVAL-14）用一条物品到语言表的关联验收通用配置展示，切换为技能或地图表无需增加专用解析器。（使用同一个 `resolveLocalizedValueReference` 完成 Items.nameId、Skills.descriptionId、Maps.titleId 三种源字段到 LANG.id 的解析测试；变化只在边配置和数据，不增加源表专用解析代码。`tsc` 与 5 个通用关联用例通过。）
 - [x] KVAL-22 [P1] （KVAL-11、KVAL-15）记录大表冷加载、常驻内存、切换语种和可见区刷新延迟。确认无按提示逐条全表扫描。（优化语言表绑定校验为单次按行/字段索引，并为引用图建一次 snapshot 级表/行/字段/ID 查找索引；缓存每条源记录的引用结果。5,000 行×两表、30,000 facts 合成基线已写入 `docs/perf/2026-12-16-kval-22-localized-values.md`：快照 228ms，首 200 可见查询 27.28ms，缓存 200 次 0.10ms，语言切换 0.72ms，heap delta 83.0MB；热路径无每提示事实重扫/重复索引构建。定向基准与 `tsc` 通过。真实项目性能仍待 KVAL-01 样例。）
-- [ ] KVAL-23 [P1] （KVAL-11、KVAL-12）发布真实可用设置的中英文示例与默认行为，验证示例键与扩展清单一致。
+- [x] KVAL-23 [P1] （KVAL-11、KVAL-12）发布真实可用设置的中英文示例与默认行为，验证示例键与扩展清单一致。（新增中英文游戏文本配置指南，给出完整设置 JSON、语言 ID/列、回退、模块 allowlist、调用签名与对应 Python 玩具表/常量/调用例；明确禁用默认值、不影响 UI 语言及切换开关行为。示例值显式标注为模板，不能冒充仓库或真实项目约定；自动测试对比两份示例的全部键、package.json 默认值和 package.nls 双语说明。设置契约测试通过；`pnpm docs:build` 在 VitePress 构建中途以 `thread '<unknown>' has overflowed its stack` 失败，未得到文档构建通过结果。真实项目样例仍由 KVAL-01 跟进。）
 
 ## 2026-12-09 索引与失效重构(用户令「这些所有有先后依赖关系的,想把这块重构下,感觉现在索引和失效很不合理」+「需要整理到文档……拆分为原子性的 todo 写入 todo.md」;设计档 docs/design/index-invalidation-redesign.md)
 

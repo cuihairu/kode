@@ -104,6 +104,7 @@ export default withMermaid(defineConfig({
               items: [
                 { text: 'Quick start', link: '/guide/' },
                 { text: 'Configuration', link: '/guide/configuration' },
+                { text: 'Game text localization', link: '/guide/localized-text' },
                 { text: 'Config switch effects', link: '/guide/config-effects' },
                 { text: 'Feature overview', link: '/guide/features' },
                 { text: 'TS vs Rust backend', link: '/guide/backend-comparison' },
@@ -236,6 +237,7 @@ export default withMermaid(defineConfig({
               items: [
                 { text: '快速开始', link: '/zh/guide/' },
                 { text: '配置说明', link: '/zh/guide/configuration' },
+                { text: '游戏文本本地化', link: '/zh/guide/localized-text' },
                 { text: '配置开关效果', link: '/zh/guide/config-effects' },
                 { text: '功能概览', link: '/zh/guide/features' },
                 { text: 'TS 与 Rust 后端对照', link: '/zh/guide/backend-comparison' },
