@@ -69,6 +69,8 @@ Pyrefly candidates are published into `TypeQueryService` under workspace/assets 
 
 Inference cache inputs separate per-module type signatures from ordinary source values. Assignments such as `PRICE = 100` and `PRICE = 200` share a signature, while `PRICE = '200'` changes it. Explicit `Literal[...]` values remain signature-sensitive and are tracked in a separate literal fingerprint. Background runs compare signatures per source file and call stubgen only for changed modules; unaffected generated stub files retain their timestamps. The existing debounce scheduler folds save bursts together and runs one latest-state follow-up if a save arrives during an active batch. Tool, configuration, and foundational stub changes still invalidate the full scripts root. Malformed Python is hashed conservatively so parsing uncertainty cannot hide a type change.
 
+Each changed-module batch recomputes generated stub signatures until they stop changing. Repeated signatures are treated as a cycle; each batch is limited to three rounds and 60 seconds, including a process-level timeout. Cycle, timeout, and round-limit exits are recorded and fail the batch so the incomplete result cannot enter the complete cache.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

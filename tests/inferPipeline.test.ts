@@ -581,6 +581,42 @@ describe('runInfer(推断执行器)', () => {
     expect(stubgenRuns).toBe(firstRuns + 2);
     expect(fs.statSync(unrelatedStub).mtimeMs).toBe(unrelatedMtime);
   });
+
+  it('stubgen detects a repeated signature cycle and exits within the round cap', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const avatar = path.join(scriptsRoot, 'base', 'Avatar.py');
+    fs.rmSync(avatar, { force: true });
+    files.delete(avatar);
+    const main = path.join(scriptsRoot, 'main.py');
+    fs.writeFileSync(main, 'def inferred():\n    return 1\n');
+    files.set(main, 'def inferred():\n    return 1\n');
+    const binary = path.join(root, 'pyrefly-signature-cycle');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': binary });
+    let round = 0;
+    const deps = {
+      ...makeDeps({
+        files,
+        exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate),
+        spawn: withVersionProbe(async (_cmd, args) => {
+          if (args[0] === 'stubgen') {
+            round += 1;
+            const output = args[args.indexOf('--output-dir') + 1]!;
+            const type = round % 2 === 1 ? 'int' : 'str';
+            fs.mkdirSync(output, { recursive: true });
+            fs.writeFileSync(path.join(output, 'main.pyi'), `def inferred() -> ${type}: ...\n`);
+          }
+          return { code: 0, stdout: '', stderr: '' };
+        })
+      }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles
+    };
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(round).toBe(3);
+    expect(result.exitCodes).toContain(-1);
+  });
+
   it('reuse fingerprint includes inference capabilities and reruns when they change', async () => {
     const { root, scriptsRoot, files } = makeTmpWorkspace();
     const binary = path.join(root, 'pyrefly-capability-cache');
@@ -647,7 +683,7 @@ describe('runInfer(推断执行器)', () => {
       return { code: 0, stdout: '', stderr: '' };
     };
     const result = await runInfer(makeContext(), makeDeps({ files, exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate), spawn }), { silent: true });
-    expect(result.exitCodes).toEqual([2, 0]);
+    expect(result.exitCodes).toEqual([2, 0, 0]);
     expect(fs.existsSync(path.join(root, '.kbengine', 'stubs', 'generated', 'cell', 'Avatar.pyi'))).toBe(true);
     expect(fs.existsSync(path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi'))).toBe(false);
   });

@@ -262,7 +262,12 @@ export const fileSystemInferDeps: InferPipelineDeps = {
   findSvnRoot: (startDir) => walkUpFor(startDir, '.svn'),
   spawn: async (command, args, options) => {
     return await new Promise((resolve) => {
-      const child = spawnProcess(command, [...args], { cwd: options.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawnProcess(command, [...args], {
+        cwd: options.cwd,
+        timeout: options.timeoutMs,
+        killSignal: 'SIGTERM',
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
       let stdout = '';
       let stderr = '';
       child.stdout?.on('data', (chunk: Buffer) => {
@@ -710,6 +715,32 @@ export async function runInfer(
           exitCodes.push(-1);
           return;
         }
+        const outputSignature = (): string => createHash('sha256').update(JSON.stringify(targets.map(target => {
+          const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
+          const generated = paths.join(output, relative);
+          try {
+            const text = fs.readFileSync(generated, 'utf8');
+            const fingerprints = pythonTypeFingerprints(text);
+            return [generated, fingerprints.signature, fingerprints.literals];
+          } catch {
+            const empty = pythonTypeFingerprints('');
+            return [generated, empty.signature, empty.literals];
+          }
+        }))).digest('hex');
+        let round = 0;
+        let previousSignature = outputSignature();
+        const seenSignatures = new Set([previousSignature]);
+        const startedOverall = Date.now();
+        const maxRounds = 3;
+        const maxDurationMs = 60_000;
+        for (;;) {
+        round += 1;
+        if (Date.now() - startedOverall >= maxDurationMs) {
+          logInferLine(`stubgen recompute stopped: timeout after ${round - 1} rounds (${targets.length} files)`);
+          pyreflyFailed = true;
+          exitCodes.push(-1);
+          return;
+        }
         const args = ['stubgen', '--python-version', pythonVersion, '--include-private', '--output-dir', output];
         if (capabilities.supported.has('check-unannotated-defs')) {
           args.push('--check-unannotated-defs=true');
@@ -723,7 +754,14 @@ export async function runInfer(
           }
         }
         const startedAt = Date.now();
-        const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd });
+        const remainingMs = Math.max(1, maxDurationMs - (Date.now() - startedOverall));
+        const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd, timeoutMs: remainingMs });
+        if (Date.now() - startedOverall >= maxDurationMs) {
+          logInferLine(`stubgen recompute stopped: timeout during round ${round} (${targets.length} files)`);
+          pyreflyFailed = true;
+          exitCodes.push(-1);
+          return;
+        }
         let batchCode = outcome.code;
         if (outcome.code === 0) {
       // A zero process exit is not evidence that stubgen wrote the files
@@ -762,6 +800,27 @@ export async function runInfer(
           }));
         }
         exitCodes.push(batchCode);
+        if (batchCode !== 0) { return; }
+        const nextSignature = outputSignature();
+        if (nextSignature === previousSignature) {
+          if (round > 1) { logInferLine(`stubgen recompute converged after ${round} rounds (${targets.length} files)`); }
+          return;
+        }
+        if (seenSignatures.has(nextSignature)) {
+          logInferLine(`stubgen recompute stopped: signature cycle after ${round} rounds (${targets.length} files)`);
+          pyreflyFailed = true;
+          exitCodes.push(-1);
+          return;
+        }
+        seenSignatures.add(nextSignature);
+        previousSignature = nextSignature;
+        if (round >= maxRounds) {
+          logInferLine(`stubgen recompute stopped: round limit ${maxRounds} reached (${targets.length} files)`);
+          pyreflyFailed = true;
+          exitCodes.push(-1);
+          return;
+        }
+        }
       };
 
       const exitStart = exitCodes.length;
