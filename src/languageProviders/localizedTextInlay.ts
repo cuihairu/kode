@@ -17,6 +17,7 @@ export interface LocalizedTextCallContext {
   functionName: string;
   receiver: string | null;
   argumentIndex: number;
+  offset?: number;
 }
 
 function isDeclarationOrWriteTarget(node: SyntaxNode, root: SyntaxNode): boolean {
@@ -77,7 +78,7 @@ function callContext(reference: SyntaxNode, source: string): LocalizedTextCallCo
   const parts = calleeText.split('.');
   const functionName = parts.pop();
   if (!functionName) return undefined;
-  return { functionName, receiver: parts.length ? parts.join('.') : null, argumentIndex };
+  return { functionName, receiver: parts.length ? parts.join('.') : null, argumentIndex, offset: reference.from };
 }
 
 function truncateLocalizedText(text: string, maxChars = LOCALIZED_VALUE_TEXT_BUDGET): string {

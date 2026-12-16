@@ -41,30 +41,35 @@ describe('localized text runtime settings bridge', () => {
     let refreshes = 0;
     const refreshSubscription = runtime.onDidChange(() => { refreshes += 1; });
     const doc = {
-      ...makeDoc('D:/game/scripts/caller.py', 'from scripts.i18n import ERROR_ID\nsendError(ERROR_ID)\n'),
+      ...makeDoc('D:/game/scripts/caller.py', 'from scripts.i18n import ERROR_ID\ndef report(flag):\n    if flag:\n        local_id = ERROR_ID\n    else:\n        local_id = ERROR_ID\n    sendError(local_id)\n'),
       languageId: 'python'
     } as unknown as vscode.TextDocument;
     try {
-      const hints = await runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token,
-        { functionName: 'sendError', receiver: null, argumentIndex: 0 });
+      const useOffset = doc.getText().lastIndexOf('local_id');
+      const hints = await runtime.inlayResolver(doc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'sendError', receiver: null, argumentIndex: 0, offset: useOffset });
       expect(hints).toMatchObject({ status: 'resolved', value: '错误', usedFallback: false });
-      await expect(runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token,
-        { functionName: 'addGold', receiver: null, argumentIndex: 0 })).resolves.toBeNull();
-      await expect(runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token,
-        { functionName: 'sendError', receiver: 'self', argumentIndex: 0 })).resolves.toBeNull();
-      await expect(runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token,
-        { functionName: 'sendError', receiver: null, argumentIndex: 1 })).resolves.toBeNull();
+      await expect(runtime.inlayResolver(doc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'addGold', receiver: null, argumentIndex: 0, offset: useOffset })).resolves.toBeNull();
+      await expect(runtime.inlayResolver(doc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'sendError', receiver: 'self', argumentIndex: 0, offset: useOffset })).resolves.toBeNull();
+      await expect(runtime.inlayResolver(doc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'sendError', receiver: null, argumentIndex: 1, offset: useOffset })).resolves.toBeNull();
       const hover = await runtime.hoverResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token);
       expect(hover).toMatchObject({ id: '10001', originalText: '错误', translations: [
         { languageId: 'en', text: 'Error' }, { languageId: 'zh', text: '错误' }
       ] });
       configurationOverrides.get('kbengine.localization')!.selectedLanguageId = 'en';
       workspaceEvents.configurationChanged.fire({ affectsConfiguration: section => section === 'kbengine.localization' });
-      const next = await runtime.inlayResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token,
-        { functionName: 'sendError', receiver: null, argumentIndex: 0 });
+      const next = await runtime.inlayResolver(doc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'sendError', receiver: null, argumentIndex: 0, offset: useOffset });
       expect(next).toMatchObject({ status: 'resolved', value: 'Error' });
       expect(scans).toBe(1);
       expect(refreshes).toBe(1);
+      const conflictingDoc = { ...doc, getText: () => 'from scripts.i18n import ERROR_ID\ndef report(flag):\n    if flag:\n        local_id = ERROR_ID\n    else:\n        local_id = OTHER_ID\n    sendError(local_id)\n' } as vscode.TextDocument;
+      await expect(runtime.inlayResolver(conflictingDoc, 'local_id', new vscode.CancellationTokenSource().token,
+        { functionName: 'sendError', receiver: null, argumentIndex: 0, offset: conflictingDoc.getText().lastIndexOf('local_id') }))
+        .resolves.toBeNull();
     } finally {
       refreshSubscription.dispose();
       runtime.dispose();

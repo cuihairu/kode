@@ -16,11 +16,11 @@ describe('localized text inlay hints', () => {
   it('only collects references inside the visible range, excluding writes and declarations', () => {
     const source = 'HELLO = 1\nprint(HELLO)\ndef HELLO():\n    return HELLO\n';
     expect(collectLocalizedTextReferences(source, 1, 1).map(ref => ref.name)).toEqual(['HELLO']);
-    expect(collectLocalizedTextReferences(source, 1, 1)[0].call).toEqual({
+    expect(collectLocalizedTextReferences(source, 1, 1)[0].call).toMatchObject({
       functionName: 'print', receiver: null, argumentIndex: 0
     });
     const callRefs = collectLocalizedTextReferences('sendError(prefix, ERROR_ID)\nself.sendError(ERROR_ID)\n', 0, 1);
-    expect(callRefs.map(ref => ref.call)).toEqual([
+    expect(callRefs.map(ref => ref.call)).toMatchObject([
       { functionName: 'sendError', receiver: null, argumentIndex: 0 },
       { functionName: 'sendError', receiver: null, argumentIndex: 1 },
       { functionName: 'sendError', receiver: 'self', argumentIndex: 0 }

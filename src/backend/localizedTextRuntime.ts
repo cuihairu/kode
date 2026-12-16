@@ -5,6 +5,7 @@ import { resolvePythonModuleConstant } from './pythonConstantResolver';
 import { resolveLocalizedConstantReference, type LocalizedConstantBindingConfig } from './localizedConstantBinding';
 import { validateLanguageTableBinding } from './languageTableBinding';
 import { queryPythonConfigValue } from './pythonConfigValueIndex';
+import { resolvePythonLocalConstantAliasAtPosition } from './pythonLocalConstantFlow';
 import type { LocalizedTextCallContext, LocalizedTextReferenceResolver } from '../languageProviders/localizedTextInlay';
 import type { LocalizedTextHoverResolver } from '../languageProviders/localizedTextHover';
 import type { LocalizedTextDefinitionResolver } from '../languageProviders/localizedTextDefinition';
@@ -70,9 +71,17 @@ export class LocalizedTextRuntime implements vscode.Disposable {
     const prepared = await this.prepare(document, token, 'inlay');
     if (!prepared) return null;
     if (!call || !prepared.callBindings.some(binding => matchesCallBinding(binding, call))) return null;
-    const result = resolveLocalizedConstantReference(
+    let result = resolveLocalizedConstantReference(
       prepared.snapshot, document.uri.fsPath, symbol, prepared.sourceAccess, prepared.bindingConfig
     );
+    if (result.status === 'unresolved' && result.reason === 'unavailable' && call?.offset !== undefined) {
+      const local = resolvePythonLocalConstantAliasAtPosition(document.getText(), symbol, call.offset);
+      if (local.status === 'resolved') {
+        result = resolveLocalizedConstantReference(
+          prepared.snapshot, document.uri.fsPath, local.alias, prepared.sourceAccess, prepared.bindingConfig
+        );
+      }
+    }
     return result.status === 'resolved' ? result : null;
   };
 
