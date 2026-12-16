@@ -75,6 +75,8 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 函数体定位受模块、进程和限定符号共同约束。同名方法按类作用域选取；内置函数身份和无法解析的接收者不会回退到同名局部函数。旧式仅按名称查找遇到歧义时返回未命中。
 
+局部返回值只读取当前函数内的写入。后续无条件赋值覆盖先前状态；完整 `if/else` 两支的赋值合并为联合类型；存在未初始化路径时保持未知。条件分支中的 `append` 会贡献元素类型，但不会假定该分支必然执行。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

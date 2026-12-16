@@ -456,6 +456,16 @@ function enclosing(node: SyntaxNode, kind: string): SyntaxNode | null {
   return null;
 }
 
+function nodeByStart(root: SyntaxNode, from: number): SyntaxNode | null {
+  let match: SyntaxNode | null = null;
+  const visit = (node: SyntaxNode): void => {
+    if (node.from === from) { match = node; return; }
+    for (let child = node.firstChild; child && !match; child = child.nextSibling) { visit(child); }
+  };
+  visit(root);
+  return match;
+}
+
 /** numeric promotion: int⊕int→int; any float→float; non-numeric → null */
 function promoteNumeric(left: string, right: string): string | null {
   const l = left.trim();
@@ -759,7 +769,7 @@ async function resolveLocalValue(
   if (!fn) {
     return null;
   }
-  const writes: SyntaxNode[] = [];
+  const writes: Array<{ node: SyntaxNode; rhs: SyntaxNode }> = [];
   const mutations: SyntaxNode[] = [];
   walkDescendants(fn, node => {
     if (node.to > use.from || (node.name !== 'AssignStatement' && node.name !== 'CallExpression')
@@ -769,8 +779,8 @@ async function resolveLocalValue(
     if (node.name === 'AssignStatement') {
       const assignment = assignmentParts(ctx, node);
       if (assignment?.targets.some(target => target.name === 'VariableName' && nodeText(ctx.source, target) === name)) {
-        writes.push(assignment.rhs);
-        mutations.length = 0;
+        writes.push({ node, rhs: assignment.rhs });
+        if (!enclosing(node, 'IfStatement')) { mutations.length = 0; }
       }
     } else {
       const callee = node.firstChild;
@@ -782,8 +792,7 @@ async function resolveLocalValue(
       }
     }
   });
-  const rhs = writes[writes.length - 1];
-  if (!rhs) {
+  if (writes.length === 0) {
     const params = childByName(fn, 'ParamList');
     for (const param of params ? childrenByName(params, 'VariableName') : []) {
       if (nodeText(ctx.source, param) === name && param.nextSibling?.name === 'TypeDef') {
@@ -792,6 +801,47 @@ async function resolveLocalValue(
     }
     return null;
   }
+  const baseIndex = writes.map((write, index) => ({ write, index }))
+    .filter(({ write }) => !enclosing(write.node, 'IfStatement'))
+    .slice(-1)[0]?.index ?? -1;
+  const baseWrite = baseIndex >= 0 ? writes[baseIndex] : undefined;
+  const branchWrites = writes.filter((write, index) => index > baseIndex && enclosing(write.node, 'IfStatement'));
+  if (branchWrites.length > 0) {
+    const branchTypes: string[] = [];
+    if (baseWrite) {
+      const baseType = await resolve(baseWrite.rhs);
+      if (!baseType) { return null; }
+      branchTypes.push(baseType);
+    } else {
+      // Without a prior value, every branch of the same if/else chain must
+      // initialize the local. Otherwise a path reads an unbound variable.
+      const groups = new Map<number, Set<number>>();
+      for (const write of branchWrites) {
+        const branch = enclosing(write.node, 'IfStatement');
+        if (!branch) { continue; }
+        const bodies = childrenByName(branch, 'Body');
+        const bodyIndex = bodies.findIndex(body => write.node.from >= body.from && write.node.to <= body.to);
+        if (bodyIndex >= 0) {
+          const assignedBodies = groups.get(branch.from) ?? new Set<number>();
+          assignedBodies.add(bodyIndex);
+          groups.set(branch.from, assignedBodies);
+        }
+      }
+      const complete = [...groups].some(([ifFrom, assigned]) => {
+        const branch = nodeByStart(fn, ifFrom);
+        const bodies = branch ? childrenByName(branch, 'Body') : [];
+        return bodies.length > 1 && assigned.size === bodies.length;
+      });
+      if (!complete) { return null; }
+    }
+    for (const write of branchWrites) {
+      const branchType = await resolve(write.rhs);
+      if (!branchType) { return null; }
+      branchTypes.push(branchType);
+    }
+    return unionOf(branchTypes);
+  }
+  const rhs = baseWrite?.rhs ?? writes[writes.length - 1].rhs;
   const initial = await resolve(rhs);
   if (!initial || !mutations.length) {
     return initial;

@@ -75,6 +75,8 @@ Function body return analysis continues to use `functionReturnBodyInference`; `f
 
 Body lookup is fenced by the full qualified symbol inside its module and process identity. Two same-named methods are resolved by class scope; builtin identities and unresolved receivers cannot fall back to a same-named local function. Ambiguous legacy name-only lookup returns no result.
 
+Local return values use writes from the current function only. A later unconditional assignment replaces prior state; assignments across a complete `if/else` are unioned, while an uninitialized path stays unresolved. Mutations such as a conditional `append` contribute their element type without assuming that the branch executes.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

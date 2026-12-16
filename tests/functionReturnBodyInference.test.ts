@@ -296,6 +296,21 @@ describe('Python container return types', () => {
     expect(result?.annotation).toBe('list[int | float]');
   });
 
+  it('merges branch assignments, honors later overwrites, and keeps uninitialized paths unknown', async () => {
+    expect((await infer([
+      'def f(flag):', '    if flag:', '        value = 1', '    else:', '        value = "text"', '    return value'
+    ], 'f'))?.annotation).toBe('int | str');
+    expect((await infer([
+      'def f(flag):', '    value = 1', '    if flag:', '        value = "text"', '    else:', '        value = False', '    value = 2', '    return value'
+    ], 'f'))?.annotation).toBe('int');
+    expect((await infer([
+      'def f(flag):', '    items = []', '    if flag:', '        items.append(1)', '    return items'
+    ], 'f'))?.annotation).toBe('list[int]');
+    expect(await infer([
+      'def f(flag):', '    if flag:', '        value = 1', '    return value'
+    ], 'f')).toBeNull();
+  });
+
   it('resolves a same-class call and an annotated parameter', async () => {
     const result = await infer([
       'class Other:', '    def source(self): return [False]',
