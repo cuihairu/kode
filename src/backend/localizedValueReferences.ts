@@ -16,7 +16,7 @@ export interface LocalizedValueReferenceEdgeConfig {
 export type LocalizedValueReferenceResult =
   | { status: 'resolved'; id: PythonConfigPrimaryKey; text: string; languageId: PythonConfigPrimaryKey;
       usedFallback: boolean; source: PythonConfigValueFact; target: PythonConfigValueFact;
-      trace: readonly { tableName: string; rowKey: PythonConfigPrimaryKey; field: string }[] }
+      trace: readonly { table: string; tableName: string; rowKey: PythonConfigPrimaryKey; field: string }[] }
   | { status: 'missing' | 'dynamic' | 'duplicate' | 'unbound' | 'cycle'; detail?: string };
 
 function typed(value: PythonConfigPrimaryKey): string { return JSON.stringify(value); }
@@ -54,7 +54,7 @@ export function resolveLocalizedValueReference(
   let currentTable = sourceTables[0];
   let currentRowKey = startRowKey;
   const visited = new Set<string>();
-  const trace: Array<{ tableName: string; rowKey: PythonConfigPrimaryKey; field: string }> = [];
+  const trace: Array<{ table: string; tableName: string; rowKey: PythonConfigPrimaryKey; field: string }> = [];
   for (let step = 0; step <= edges.length; step += 1) {
     const identity = `${currentTable}\0${typed(currentRowKey)}`;
     if (visited.has(identity)) return { status: 'cycle', detail: `reference cycle at '${currentTableName}'` };
@@ -66,7 +66,7 @@ export function resolveLocalizedValueReference(
     if (sourceValues.length === 0) return { status: 'missing', detail: `field '${edge.sourceField}' is missing` };
     if (sourceValues.length !== 1) return { status: 'duplicate', detail: `field '${edge.sourceField}' is ambiguous` };
     const source = sourceValues[0];
-    trace.push({ tableName: currentTableName, rowKey: currentRowKey, field: edge.sourceField });
+    trace.push({ table: currentTable, tableName: currentTableName, rowKey: currentRowKey, field: edge.sourceField });
     if (!isPrimaryKey(source.value)) return source.value === null ? { status: 'dynamic', detail: `field '${edge.sourceField}' is dynamic` } : { status: 'dynamic', detail: `field '${edge.sourceField}' is not a scalar ID` };
     const sourceId = source.value;
     const targetTables = tablesNamed(snapshot, edge.targetTableName);
@@ -88,6 +88,8 @@ export function resolveLocalizedValueReference(
       const idFacts = fields(snapshot, targetTable, languageRecords[0].primaryKey, edge.targetIdColumn);
       const target = idFacts[0];
       if (!target) return { status: 'missing', detail: `target ID column '${edge.targetIdColumn}' is missing` };
+      trace.push({ table: targetTable, tableName: edge.targetTableName,
+        rowKey: languageRecords[0].primaryKey, field: edge.targetIdColumn });
       return {
         status: 'resolved', id: sourceId, text: localized.text, languageId: localized.languageId,
         usedFallback: localized.usedFallback, source, target, trace
@@ -107,4 +109,61 @@ export function resolveLocalizedValueReference(
 function typedValue(value: PythonConfigValueFact['value']): string | null {
   return value !== null && (value.kind === 'int' || value.kind === 'float' || value.kind === 'str' || value.kind === 'bool')
     ? typed(value) : null;
+}
+
+function rowSignature(facts: readonly PythonConfigValueFact[]): string {
+  return JSON.stringify(facts.map(fact => ({ path: fact.fieldPath, value: fact.value, range: fact.valueRange }))
+    .sort((left, right) => JSON.stringify(left.path).localeCompare(JSON.stringify(right.path))));
+}
+
+/** Cached reference queries with row-level invalidation; failed lookups are intentionally not cached. */
+export class LocalizedValueReferenceIndex {
+  private snapshot: PythonConfigValueSnapshot;
+  private readonly cache = new Map<string, Extract<LocalizedValueReferenceResult, { status: 'resolved' }>>();
+  computations = 0;
+
+  constructor(snapshot: PythonConfigValueSnapshot, private readonly edges: readonly LocalizedValueReferenceEdgeConfig[],
+    private readonly languageTable: LanguageTableBindingConfig,
+    private readonly selectedLanguageId: PythonConfigPrimaryKey,
+    private readonly fallbackLanguageIds: readonly PythonConfigPrimaryKey[] = []) {
+    this.snapshot = snapshot;
+  }
+
+  resolve(startTableName: string, startRowKey: PythonConfigPrimaryKey): LocalizedValueReferenceResult {
+    const cacheKey = `${startTableName}\0${typed(startRowKey)}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached) return cached;
+    this.computations += 1;
+    const result = resolveLocalizedValueReference(this.snapshot, this.edges, startTableName, startRowKey,
+      this.languageTable, this.selectedLanguageId, this.fallbackLanguageIds);
+    if (result.status === 'resolved') this.cache.set(cacheKey, result);
+    return result;
+  }
+
+  /** Replace the snapshot and evict only cached paths that touched changed rows. */
+  updateSnapshot(next: PythonConfigValueSnapshot, changedUris: readonly string[]): void {
+    const changed = new Set<string>();
+    const uris = new Set(changedUris.map(uri => uri.replace(/\\/g, '/').toLowerCase()));
+    const collect = (snapshot: PythonConfigValueSnapshot): Map<string, string> => {
+      const groups = new Map<string, PythonConfigValueFact[]>();
+      for (const fact of snapshot.facts) {
+        if (!uris.has(fact.uri.replace(/\\/g, '/').toLowerCase())) continue;
+        const key = `${fact.table}\0${typed(fact.primaryKey)}`;
+        const group = groups.get(key) ?? [];
+        group.push(fact);
+        groups.set(key, group);
+      }
+      return new Map([...groups].map(([key, facts]) => [key, rowSignature(facts)]));
+    };
+    const before = collect(this.snapshot);
+    const after = collect(next);
+    for (const key of new Set([...before.keys(), ...after.keys()])) {
+      if (before.get(key) !== after.get(key)) changed.add(key);
+    }
+    this.snapshot = next;
+    if (changed.size === 0) return;
+    for (const [key, result] of this.cache) {
+      if (result.trace.some(path => changed.has(`${path.table}\0${typed(path.rowKey)}`))) this.cache.delete(key);
+    }
+  }
 }

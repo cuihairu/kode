@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPythonConfigValueSnapshot } from '../src/backend/pythonConfigValueIndex';
-import { resolveLocalizedValueReference, type LocalizedValueReferenceEdgeConfig } from '../src/backend/localizedValueReferences';
+import { LocalizedValueReferenceIndex, resolveLocalizedValueReference, type LocalizedValueReferenceEdgeConfig } from '../src/backend/localizedValueReferences';
 import type { LanguageTableBindingConfig } from '../src/backend/languageTableBinding';
 
 const languageTable: LanguageTableBindingConfig = {
@@ -21,7 +21,10 @@ describe('localized configuration value references', () => {
       { file: 'lang.py', text: 'LANG = {0: {"id": 10001, "en": "Sword", "zh": "剑"}}\n' }
     ], [{ sourceTableName: 'ITEMS', sourceField: 'nameId', targetTableName: 'LANG', targetIdColumn: 'id' }], 'ITEMS', 1);
     expect(result).toMatchObject({ status: 'resolved', id: { kind: 'int', value: 10001 }, text: '剑', usedFallback: false });
-    if (result.status === 'resolved') expect(result.trace).toEqual([{ tableName: 'ITEMS', rowKey: { kind: 'int', value: 1 }, field: 'nameId' }]);
+    if (result.status === 'resolved') expect(result.trace).toMatchObject([
+      { tableName: 'ITEMS', rowKey: { kind: 'int', value: 1 }, field: 'nameId' },
+      { tableName: 'LANG', field: 'id' }
+    ]);
   });
 
   it('follows multiple configured table edges without table-specific logic', () => {
@@ -57,5 +60,29 @@ describe('localized configuration value references', () => {
       { file: 'items.py', text: 'ITEMS = {1: {"nameId": 10001}}\n' },
       { file: 'lang.py', text: 'LANG = {0: {"id": 10001, "en": "x", "zh": "x"}, 1: {"id": 10001, "en": "y", "zh": "y"}}\n' }
     ], edge, 'ITEMS', 1)).toMatchObject({ status: 'duplicate' });
+  });
+
+  it('invalidates only references that touched a changed translation row and clears deleted text', () => {
+    const edges = [{ sourceTableName: 'ITEMS', sourceField: 'nameId', targetTableName: 'LANG', targetIdColumn: 'id' }];
+    const items = { file: 'items.py', text: 'ITEMS = {1: {"nameId": 10001}, 2: {"nameId": 10002}}\n' };
+    const lang = { file: 'lang.py', text: 'LANG = {0: {"id": 10001, "en": "Sword", "zh": "剑"}, 1: {"id": 10002, "en": "Map", "zh": "地图"}}\n' };
+    const initial = buildPythonConfigValueSnapshot('/game', [items, lang]);
+    const index = new LocalizedValueReferenceIndex(initial, edges, languageTable,
+      { kind: 'str', value: 'zh' }, [{ kind: 'str', value: 'en' }]);
+    expect(index.resolve('ITEMS', { kind: 'int', value: 1 })).toMatchObject({ status: 'resolved', text: '剑' });
+    expect(index.resolve('ITEMS', { kind: 'int', value: 2 })).toMatchObject({ status: 'resolved', text: '地图' });
+    expect(index.computations).toBe(2);
+
+    const changed = { ...lang, text: lang.text.replace('"剑"', '"剣"') };
+    index.updateSnapshot(buildPythonConfigValueSnapshot('/game', [items, changed]), ['lang.py']);
+    expect(index.resolve('ITEMS', { kind: 'int', value: 1 })).toMatchObject({ status: 'resolved', text: '剣' });
+    expect(index.resolve('ITEMS', { kind: 'int', value: 2 })).toMatchObject({ status: 'resolved', text: '地图' });
+    expect(index.computations).toBe(3);
+
+    const deleted = { ...changed, text: changed.text.replace('0: {"id": 10001, "en": "Sword", "zh": "剣"}, ', '') };
+    index.updateSnapshot(buildPythonConfigValueSnapshot('/game', [items, deleted]), ['lang.py']);
+    expect(index.resolve('ITEMS', { kind: 'int', value: 1 })).toMatchObject({ status: 'missing' });
+    expect(index.resolve('ITEMS', { kind: 'int', value: 2 })).toMatchObject({ status: 'resolved', text: '地图' });
+    expect(index.computations).toBe(5); // deleting a row also moves the remaining target's source range
   });
 });
