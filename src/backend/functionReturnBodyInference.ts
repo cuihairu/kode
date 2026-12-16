@@ -70,6 +70,8 @@ export interface DefReturnInferred {
   returnLines: number[];
 }
 
+export type ImportedCallTypeResolver = (callee: string) => Promise<string | null>;
+
 /** max nesting depth for list-comprehension / tuple element resolution */
 const MAX_EXPR_DEPTH = 12;
 const activeCalls = new WeakMap<ExprAstContext, Set<number>>();
@@ -184,7 +186,8 @@ export async function inferDefReturnFromBody(
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver,
   resolveRuntimeValueType?: RuntimeValueTypeResolver,
-  qualifiedSymbol?: string
+  qualifiedSymbol?: string,
+  resolveImportedCall?: ImportedCallTypeResolver
 ): Promise<DefReturnInferred | null> {
   const ctx = buildExprContext(lines);
   const candidates = findAllFunctions(ctx).filter(node => functionName(ctx, node) === methodName);
@@ -203,7 +206,7 @@ export async function inferDefReturnFromBody(
   const returnLines: number[] = [];
   for (const site of sites) {
     const resolved = await resolveReturnSite(
-      ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType
+      ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType, 0, resolveImportedCall
     );
     if (resolved === null) {
       return null;
@@ -233,7 +236,8 @@ async function resolveReturnSite(
   annotate: AnnotationResolver,
   resolveDictValue: DictValueResolver | undefined,
   resolveRuntimeValueType: RuntimeValueTypeResolver | undefined,
-  depth = 0
+  depth = 0,
+  resolveImportedCall?: ImportedCallTypeResolver
 ): Promise<string | null> {
   const extras = (site as ReturnNodeSite & { extras?: SyntaxNode[] }).extras;
   if (extras) {
@@ -241,7 +245,7 @@ async function resolveReturnSite(
     const parts: string[] = [];
     for (const part of extras) {
       const resolved = await resolveReturnExprNode(
-        ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType
+        ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType, new Map(), resolveImportedCall
       );
       if (resolved === null) {
         return null;
@@ -254,7 +258,7 @@ async function resolveReturnSite(
     return 'None'; // bare `return`
   }
   return resolveReturnExprNode(
-    ctx, site.node, depth, locator, annotate, resolveDictValue, resolveRuntimeValueType
+    ctx, site.node, depth, locator, annotate, resolveDictValue, resolveRuntimeValueType, new Map(), resolveImportedCall
   );
 }
 
@@ -267,7 +271,8 @@ async function resolveReturnExprNode(
   annotate: AnnotationResolver,
   resolveDictValue: DictValueResolver | undefined,
   resolveRuntimeValueType: RuntimeValueTypeResolver | undefined,
-  bindings: ReadonlyMap<string, string> = new Map()
+  bindings: ReadonlyMap<string, string> = new Map(),
+  resolveImportedCall?: ImportedCallTypeResolver
 ): Promise<string | null> {
   const node = unwrapParens(rawNode) ?? rawNode;
   if (node.name === 'None') {
@@ -281,7 +286,7 @@ async function resolveReturnExprNode(
     return literal;
   }
   const resolve = (part: SyntaxNode, env = bindings) => resolveReturnExprNode(
-    ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType, env
+    ctx, part, depth + 1, locator, annotate, resolveDictValue, resolveRuntimeValueType, env, resolveImportedCall
   );
   const parts = expressionChildrenOf(node).filter(part => part.name !== 'Comment');
   if (node.name === 'VariableName') {
@@ -364,7 +369,7 @@ async function resolveReturnExprNode(
         try {
           const results: string[] = [];
           for (const site of collectReturnNodes(ctx, name, fn)) {
-            const result = await resolveReturnSite(ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType, depth + 1);
+            const result = await resolveReturnSite(ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType, depth + 1, resolveImportedCall);
             if (!result) {
               return null;
             }
@@ -406,6 +411,10 @@ async function resolveReturnExprNode(
       }
       const element = peelIterationElement(source ?? '') ?? 'Any';
       return (callee === 'sorted' ? 'list' : callee) + '[' + element + (callee === 'tuple' ? ', ...]' : ']');
+    }
+    if (resolveImportedCall) {
+      const imported = await resolveImportedCall(callee);
+      if (imported !== null) { return imported; }
     }
   }
   // binary arithmetic on two resolvable numeric operands

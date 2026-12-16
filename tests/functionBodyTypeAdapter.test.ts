@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { functionBodyInferenceToFact, queryFunctionBodyType, typeExpressionFromAnnotation } from '../src/backend/functionBodyTypeAdapter';
+import {
+  createImportedCallTypeResolver,
+  functionBodyInferenceToFact,
+  queryFunctionBodyType,
+  typeExpressionFromAnnotation,
+  type ImportedPythonModule
+} from '../src/backend/functionBodyTypeAdapter';
 import { TypeQueryService } from '../src/backend/typeQueryService';
 import type { DefReturnInferred } from '../src/backend/functionReturnBodyInference';
 import type { TypeQueryKey } from '../src/backend/typeQueryKey';
@@ -66,6 +72,50 @@ describe('function body type adapter', () => {
     const unknownReceiver = await queryFunctionBodyType(service, { ...key, qualifiedSymbol: 'Avatar.missing' }, 1,
       ['class Other:', '    def missing(self):', '        return 1'], 'missing', resolvers);
     expect(unknownReceiver).toBeNull();
+  });
+
+  it('follows an aliased cross-file import and records the dependency edge', async () => {
+    const service = new TypeQueryService();
+    const callerKey = { ...key, qualifiedSymbol: 'load' };
+    const callerLines = ['from pkg.data import get_items as fetch', 'def load():', '    return fetch()'];
+    const target: ImportedPythonModule = {
+      key: { ...key, moduleName: 'pkg.data', qualifiedSymbol: 'get_items' },
+      version: 3,
+      lines: ['def get_items():', '    return [1]'],
+      uri: '/ws/scripts/pkg/data.py'
+    };
+    const importedCall = createImportedCallTypeResolver(
+      service, callerKey, callerLines, resolvers,
+      async (_importer, module) => module === 'pkg/data' ? target : null
+    );
+    const fact = await queryFunctionBodyType(service, callerKey, 2, callerLines, 'load', resolvers, undefined, importedCall);
+    expect(fact?.type).toEqual({ kind: 'named', name: 'list', args: [{ kind: 'named', name: 'int' }] });
+    expect(service.dependentsOf(target.key).map(item => item.qualifiedSymbol)).toContain('load');
+  });
+
+  it('stops import cycles and rejects same-name results from another process role', async () => {
+    const service = new TypeQueryService();
+    const aKey = { ...key, moduleName: 'a', qualifiedSymbol: 'get_a' };
+    const aLines = ['from b import get_b', 'def get_a():', '    return get_b()'];
+    const bModule: ImportedPythonModule = {
+      key: { ...key, moduleName: 'b', qualifiedSymbol: 'get_b' }, version: 1,
+      lines: ['from a import get_a', 'def get_b():', '    return get_a()']
+    };
+    const aModule: ImportedPythonModule = { key: aKey, version: 1, lines: aLines };
+    const provider = async (_from: TypeQueryKey, module: string): Promise<ImportedPythonModule | null> =>
+      module === 'b' ? bModule : module === 'a' ? aModule : null;
+    const importedCall = createImportedCallTypeResolver(service, aKey, aLines, resolvers, provider);
+    const cycle = await queryFunctionBodyType(service, aKey, 1, aLines, 'get_a', resolvers, undefined, importedCall);
+    expect(cycle).toBeNull();
+
+    const callerKey = { ...key, qualifiedSymbol: 'load' };
+    const callerLines = ['from pkg.data import get_items', 'def load():', '    return get_items()'];
+    const wrongRole: ImportedPythonModule = {
+      key: { ...key, process: 'cell', moduleName: 'pkg.data', qualifiedSymbol: 'get_items' },
+      version: 1, lines: ['def get_items():', '    return ["wrong role"]']
+    };
+    const isolated = createImportedCallTypeResolver(service, callerKey, callerLines, resolvers, async () => wrongRole);
+    expect(await queryFunctionBodyType(service, callerKey, 2, callerLines, 'load', resolvers, undefined, isolated)).toBeNull();
   });
 
   it('retains provenance on an existing body inference result', () => {

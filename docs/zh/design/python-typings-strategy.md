@@ -77,6 +77,8 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 局部返回值只读取当前函数内的写入。后续无条件赋值覆盖先前状态；完整 `if/else` 两支的赋值合并为联合类型；存在未初始化路径时保持未知。条件分支中的 `append` 会贡献元素类型，但不会假定该分支必然执行。
 
+跨模块函数调用使用显式导入绑定（包括别名）和模块提供器。候选目标必须与调用方的工作区、资产根和进程角色一致。调用方到被调用方的依赖边写入 `TypeQueryService`；活动遍历再次遇到相同键时停止递归并返回未知。模块缺失或身份不唯一时保持未命中。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

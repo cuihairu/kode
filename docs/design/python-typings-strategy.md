@@ -77,6 +77,8 @@ Body lookup is fenced by the full qualified symbol inside its module and process
 
 Local return values use writes from the current function only. A later unconditional assignment replaces prior state; assignments across a complete `if/else` are unioned, while an uninitialized path stays unresolved. Mutations such as a conditional `append` contribute their element type without assuming that the branch executes.
 
+Cross-module function calls use explicit import bindings (including aliases) and a module provider. A candidate is accepted only when workspace, assets root and process role match. The caller-to-callee edge is recorded in `TypeQueryService`; a repeated key in the active traversal ends the import cycle as unresolved. Ambiguous or missing modules remain misses.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked
