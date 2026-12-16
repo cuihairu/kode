@@ -160,7 +160,7 @@ describe('extension activate 装配', () => {
     // 悬停 3(.def/hook + 引擎配置字段,批112 + 启动脚本,KBEXP-1)、定义 2、
     // 调用层级 1、重命名 1
     expect(languagesRegistry.completionRegistrations).toHaveLength(5);
-    expect(languagesRegistry.hoverRegistrations).toHaveLength(3);
+    expect(languagesRegistry.hoverRegistrations).toHaveLength(4);
     // 定义跳转 3(.def + Python,KSEM-CFG-06 起配置来源跳转再一份)
     // + alias.xml 别名目标跳转再一份(KODE-SYN-003)
     expect(languagesRegistry.definitionRegistrations).toHaveLength(4);

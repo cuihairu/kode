@@ -587,6 +587,9 @@ export class MarkdownString {
   appendMarkdown(value: string): void {
     this.value += value;
   }
+  appendText(value: string): void {
+    this.value += value.replace(/[\\`*_{}\[\]()#+.!<>|]/g, '\\$&');
+  }
   appendCodeblock(code: string, lang = ''): void {
     this.value += `\n\`\`\`${lang}\n${code}\n\`\`\`\n`;
   }

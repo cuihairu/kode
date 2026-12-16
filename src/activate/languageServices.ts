@@ -94,6 +94,7 @@ import type { CoreServicesShared } from './coreServices';
 import type { InfrastructureShared } from './infrastructure';
 import { DictValueTypeStore } from '../dictValueTypes';
 import { LocalizedTextInlayHintsProvider, type LocalizedTextReferenceResolver } from '../languageProviders/localizedTextInlay';
+import { LocalizedTextHoverProvider, type LocalizedTextHoverResolver } from '../languageProviders/localizedTextHover';
 
 export interface LanguageServicesDeps
   extends Pick<InfrastructureShared, 'getEngineApiCatalog' | 'defDocumentSelector' | 'definitionNavigationSelector' | 'pythonDocumentSelector'>,
@@ -103,6 +104,7 @@ export interface LanguageServicesDeps
   emptyResultStatus(result: unknown): OperationStatus;
   /** Configured by localization binding assembly; absent = safely no localized hints. */
   localizedTextResolver?: LocalizedTextReferenceResolver;
+  localizedTextHoverResolver?: LocalizedTextHoverResolver;
 }
 
 /** Shared instances/handles produced by L2 assembly — event wiring, commands, and probe surfaces consume them via composition-root injection */
@@ -912,6 +914,11 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     new LocalizedTextInlayHintsProvider(deps.localizedTextResolver)
   );
   context.subscriptions.push(localizedTextInlayHintsProvider);
+  const localizedTextHoverProvider = vscode.languages.registerHoverProvider(
+    pythonDocumentSelector,
+    new LocalizedTextHoverProvider(deps.localizedTextHoverResolver)
+  );
+  context.subscriptions.push(localizedTextHoverProvider);
 
   // Batch (3): Proxy internal property hints (__ACCOUNT_NAME__/__PASSWORD__ → "internal property ·
   // Proxy" + navigation to the project copy Proxy.pyi). The jump surface uses batch 142's three-tier source resolution chain
