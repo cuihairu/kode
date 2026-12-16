@@ -67,6 +67,8 @@ Pyrefly candidates are published into `TypeQueryService` under workspace/assets 
 
 `TypeQueryService` also records directed symbol dependencies with reverse caller lookup. Removing a renamed/deleted symbol clears its incident edges and evicts dependent facts; workspace removal is scoped by normalized root.
 
+Inference cache inputs separate per-module type signatures from ordinary source values. Assignments such as `PRICE = 100` and `PRICE = 200` share a signature, while `PRICE = '200'` changes it. Explicit `Literal[...]` values remain signature-sensitive and are tracked in a separate literal fingerprint. `comparePythonTypeFingerprints` reports only modules whose signature or literal dependency changed; KTYPE-21 uses that module list to schedule stubgen selectively. Malformed Python is hashed conservatively so parsing uncertainty cannot hide a type change.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

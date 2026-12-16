@@ -36,6 +36,7 @@ import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDi
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
 import { generatedStubPath } from './backend/inferredEnrichment';
 import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
+import { pythonTypeFingerprints } from './backend/pythonTypeFingerprints';
 import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
 import { spawnProcess } from './backend/processManager';
 import { PythonStubStateCodeLensProvider } from './pythonStubStateLens';
@@ -616,9 +617,26 @@ export async function runInfer(
         logInferLine(l10nText('no python sources under {root}; skipped', { root: scriptsRoot }));
         continue;
       }
-      const cacheKey = `infer.generated.v2:${scriptsRoot}`;
+      const cacheKey = `infer.generated.v3:${scriptsRoot}`;
       let fingerprint: string | undefined;
+      let valueFingerprint: string | undefined;
+      const valueCacheKey = `infer.values.v1:${scriptsRoot}`;
       if (cache && deps.listInferenceFiles) {
+        const sourceMeta = new Map(sourceTree.map(([file, mtime, size]) => [file, { mtime, size }]));
+        const nonPythonInputs = sourceTree.filter(([file]) => !file.endsWith('.py'));
+        const pythonTypeInputs = sources.map(source => {
+          const meta = sourceMeta.get(source) ?? { mtime: 0, size: 0 };
+          try {
+            const fingerprints = pythonTypeFingerprints(fs.readFileSync(source, 'utf8'));
+            // Ordinary value edits are tracked separately and do not invalidate Pyrefly stubs;
+            // signature and explicit Literal changes do. Keep per-module rows for incremental scheduling.
+            return [source, fingerprints.signature, fingerprints.literals, fingerprints.values] as const;
+          } catch {
+            // A failed source read must never make an old inferred snapshot look current.
+            return [source, `unreadable:${meta.mtime}:${meta.size}`, `unreadable:${meta.mtime}:${meta.size}`, `unreadable:${meta.mtime}:${meta.size}`] as const;
+          }
+        });
+        valueFingerprint = createHash('sha256').update(JSON.stringify(pythonTypeInputs.map(([file, _signature, _literals, values]) => [file, values]))).digest('hex');
         const binary = await fs.promises.stat(pyreflyPath);
         const configs = await Promise.all(['pyrefly.toml', 'pyproject.toml'].map(async name => {
           const file = paths.join(workspaceRoot, name);
@@ -627,19 +645,20 @@ export async function runInfer(
         }));
         fingerprint = createHash('sha256').update(JSON.stringify([
           pyreflyPath, version, binary.mtimeMs, [...capabilities.supported].sort(),
-          pythonVersion, managedDir, stubDir, configs, sourceTree, stubTree
+          pythonVersion, managedDir, stubDir, configs, nonPythonInputs, pythonTypeInputs.map(([file, signature, literals]) => [file, signature, literals]), stubTree
         ])).digest('hex');
         if (options.reuse && cache.get(cacheKey) === fingerprint) {
           const outputRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
           const output = deps.exists(outputRoot) ? await deps.listInferenceFiles(outputRoot, /\.pyi$/) : [];
-          const outputTimes = new Map(output.map(([file, mtime]) => [paths.normalize(file), mtime]));
-          if (sourceTree.every(([source, mtime]) => {
+          const outputFiles = new Set(output.map(([file]) => paths.normalize(file)));
+          if (sourceTree.every(([source]) => {
             if (!source.endsWith('.py')) { return true; }
             const stub = generatedStubPath(workspaceRoot, managedDir, source);
-            return stub && (outputTimes.get(paths.normalize(stub)) ?? -1) >= mtime;
+            return stub && outputFiles.has(paths.normalize(stub));
           })) {
             logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
             for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base'); }
+            if (valueFingerprint) { await cache?.update(valueCacheKey, valueFingerprint); }
             enrichWireSignatures();
             continue;
           }
@@ -757,6 +776,7 @@ export async function runInfer(
       }
       if (fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
         await cache?.update(cacheKey, fingerprint);
+        if (valueFingerprint) { await cache?.update(valueCacheKey, valueFingerprint); }
       }
     }
     // Wire↔memory signature enrichment: after stubgen produced generated .pyi,

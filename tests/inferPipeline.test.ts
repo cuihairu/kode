@@ -538,11 +538,46 @@ describe('runInfer(推断执行器)', () => {
     expect(firstRun).toBeGreaterThan(0);
     await runInfer(context, deps, options);
     expect(runs).toBe(firstRun);
-    fs.appendFileSync(path.join(scriptsRoot, 'main.py'), '# saved\n');
+    fs.appendFileSync(path.join(scriptsRoot, 'main.py'), 'PRICE = \'changed\'\n');
     await runInfer(context, deps, options);
     expect(runs).toBeGreaterThan(firstRun);
   });
 
+  it('same-type data value edits skip Pyrefly while type and Literal changes rerun', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const main = path.join(scriptsRoot, 'main.py');
+    fs.writeFileSync(main, 'import KBEngine\nPRICE = 100\n');
+    files.set(main, 'import KBEngine\nPRICE = 100\n');
+    const binary = path.join(root, 'pyrefly-value-fingerprint');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': binary });
+    let stubgenRuns = 0;
+    const deps = {
+      ...makeDeps({
+        files,
+        exists: candidate => candidate === binary || files.has(candidate) || fs.existsSync(candidate),
+        spawn: withVersionProbe(async (_cmd, args) => {
+          if (args[0] === 'stubgen') { stubgenRuns += 1; writeFakeStubgenOutputs(args); }
+          return { code: 0, stdout: '', stderr: '' };
+        })
+      }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles
+    };
+    const context = makeContext();
+    const options = { silent: true, reuse: true };
+    await runInfer(context, deps, options);
+    const firstRuns = stubgenRuns;
+    fs.writeFileSync(main, 'import KBEngine\nPRICE = 200\n');
+    await runInfer(context, deps, options);
+    expect(stubgenRuns).toBe(firstRuns);
+    fs.writeFileSync(main, "import KBEngine\nPRICE = '200'\n");
+    await runInfer(context, deps, options);
+    expect(stubgenRuns).toBe(firstRuns + 2);
+    fs.writeFileSync(main, 'import KBEngine\nPRICE: Literal[300] = 300\n');
+    await runInfer(context, deps, options);
+    expect(stubgenRuns).toBe(firstRuns + 4);
+  });
   it('reuse fingerprint includes inference capabilities and reruns when they change', async () => {
     const { root, scriptsRoot, files } = makeTmpWorkspace();
     const binary = path.join(root, 'pyrefly-capability-cache');
