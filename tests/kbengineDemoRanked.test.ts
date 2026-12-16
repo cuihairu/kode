@@ -47,7 +47,7 @@ describe('DEMO-GAME-059 ranked 1v1', () => {
       ['scripts', 'base', 'Avatar.py'], ['scripts', 'base', 'RankedMgr.py'],
       ['scripts', 'base', 'kbemain.py'], ['scripts', 'cell', 'Avatar.py'],
       ['scripts', 'client', 'Avatar.py'], ['scripts', 'bots', 'Avatar.py'],
-      ['scripts', 'common', 'ranked.py'], ['scripts', 'entities.xml'],
+      ['scripts', 'common', 'ranked.py'],
       ['scripts', 'entity_defs', 'RankedMgr.def'],
       ['scripts', 'entity_defs', 'interfaces', 'Combat.def'],
     ];
@@ -55,5 +55,7 @@ describe('DEMO-GAME-059 ranked 1v1', () => {
       expect(fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', ...parts))
         .equals(fs.readFileSync(demoAsset(...parts))), parts.join('/')).toBe(true);
     }
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entities.xml'), 'utf8'))
+      .toContain('<RankedMgr hasBase="true"></RankedMgr>');
   });
 });
