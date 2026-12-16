@@ -143,7 +143,8 @@ describe('collectDefMethodImplementationGaps(正向:def 有 Python 无)', () => 
       expect((await manager.collectDefMethodImplementationGaps(ws.avatarDef)).map(gap => gap.name)).toContain('onBaseAdded');
 
       fs.writeFileSync(ws.basePy, `${BASE_PY}    def onBaseAdded(self):\n        pass\n`, 'utf8');
-      await manager.refreshDefFileForDiagnostics(ws.avatarDef);
+      const affectedDefs = await manager.refreshPythonFileForDiagnostics(ws.basePy);
+      expect(affectedDefs.map(normalizeFileIdentity)).toContain(normalizeFileIdentity(ws.avatarDef));
       const refreshedGaps = await manager.collectDefMethodImplementationGaps(ws.avatarDef);
       expect(refreshedGaps.map(gap => gap.name)).not.toContain('onBaseAdded');
       expect(refreshedGaps.map(gap => gap.name)).toContain('onTick');

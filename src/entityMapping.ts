@@ -2225,6 +2225,28 @@ export class EntityMappingManager {
     await this.parseDefFile(path.basename(defFile, '.def'), defFile, undefined, category, true);
   }
 
+  /**
+   * Force a just-saved Python implementation through the same method index and
+   * owning entity rebind used by the filesystem watcher. Diagnostics call this
+   * before querying gaps so a slow/debounced watcher cannot leave a stale
+   * "method not implemented" warning on the corresponding .def.
+   */
+  async refreshPythonFileForDiagnostics(pythonFile: string): Promise<string[]> {
+    this.ensureStartup();
+    const file = normalizeLookupPath(pythonFile);
+    const index = await this.buildPythonDefIndex();
+    await this.refreshPythonDefFile(index, file);
+    const owners = this.semanticIndex.findEntitiesByPythonOwner(file);
+    const affected = new Set<string>();
+    for (const owner of owners) {
+      const mapping = this.mappingIndexesByRoot.get(owner.defFile);
+      if (!mapping) { continue; }
+      await this.parseDefFile(owner.entityName, mapping.rootDefFile, undefined, 'entity', true);
+      affected.add(owner.defFile);
+    }
+    return [...affected];
+  }
+
   // --- DEF-LUT-001: def->py method jump reverse lookup table (2026-11-18 user ruling "execute") ------
   // Acceleration-layer iron rule: hit answers directly / missing returns empty instantly / miss walks the existing slow chain -- after the LUT is cleared, queries
   // must match the slow chain. Building starts only from the warmup-complete callback after the gate releases (nail (7): un-released

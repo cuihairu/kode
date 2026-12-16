@@ -1170,17 +1170,21 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   // Serialize one fresh parse after the save, then invalidate the scheduler's
   // same-version mark and recompute the affected open .def diagnostics.
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => {
-    const defFile = isDefDocument(document)
+    const isDef = isDefDocument(document);
+    const isPython = isPythonDocument(document);
+    if (!isDef && !isPython) { return; }
+    const initialDef = isDef
       ? document.uri.fsPath
-      : isPythonDocument(document)
-        ? entityMappingManager.getDefFileForPythonFile(document.uri.fsPath)
-        : undefined;
-    if (!defFile) { return; }
-    void entityMappingManager.refreshDefFileForDiagnostics(defFile).then(() => {
+      : entityMappingManager.getDefFileForPythonFile(document.uri.fsPath);
+    if (!initialDef) { return; }
+    const refresh = isPython
+      ? entityMappingManager.refreshPythonFileForDiagnostics(document.uri.fsPath)
+      : entityMappingManager.refreshDefFileForDiagnostics(initialDef).then(() => [initialDef]);
+    void refresh.then(defFiles => {
       defMethodConsistencyScheduler.invalidateAll();
       for (const openDocument of vscode.workspace.textDocuments) {
-        if (isDefDocument(openDocument) &&
-            normalizeFileIdentity(openDocument.uri.fsPath) === normalizeFileIdentity(defFile)) {
+        if (isDefDocument(openDocument) && defFiles.some(defFile =>
+          normalizeFileIdentity(openDocument.uri.fsPath) === normalizeFileIdentity(defFile))) {
           scheduleDefMethodConsistencyDiagnostics(openDocument, 'immediate');
         }
       }
