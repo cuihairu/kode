@@ -73,7 +73,7 @@
 - [x] KTYPE-28 [P1] （KTYPE-18、KTYPE-23）迁移行内类型提示。返回值与 Hover 一致，已有显式注解不重复展示。（返回类型提示读取与 Hover 相同的 `queryPyreflyTypeFact`，镜像差异仅用于定位插入点；多行签名、Base/Cell 同名隔离、未知结果抑制、可见范围和显式注解不重复均有回归覆盖。参数/变量提示暂保留镜像差异路径，避免扩大本项验收边界。）
 - [x] KTYPE-29 [P1] （KTYPE-23）迁移成员补全。遍历 `list[Item]` 的元素获得 Item 字段，未知元素不推送错误候选。（completion 对 `items[0].` 通过共享 TypeFact 查询 `items = make_items()` 的返回容器，仅在元素类型唯一且当前文件唯一声明元素类时展示其成员；未知、Any、歧义联合、动态下标、缺生产者或类定义时均不产生推导候选。新增端到端 provider 与纯逻辑用例。）
 - [x] KTYPE-30 [P1] （KTYPE-18、KTYPE-23）将实体和 mailbox 桩接入统一结果。区分缺实现、未知值和已确认 None，校验目标 Python 版本下的注解导入。（实体/mailbox 共用 TypeQueryService 的版本化返回 TypeFact；缺实现、未知、确认 None 分状态，缺失/未知不伪报 None；输出 Python 3.7 兼容的容器/联合注解，返回面同步收集 typing、KBEngine 和自定义类型模块导入。实现体、None、未知、缺实现、容器格式与自定义返回导入回归通过。）
-- [ ] KTYPE-31 [P1] （KTYPE-30）让类型预览复用导出的同一版本和符号，验证方法标签与生成源跳转。
+- [x] KTYPE-31 [P1] （KTYPE-30）让类型预览复用导出的同一版本和符号，验证方法标签与生成源跳转。（导出器接收激活层共享返回快照；预览和 CodeLens 使用同一 workspace+文件版本缓存，TypePreview 方法叶保留 TypeQueryKey/version；多工作区各自缓存。回归验证实体/mailbox 注解、预览标签、限定符号与 .def 行跳转。）
 - [ ] KTYPE-32 [P1] （KTYPE-07、KTYPE-23）让类型诊断读取统一结果。无法确定的调用不误报，明确冲突指向两处声明。
 - [ ] KTYPE-33 [P2] （KTYPE-04）为 MCP 增加只读类型查询，返回限定符号、证据与版本，查询不触发全仓扫描。
 - [ ] KTYPE-34 [P1] （KTYPE-02、KTYPE-04）建立 Rust 与 TS 查询协议样例，校验三种未知状态、容器嵌套与角色键往返。

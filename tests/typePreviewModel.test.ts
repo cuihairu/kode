@@ -5,6 +5,8 @@ import {
   type TypePreviewNode
 } from '../src/backend/typePreviewModel';
 import type { EntityTypeStubEntry } from '../src/entityTypeStubs';
+import { buildEntityTypeStubLineMap } from '../src/entityTypeStubs';
+import { resolveEntityTypeStubSource } from '../src/backend/generatedSourceMap';
 import type { CustomTypeInfo } from '../src/definitionWorkspace';
 import type { PythonTypeStubEntry, PythonTypeStubSkipped } from '../src/pythonTypeStubs';
 
@@ -183,7 +185,7 @@ describe('typePreviewModel 来源跳转族判别', () => {
     }));
     const group = model.root.children?.find(child => child.label.startsWith('实体'));
     expect(group!.children![0].jump).toEqual({ uri: '/ws/scripts/entity_defs/Avatar.def', line: 1 });
-    expect(group!.children![0].children![0].label).toBe('BaseMethods.onKill(1 参) -> None');
+    expect(group!.children![0].children![0].label).toBe('BaseMethods.onKill(1 参) -> Any');
     expect(group!.children![0].children![0].jump).toEqual({ uri: '/ws/scripts/entity_defs/Avatar.def', line: 20 });
   });
 
@@ -205,6 +207,37 @@ describe('typePreviewModel 来源跳转族判别', () => {
     expect(leaves[1].label).toBe('CellMethods.teleport(0 参) -> bool');
     // coverage slots stay unchanged: method return types never count as slots
     expect(model.coverage).toEqual({ total: 0, resolved: 0, anyCount: 0 });
+  });
+
+  it('导出方法、预览标签和源跳转保留同一 TypeFact 版本及限定符号', () => {
+    const key = {
+      workspaceRoot: '/ws', assetsRoot: '/ws', process: 'base' as const,
+      moduleName: 'entity_types', qualifiedSymbol: 'Avatar.onKill'
+    };
+    const method = {
+      name: 'onKill', args: ['monsterId'], section: 'BaseMethods' as const,
+      exposed: false, sourceLine: 20, returnAnnotation: 'int', returnStatus: 'known' as const,
+      returnResolution: {
+        status: 'known' as const, annotation: 'int', key, version: 7,
+        fact: { type: { kind: 'named' as const, name: 'int' }, evidence: [{ source: 'inference' as const, version: 7, uri: 'file:///ws/scripts/base/Avatar.py', line: 4 }] }
+      }
+    };
+    const entity = makeEntity({ methods: [method] });
+    const lineMap = buildEntityTypeStubLineMap([entity]);
+    const generatedLine = lineMap.methodLines.get('Avatar')!['BaseMethods.onKill'];
+    expect(resolveEntityTypeStubSource([entity], lineMap, generatedLine)).toEqual({
+      origin: 'Avatar', line: 20, sourceKind: 'def', methodName: 'onKill'
+    });
+    const model = buildTypePreviewModel(input({
+      entities: [entity], entityDefFiles: new Map([['Avatar', '/ws/scripts/entity_defs/Avatar.def']])
+    }));
+    const group = model.root.children?.find(child => child.label.startsWith('实体'))!;
+    const methodLeaf = group.children![0]!.children![0]!;
+    expect(methodLeaf).toMatchObject({
+      label: 'BaseMethods.onKill(1 参) -> int',
+      jump: { uri: '/ws/scripts/entity_defs/Avatar.def', line: 20 },
+      typeFact: { key, version: 7 }
+    });
   });
 });
 

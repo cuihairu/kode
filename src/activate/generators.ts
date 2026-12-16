@@ -81,7 +81,10 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     await syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: !manual });
     if (shouldExport && enabled && vscode.workspace.workspaceFolders?.length) {
       await entityMappingManager.waitForInitialScan();
-      await exportEntityTypeStubs(entityMappingManager, fileSystemStubExportDeps, { silent: !manual });
+      await exportEntityTypeStubs(entityMappingManager, fileSystemStubExportDeps, {
+        silent: !manual,
+        methodReturnResolver: async workspaceRoot => (await resolveMethodReturns(workspaceRoot)).returns
+      });
     }
     return shouldExport && enabled;
   };
@@ -107,8 +110,8 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   // cached against declaration and implementation file versions, best-effort (a miss degrades to
   // unknown/Any exactly like the export). The plan consumers below build the
   // same plan shape as the export, so the displayed `-> T` matches entity_types.pyi on disk.
-  let methodReturnsCache: { key: string; returns: ReadonlyMap<string, EntityMethodReturnResolution> } | null = null;
-  let methodReturnsInFlight: { key: string; promise: Promise<ReadonlyMap<string, EntityMethodReturnResolution>> } | null = null;
+  const methodReturnsCache = new Map<string, { key: string; returns: ReadonlyMap<string, EntityMethodReturnResolution> }>();
+  const methodReturnsInFlight = new Map<string, { key: string; promise: Promise<ReadonlyMap<string, EntityMethodReturnResolution>> }>();
   // Fingerprint method declarations plus the source files that can contribute return evidence;
   // edits to ReturnType or an implementation body must invalidate the shared TypeFact snapshot.
   const methodReturnsKey = (mappings: readonly EntityMapping[]): string => mappings.map(mapping => {
@@ -126,16 +129,22 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   const resolveMethodReturns = async (
     workspaceRoot: string
   ): Promise<{ key: string; returns: ReadonlyMap<string, EntityMethodReturnResolution> }> => {
-    const mappings = entityMappingManager.getAllMappings();
+    const roots = [...new Set([workspaceRoot, resolveAssetsRootForWorkspace(workspaceRoot)].filter(Boolean))];
+    const mappings = entityMappingManager.getAllMappings().filter(mapping =>
+      [mapping.defFile, mapping.pythonFile, ...mapping.pythonFiles].some(file => roots.some(root => {
+        const relative = path.relative(root, file);
+        return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+      }))
+    );
     if (mappings.length === 0) {
       return { key: '', returns: new Map() };
     }
-    const key = methodReturnsKey(mappings);
-    if (methodReturnsCache?.key === key) {
-      return { key, returns: methodReturnsCache.returns };
+    const key = `${path.resolve(workspaceRoot)}\n${methodReturnsKey(mappings)}`;
+    if (methodReturnsCache.get(workspaceRoot)?.key === key) {
+      return { key, returns: methodReturnsCache.get(workspaceRoot)!.returns };
     }
-    if (methodReturnsInFlight?.key === key) {
-      return methodReturnsInFlight.promise.then(returns => ({ key, returns }));
+    if (methodReturnsInFlight.get(workspaceRoot)?.key === key) {
+      return methodReturnsInFlight.get(workspaceRoot)!.promise.then(returns => ({ key, returns }));
     }
     const flight: { key: string; promise: Promise<ReadonlyMap<string, EntityMethodReturnResolution>> } = {
       key,
@@ -149,18 +158,18 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
           entityMappingManager,
           fileSystemStubExportDeps
         );
-        methodReturnsCache = { key, returns };
+        methodReturnsCache.set(workspaceRoot, { key, returns });
         return returns;
       } catch {
         // enrichment is best-effort: a failed set is not cached; the plan renders unknown as Any
         // and the next view refresh retries instead of poisoning the cache forever
         return new Map();
       } finally {
-        if (methodReturnsInFlight === flight) { methodReturnsInFlight = null; }
+        if (methodReturnsInFlight.get(workspaceRoot) === flight) { methodReturnsInFlight.delete(workspaceRoot); }
       }
     })();
     flight.promise = promise;
-    methodReturnsInFlight = flight;
+    methodReturnsInFlight.set(workspaceRoot, flight);
     return promise.then(returns => ({ key, returns }));
   };
   // Refresh relay set right after the preview handle exists (the resolution promise may

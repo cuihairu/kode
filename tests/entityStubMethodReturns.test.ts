@@ -2,15 +2,15 @@
 // pyi typing"): entity_types.pyi method faces carry a real `->` annotation instead of
 // the hardcoded `-> None`. Precedence: def <ReturnType> > source `def ... -> X`
 // signature > function-body inference (DEF-RETURN-BODY); an honest miss at every stage
-// keeps the legacy `-> None` face (never fabricated). Both method-face sites (entity
+// uses Any while confirmed None stays explicit. Both method-face sites (entity
 // class + mailbox MB handle class) share the resolved annotation set.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import * as os from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as vscode from 'vscode';
 import { EntityMappingManager } from '../src/entityMapping';
-import { exportEntityTypeStubs } from '../src/entityTypeStubs';
+import { buildEntityTypeMethodReturns, exportEntityTypeStubs } from '../src/entityTypeStubs';
 import {
   configurationOverrides,
   Uri,
@@ -162,7 +162,7 @@ describe('DEF-RETURN-STUB entity_types.pyi method-face return annotations', () =
     await exportOnce();
     const stub = readStub();
 
-    expect(stub).toContain('def items() -> list[int]: ...');
+    expect(stub).toContain('def items() -> List[int]: ...');
     expect(stub).toContain('def dynamic() -> Any: ...');
     // body inference (DEF-RETURN-BODY): return self.attr (UINT32) -> int
     expect(stub).toContain('def ping(arg1: int) -> int: ...');
@@ -172,8 +172,8 @@ describe('DEF-RETURN-STUB entity_types.pyi method-face return annotations', () =
     expect(stub).toContain('def withSignature() -> str: ...');
     // def <ReturnType> wins over the source signature (declaration face first)
     expect(stub).toContain('def declWins() -> int: ...');
-    // honest miss (no implementation anywhere) keeps the legacy face
-    expect(stub).toContain('def ghost() -> None: ...');
+    // missing implementation is not falsely reported as a confirmed None return
+    expect(stub).toContain('def ghost() -> Any: ...');
   });
 
   it('both method-face sites (mailbox MB handle + entity class) carry the annotation', async () => {
@@ -182,7 +182,23 @@ describe('DEF-RETURN-STUB entity_types.pyi method-face return annotations', () =
     // every method renders twice: once in the MB handle class, once in the entity class
     expect(stub.match(/def ping\(arg1: int\) -> int/g)).toHaveLength(2);
     expect(stub.match(/def withSignature\(\) -> str/g)).toHaveLength(2);
-    expect(stub.match(/def ghost\(\) -> None/g)).toHaveLength(2);
+    expect(stub.match(/def ghost\(\) -> Any/g)).toHaveLength(2);
+  });
+
+  it('export accepts the same versioned return-fact snapshot consumed by preview and source mapping', async () => {
+    const shared = await buildEntityTypeMethodReturns(root, manager.getAllMappings(), manager, realDeps);
+    const resolver = vi.fn(async () => shared);
+    const written = await exportEntityTypeStubs(manager, realDeps, {
+      silent: true,
+      pyright: { candidates: [] },
+      methodReturnResolver: resolver
+    });
+    expect(written).toEqual([]); // unchanged content is correctly zero-write
+    expect(resolver).toHaveBeenCalledTimes(1);
+    const fact = shared.get('Demo.items')!;
+    expect(fact.key).toMatchObject({ moduleName: 'entity_types', qualifiedSymbol: 'Demo.items' });
+    expect(readStub()).toContain(`def items() -> ${fact.annotation}: ...`);
+    expect(fact.version).toBeGreaterThan(0);
   });
 
   it('entityStubMethods=false stands the whole method face down (no enrichment run)', async () => {

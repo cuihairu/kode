@@ -13,6 +13,7 @@
 import type { EntityTypeStubEntry } from '../entityTypeStubs';
 import type { CustomTypeInfo } from '../definitionWorkspace';
 import type { PythonTypeStubEntry, PythonTypeStubSkipped } from '../pythonTypeStubs';
+import type { TypeQueryKey } from './typeQueryKey';
 
 /** A source-jump target: a real file + a 1-based line */
 export interface TypePreviewJump {
@@ -25,6 +26,8 @@ export interface TypePreviewNode {
   description?: string;
   jump?: TypePreviewJump;
   children?: TypePreviewNode[];
+  /** Internal provenance identity for method returns; keeps preview bound to the exported TypeFact snapshot. */
+  typeFact?: { key: TypeQueryKey; version: number };
 }
 
 /** Typing coverage: the proportion of all annotation slots that resolved (excluding Any); anyCount = the count of missing-mapping candidates */
@@ -183,10 +186,13 @@ export function buildTypePreviewModel(input: TypePreviewInput): TypePreviewModel
       ...entity.methods,
       ...(entity.remoteMethods ?? [])
     ].map(method => ({
-      // DEF-RETURN-STUB: the leaf carries the resolved `->` face (honest `None` on a miss,
-      // same face as the generated stub) — coverage slots stay property/type-only.
-      label: `${method.section}.${method.name}(${method.args.length} 参) -> ${method.returnAnnotation ?? 'None'}`,
-      jump: defFile ? { uri: defFile, line: method.sourceLine } : undefined
+      // Return annotations and provenance come from the same exported TypeFact used by the stub;
+      // coverage slots stay property/type-only.
+      label: `${method.section}.${method.name}(${method.args.length} 参) -> ${method.returnAnnotation ?? 'Any'}`,
+      jump: defFile ? { uri: defFile, line: method.sourceLine } : undefined,
+      ...(method.returnResolution ? {
+        typeFact: { key: method.returnResolution.key, version: method.returnResolution.version }
+      } : {})
     }));
     return {
       label: entity.entity,

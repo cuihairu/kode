@@ -90,6 +90,7 @@ export interface EntityTypeMethodEntry {
    */
   returnAnnotation?: string;
   returnStatus?: 'missing-implementation' | 'unknown' | 'known';
+  returnResolution?: EntityMethodReturnResolution;
 }
 
 export interface EntityTypeStubPlan {
@@ -538,7 +539,8 @@ function applyMethodReturns(
     return {
       ...method,
       returnAnnotation: resolution?.annotation ?? 'Any',
-      returnStatus: resolution?.status ?? 'unknown'
+      returnStatus: resolution?.status ?? 'unknown',
+      ...(resolution ? { returnResolution: resolution } : {})
     };
   });
 }
