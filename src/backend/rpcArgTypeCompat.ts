@@ -8,6 +8,7 @@ import {
   type PythonReceiverSection
 } from './pythonLanguageUtils';
 import { maskPythonNonCode } from './pythonLexicalMask';
+import type { TypeFact, TypeExpression } from './typeFact';
 
 /**
  * RPC argument serialization-type compatibility lint (RUST-176/KBE-PY-009b
@@ -95,9 +96,16 @@ export interface RpcArgTypeFinding {
   /** The def <Arg> direct text (verbatim, aliases not expanded) */
   declaredType: string;
   /** The call-site argument's inferred literal kind */
-  inferredKind: RpcArgLiteralKind;
+  inferredKind?: RpcArgLiteralKind;
+  findingKind: 'incompatible' | 'conflict';
+  /** Declaration evidence from the shared type query; absent for syntax-only literals. */
+  evidence: TypeFact['evidence'];
+  /** Both sides of the comparison, for navigation from the diagnostic. */
+  related: Array<{ uri: string; line: number; message: string }>;
   message: string;
 }
+
+export type RpcArgumentTypeResolver = (expression: string, line: number) => TypeFact | null;
 
 type RpcArgFamily = 'int' | 'float' | 'str' | 'bytes' | 'vector'
   | 'any' | 'pickle' | 'entitycall';
@@ -244,7 +252,8 @@ export function resolveDeclaredArgTypes(
 }
 
 /**
- * Full computation: a Warning for literal arguments clearly incompatible with
+ * Full computation: a Warning for literal arguments or a unique shared TypeFact
+ * clearly incompatible with
  * the .def <Arg> serialization type. Pure function (text + in-memory mapping
  * snapshot); the discovery face runs on the lexical mask (removing fake calls
  * in strings/comments), the slot-text face runs on raw text (the argument
@@ -254,7 +263,8 @@ export function resolveDeclaredArgTypes(
 export function computeRpcArgTypeCompatFindings(
   text: string,
   mapping?: EntityMapping,
-  callerFace?: PythonCallerFace
+  callerFace?: PythonCallerFace,
+  resolveArgumentType?: RpcArgumentTypeResolver
 ): RpcArgTypeFinding[] {
   if (!mapping?.methods) { return []; }
   const masked = maskPythonNonCode(text);
@@ -288,7 +298,31 @@ export function computeRpcArgTypeCompatFindings(
       if (!builtin || FAMILY_OK[builtin.family] === null) {
         continue; // non-builtin types (aliases/ARRAY/FIXED_DICT) and never-claim families: unknown
       }
-      const kind = inferArgumentLiteralKind(spans[index].text);
+      const literalKind = inferArgumentLiteralKind(spans[index].text);
+      const fact = literalKind ? null : resolveArgumentType?.(spans[index].text, call.line) ?? null;
+      if (!literalKind && fact?.type.kind === 'conflict') {
+        const declarationEvidence = fact.evidence
+          .filter(item => item.source === 'annotation' && item.uri !== undefined && item.line !== undefined)
+          .map(item => ({ uri: item.uri!, line: item.line!, message: item.detail ?? 'Conflicting type declaration' }));
+        if (declarationEvidence.length >= 2) {
+          findings.push({
+            line: call.line,
+            character: spans[index].start,
+            length: spans[index].end - spans[index].start,
+            methodName: call.methodName,
+            receiver: call.receiver,
+            section: call.section,
+            argIndex: index + 1,
+            declaredType: declared[index].trim(),
+            findingKind: 'conflict',
+            evidence: fact.evidence,
+            related: declarationEvidence,
+            message: `实参「${spans[index].text}」存在互相冲突的类型声明；请先统一声明。 Conflicting type declarations for argument "${spans[index].text}".`
+          });
+        }
+        continue;
+      }
+      const kind = literalKind ?? (fact ? typeFactArgumentKind(fact.type) : null);
       if (!kind) {
         continue; // the literal shape cannot be inferred: honestly unknown
       }
@@ -296,6 +330,16 @@ export function computeRpcArgTypeCompatFindings(
         continue; // compatible or structurally doubtful (list/tuple vs VECTOR): not reported
       }
       const key = builtin.family === 'str' ? STRING_CONSEQUENCE_KEY : CONSEQUENCE_KEYS[builtin.family as 'int' | 'float' | 'bytes' | 'vector'];
+      const declarationEvidence = declarations
+        .filter(declaration => declaration.section === call.section && declaration.declaredArgs?.[index]?.trim() === declared[index].trim())
+        .map(declaration => ({
+          uri: declaration.defFile,
+          line: declaration.line,
+          message: `Declared RPC argument ${index + 1}: ${declared[index].trim()}`
+        }));
+      const inferredEvidence = (fact?.evidence ?? [])
+        .filter(item => item.uri !== undefined && item.line !== undefined)
+        .map(item => ({ uri: item.uri!, line: item.line!, message: item.detail ?? 'Inferred argument type' }));
       findings.push({
         line: call.line,
         character: spans[index].start,
@@ -306,6 +350,9 @@ export function computeRpcArgTypeCompatFindings(
         argIndex: index + 1,
         declaredType: declared[index].trim(),
         inferredKind: kind,
+        findingKind: 'incompatible',
+        evidence: fact?.evidence ?? [],
+        related: [...declarationEvidence, ...inferredEvidence],
         message: l10nText(key, {
           receiver: call.receiver,
           method: call.methodName,
@@ -318,4 +365,27 @@ export function computeRpcArgTypeCompatFindings(
     }
   }
   return findings;
+}
+
+/** Convert only closed, unambiguous shared facts to the diagnostic's coarse wire-type family. */
+function typeFactArgumentKind(type: TypeExpression): RpcArgLiteralKind | null {
+  if (type.kind === 'named') {
+    const name = type.name.replace(/^builtins\./, '').replace(/^typing\./, '');
+    if (name === 'bool' || name === 'int' || name === 'float' || name === 'str' || name === 'bytes') {
+      return name;
+    }
+    if (name === 'list' || name === 'List') { return 'list'; }
+    if (name === 'dict' || name === 'Dict') { return 'dict'; }
+    if (name === 'set' || name === 'Set') { return 'set'; }
+    if (name === 'tuple' || name === 'Tuple') { return 'tuple'; }
+    return null;
+  }
+  if (type.kind === 'union') {
+    const options = type.options.map(typeFactArgumentKind);
+    if (options.length === 0 || options.some(option => option === null)) { return null; }
+    const unique = [...new Set(options)];
+    return unique.length === 1 ? unique[0] : null;
+  }
+  // Unknown, Any, None and declaration conflicts must never be treated as a concrete argument type.
+  return null;
 }

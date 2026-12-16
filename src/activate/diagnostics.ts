@@ -40,6 +40,7 @@ import { RPC_ARG_COUNT_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_COUNT_DIAGNOSTIC_COD
 import { RPC_ARG_TYPE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_TYPE_DIAGNOSTIC_CODE, computeRpcArgTypeCompatFindings } from '../backend/rpcArgTypeCompat';
 import { RPC_RETURN_VALUE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_RETURN_VALUE_DIAGNOSTIC_CODE, computeRpcReturnValueFindings } from '../backend/rpcReturnValueDiagnostics';
 import { flowVersionKeyForDocument } from '../flowVersionKey';
+import { queryPyreflyTypeFact } from '../inferredMirrorLookup';
 import {
   DEF_METHOD_MISSING_DIAGNOSTIC_CODE,
   KBENGINE_DEF_METHOD_CONSISTENCY_REVALIDATE_COMMAND,
@@ -524,7 +525,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               code: RPC_ARG_COUNT_DIAGNOSTIC_CODE
             }))
           : [];
-        // RUST-176: RPC argument serialization type-compatibility lint — literal arguments reconciled against the built-in type family
+        // RUST-176/KTYPE-32: RPC argument type compatibility reads current Pyrefly TypeFacts for simple variable arguments;
+        // literals stay local, while unknown and conflicting facts never become incompatibility findings.
         // of the section-declared <Arg> (integer family silently sends 0, FLOAT/STRING
         // family return without writing the stream, anchor in the rpcArgTypeCompat header note); literals that cannot be inferred / non-built-in
         // types / declarations not ready stay unknown and are never reported; count mismatch belongs to rpcArgCount, not duplicated here.
@@ -534,7 +536,15 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           ? computeRpcArgTypeCompatFindings(
               document.getText(),
               entityMapping,
-              pythonScriptDomain(document.uri.fsPath) ?? undefined
+              pythonScriptDomain(document.uri.fsPath) ?? undefined,
+              (expression, line) => {
+                const name = expression.trim();
+                // The mirror is symbol keyed. Compound expressions, dynamic calls, stale/dirty
+                // documents, and explicit conflicts remain unknown and cannot create warnings.
+                return /^[A-Za-z_]\w*$/.test(name)
+                  ? queryPyreflyTypeFact(document, name, line)
+                  : null;
+              }
             ).map(finding => ({
               range: {
                 start: { line: finding.line, character: finding.character },
@@ -543,7 +553,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               message: finding.message,
               severity: 'Warning' as const,
               source: 'kbengine' as const,
-              code: RPC_ARG_TYPE_DIAGNOSTIC_CODE
+              code: RPC_ARG_TYPE_DIAGNOSTIC_CODE,
+              related: finding.related
             }))
           : [];
         return [...receiverItems, ...attrItems, ...spaceNavItems, ...rpcArgCountItems, ...rpcArgTypeItems];
@@ -561,6 +572,15 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           diagnostic.source = item.source;
           // B-7: the stable code is published with the diagnostic; guard QuickFix reconciles by it
           diagnostic.code = item.code;
+          if ('related' in item && Array.isArray(item.related) && item.related.length > 0) {
+            diagnostic.relatedInformation = item.related.map((reference: { uri: string; line: number; message: string }) => new vscode.DiagnosticRelatedInformation(
+              new vscode.Location(
+                reference.uri.includes('://') ? vscode.Uri.parse(reference.uri) : vscode.Uri.file(reference.uri),
+                new vscode.Position(reference.line, 0)
+              ),
+              reference.message
+            ));
+          }
           return diagnostic;
         }));
         // DEMO-GAME-026-GAP-B: the py-side create-params fetch leg (service track; after
