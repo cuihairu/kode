@@ -8,19 +8,19 @@
 
 | 操作 | 固定输入 / 验收面 | 迁移前基准 | 迁移后预期及证据 |
 | --- | --- | --- | --- |
-| Base / Cell API 补全 | `createEntity`、逐角色清单符号 | `getKbeSymbol` / `filterKbeSymbols` 原索引 | 适配器查询同一索引；逐角色签名和不可见符号由 `engineProcessLookup.test.ts` 覆盖；异常时回退一致性由 `engineApiAdapter.test.ts` 覆盖 |
-| API 悬停 | `KBEngine.createEntity` 与进程域文档 | 原精选 API 文档索引 | `pythonApiHoverDocs.test.ts` 验证访问位置、进程域过滤、签名及说明渲染；服务继续读取同一精选条目 |
-| DEF 签名帮助 | `self.cell.setHP(100, 20)` | DEF 方法映射提供签名 | `batch159RevealSignature.test.ts` 验证签名、活动参数和映射查询；该功能不读取 Pyrefly 推导结果 |
-| F12 | `kb.KBEntity`（`import kbe as kb`） | `kbe-stub` 虚拟桩 | `pythonDefinitionGapArms.test.ts` 验证跳转到 `KBEngine.pyi`；适配器保留原符号源位置 |
-| 配置与推导开关 | 同一工作区，不改 Python / DEF 输入 | 使用既有引擎 API 索引及 DEF 映射 | `kbengine.infer.enabled=false` 关闭推导管线；语言服务仍由独立注册的 providers 执行。`pythonProcessStubs.test.ts` 验证 Base/Cell/common 搜索路径及无 generated 桩遮蔽 |
+| Base API 补全 | `import KBEngine; KBEngine.cre` | `filterKbeSymbols("cre", "base")` | 新增 `engineApiMigrationRegression.test.ts` 调用真实 Python completion provider，逐项比对标签和签名 |
+| API 悬停 | `KBEngine.createEntity` | `getKbeSymbol("createEntity", "base")` | 同一回归测试调用真实 hover provider 并核对输出 |
+| DEF 签名帮助 | `self.cell.setHP(100, 20)` | DEF 方法映射提供签名 | 同一回归测试核对 `def setHP(self, arg1: int, arg2: int)`；既有 `batch159RevealSignature.test.ts` 另覆盖活动参数 |
+| F12 | `kb.KBEntity`（`import kbe as kb`） | `kbe-stub` 虚拟桩 | 同一回归测试核对目标 `KBEngine.pyi`；既有 `pythonDefinitionGapArms.test.ts` 另覆盖 import 形态 |
+| 配置与推导开关 | 同一工作区、同一文件内容 | `kbengine.infer.enabled=true` | 回归测试切换为 `false` 后再次调用四个 provider；结果与开启时深度相等。测试不启动 Pyrefly；另由 `pythonProcessStubs.test.ts` 验证 Base/Cell/common 搜索路径和无 generated 桩遮蔽 |
 
 ## 可重复检查
 
 ```powershell
-npx vitest run tests/engineApiAdapter.test.ts tests/engineProcessLookup.test.ts tests/pythonApiHoverDocs.test.ts tests/batch159RevealSignature.test.ts tests/pythonDefinitionGapArms.test.ts tests/pythonProcessStubs.test.ts
+npx vitest run tests/engineApiMigrationRegression.test.ts tests/engineApiAdapter.test.ts tests/engineProcessLookup.test.ts tests/pythonApiHoverDocs.test.ts tests/batch159RevealSignature.test.ts tests/pythonDefinitionGapArms.test.ts tests/pythonProcessStubs.test.ts
 ```
 
-测试使用仓库测试替身调用真实 provider/索引代码，不需要 Pyrefly 进程。KAPI-04 的 adapter 测试也模拟查询层抛错，确认既有索引仍能提供签名、双语说明、源码位置；KAPI-05 的测试锁定配置迁移后的进程桩搜索顺序。
+测试使用仓库测试替身调用真实 provider/索引代码，不需要 Pyrefly 进程。迁移前基准由原索引 `getKbeSymbol` / `filterKbeSymbols` 直接读取；迁移后走实际 provider；同一回归测试再关闭推导开关复跑 provider 并比较完整结果。KAPI-04 的 adapter 测试也模拟查询层抛错，确认既有索引仍能提供签名、双语说明、源码位置；KAPI-05 的测试锁定配置迁移后的进程桩搜索顺序。
 
 ## 证据边界
 
