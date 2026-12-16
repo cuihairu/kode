@@ -409,6 +409,24 @@ export function functionName(ctx: ExprAstContext, fn: SyntaxNode): string | null
   return nameNode ? nodeText(ctx.source, nameNode) : null;
 }
 
+/** Class/function scope path for exact body selection (e.g. `Avatar.base`). */
+export function functionQualifiedName(ctx: ExprAstContext, fn: SyntaxNode): string | null {
+  const names: string[] = [];
+  let parent = fn.parent;
+  while (parent) {
+    if (parent.name === 'ClassDefinition' || parent.name === 'FunctionDefinition') {
+      const nameNode = childByName(parent, 'VariableName');
+      if (nameNode) { names.push(nodeText(ctx.source, nameNode)); }
+    }
+    parent = parent.parent;
+  }
+  const name = functionName(ctx, fn);
+  if (!name) { return null; }
+  names.reverse();
+  names.push(name);
+  return names.join('.');
+}
+
 /** Depth-first descendants of `root` (descends into matches too). */
 export function walkDescendants(root: SyntaxNode, visit: (node: SyntaxNode) => void): void {
   const walk = (node: SyntaxNode): void => {

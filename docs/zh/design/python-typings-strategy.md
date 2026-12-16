@@ -73,6 +73,8 @@ Pyrefly 候选按工作区/资产根、进程、模块和限定符号写入 `Typ
 
 函数体返回分析继续复用 `functionReturnBodyInference`；`functionBodyTypeAdapter` 将已有注解和返回位置证据转换为共享递归 `TypeFact`，并通过 `TypeQueryService` 查询。无法解析的函数体保持缓存未命中。原有列表追加、嵌套元组和显式 `None` 行为保持一致。
 
+函数体定位受模块、进程和限定符号共同约束。同名方法按类作用域选取；内置函数身份和无法解析的接收者不会回退到同名局部函数。旧式仅按名称查找遇到歧义时返回未命中。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

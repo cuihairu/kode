@@ -73,6 +73,8 @@ Each changed-module batch recomputes generated stub signatures until they stop c
 
 Function body return analysis continues to use `functionReturnBodyInference`; `functionBodyTypeAdapter` converts its annotation and return-site evidence into the shared recursive `TypeFact` and queries it through `TypeQueryService`. An unresolved body remains a cache miss. The existing list mutation, nested tuple, and explicit `None` behavior is preserved.
 
+Body lookup is fenced by the full qualified symbol inside its module and process identity. Two same-named methods are resolved by class scope; builtin identities and unresolved receivers cannot fall back to a same-named local function. Ambiguous legacy name-only lookup returns no result.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

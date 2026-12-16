@@ -41,6 +41,7 @@ import {
   buildExprContext,
   findAllFunctions,
   functionName,
+  functionQualifiedName,
   childByName,
   childrenByName,
   expressionChildrenOf,
@@ -182,10 +183,14 @@ export async function inferDefReturnFromBody(
   locator: DefPropertyLocator,
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver,
-  resolveRuntimeValueType?: RuntimeValueTypeResolver
+  resolveRuntimeValueType?: RuntimeValueTypeResolver,
+  qualifiedSymbol?: string
 ): Promise<DefReturnInferred | null> {
   const ctx = buildExprContext(lines);
-  const fn = findAllFunctions(ctx).find(node => functionName(ctx, node) === methodName);
+  const candidates = findAllFunctions(ctx).filter(node => functionName(ctx, node) === methodName);
+  const fn = qualifiedSymbol
+    ? candidates.find(node => functionQualifiedName(ctx, node) === qualifiedSymbol)
+    : candidates.length === 1 ? candidates[0] : undefined;
   if (!fn) {
     return null;
   }

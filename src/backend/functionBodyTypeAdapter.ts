@@ -90,7 +90,8 @@ export async function queryFunctionBodyType(
       resolvers.locator,
       resolvers.annotate,
       resolvers.resolveDictValue,
-      resolvers.resolveRuntimeValueType
+      resolvers.resolveRuntimeValueType,
+      key.qualifiedSymbol
     );
     if (!inferred) { return null; }
     return functionBodyInferenceToFact(inferred, version, uri);

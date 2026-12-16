@@ -6,7 +6,7 @@ import type { TypeQueryKey } from '../src/backend/typeQueryKey';
 
 const key: TypeQueryKey = {
   workspaceRoot: '/ws', assetsRoot: '/ws/assets', process: 'base',
-  moduleName: 'Avatar', qualifiedSymbol: 'Avatar.values'
+  moduleName: 'Avatar', qualifiedSymbol: 'values'
 };
 const resolvers = {
   locator: async () => null,
@@ -33,7 +33,7 @@ describe('function body type adapter', () => {
     expect(list?.type).toEqual({ kind: 'named', name: 'list', args: [{ kind: 'named', name: 'int' }] });
     expect(list?.evidence[0]).toMatchObject({ source: 'inference', version: 1, uri: '/ws/scripts/Avatar.py', line: 3 });
 
-    const nestedKey = { ...key, qualifiedSymbol: 'Avatar.nested' };
+    const nestedKey = { ...key, qualifiedSymbol: 'nested' };
     const nested = await queryFunctionBodyType(service, nestedKey, 1,
       ['def nested():', '    return 1, (2, "x")'], 'nested', resolvers);
     expect(nested?.type).toEqual(typeExpressionFromAnnotation('tuple[int, tuple[int, str]]'));
@@ -41,7 +41,7 @@ describe('function body type adapter', () => {
 
   it('keeps explicit empty returns as None and does not cache unresolved bodies', async () => {
     const service = new TypeQueryService();
-    const empty = await queryFunctionBodyType(service, key, 1,
+    const empty = await queryFunctionBodyType(service, { ...key, qualifiedSymbol: 'empty' }, 1,
       ['def empty():', '    return None'], 'empty', resolvers);
     expect(empty?.type).toEqual({ kind: 'none' });
     const missingKey = { ...key, qualifiedSymbol: 'Avatar.unknown' };
@@ -49,6 +49,23 @@ describe('function body type adapter', () => {
       ['def unknown():', '    return object()'], 'unknown', resolvers);
     expect(miss).toBeNull();
     expect(service.read(missingKey, 1)).toBeNull();
+  });
+
+  it('selects a method by its qualified scope and rejects shadowed or unresolved targets', async () => {
+    const service = new TypeQueryService();
+    const source = [
+      'class First:', '    def get(self):', '        return 1',
+      'class Second:', '    def get(self):', '        return "second"'
+    ];
+    const selected = await queryFunctionBodyType(service, { ...key, qualifiedSymbol: 'Second.get' }, 1,
+      source, 'get', resolvers);
+    expect(selected?.type).toEqual({ kind: 'named', name: 'str' });
+    const shadowedBuiltin = await queryFunctionBodyType(service, { ...key, qualifiedSymbol: 'builtins.len' }, 1,
+      ['def len(value):', '    return "local"'], 'len', resolvers);
+    expect(shadowedBuiltin).toBeNull();
+    const unknownReceiver = await queryFunctionBodyType(service, { ...key, qualifiedSymbol: 'Avatar.missing' }, 1,
+      ['class Other:', '    def missing(self):', '        return 1'], 'missing', resolvers);
+    expect(unknownReceiver).toBeNull();
   });
 
   it('retains provenance on an existing body inference result', () => {
