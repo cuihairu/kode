@@ -151,6 +151,20 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
     expect(hints.map(h => h.position.line)).toEqual([4]);
   });
 
+  it('源码已有显式返回注解时不重复显示返回提示', () => {
+    const root = makeRoot('inlay-explicit-return');
+    const source = 'def foo(self) -> int:\n    return 1\n';
+    const file = path.join(root, 'scripts', 'foo.py');
+    const generated = path.join(root, '.kbengine', 'stubs', 'generated', 'foo.pyi');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(path.dirname(generated), { recursive: true });
+    fs.writeFileSync(file, source);
+    fs.writeFileSync(generated, 'def foo(self) -> int: ...\n');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    const document = makeTextDocument(source, { fileName: file, languageId: 'python', version: 1 });
+    expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+  });
+
   it('缺少成员或只有 Incomplete 时不产生提示，也不覆盖原符号', () => {
     for (const [label, stub] of [
       ['missing', 'class Player:\n    def other(self) -> str: ...\n'],

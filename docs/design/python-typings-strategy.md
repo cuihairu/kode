@@ -200,3 +200,5 @@ Scope caches by workspace, asset root, role, module, symbol, source revision, en
 - **Migration** moves reusable queries to Rust while TypeScript owns interaction and rendering. Compare types, provenance, process boundaries and unknown reasons in `shadow` mode. Retain fallback until parity is established.
 
 Verify real imports, Pyright results, editor hints and invalidation scope. Measure cold startup, single-file saves, language switching and schema edits. Record latency, reanalyzed files and discarded stale replies. See KAPI, KTYPE and KVAL in the repository's `todo.md`.
+
+Return type inlay hints and Hover share the `TypeFact` from `queryPyreflyTypeFact`, resolved with the same symbol key and current version. The generated-stub/source diff still locates the hint. An existing source return annotation produces no hint. Unknown, Any and Incomplete results stay hidden. Parameter and variable hints still come from mirror diffs and require separate migration acceptance.

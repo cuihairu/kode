@@ -7,7 +7,8 @@ import { readFileSyncUtf8Recorded } from '../backend/fileReadMetrics';
 import { hasKnownEntityBuiltinPropertyType, resolveEntityComponentFaceFromPath, collectEntityBuiltinPropertyInlayTargets, type EntityComponentFace } from '../backend/entityBuiltinProperties';
 import { getLanguageFeatureConfig } from './shared';
 import { diffGeneratedStubAnnotations } from '../backend/inferredEnrichment';
-import { readGeneratedStub } from '../inferredMirrorLookup';
+import { readGeneratedStub, queryPyreflyTypeFact } from '../inferredMirrorLookup';
+import { annotationFromTypeExpression } from '../backend/typeExpressionAnnotation';
 import { onDidGenerateInferredStubs } from '../inferPipeline';
 import {
   PROPERTY_DIRECTION_DIAGNOSTICS_ENABLED_DEFAULT,
@@ -94,16 +95,30 @@ export class InferredMirrorTypeInlayHintsProvider implements vscode.InlayHintsPr
     if (!stub) {
       return [];
     }
-    return diffGeneratedStubAnnotations(document.getText(), stub)
+    const source = document.getText();
+    const sourceLines = source.split(/\r?\n/);
+    return diffGeneratedStubAnnotations(source, stub)
       .filter(hint => hint.line >= range.start.line && hint.line <= range.end.line)
-      .map(
-        hint =>
-          new vscode.InlayHint(
-            new vscode.Position(hint.line, hint.character),
-            hint.label,
-            vscode.InlayHintKind.Type
-          )
-      );
+      .flatMap(hint => {
+        let label = hint.label;
+        if (label.startsWith('->')) {
+          let symbol: string | undefined;
+          for (let line = hint.line; line >= 0 && line >= hint.line - 20; line -= 1) {
+            symbol = /^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(sourceLines[line] ?? '')?.[1];
+            if (symbol) { break; }
+          }
+          if (!symbol) { return []; }
+          const fact = queryPyreflyTypeFact(document, symbol, hint.line);
+          const annotation = fact ? annotationFromTypeExpression(fact.type) : null;
+          if (!annotation || annotation === 'Any' || annotation === 'Unknown') { return []; }
+          label = `-> ${annotation}`;
+        }
+        return [new vscode.InlayHint(
+          new vscode.Position(hint.line, hint.character),
+          label,
+          vscode.InlayHintKind.Type
+        )];
+      });
   }
 }
 
