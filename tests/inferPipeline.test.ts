@@ -414,6 +414,8 @@ describe('runInfer(推断执行器)', () => {
     const { root, files } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly' });
+    const dataImportRoot = path.join(root, 'scripts', 'data');
+    fs.mkdirSync(dataImportRoot, { recursive: true });
     fs.mkdirSync(path.join(root, '.kbengine', 'stubs', 'base'), { recursive: true });
     const spawned: Array<{ cmd: string; args: string[] }> = [];
     const deps = makeDeps({
@@ -443,9 +445,12 @@ describe('runInfer(推断执行器)', () => {
     expect(spawned[2].args).toContain('checked');
     expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs').replace(/\\/g, '/'));
     expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs', 'base').replace(/\\/g, '/'));
+    expect(spawned[2].args).toContain(dataImportRoot);
     expect(spawned[2].args).not.toContain(path.join(root, 'scripts', 'common'));
     expect(spawned[2].args).toContain(path.join(root, '.kbengine', 'stubs', 'generated', 'base'));
     expect(spawned[2].args.at(-1)).toBe(path.join(root, 'scripts', 'base', 'Avatar.py'));
+    expect(spawned[2].args.filter(arg => arg.endsWith('.py'))).toEqual([path.join(root, 'scripts', 'base', 'Avatar.py')]);
+    expect(spawned[2].args).not.toContain(path.join(root, '.kbengine', 'stubs', 'generated'));
     expect(spawned[3].args.at(-1)).toBe(path.join(root, 'scripts', 'main.py'));
     expect([...files.keys()].some(file => file.endsWith('.py') && file.includes('.kbengine'))).toBe(false);
     // 红线锁(2026-12-02 用户令): `pyrefly infer`(就地改写用户码/镜像副本)

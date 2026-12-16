@@ -57,6 +57,8 @@ flowchart TD
 
 四组实验已在 Windows、Pyrefly 1.5.2、目标 Python 3.7 下重跑。显式注解对照 `explicit_control` 在四组中始终为 `list[int]`；其余五个函数计入表中。可复现源码位于 [`tests/fixtures/pyrefly-return-inference/sample.py`](../../../tests/fixtures/pyrefly-return-inference/sample.py)，基础声明位于同目录 `entity_types.pyi`；源码按 LF 规范化后的 SHA-256 为 `b0c861c94ca500e2277ca5fa46ad97a179fe5f8e30b5d2db31348e3c87617790`。与早先记录相比，只有 `--infer-return-types checked` 的组由 1/5 修正为 2/5，原因是字符串推导式也获得了 `list[str]`。生产仍按二进制能力探测参数，完整源码推导结果还需结合实际工程验证。目标命令示意如下，按角色重复传入必要的搜索路径。
 
+按真实业务 import 形态另测了 [`pyrefly-business-import`](../../../tests/fixtures/pyrefly-business-import)：`from config.GameTables import GAME_ITEMS` 和 `from Avatar import Avatar`。在 Pyrefly 1.5.2、目标 Python 3.7 下，原有 scripts/base + scripts 搜索路径使配置字段返回 `Incomplete`，实体方法调用已推为 `list[int]`；加入 `scripts/data` 后，配置字段也推为 `int`。因此 `runInfer` 在该目录存在时把 `scripts/data` 传给每个角色批次。stubgen 的目标仍只来自原始 scripts 源文件，`.kbengine/stubs/generated` 仍只作为输出目录，前轮产物不加入目标清单。
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

@@ -57,6 +57,8 @@ Windows, Pyrefly 1.5.2, Python target 3.7. A fixture imported `Avatar` from `ent
 
 The four groups were rerun on Windows with Pyrefly 1.5.2 and Python target 3.7. The `explicit_control` annotation stayed `list[int]` in every group and is excluded from the five-function count. Reproducible source is in [`tests/fixtures/pyrefly-return-inference/sample.py`](../../../tests/fixtures/pyrefly-return-inference/sample.py), with the base declaration in `entity_types.pyi`. The LF-normalized source SHA-256 is `b0c861c94ca500e2277ca5fa46ad97a179fe5f8e30b5d2db31348e3c87617790`. The infer-only result is corrected from the earlier 1/5 record because the string comprehension also resolved to `list[str]`. Production probes capabilities per binary; verify inference results against actual projects. Repeat search paths for each role. The planned invocation is shown across lines for readability.
 
+The [`pyrefly-business-import`](../../../tests/fixtures/pyrefly-business-import) fixture checks the business import forms `from config.GameTables import GAME_ITEMS` and `from Avatar import Avatar`. With Pyrefly 1.5.2 and Python target 3.7, the existing `scripts/base` + `scripts` paths left the config field `Incomplete` while the entity method call inferred `list[int]`; adding `scripts/data` inferred the field as `int`. `runInfer` now passes `scripts/data` when that directory exists. Stubgen targets still come only from original scripts sources; `.kbengine/stubs/generated` remains the output location and previous generated files are not target inputs.
+
 ```text
 pyrefly stubgen --python-version <version> --include-private
   --check-unannotated-defs=true --infer-return-types checked

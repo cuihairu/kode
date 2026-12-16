@@ -642,7 +642,17 @@ export async function runInfer(
           }
         }
       }
-      const sharedPaths = [stubDir, paths.join(stubDir, 'shared'), scriptsRoot, paths.join(scriptsRoot, 'common')];
+      // KBEngine demo/business scripts commonly use `from config.X import ...`
+      // for generated tables stored under scripts/data/config. Python's runtime
+      // adds scripts/data to sys.path, so Pyrefly must receive the same import
+      // root; scriptsRoot alone only resolves these modules as data.config.X.
+      const sharedPaths = [
+        stubDir,
+        paths.join(stubDir, 'shared'),
+        paths.join(scriptsRoot, 'data'),
+        scriptsRoot,
+        paths.join(scriptsRoot, 'common')
+      ];
       const byRole = new Map<string, string[]>();
       for (const source of sources) {
         const top = paths.relative(scriptsRoot, source).split(paths.sep)[0];
