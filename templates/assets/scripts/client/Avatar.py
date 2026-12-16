@@ -100,11 +100,13 @@ class Avatar(object):
 		"""Start-vote push (DEMO-GAME-049, Partier.def)."""
 		print("[PARTY] start vote open (party %s)" % partyId)
 
-	def onRankedMatchFound(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onRankedResult(self, won, points):
+		"""Ranked round settlement receipt (DEMO-GAME-059)."""
+		print("[RANKED] result=%s points=%s" % ("win" if won else "loss", points))
+
+	def onRankedMatchFound(self, spaceId):
+		"""Ranked queue paired this avatar into a spaceKind=2 arena."""
+		print("[RANKED] match found space=%s" % spaceId)
 
 	def onReincarnateStart(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands

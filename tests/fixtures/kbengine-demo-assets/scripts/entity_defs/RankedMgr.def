@@ -1,0 +1,8 @@
+<root>
+	<!-- Baseapp-local ranked 1v1 queue/referee (DEMO-GAME-059). -->
+	<BaseMethods>
+		<joinQueue><Arg> UINT32 </Arg></joinQueue>
+		<leaveQueue><Arg> UINT32 </Arg></leaveQueue>
+		<onRankedDeath><Arg> UINT32 </Arg><Arg> UINT32 </Arg></onRankedDeath>
+	</BaseMethods>
+</root>

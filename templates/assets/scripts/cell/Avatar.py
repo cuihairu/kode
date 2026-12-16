@@ -393,7 +393,7 @@ class Avatar(KBEngine.Entity):
 			# receiveDamage override; here respawn only runs in the Proxy case (base is not None).
 			base = getattr(self, "base", None)
 			if base is not None:
-				base.onAvatarDead()
+				base.onAvatarDead(attackerId)
 		else:
 			# Radar face: push the attacker position to the client (bots has no KBEngine.entities module face,
 			# so it cannot seek targets on its own; the headless player uses this to move and engage, as in an MMO radar/target-marker scheme).

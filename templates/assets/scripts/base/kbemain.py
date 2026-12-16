@@ -75,6 +75,9 @@ def onBaseAppReady(isBootstrap):
 			INFO_MSG("onBaseAppReady: RankMgr created")
 		else:
 			INFO_MSG("onBaseAppReady: RankMgr present")
+		if _localSingleton("RankedMgr") is None:
+			KBEngine.createEntityLocally("RankedMgr", {})
+			INFO_MSG("onBaseAppReady: RankedMgr created")
 
 		# DEMO-GAME-047: the resident shop, home groups only (same
 		# createEntityLocally + _localSingleton shape as RankMgr; process

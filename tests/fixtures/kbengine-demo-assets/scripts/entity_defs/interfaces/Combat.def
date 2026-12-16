@@ -79,6 +79,10 @@
 		<onRankedMatchFound>
 			<Arg> UINT32 </Arg>
 		</onRankedMatchFound>
+		<onRankedResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+		</onRankedResult>
 	</ClientMethods>
 
 	<BaseMethods>
@@ -90,6 +94,7 @@
 			<Arg> UINT32 </Arg>
 		</cellAddExperience>
 		<onAvatarDead>
+			<Arg> UINT32 </Arg>
 		</onAvatarDead>
 		<onRadarPush>
 			<Arg> FLOAT </Arg>

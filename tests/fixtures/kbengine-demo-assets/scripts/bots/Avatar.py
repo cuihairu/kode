@@ -565,11 +565,14 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None:
 			self.base.reqPartyStartReply(partyId, 1)
 
-	def onRankedMatchFound(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onRankedResult(self, won, points):
+		INFO_MSG("bots Avatar[%i] RANKED RESULT won=%i points=%i" % (
+			self.id, won, points))
+
+	def onRankedMatchFound(self, spaceId):
+		"""Ranked queue pairing receipt (DEMO-GAME-059)."""
+		INFO_MSG("bots Avatar[%i] RANKED MATCH FOUND space=%i" % (
+			self.id, spaceId))
 
 	def onReincarnateStart(self, a1):
 		"""Samsara push (Cultivation.def ClientMethods, DEMO-GAME-056):

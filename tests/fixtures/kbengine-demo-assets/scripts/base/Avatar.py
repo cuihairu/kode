@@ -57,6 +57,7 @@ import rankings
 import chat
 import party_core
 import bounties
+import ranked
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -304,7 +305,7 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG(msg)
 		self.createCellEntity(space.cell)
 
-	def onAvatarDead(self):
+	def onAvatarDead(self, attackerId=0):
 		"""
 		KBEngine method. (Avatar.def BaseMethods, cell-side death settlement callback)
 		Death is no longer an in-place revival (DEMO-GAME-056): the body
@@ -315,6 +316,12 @@ class Avatar(KBEngine.Proxy):
 		DEMO_RESPAWN_DELAY (the cadence the old auto-respawn used, so
 		arena entrants keep their round pace either way).
 		"""
+		match_id = getattr(self, "_rankedMatchId", 0)
+		if match_id:
+			mgr = self._findRankedMgr()
+			if mgr is not None:
+				mgr.onRankedDeath(self.id, attackerId)
+			return
 		if self.cell is not None:
 			self.destroyCellEntity()
 		run = self.reincarnations + 1
@@ -3684,17 +3691,23 @@ class Avatar(KBEngine.Proxy):
 		the name and signature to exist)."""
 		pass
 
+	def _findRankedMgr(self):
+		return next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "RankedMgr"), None)
+
 	def reqJoinRankedQueue(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Join the local 1v1 queue; the manager pairs two live avatars."""
+		mgr = self._findRankedMgr()
+		if mgr is None or self.cell is None or getattr(self, "_rankedMatchId", 0):
+			INFO_MSG("Avatar[%i] RANKED QUEUE DENY reason=unavailable-or-in-match" % self.id)
+			return
+		mgr.joinQueue(self.id)
 
 	def reqLeaveRankedQueue(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Leave the local queue before a match is formed."""
+		mgr = self._findRankedMgr()
+		if mgr is not None:
+			mgr.leaveQueue(self.id)
 
 	def reqPartyInvite(self, a1):
 		"""Exposed. (DEMO-GAME-049 leader invites a loaded avatar by entity
