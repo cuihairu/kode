@@ -86,7 +86,7 @@ function parseNumber(text: string): PythonLiteralValue | null {
   return null;
 }
 
-function literalValue(node: SyntaxNode, source: string): PythonLiteralValue | null {
+export function parsePythonLiteralValue(source: string, node: SyntaxNode): PythonLiteralValue | null {
   const text = nodeText(source, node);
   if (node.name === 'Number') return parseNumber(text);
   if (node.name === 'String') {
@@ -100,7 +100,7 @@ function literalValue(node: SyntaxNode, source: string): PythonLiteralValue | nu
     const operator = children.find(child => child.name === 'ArithOp');
     const operand = children.find(child => child.name !== 'ArithOp');
     if (!operator || !operand || !['-', '+'].includes(nodeText(source, operator))) return null;
-    const value = literalValue(operand, source);
+    const value = parsePythonLiteralValue(source, operand);
     if (!value || (value.kind !== 'int' && value.kind !== 'float')) return null;
     return { kind: value.kind, value: nodeText(source, operator) === '-' ? -value.value : value.value };
   }
@@ -108,7 +108,7 @@ function literalValue(node: SyntaxNode, source: string): PythonLiteralValue | nu
     const items: PythonLiteralValue[] = [];
     for (const child of directChildren(node)) {
       if (['[', ']', '(', ')', ','].includes(child.name)) continue;
-      const value = literalValue(child, source);
+      const value = parsePythonLiteralValue(source, child);
       if (!value) return null;
       items.push(value);
     }
@@ -123,8 +123,8 @@ function literalValue(node: SyntaxNode, source: string): PythonLiteralValue | nu
       i += 1;
       const valueNode = children[i++];
       if (!valueNode) return null;
-      const key = literalValue(keyNode, source);
-      const value = literalValue(valueNode, source);
+      const key = parsePythonLiteralValue(source, keyNode);
+      const value = parsePythonLiteralValue(source, valueNode);
       if (!key || !value) return null;
       entries.push({ key, value });
     }
@@ -169,7 +169,7 @@ export function collectPythonGlobalLiteralFacts(source: string, uri?: string): P
     }
     const name = names[0];
     const rhs = children[assignIndex + 1];
-    const value = nodeText(source, assign) === '=' && rhs ? literalValue(rhs, source) : null;
+    const value = nodeText(source, assign) === '=' && rhs ? parsePythonLiteralValue(source, rhs) : null;
     const line = lineAtOffset(starts, name.from);
     facts.push({
       name: nodeText(source, name), value, line, character: name.from - (starts[line] ?? 0), uri,
