@@ -185,6 +185,8 @@ self.addGold(10001)
 
 `TypeQueryService` 按作用域和版本提供符号、表达式、函数返回、成员、迭代元素、常量值和引用来源查询。基础契约、推导候选和最终展示分开保存。查询结果附带来源、依赖、版本和未知原因。解析身份不唯一时不借用同名函数。
 
+跨 Rust/TypeScript 的 DTO 由 `kode-protocol::type_query` 与本地 `TypeFact` 对齐；共享样例 `crates/kode-protocol/tests/golden/type-query.json` 固定递归容器、显式 `Any`、`unknown`、声明 `conflict`、`None`、证据字段及完整 Python 角色查询键。改动线协议时，两侧都必须从同一 JSON 样例往返校验。
+
 类型诊断也消费同一 `TypeFact`：字面量沿本地路径判定，简单变量可读当前有效版本的推导事实；未知、显式 `Any`、冲突或无法唯一归类的联合不升级为不兼容错误。确认冲突时，诊断关联到参与冲突的声明位置；确定的不兼容诊断同时关联调用实参事实和契约声明。
 
 | 输入 | 应答 |

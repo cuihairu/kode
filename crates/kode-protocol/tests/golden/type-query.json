@@ -1,0 +1,62 @@
+{
+  "facts": [
+    {
+      "type": {
+        "kind": "named",
+        "name": "list",
+        "args": [
+          {
+            "kind": "named",
+            "name": "dict",
+            "args": [
+              { "kind": "named", "name": "str" },
+              {
+                "kind": "named",
+                "name": "tuple",
+                "args": [
+                  { "kind": "named", "name": "int" },
+                  { "kind": "named", "name": "str" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "evidence": [
+        { "source": "inference", "uri": "file:///ws/scripts/baseapp/Avatar.py", "line": 12, "column": 4, "version": 42, "detail": "nested container return" }
+      ]
+    },
+    {
+      "type": { "kind": "any", "explicit": true },
+      "evidence": [{ "source": "annotation", "version": 43, "detail": "explicit Any" }]
+    },
+    {
+      "type": { "kind": "unknown", "reason": "dynamic call target" },
+      "evidence": [{ "source": "inference", "version": 44 }]
+    },
+    {
+      "type": {
+        "kind": "conflict",
+        "candidates": [{ "kind": "named", "name": "int" }, { "kind": "named", "name": "str" }]
+      },
+      "evidence": [
+        { "source": "annotation", "uri": "file:///ws/a.py", "line": 2, "version": 45, "detail": "first declaration" },
+        { "source": "annotation", "uri": "file:///ws/b.py", "line": 8, "version": 45, "detail": "second declaration" }
+      ]
+    },
+    {
+      "type": { "kind": "none" },
+      "evidence": [{ "source": "pyrefly", "version": 46 }]
+    }
+  ],
+  "keys": [
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "base", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "cell", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "bots", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "client", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "dbmgr", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "interfaces", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "logger", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" },
+    { "workspaceRoot": "/ws", "assetsRoot": "/ws/assets", "process": "loginapp", "moduleName": "Avatar", "qualifiedSymbol": "Avatar.getItems" }
+  ]
+}

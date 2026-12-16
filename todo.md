@@ -76,7 +76,7 @@
 - [x] KTYPE-31 [P1] （KTYPE-30）让类型预览复用导出的同一版本和符号，验证方法标签与生成源跳转。（导出器接收激活层共享返回快照；预览和 CodeLens 使用同一 workspace+文件版本缓存，TypePreview 方法叶保留 TypeQueryKey/version；多工作区各自缓存。回归验证实体/mailbox 注解、预览标签、限定符号与 .def 行跳转。）
 - [x] KTYPE-32 [P1] （KTYPE-07、KTYPE-23）让类型诊断读取统一结果。无法确定的调用不误报，明确冲突指向两处声明。（RPC 参数类型诊断保留字面量快路，对简单变量读取当前版本的 Pyrefly `TypeFact`；未知、Any、冲突及不唯一联合不会误报，明确不兼容结果附 `.def` 契约与推导证据跳转，至少两处注解证据的冲突直接关联双方声明。架构规则已写入类型推导设计文档。）
 - [x] KTYPE-33 [P2] （KTYPE-04）为 MCP 增加只读类型查询，返回限定符号、证据与版本，查询不触发全仓扫描。（新增 `query_type`：按 `Entity.property`、`Entity.<section>.method` 或 `type:Name` 精确读已装载的 DEF/types.xml/alias.xml 快照；输出递归 TypeFact、限定符号、来源 URI/行及覆盖 DEF 与类型表依赖的内容版本。未知/动态结构显式返回 unknown；工具不调用 Python 全树索引或工作区发现。更新 MCP 工具清单、契约测试列表、README 与索引设计文档。）
-- [ ] KTYPE-34 [P1] （KTYPE-02、KTYPE-04）建立 Rust 与 TS 查询协议样例，校验三种未知状态、容器嵌套与角色键往返。
+- [x] KTYPE-34 [P1] （KTYPE-02、KTYPE-04）建立 Rust 与 TS 查询协议样例，校验三种未知状态、容器嵌套与角色键往返。（新增 Rust serde/JsonSchema DTO `kode-protocol::type_query`，字段和判别标签与 TS `TypeFact`/`TypeQueryKey` 一致；共享 golden 覆盖 explicit Any、unknown、conflict、嵌套 list/dict/tuple、None、证据来源/位置/版本及八种 Python 角色。Rust 2/2、TS 2/2 往返通过。）
 - [ ] KTYPE-35 [P1] （KTYPE-34、KAPI-21）首批将 Rust 同文件返回注解接入 shadow 对照，输出归一化差异，保留 TS 回退。
 - [ ] KTYPE-36 [P1] （KTYPE-21、KTYPE-27）对比冷启动、单文件保存与配置改型的真机延迟、重推文件数和过期回包数，记录工程规模及基线。
 

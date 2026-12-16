@@ -30,6 +30,8 @@ pub mod error_codes {
     pub const REQUEST_CANCELLED: i64 = -32800;
 }
 
+pub mod type_query;
+
 /// JSON-RPC request/response id. CORE-003: request_id threads through extension<->Core<->background
 /// tasks; both number and string forms must be preserved faithfully (normalizing to one form is
 /// forbidden).
