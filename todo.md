@@ -101,7 +101,7 @@
 - [x] KVAL-17 [P1] （KVAL-05）报告重复 ID，提供两处定义位置，不选择最后一条覆盖。（新增 `findDuplicateLocalizedIds` 诊断数据：对显式绑定语言表收集重复 typed ID 的所有定义 URI/range；缺表或 ID 列缺失/歧义返回 unbound reason，动态 ID 不猜重复。测试验证两处冲突位置和未知配置状态；`tsc` 与 2 个定向用例通过。）
 - [x] KVAL-18 [P1] （KVAL-12、KVAL-14）诊断缺失语言 ID 和断开的外键。表未加载完或引用动态时不报缺失。（新增 ready-gated `diagnoseMissingLocalizedReferences`：索引未就绪、表/边未绑定、字段动态或歧义时不发缺失诊断；静态外键断链或目标语言 ID 不存在时，使用源字段值的 URI/range 报告；多条边追踪同一源位置时去重。覆盖缺失与加载中/动态抑制用例，`tsc` 与 2 个测试通过。）
 - [x] KVAL-19 [P1] （KVAL-06）按项目要求的语言集合诊断缺译，区分未配置语言与缺失翻译。（新增 `diagnoseRequiredTranslations`，必需语言集合显式传入；分别返回 `language-unconfigured` 与带记录 ID/源位置的 `translation-missing`。已配置空串视为存在值，动态文本和未就绪索引不报缺失；绑定失效时不产生猜测诊断。2 个定向用例与 `tsc` 通过。）
-- [ ] KVAL-20 [P1] （KVAL-16）检查各语种占位符集合和已知调用参数数量，参数重排不误报。
+- [x] KVAL-20 [P1] （KVAL-16）检查各语种占位符集合和已知调用参数数量，参数重排不误报。（新增 `checkLocalizedPlaceholderConsistency`，仅按显式语法分析 indexed/named braces 与 Python percent 占位符；按 token 多重集合比较，不因翻译中参数重排报错，检测缺失/多余占位符及 indexed 参数数量不匹配，未知格式整体降级为 unknown。2 个回归用例与 `tsc` 通过。）
 - [ ] KVAL-21 [P2] （KVAL-14）用一条物品到语言表的关联验收通用配置展示，切换为技能或地图表无需增加专用解析器。
 - [ ] KVAL-22 [P1] （KVAL-11、KVAL-15）记录大表冷加载、常驻内存、切换语种和可见区刷新延迟。确认无按提示逐条全表扫描。
 - [ ] KVAL-23 [P1] （KVAL-11、KVAL-12）发布真实可用设置的中英文示例与默认行为，验证示例键与扩展清单一致。
