@@ -253,12 +253,14 @@ describe('buildEntityTypeStubPlan', () => {
         args: ['UINT32'],
         section: 'CellMethods',
         exposed: true,
-        sourceLine: 17
+        sourceLine: 17,
+        returnAnnotation: 'Any',
+        returnStatus: 'unknown'
       }]
     }]);
     expect(plan.content).toContain('class Guard(Entity):');
     expect(plan.content).toContain('# source: .def:17 (CellMethods)');
-    expect(plan.content).toContain('def respawn(arg1: int) -> None: ...');
+    expect(plan.content).toContain('def respawn(arg1: int) -> Any: ...');
     // mailbox 面(pyi ④ 任务1):方法面实体配 <Entity>MB(EntityCall) 句柄,
     // 实体类 base/cell/client 按本实体 MB 收窄,KBEngine 导入带 EntityCall
     expect(plan.content).toContain('class GuardMB(EntityCall):');
@@ -296,7 +298,7 @@ describe('buildEntityTypeStubPlan', () => {
       }
     } as unknown as EntityMapping;
     const plan = buildEntityTypeStubPlan([guardArgMapping], [customType], { workspaceRoot: '/ws' });
-    expect(plan.content).toContain('def respawn(arg1: ITEM_INFO) -> None: ...');
+    expect(plan.content).toContain('def respawn(arg1: ITEM_INFO) -> Any: ...');
     expect(plan.content).toContain('from scripts.entity_defs.kbe_types import ITEM_INFO');
   });
 

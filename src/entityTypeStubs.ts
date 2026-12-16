@@ -41,6 +41,12 @@ import {
 } from './backend/pyrightStubGate';
 import * as vscode from 'vscode';
 import { processStubRoot } from './backend/pythonProcess';
+import {
+  normalizeEntityMethodAnnotationForPython37,
+  publishEntityMethodReturnFacts,
+  type EntityMethodReturnResolution,
+  type EntityMethodReturnInput
+} from './backend/entityMethodTypeFacts';
 
 export const ENTITY_TYPE_STUB_FILE_NAME = 'entity_types.pyi';
 /** Default for the method-face switch (kbengine.python.entityStubMethods, on by default) */
@@ -80,9 +86,10 @@ export interface EntityTypeMethodEntry {
    * DEF-RETURN-STUB: the `->` annotation written for this method's stub face (both the entity class
    * and the mailbox handle class). Precedence: def <ReturnType> (raw text, resolved through the same
    * annotation chain) > source `def ... -> X` annotation > function-body inference
-   * (DEF-RETURN-BODY). Undefined = honest miss -> the legacy `-> None` face.
+   * (DEF-RETURN-BODY). Missing or unresolved evidence is rendered as Any, never claimed as None.
    */
   returnAnnotation?: string;
+  returnStatus?: 'missing-implementation' | 'unknown' | 'known';
 }
 
 export interface EntityTypeStubPlan {
@@ -95,7 +102,7 @@ export interface EntityTypeStubExportOptions {
   listCustomTypes?: (workspaceRoot: string) => CustomTypeInfo[];
   silent?: boolean;
   /** DEF-RETURN-STUB: resolve the method-face `->` annotations before the sync plan build (real assembly layer; see buildEntityTypeMethodReturns) */
-  methodReturnResolver?: (workspaceRoot: string) => Promise<ReadonlyMap<string, string>>;
+  methodReturnResolver?: (workspaceRoot: string) => Promise<ReadonlyMap<string, EntityMethodReturnResolution>>;
   /**
    * IDE-STUB-002: the pyright validation face for the generated tier. The default assembly-layer runner =
    * child_process.execFile; a test-injected runner never touches real processes. note defaults to
@@ -168,8 +175,8 @@ export async function exportEntityTypeStubs(
     .get<boolean>('python.entityStubMethods', ENTITY_STUB_METHODS_ENABLED_DEFAULT);
   // DEF-RETURN-STUB: resolve the `->` annotations once per workspace before the sync build (the four
   // process-isolated outputs share one resolution; enrichment never fails the export — any error
-  // degrades to the legacy `-> None` face, exactly the pre-stub-return behavior).
-  const methodReturnsByRoot = new Map<string, ReadonlyMap<string, string>>();
+  // degrades to unknown/Any and never claims an unverified None result).
+  const methodReturnsByRoot = new Map<string, ReadonlyMap<string, EntityMethodReturnResolution>>();
   const methodReturnResolver = options.methodReturnResolver
     ?? ((workspaceRoot: string) => buildEntityTypeMethodReturns(
       workspaceRoot,
@@ -378,12 +385,8 @@ export function buildEntityTypeStubPlan(
     includeMethods?: boolean;
     workspaceRoot?: string;
     role?: 'base' | 'cell' | 'client';
-    /**
-     * DEF-RETURN-STUB: `${entityName}.${methodName}` -> resolved `->` annotation, applied to every
-     * emitted method face (entity class + mailbox MB, both roles). Missing keys keep the legacy
-     * `-> None` face.
-     */
-    methodReturns?: ReadonlyMap<string, string>;
+    /** Shared TypeFact resolution for `${entityName}.${methodName}`, applied to entity and mailbox faces. */
+    methodReturns?: ReadonlyMap<string, EntityMethodReturnResolution>;
   } = {}
 ): EntityTypeStubPlan {
   const context: EntityStubContext = {
@@ -528,16 +531,15 @@ function guardNoneEmptyOf(
 function applyMethodReturns(
   methods: EntityTypeMethodEntry[],
   entityName: string,
-  returns: ReadonlyMap<string, string> | undefined
+  returns: ReadonlyMap<string, EntityMethodReturnResolution> | undefined
 ): EntityTypeMethodEntry[] {
-  if (!returns || returns.size === 0) {
-    return methods;
-  }
   return methods.map(method => {
-    const annotation = returns.get(`${entityName}.${method.name}`);
-    return annotation !== undefined && annotation.length > 0
-      ? { ...method, returnAnnotation: annotation }
-      : method;
+    const resolution = returns?.get(`${entityName}.${method.name}`);
+    return {
+      ...method,
+      returnAnnotation: resolution?.annotation ?? 'Any',
+      returnStatus: resolution?.status ?? 'unknown'
+    };
   });
 }
 
@@ -553,19 +555,31 @@ function applyMethodReturns(
  *    hover uses: TYP-DICTGET/TYP-DICTVIEW chains, list comprehension, tuple, arithmetic,
  *    multi-return union, accumulation, parameter-dict reverse inference).
  *
- * Missing implementation / unreadable source / unresolvable body = no key (methods keep the
- * legacy `-> None` face). Keys are `${entityName}.${methodName}` and cover the entity class and
- * the mailbox handle class alike (same source, same chain — the two method-face sites share one
- * annotation set). Exported so the activation wiring (type preview / source lenses) resolves the
- * same annotation set as the export without a second inference path.
+ * Missing implementation, unknown value and known None stay distinct in each versioned TypeFact.
+ * Missing/unknown values render as Any. Keys are `${entityName}.${methodName}` and cover the
+ * entity class and mailbox class alike (same snapshot and evidence).
  */
 export async function buildEntityTypeMethodReturns(
   workspaceRoot: string,
   mappings: readonly EntityMapping[],
   manager: EntityMappingManager,
   deps: { readFile: (path: string) => string }
-): Promise<ReadonlyMap<string, string>> {
-  const returns = new Map<string, string>();
+): Promise<ReadonlyMap<string, EntityMethodReturnResolution>> {
+  const inputs: EntityMethodReturnInput[] = [];
+  const customNames = new Set(getCustomTypeInfos(workspaceRoot).map(info => info.name));
+  const entityNames = new Set(mappings.map(mapping => mapping.name));
+  const safeAnnotation = (raw: string): string | null => normalizeEntityMethodAnnotationForPython37(
+    raw, customNames, entityNames
+  );
+  const add = (
+    mapping: EntityMapping,
+    method: string,
+    declaration: EntityMapping['methods'][string][number],
+    processPath: string,
+    resolution: Omit<EntityMethodReturnInput, 'entity' | 'method' | 'processPath'>
+  ): void => {
+    inputs.push({ entity: mapping.name, method, processPath, ...resolution });
+  };
   // one read per implementation file per export (several methods share one script)
   const sourceCache = new Map<string, string | null>();
   const readSource = (filePath: string): string | null => {
@@ -617,39 +631,74 @@ export async function buildEntityTypeMethodReturns(
       if (!declaration) {
         continue;
       }
+      // The def return contract remains useful even when its Python implementation is missing.
+      const declared = declaration.declaredReturnType?.trim();
+      const declaredAnnotation = declared
+        ? resolveEntityAnnotationTypeWithReason(workspaceRoot, declared).annotation
+        : null;
+      const safeDeclared = declaredAnnotation && declaredAnnotation !== PYTHON_TYPE_STUB_FALLBACK
+        ? safeAnnotation(declaredAnnotation)
+        : null;
       const implementation = await manager.resolveMethodImplementation(
         mapping.name, methodName, declaration.section
       );
       if (!implementation) {
+        add(mapping, methodName, declaration, mapping.pythonFile || mapping.defFile, {
+          status: 'missing-implementation', source: 'engine',
+          uri: vscode.Uri.file(declaration.defFile).toString(), line: Math.max(0, declaration.line - 1),
+          ...(safeDeclared ? { annotation: safeDeclared } : {}),
+          reason: 'no Python implementation was found'
+        });
         continue;
       }
       // Stage 1: def <ReturnType> declaration face.
-      const declared = declaration.declaredReturnType?.trim();
-      if (declared) {
-        const resolved = resolveEntityAnnotationTypeWithReason(workspaceRoot, declared);
-        if (resolved.annotation !== PYTHON_TYPE_STUB_FALLBACK) {
-          returns.set(`${mapping.name}.${methodName}`, resolved.annotation);
-          continue;
-        }
+      if (safeDeclared) {
+        add(mapping, methodName, declaration, implementation.filePath, {
+          status: 'known', annotation: safeDeclared, source: 'engine',
+          uri: vscode.Uri.file(declaration.defFile).toString(), line: Math.max(0, declaration.line - 1)
+        });
+        continue;
       }
       // Stages 2/3: the python implementation source — its own `-> X`, else body inference.
       const source = readSource(implementation.filePath);
       if (source === null) {
+        add(mapping, methodName, declaration, implementation.filePath, {
+          status: 'unknown', source: 'inference', reason: 'Python implementation source could not be read'
+        });
         continue;
       }
       const signature = extractDefReturnAnnotation(source, methodName);
       if (signature) {
-        returns.set(`${mapping.name}.${methodName}`, signature);
+        const annotation = safeAnnotation(signature);
+        add(mapping, methodName, declaration, implementation.filePath, annotation
+          ? { status: 'known', annotation, source: 'annotation', uri: vscode.Uri.file(implementation.filePath).toString(), line: Math.max(0, implementation.line - 1) }
+          : { status: 'unknown', source: 'annotation', uri: vscode.Uri.file(implementation.filePath).toString(), line: Math.max(0, implementation.line - 1), reason: `return annotation is not importable under Python 3.7: ${signature}` });
         continue;
       }
       const lines = source.split(/\r?\n/);
       const inferred = await inferDefReturnFromBody(lines, methodName, locator, annotate, dictValue);
-      if (inferred || collectReturnSites(lines, methodName).some(site => site.expr)) {
-        returns.set(mapping.name + '.' + methodName, inferred?.annotation ?? 'Any');
+      const sites = collectReturnSites(lines, methodName);
+      const inferredAnnotation = inferred ? safeAnnotation(inferred.annotation) : null;
+      if (inferredAnnotation && inferred) {
+        add(mapping, methodName, declaration, implementation.filePath, {
+          status: 'known', annotation: inferredAnnotation, source: 'inference',
+          uri: vscode.Uri.file(implementation.filePath).toString(), line: inferred.returnLines[0] ?? Math.max(0, implementation.line - 1)
+        });
+      } else if (sites.length > 0 && sites.every(site => !site.expr)) {
+        add(mapping, methodName, declaration, implementation.filePath, {
+          status: 'known', annotation: 'None', source: 'inference',
+          uri: vscode.Uri.file(implementation.filePath).toString(), line: sites[0]?.line ?? Math.max(0, implementation.line - 1)
+        });
+      } else {
+        add(mapping, methodName, declaration, implementation.filePath, {
+          status: 'unknown', source: 'inference',
+          uri: vscode.Uri.file(implementation.filePath).toString(), line: Math.max(0, implementation.line - 1),
+          reason: inferred ? `return annotation is not importable under Python 3.7: ${inferred.annotation}` : 'function body return type was not resolved'
+        });
       }
     }
   }
-  return returns;
+  return publishEntityMethodReturnFacts(workspaceRoot, inputs);
 }
 
 function collectEntityTypeMethods(mapping: EntityMapping): EntityTypeMethodEntry[] {
@@ -751,6 +800,7 @@ function renderEntityTypeStub(
       for (const arg of method.args) {
         collectKbeNames(methodArgAnnotation(arg, customTypes));
       }
+      if (method.returnAnnotation) { collectKbeNames(method.returnAnnotation); }
     }
   }
   const kbeImportSuffix = [
@@ -764,7 +814,7 @@ function renderEntityTypeStub(
     // The import set matches kbe_types.pyi (fixed full set): the annotation face may use
     // VECTORx→Vector2/3/4、PY_DICT→dict、PY_LIST→list、FIXED_DICT→TypedDict
     // and other typing names; with the import missing, Pylance reports them undefined outright (user-confirmed).
-    'from typing import Any, Callable, Dict, List, Tuple, TypedDict, Union, Iterator',
+    'from typing import Any, Callable, Dict, FrozenSet, Iterable, Iterator, List, Mapping, MutableMapping, Optional, Sequence, Set, Tuple, TypedDict, Type, Union',
     // Inheritance face (pyi 4 task 1): entity classes extend the KBEngine stub Entity; with a mailbox
     // face, EntityCall is imported from KBEngine too; when the annotation face references FixedArray/Vector,
     // those are imported as well (only names the annotation face really references).
@@ -790,6 +840,7 @@ function renderEntityTypeStub(
       for (const arg of method.args) {
         identifierOf(methodArgAnnotation(arg, customTypes));
       }
+      if (method.returnAnnotation) { identifierOf(method.returnAnnotation); }
     }
   }
   if (referenced.size > 0) {
@@ -885,10 +936,9 @@ function methodFaceLines(method: EntityTypeMethodEntry, customTypes: readonly Cu
   const parameters = method.args.map((arg, index) =>
     `${pythonParameterName(arg, index)}: ${methodArgAnnotation(arg, customTypes)}`
   );
-  // DEF-RETURN-STUB: the `->` face carries the resolved return annotation (source `-> X` or body
-  // inference) when the assembly layer found one; an unresolved method keeps the legacy `-> None`
-  // (honest: never fabricated, and byte-identical to pre-stub-return output).
-  const returnAnnotation = method.returnAnnotation ?? 'None';
+  // Only a resolved fact gets its concrete annotation. Missing or unknown evidence degrades to Any,
+  // while the explicit `None` annotation is reserved for a confirmed empty return.
+  const returnAnnotation = method.returnAnnotation ?? 'Any';
   return [
     `    # source: .def:${method.sourceLine} (${method.section})`,
     `    def ${method.name}(${parameters.join(', ')}) -> ${returnAnnotation}: ...`

@@ -284,7 +284,7 @@ describe('entity_types.pyi 方法面同链(pyi 对应行断言)', () => {
       [makeMapping(['TIMESTAMP'])],
       [makeType('TIMESTAMP', 'UINT64')]
     );
-    expect(plan.content).toContain('def respawn(arg1: int) -> None: ...');
+    expect(plan.content).toContain('def respawn(arg1: int) -> Any: ...');
   });
 
   it('环/未知仍 Any:成环别名与未注册名都不硬造', () => {
@@ -292,6 +292,6 @@ describe('entity_types.pyi 方法面同链(pyi 对应行断言)', () => {
       [makeMapping(['X', 'FOO'])],
       [makeType('X', 'Y'), makeType('Y', 'X')]
     );
-    expect(plan.content).toContain('def respawn(arg1: Any, arg2: Any) -> None: ...');
+    expect(plan.content).toContain('def respawn(arg1: Any, arg2: Any) -> Any: ...');
   });
 });

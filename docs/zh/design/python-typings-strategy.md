@@ -204,3 +204,5 @@ self.addGold(10001)
 返回类型行内提示和 Hover 共用 `queryPyreflyTypeFact` 的 `TypeFact`，由同一符号键和有效版本确定结果；行内位置仍由生成桩与源码的差异定位。源码已有返回注解时差异器不产生提示。未知、Any、Incomplete 等不确定结果不显示。参数和变量提示仍由镜像差异提供，后续迁移需另立验收。
 
 容器元素成员补全只接受可确认的 list[Item] 等单元素容器事实。对 items[0].，从统一查询解析局部生产函数返回类型，并仅在当前文件存在唯一 Item 定义时列出其注解字段和方法。未知/Any、元素联合歧义、动态下标、缺少生产者或类定义不提供推导候选；items.member 不误当作元素访问。
+
+实体方法和 mailbox 方法共享版本化 TypeFact 快照，键包含工作区、资产根、进程、`entity_types` 模块和限定实体方法。每个方法区分实现缺失、结果未知和已确认类型；只有确认为空返回才生成 None，缺失/未知按 Any 展示。方法返回注解按 KBEngine 的 Python 3.7 目标校验：PEP 604 联合改写为 Union，内建容器泛型改写为 List/Dict/Tuple/Set；无法解析或无法导入的名字降级为未知。生成器从返回注解收集 `typing`、KBEngine 和 kbe_types 导入。

@@ -17,6 +17,7 @@ import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DE
 import { activateInferPipeline } from '../inferPipeline';
 import { bindSdkGenerationToProfile } from '../sdk-gen/sdkGenerationProfile';
 import { buildEntityTypeMethodReturns, buildEntityTypeStubLineMap, buildEntityTypeStubPlan, exportEntityTypeStubs } from '../entityTypeStubs';
+import type { EntityMethodReturnResolution } from '../backend/entityMethodTypeFacts';
 import { bumpRootConfigGeneration } from '../rootConfigGeneration';
 import { createDemoGameProject, createMinimalProject } from '../projectCreate';
 import { disableJsoncAssociation, syncJsoncAssociation } from '../jsoncAssociation';
@@ -103,20 +104,28 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   context.subscriptions.push(jsoncAssociationOffCommand);
   // DEF-RETURN-STUB follow-up: the two consumer faces (type preview tree + generated-source
   // lenses) share the export's method-return annotation set — resolved once per workspace,
-  // cached against the registry's method-table fingerprint, best-effort (a miss degrades to
-  // the legacy `-> None` face exactly like the export). The plan consumers below build the
+  // cached against declaration and implementation file versions, best-effort (a miss degrades to
+  // unknown/Any exactly like the export). The plan consumers below build the
   // same plan shape as the export, so the displayed `-> T` matches entity_types.pyi on disk.
-  let methodReturnsCache: { key: string; returns: ReadonlyMap<string, string> } | null = null;
-  let methodReturnsInFlight: { key: string; promise: Promise<ReadonlyMap<string, string>> } | null = null;
-  // Fingerprint of the registry's method tables: any def edit adding/removing/renaming a
-  // method changes it, so the cache never serves a stale annotation set after a re-scan.
-  const methodReturnsKey = (mappings: readonly EntityMapping[]): string =>
-    mappings
-      .map(mapping => `${mapping.name}:${Object.keys(mapping.methods).sort().join(',')}`)
-      .join('|');
+  let methodReturnsCache: { key: string; returns: ReadonlyMap<string, EntityMethodReturnResolution> } | null = null;
+  let methodReturnsInFlight: { key: string; promise: Promise<ReadonlyMap<string, EntityMethodReturnResolution>> } | null = null;
+  // Fingerprint method declarations plus the source files that can contribute return evidence;
+  // edits to ReturnType or an implementation body must invalidate the shared TypeFact snapshot.
+  const methodReturnsKey = (mappings: readonly EntityMapping[]): string => mappings.map(mapping => {
+    const files = new Set([mapping.defFile, mapping.pythonFile, ...mapping.pythonFiles]);
+    const fileVersions = [...files].sort().map(file => {
+      try {
+        const stat = fs.statSync(file);
+        return `${file}:${stat.size}:${stat.mtimeMs}`;
+      } catch {
+        return `${file}:missing`;
+      }
+    });
+    return JSON.stringify([mapping.name, mapping.methods, fileVersions]);
+  }).sort().join('|');
   const resolveMethodReturns = async (
     workspaceRoot: string
-  ): Promise<{ key: string; returns: ReadonlyMap<string, string> }> => {
+  ): Promise<{ key: string; returns: ReadonlyMap<string, EntityMethodReturnResolution> }> => {
     const mappings = entityMappingManager.getAllMappings();
     if (mappings.length === 0) {
       return { key: '', returns: new Map() };
@@ -128,7 +137,11 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     if (methodReturnsInFlight?.key === key) {
       return methodReturnsInFlight.promise.then(returns => ({ key, returns }));
     }
-    const promise = (async (): Promise<ReadonlyMap<string, string>> => {
+    const flight: { key: string; promise: Promise<ReadonlyMap<string, EntityMethodReturnResolution>> } = {
+      key,
+      promise: Promise.resolve(new Map())
+    };
+    const promise = (async (): Promise<ReadonlyMap<string, EntityMethodReturnResolution>> => {
       try {
         const returns = await buildEntityTypeMethodReturns(
           workspaceRoot,
@@ -139,14 +152,15 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
         methodReturnsCache = { key, returns };
         return returns;
       } catch {
-        // enrichment is best-effort: an unresolved set keeps the legacy `-> None` face and
-        // is not cached, so the next view refresh retries instead of poisoning forever
+        // enrichment is best-effort: a failed set is not cached; the plan renders unknown as Any
+        // and the next view refresh retries instead of poisoning the cache forever
         return new Map();
       } finally {
-        methodReturnsInFlight = null;
+        if (methodReturnsInFlight === flight) { methodReturnsInFlight = null; }
       }
     })();
-    methodReturnsInFlight = { key, promise };
+    flight.promise = promise;
+    methodReturnsInFlight = flight;
     return promise.then(returns => ({ key, returns }));
   };
   // Refresh relay set right after the preview handle exists (the resolution promise may
@@ -201,7 +215,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       const plan = buildPythonTypeStubPlan(customTypes);
       // DEF-RETURN-STUB follow-up: method leaves carry the resolved `-> T`; the entity
       // face is built synchronously and enriched best-effort — a still-pending or failed
-      // resolution keeps the legacy `-> None` face (honest, never fabricated).
+      // resolution keeps unknown as Any until the shared return facts are available.
       const entityPlan = buildEntityTypeStubPlan(entityMappingManager.getAllMappings(), customTypes, { workspaceRoot });
       if (workspaceRoot) {
         void resolveMethodReturns(workspaceRoot).then(({ key, returns }) => {
