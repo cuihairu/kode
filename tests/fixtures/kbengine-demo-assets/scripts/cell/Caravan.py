@@ -32,8 +32,9 @@ class Caravan(KBEngine.Entity):
 
     def receiveDamage(self, damage, attackerId):
         attacker = KBEngine.entities.get(attackerId)
-        if (attacker is None or getattr(attacker, "className", "") != "Avatar"
-                or attackerId == self.ownerEntityId or self.hp <= 0):
+        if (attacker is None or not caravans.can_damage(
+                self.ownerEntityId, attackerId,
+                getattr(attacker, "className", "")) or self.hp <= 0):
             return
         self.hp = max(0, self.hp - max(1, int(damage)))
         INFO_MSG("CARAVAN HIT task=%i attacker=%i hp=%i" % (

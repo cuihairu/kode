@@ -976,7 +976,7 @@ class Avatar(KBEngine.Entity):
 
 	def startCaravan(self, taskDbid, progress):
 		"""Spawn or resume the persistent task's cell-side escort wagon."""
-		from caravans import CARAVAN_ROUTE
+		from caravans import CARAVAN_MAX_HP, CARAVAN_ROUTE
 		from DemoConsts import NPC_TALK_RANGE
 		for entity in KBEngine.entities.values():
 			if (getattr(entity, "className", "") == "Caravan"
@@ -1001,7 +1001,7 @@ class Avatar(KBEngine.Entity):
 			(self.position.x + 1.0, self.position.y, self.position.z),
 			(0.0, 0.0, 0.0), {"ownerEntityId": self.id,
 			"taskDbid": taskDbid, "progress": max(0, min(int(progress), len(CARAVAN_ROUTE))),
-			"hp": 300})
+			"hp": CARAVAN_MAX_HP})
 		self.base.onCaravanSpawned(taskDbid, 1 if entity is not None else 0)
 
 	def mercHireCost(self, token, gold):
