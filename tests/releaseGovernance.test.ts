@@ -18,8 +18,8 @@ function readWorkflow(name: string): string {
 
 /** on: 触发块 = `on:` 行起至下一个顶层键(无缩进)或文件尾。 */
 function triggerBlock(content: string): string {
-  const lines = content.split('\n');
-  const start = lines.findIndex(line => line === 'on:');
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex(line => line.trimEnd() === 'on:');
   if (start < 0) return '';
   let end = start + 1;
   while (end < lines.length && !(lines[end].length > 0 && !lines[end].startsWith(' ') && !lines[end].startsWith('#'))) {
