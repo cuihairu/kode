@@ -4064,6 +4064,11 @@ class Avatar(KBEngine.Proxy):
 		if mgr is not None:
 			mgr.onChallengeSpaceReady(self.id, spaceIndex)
 
+	def onChallengeTicketDone(self, mode, ok):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.onChallengeTicketDone(self.id, mode, ok)
+
 	def onChallengeBossKilled(self, mode):
 		mgr = self._findChallengeMgr()
 		if mgr is not None:

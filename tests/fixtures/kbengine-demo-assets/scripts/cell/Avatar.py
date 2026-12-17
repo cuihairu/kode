@@ -923,6 +923,19 @@ class Avatar(KBEngine.Entity):
 		INFO_MSG(msg)
 		self.base.onEquipCostDone(tag, 1)
 
+	def challengeSpendTicket(self, mode, amount):
+		"""Deduct a challenge ticket on the authoritative cell-side bag."""
+		ok = (isinstance(amount, int) and not isinstance(amount, bool)
+			and amount > 0 and self.bag.gold >= amount)
+		if ok:
+			self.bag.gold -= amount
+			INFO_MSG("Avatar[%i] CHALLENGE TICKET mode=%i gold=-%i remaining=%i" % (
+				self.id, mode, amount, self.bag.gold))
+		else:
+			INFO_MSG("Avatar[%i] CHALLENGE TICKET DENY mode=%i amount=%i gold=%i" % (
+				self.id, mode, amount, self.bag.gold))
+		self.base.onChallengeTicketDone(mode, 1 if ok else 0)
+
 	def equipSeedItems(self, itemId, count):
 		"""Avatar cell Cell face (Equip.def, DEMO-GAME-073 drill seed): the
 		equip acceptance drill funds its deposit/socket legs through the

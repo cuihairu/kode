@@ -28,3 +28,21 @@ def test_world_boss_damage_board_is_stable_for_ties():
     assert challenges.world_boss_ranking({"8": 20, "3": 20, "5": 60}) == [
         (5, 60), (3, 20), (8, 20)]
     assert challenges.WORLD_BOSS_REWARDS == (1000, 500, 250)
+
+
+def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
+    root = Path(__file__).parents[2] / "templates" / "assets" / "scripts"
+    manager = (root / "base" / "ChallengeMgr.py").read_text(encoding="utf-8")
+    cell_avatar = (root / "cell" / "Avatar.py").read_text(encoding="utf-8")
+    avatar = (root / "base" / "Avatar.py").read_text(encoding="utf-8")
+    interface = (root / "entity_defs" / "interfaces" / "ChallengeGoer.def").read_text(
+        encoding="utf-8")
+    assert "avatar.bag.gold" not in manager
+    assert "avatar.cell.challengeSpendTicket(mode, ticket)" in manager
+    assert "avatar.cell.equipGrantCost(5, reward, 0, 0)" in manager
+    assert "avatar.cell.equipGrantCost(5, state[\"ticket\"], 0, 0)" in manager
+    assert "def challengeSpendTicket(self, mode, amount):" in cell_avatar
+    assert "self.base.onChallengeTicketDone(mode, 1 if ok else 0)" in cell_avatar
+    assert "def onChallengeTicketDone(self, mode, ok):" in avatar
+    assert "<challengeSpendTicket>" in interface
+    assert "<onChallengeTicketDone>" in interface

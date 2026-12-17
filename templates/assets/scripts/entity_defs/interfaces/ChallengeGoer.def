@@ -21,7 +21,11 @@
 		<reqStartChallenge><Exposed> true </Exposed><Arg> UINT8 </Arg></reqStartChallenge>
 		<onChallengeSpaceReady><Arg> UINT32 </Arg></onChallengeSpaceReady>
 		<onChallengeBossKilled><Arg> UINT8 </Arg></onChallengeBossKilled>
+		<onChallengeTicketDone><Arg> UINT8 </Arg><Arg> UINT8 </Arg></onChallengeTicketDone>
 		<onWorldBossDamage><Arg> UINT32 </Arg></onWorldBossDamage>
 		<onWorldBossDefeated/>
 	</BaseMethods>
+	<CellMethods>
+		<challengeSpendTicket><Arg> UINT8 </Arg><Arg> UINT32 </Arg></challengeSpendTicket>
+	</CellMethods>
 </root>

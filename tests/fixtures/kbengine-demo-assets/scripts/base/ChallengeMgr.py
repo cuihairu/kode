@@ -15,6 +15,7 @@ class ChallengeMgr(KBEngine.Entity):
         KBEngine.Entity.__init__(self)
         self._nextInstance = 0
         self._active = {}
+        self._pendingStarts = {}
         self._worldBossDamage = {}
         self._cleanup = {}
         self._readyTimeouts = {}
@@ -28,15 +29,34 @@ class ChallengeMgr(KBEngine.Entity):
     def startChallenge(self, entityId, mode):
         avatar = self._avatar(entityId)
         config = challenges.challenge_mode(mode)
-        if avatar is None or avatar.cell is None or config is None or entityId in self._active:
+        if (avatar is None or avatar.cell is None or config is None
+                or entityId in self._active or entityId in self._pendingStarts):
             if avatar is not None and avatar.client is not None:
                 avatar.client.onChallengeResult(max(0, int(mode)), 0, 0, 0)
             return
         ticket = int(config["ticket"])
-        if avatar.bag.gold < ticket:
-            avatar.client.onChallengeResult(mode, 0, 0, 0) if avatar.client is not None else None
-            INFO_MSG("CHALLENGE DENY dbid=%i mode=%i reason=insufficient-ticket" % (avatar.databaseID, mode))
+        self._pendingStarts[entityId] = {"mode": mode, "config": config,
+                                         "ticket": ticket}
+        avatar.cell.challengeSpendTicket(mode, ticket)
+
+    def onChallengeTicketDone(self, entityId, mode, ok):
+        """Cell-authoritative ticket debit callback (bag is CELL_PUBLIC)."""
+        avatar = self._avatar(entityId)
+        pending = self._pendingStarts.get(entityId)
+        if avatar is None or pending is None or pending["mode"] != mode:
             return
+        self._pendingStarts.pop(entityId, None)
+        if not ok:
+            if avatar.client is not None:
+                avatar.client.onChallengeResult(mode, 0, 0, 0)
+            INFO_MSG("CHALLENGE DENY dbid=%i mode=%i reason=insufficient-ticket" % (
+                avatar.databaseID, mode))
+            return
+        self._createChallengeSpace(avatar, mode, pending)
+
+    def _createChallengeSpace(self, avatar, mode, pending):
+        entityId = avatar.id
+        config = pending["config"]
         spaces = next((entity for entity in KBEngine.entities.values()
                        if getattr(entity, "className", "") == "Spaces"), None)
         self._nextInstance += 1
@@ -44,12 +64,12 @@ class ChallengeMgr(KBEngine.Entity):
         space = spaces.createSpace(space_index, config["spaceKind"], 0,
                                    avatar.id, mode, config["bossHp"]) if spaces else None
         if space is None:
+            if avatar.cell is not None:
+                avatar.cell.equipGrantCost(5, pending["ticket"], 0, 0)
             avatar.client.onChallengeResult(mode, 0, 0, 0) if avatar.client is not None else None
             return
-        avatar.bag.gold -= ticket
-        avatar.writeToDB()
         self._active[entityId] = {"mode": mode, "space": space_index,
-                                  "started": challenges.now(), "ticket": ticket,
+                                  "started": challenges.now(), "ticket": pending["ticket"],
                                   "entered": False, "readyToken": 0}
         self._nextReadyTimeout += 1
         token = TIMER_CHALLENGE_READY_BASE + self._nextReadyTimeout
@@ -92,7 +112,11 @@ class ChallengeMgr(KBEngine.Entity):
             clears.append(mode)
             avatar.challengeClears = clears
         reward = challenges.challenge_reward(mode, elapsed, first_clear)
-        avatar.bag.gold = min(0xFFFFFFFF, int(avatar.bag.gold) + reward)
+        if avatar.cell is not None:
+            avatar.cell.equipGrantCost(5, reward, 0, 0)
+        else:
+            ERROR_MSG("CHALLENGE REWARD DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
+                avatar.databaseID, mode, reward))
         avatar.writeToDB()
         self._active.pop(entityId, None)
         avatar._challengeMode = 0
@@ -119,8 +143,11 @@ class ChallengeMgr(KBEngine.Entity):
             avatar._challengeMode = 0
             avatar._challengeSpace = 0
             if refund:
-                avatar.bag.gold = min(0xFFFFFFFF, int(avatar.bag.gold) + state["ticket"])
-                avatar.writeToDB()
+                if avatar.cell is not None:
+                    avatar.cell.equipGrantCost(5, state["ticket"], 0, 0)
+                else:
+                    ERROR_MSG("CHALLENGE REFUND DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
+                        avatar.databaseID, state["mode"], state["ticket"]))
             if avatar.client is not None:
                 avatar.client.onChallengeResult(state["mode"], 0, 0, 0)
         self._scheduleCleanup(state["space"])

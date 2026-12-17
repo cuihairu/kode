@@ -5,6 +5,7 @@
 		<onChallengeSpaceReady><Arg> UINT32 </Arg><Arg> UINT32 </Arg></onChallengeSpaceReady>
 		<completeChallenge><Arg> UINT32 </Arg><Arg> UINT8 </Arg></completeChallenge>
 		<failChallenge><Arg> UINT32 </Arg></failChallenge>
+		<onChallengeTicketDone><Arg> UINT32 </Arg><Arg> UINT8 </Arg><Arg> UINT8 </Arg></onChallengeTicketDone>
 		<onWorldBossDamage><Arg> UINT64 </Arg><Arg> UINT32 </Arg></onWorldBossDamage>
 		<onWorldBossDefeated/>
 	</BaseMethods>
