@@ -62,7 +62,7 @@ class Caravan(KBEngine.Entity):
             self._lose()
             return
         if self.progress >= len(caravans.CARAVAN_ROUTE):
-            owner.base.onCaravanDelivered(self.taskDbid)
+            owner.base.onCaravanReady(self.taskDbid)
             self.destroy()
             return
         waypoint = caravans.CARAVAN_ROUTE[self.progress]
@@ -86,7 +86,8 @@ class Caravan(KBEngine.Entity):
             INFO_MSG("CARAVAN CHECKPOINT task=%i progress=%i/%i" % (
                 self.taskDbid, self.progress, len(caravans.CARAVAN_ROUTE)))
             if self.progress >= len(caravans.CARAVAN_ROUTE):
-                owner.base.onCaravanDelivered(self.taskDbid)
+                # setCaravanProgress persists READY and delivers from its
+                # successful DB callback. Do not settle before that write.
                 self.destroy()
                 return
             waypoint = caravans.CARAVAN_ROUTE[self.progress]

@@ -62,6 +62,12 @@ class CaravanAssetSyncTests(unittest.TestCase):
                     relative,
                 )
 
+    def test_caravan_completion_uses_existing_persisted_ready_callback(self):
+        source = (SCRIPTS / "cell" / "Caravan.py").read_text(encoding="utf-8")
+        self.assertNotIn("onCaravanDelivered", source)
+        self.assertIn("owner.base.onCaravanReady(self.taskDbid)", source)
+        self.assertIn("setCaravanProgress", source)
+
 
 if __name__ == "__main__":
     unittest.main()
