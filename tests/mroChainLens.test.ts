@@ -23,8 +23,9 @@ import {
 import { workspace, configurationOverrides } from './fake-vscode/workspaceState';
 import { makeTextDocument, Uri } from './fake-vscode/core';
 import { patternGlob } from './helpers/findPattern';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
-const DEMO_SCRIPTS = path.resolve(__dirname, 'fixtures/kbengine-demo-assets/scripts');
+const DEMO_SCRIPTS = path.join(materializeDemoTrainingWorkspace(), 'scripts');
 const execFileAsync = promisify(execFile);
 
 const originalFind = workspace.findFiles;
@@ -35,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 把 demo fixture 的 scripts 树挂进 findFiles 桩(只 .py) */
+/** 把模板加训练 overlay 的 scripts 树挂进 findFiles 桩(只 .py) */
 const stubDemoScripts = (): void => {
   const pyFiles: string[] = [];
   const walk = (dir: string): void => {

@@ -1,0 +1,3 @@
+  <TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
+  <TrainingMonster hasCell="true"></TrainingMonster>
+  <EliteMonster hasCell="true"></EliteMonster>
