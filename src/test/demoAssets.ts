@@ -27,14 +27,19 @@ export const materializeDemoTrainingWorkspace = (): string => {
   const tempParent = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-demo-training-'));
   const root = path.join(tempParent, 'kbengine_demo_assets');
   fs.mkdirSync(root);
-  fs.cpSync(DEMO_ASSETS_ROOT, root, { recursive: true });
+  const copyOptions = {
+    recursive: true,
+    filter: (source: string): boolean =>
+      !source.split(path.sep).includes('__pycache__') && !source.endsWith('.pyc')
+  };
+  fs.cpSync(DEMO_ASSETS_ROOT, root, copyOptions);
 
   for (const entry of fs.readdirSync(DEMO_TRAINING_ASSETS_ROOT, { withFileTypes: true })) {
     if (entry.isFile() && entry.name === 'entities.fragment.xml') continue;
     fs.cpSync(
       path.join(DEMO_TRAINING_ASSETS_ROOT, entry.name),
       path.join(root, entry.name),
-      { recursive: true }
+      copyOptions
     );
   }
 

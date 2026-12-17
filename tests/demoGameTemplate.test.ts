@@ -1,3 +1,4 @@
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -212,6 +213,14 @@ describe('demo training overlay ledger', () => {
       .match(/<([A-Za-z_][A-Za-z0-9_]*)\b/g)
       ?.map(tag => tag.slice(1));
     expect(registrationNames).toEqual(['TrainingAvatar', 'TrainingMonster', 'EliteMonster']);
+  });
+
+  it('keeps the legacy Rust/test fixture synchronized as a generated artifact', () => {
+    const args = [path.join(REPO_ROOT, 'scripts', 'sync-demo-fixture.py'), '--check'];
+    const options = { cwd: REPO_ROOT, encoding: 'utf8' as const };
+    let result = spawnSync('python3', args, options);
+    if (result.error?.code === 'ENOENT') result = spawnSync('python', args, options);
+    expect(result.status, result.stderr || result.error?.message).toBe(0);
   });
 });
 

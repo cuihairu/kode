@@ -4598,8 +4598,10 @@ loadImplModule 的「模块路径.实现对象」装载语义。主题新增模�
 来源:用户「现在测试数据用的项目模型的数据有了吗?最好创建一个相对完整的测试
 验证的模板项目,kbengine 的模板里有的」。
 
-测试资产:tests/fixtures/kbengine-demo-assets(76 文件)= 官方 SDK 模板逐字快照
-(/home/cui/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets,63
+测试资产:tests/fixtures/kbengine-demo-assets(251 个生成文件)=由 `templates/assets`
+与 `tests/fixtures/kbengine-demo-training-assets` 组装的兼容测试工程。用
+`pnpm demo:sync-fixture` 再生,`pnpm demo:check-fixture` 检查同步。基础资产来自
+官方 SDK 模板(/home/cui/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets,63
 文件全量入库,引擎仓只读故整体拷贝进仓)+ 在官方模板之上补齐引擎模板没有的
 丰富实体模型:Avatar/Monster def(含 `<Components>` 声明、`<Interfaces>` 混入、
 DetailLevel)、interfaces/ROLE.def、components/Inventory.def、含 implementedBy

@@ -9,12 +9,64 @@ import importlib.util
 import inspect
 import json
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import types
 import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _run_from_training_overlay() -> None:
+    """Assemble the current template when this overlay runner is invoked directly."""
+    if (ROOT / "scripts").is_dir():
+        return
+
+    repo_root = Path(__file__).resolve().parents[3]
+    template_root = repo_root / "templates" / "assets"
+    fragment_path = ROOT / "entities.fragment.xml"
+    if not template_root.is_dir() or not fragment_path.is_file():
+        raise SystemExit("cannot locate templates/assets or the training entity fragment")
+
+    with tempfile.TemporaryDirectory(prefix="kode-demo-training-") as temp_dir:
+        workspace_root = Path(temp_dir) / "kbengine_demo_assets"
+        shutil.copytree(template_root, workspace_root)
+        shutil.copytree(
+            ROOT,
+            workspace_root,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("entities.fragment.xml", "__pycache__", "*.pyc"),
+        )
+
+        entities_path = workspace_root / "scripts" / "entities.xml"
+        entities = entities_path.read_text(encoding="utf-8")
+        missing = []
+        for line in fragment_path.read_text(encoding="utf-8").splitlines():
+            match = re.search(r"<([A-Za-z_][A-Za-z0-9_]*)\b", line)
+            if match and not re.search(rf"<{match.group(1)}(?:\s|>)", entities):
+                missing.append(line)
+        if missing:
+            if "</root>" not in entities:
+                raise SystemExit("template entities.xml has no closing root element")
+            entities_path.write_text(
+                entities.replace("</root>", "\n".join(missing) + "\n</root>"),
+                encoding="utf-8",
+            )
+
+        result = subprocess.run(
+            [sys.executable, str(workspace_root / "play_demo.py"), *sys.argv[1:]],
+            cwd=workspace_root,
+            check=False,
+        )
+        raise SystemExit(result.returncode)
+
+
+if __name__ == "__main__":
+    _run_from_training_overlay()
 SCRIPTS = ROOT / "scripts"
 sys.path[:0] = [str(SCRIPTS / role) for role in ("cell", "common", "user_type")]
 sys.dont_write_bytecode = True

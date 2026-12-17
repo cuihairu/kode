@@ -39,7 +39,7 @@ def _run_from_training_overlay() -> None:
             ROOT,
             workspace_root,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("entities.fragment.xml"),
+            ignore=shutil.ignore_patterns("entities.fragment.xml", "__pycache__", "*.pyc"),
         )
 
         entities_path = workspace_root / "scripts" / "entities.xml"

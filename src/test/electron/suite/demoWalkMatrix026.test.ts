@@ -24,7 +24,7 @@
  * 11  entities.xml audit     kbengine.entities.checkRegistration route +
  *                            the same audit functions the command feeds
  *
- * Workspace = --walk026 assembly: tmp copy of tests/fixtures/kbengine-demo-assets
+ * Workspace = --walk026 assembly: tmp copy of template assets + training overlay
  * (writable), kbengine.engineRoot -> templates/kbe for the config merge face.
  * Evidence: one JSON line per face, appended to
  * docs/acceptance-evidence/evidence/DEMO-GAME-026-walk.jsonl (override via
