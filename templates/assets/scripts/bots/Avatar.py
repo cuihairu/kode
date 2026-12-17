@@ -652,3 +652,6 @@ class Avatar(KBEngine.Entity):
 
 	def onMonthlyCardResult(self, ok, untilDay):
 		INFO_MSG("BOT MONTHLY CARD ok=%i until=%i" % (ok, untilDay))
+
+	def onMonthlyRewardResult(self, ok, gold):
+		INFO_MSG("MONTHLY REWARD RESULT ok=%i gold=%i" % (ok, gold))

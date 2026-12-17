@@ -42,6 +42,8 @@ EQUIP_TAG_VIP_GOLD = 5
 EQUIP_TAG_TEMPER = 6
 EQUIP_TAG_MONTHLY_CARD = 7
 EQUIP_TAG_FIRST_RECHARGE = 8
+EQUIP_TAG_MONTHLY_REWARD = 9
+MONTHLY_CARD_DAILY_GOLD = 20
 FIRST_RECHARGE_GOLD = 500
 MONTHLY_CARD_COST = 500
 MONTHLY_CARD_DAYS = 30
@@ -3262,6 +3264,15 @@ class Avatar(KBEngine.Proxy):
 				self.client.onMonthlyCardResult(1 if ok else 0, self.monthlyCardUntil)
 			INFO_MSG("Avatar[%i] MONTHLY CARD SETTLE ok=%i until=%i vip=%i" % (
 				self.id, 1 if ok else 0, self.monthlyCardUntil, self.vipLevel))
+		elif tag == EQUIP_TAG_MONTHLY_REWARD:
+			self._monthlyRewardPending = False
+			if not ok:
+				self.monthlyClaimDay = 0
+				self.writeToDB()
+			if self.client is not None:
+				self.client.onMonthlyRewardResult(1 if ok else 0, MONTHLY_CARD_DAILY_GOLD)
+			INFO_MSG("Avatar[%i] MONTHLY REWARD SETTLE ok=%i day=%i gold=%i" % (
+				self.id, 1 if ok else 0, self.monthlyClaimDay, MONTHLY_CARD_DAILY_GOLD))
 		elif tag == EQUIP_TAG_FIRST_RECHARGE:
 			self._firstRechargePending = False
 			if ok:
@@ -3596,12 +3607,6 @@ class Avatar(KBEngine.Proxy):
 		the name and signature to exist)."""
 		pass
 
-	def reqBuyMonthlyCard(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
-
 	def reqChatMessage(self, channel, content):
 		"""Exposed. (DEMO-GAME-044 six-channel chat face; routing plans in
 		chat.channel_targets, the anti-flood judgment in chat.gate_send.)"""
@@ -3734,6 +3739,25 @@ class Avatar(KBEngine.Proxy):
 			return
 		self._monthlyCardPending = True
 		self.cell.equipSpendCost(EQUIP_TAG_MONTHLY_CARD, MONTHLY_CARD_COST, 0, 0)
+
+	def reqClaimMonthlyCardReward(self):
+		"""Claim the monthly-card daily grant once per local day."""
+		today = activities.day_index(int(time.time()))
+		if int(self.monthlyCardUntil) < today:
+			INFO_MSG("Avatar[%i] MONTHLY REWARD DENY reason=expired day=%i until=%i" % (
+				self.id, today, self.monthlyCardUntil))
+			return
+		if int(self.monthlyClaimDay) == today or getattr(self, "_monthlyRewardPending", False):
+			INFO_MSG("Avatar[%i] MONTHLY REWARD DENY reason=already-claimed-or-pending day=%i" % (
+				self.id, today))
+			return
+		if self.cell is None:
+			INFO_MSG("Avatar[%i] MONTHLY REWARD DENY reason=no-cell" % self.id)
+			return
+		self.monthlyClaimDay = today
+		self._monthlyRewardPending = True
+		self.writeToDB()
+		self.cell.equipGrantCost(EQUIP_TAG_MONTHLY_REWARD, MONTHLY_CARD_DAILY_GOLD, 0, 0)
 
 	def reqClaimVipReward(self):
 		"""Exposed. (OpsVip.def BaseMethods; claim face of DEMO-GAME-067

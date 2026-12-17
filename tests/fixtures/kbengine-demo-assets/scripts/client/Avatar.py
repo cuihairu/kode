@@ -246,3 +246,6 @@ class Avatar(object):
 
 	def onMonthlyCardResult(self, ok, untilDay):
 		print("MONTHLY CARD ok=%i until=%i" % (ok, untilDay))
+
+	def onMonthlyRewardResult(self, ok, gold):
+		INFO_MSG("MONTHLY REWARD RESULT ok=%i gold=%i" % (ok, gold))
