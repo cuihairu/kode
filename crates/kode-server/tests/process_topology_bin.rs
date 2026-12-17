@@ -47,11 +47,11 @@ fn missing_dbmgr_exits_one() {
 
 #[test]
 fn no_manifest_exits_zero() {
-    // 指向不含 process_topology.xml 的目录(demo-assets 脚本目录)。
+    // 指向不含 process_topology.xml 的官方模板目录。
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop();
     p.pop();
-    p.push("tests/fixtures/kbengine-demo-assets");
+    p.push("templates/assets");
     let out = Command::new(bin()).arg(p).output().unwrap();
     assert!(out.status.success(), "无清单应 exit 0");
 }
