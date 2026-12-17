@@ -12,6 +12,7 @@ import { ProjectProfileStore } from '../src/projectProfiles';
 import type * as vscode from 'vscode';
 import { window as stubWindow, workspace as stubWorkspace } from './helpers/vscodeStub';
 import { FakeComponentBin } from './sim/fakeComponentBin';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // IDE-PRJ-012 启动响应 profile 切换:下一次启动按活动 profile 的
 // engineRoot(→ kbe/bin/server)与 assetsRoot 解析引擎与配置根;已运行实例
@@ -206,7 +207,7 @@ afterEach(async () => {
   }
   currentManager = undefined;
   stubWorkspace.workspaceFolders = [];
-  fs.rmSync(root, { recursive: true, force: true });
+  await removeDirBestEffort(root);
 });
 
 describe('active profile launch resolution', () => {

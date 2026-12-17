@@ -50,6 +50,7 @@ import { ensureConfigDerivedScanRoot, getDerivedDatabaseProfile } from '../src/c
 import { createMysqlDriftExecutor, type DriftQueryExecutor } from '../src/backend/databaseDrift';
 import { resolveDatabaseInterfaceConfig } from '../src/serverConfigMerge';
 import { playerTaskShowDetailLabel, playerTaskStatusStore, readOnlyQueryOpenReportLabel } from '../src/playerDataPanel';
+import { removeDirBestEffort } from './extensionTestShared';
 
 const mockedProfile = vi.mocked(getDerivedDatabaseProfile);
 const mockedEnsure = vi.mocked(ensureConfigDerivedScanRoot);
@@ -184,12 +185,10 @@ beforeAll(async () => {
   await new Promise(resolve => setTimeout(resolve, 400));
 });
 
-afterAll(() => {
+afterAll(async () => {
   disposeContext(context);
   expect(deactivate()).toBeUndefined();
-  fs.rmSync(root, { recursive: true, force: true });
-  fs.rmSync(extDir, { recursive: true, force: true });
-  fs.rmSync(gsDir, { recursive: true, force: true });
+  await Promise.all([root, extDir, gsDir].map(directory => removeDirBestEffort(directory)));
 });
 
 beforeEach(() => {
