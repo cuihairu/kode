@@ -440,11 +440,11 @@ class Avatar(KBEngine.Entity):
 		DEBUG_MSG("Avatar[%i].onMove: %s" % (self.id, (position, userData)))
 
 	def _mazeLayout(self):
-		return next((getattr(entity, "mazeLayout", None)
-			for entity in KBEngine.entities.values()
-			if getattr(entity, "className", "") == "Space"
-			and getattr(entity, "isMaze", False)
-			and getattr(entity, "spaceID", 0) == self.spaceID), None)
+		return getattr(self, "mazeLayout", None)
+
+	def setupMazePlayer(self, seed):
+		"""Install the deterministic instance layout on this Avatar cell."""
+		self.mazeLayout = maze_brawl.generate_layout(seed)
 
 	def reqGoto(self):
 		"""
