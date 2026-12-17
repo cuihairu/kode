@@ -103,7 +103,7 @@ def test_last_elimination_keeps_cell_for_reward_and_ranks_survivor_first(monkeyp
     assert [avatar.bag.gold for avatar in avatars] == [100, 180, 300, 500]
     assert all(avatar.grants == [avatar.bag.gold] for avatar in avatars)
     assert not avatars[2].destroyed_cell
-    assert all(avatar.writes == 0 for avatar in avatars)
+    assert all(avatar.writes == 1 for avatar in avatars)
     assert 7 not in mgr._matches
 
 
@@ -111,4 +111,5 @@ def test_wiring_does_not_write_cell_public_gold_from_baseapp():
     source = (SCRIPTS / "base" / "MazeMgr.py").read_text(encoding="utf-8")
     assert "avatar.bag.gold" not in source
     assert "avatar.cell.equipGrantCost(5, reward, 0, 0)" in source
+    assert "avatar.writeToDB()" in source
     assert "reversed(match[\"placements\"])" in source

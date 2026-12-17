@@ -121,6 +121,7 @@ class MazeMgr(KBEngine.Entity):
             reward = maze_brawl.placement_reward(rank)
             if avatar.cell is not None:
                 avatar.cell.equipGrantCost(5, reward, 0, 0)
+                avatar.writeToDB()
             else:
                 ERROR_MSG("MAZE REWARD DEFERRED match=%i dbid=%i gold=%i reason=no-cell" % (
                     match_id, avatar.databaseID, reward))
