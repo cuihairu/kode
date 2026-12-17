@@ -288,7 +288,7 @@ describe('激活链低覆盖命令面(wiring 补测)', () => {
     // (嵌套段按 . 拆首段落表,故以对象形态取回)
     const written = (configurationOverrides.get('kbengine') as { hotReload?: Record<string, unknown> })
       ?.hotReload?.globs;
-    expect(written).toEqual([`${path.join(root, 'assets')}/**/*.py`]);
+    expect(written).toEqual([`${path.join(root, 'assets').replace(/\\/g, '/')}/**/*.py`]);
     expect(lastInfo()).toContain('已生成热更监视默认值');
     configurationOverrides.delete('kbengine');
   });
