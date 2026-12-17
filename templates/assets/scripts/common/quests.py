@@ -191,3 +191,8 @@ def reward_summary(entry):
         "itemId": entry["rewardItemId"],
         "itemCount": entry["rewardItemCount"],
     }
+
+
+def daily_claim_allowed(last_claim_day, today):
+	"""One daily-kind Task claim per local day bucket."""
+	return int(last_claim_day) != int(today)

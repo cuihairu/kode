@@ -901,6 +901,18 @@ class Avatar(KBEngine.Proxy):
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason={reason}"
 			INFO_MSG(msg)
 			return
+		periodic_day = None
+		previous_daily_day = None
+		if entry["kind"] == quests.KIND_DAILY:
+			periodic_day = activities.day_index(int(time.time()))
+			previous_daily_day = int(getattr(self, "dailyQuestDay", 0))
+			if not quests.daily_claim_allowed(previous_daily_day, periodic_day):
+				INFO_MSG(f"Avatar[{self.id}] QUEST DENY def={defId} reason=daily-already-claimed day={periodic_day}")
+				return
+			# Reserve before the async Task DB write: delivery rewards have a
+			# one-way cell grant and must never be repeatable in this day bucket.
+			self.dailyQuestDay = periodic_day
+			self.writeToDB()
 		init_progress = self.realm if entry["goalType"] == quests.GOAL_REALM else 0
 		task = KBEngine.createEntityLocally("Task", {
 			"defId": defId,
@@ -920,11 +932,17 @@ class Avatar(KBEngine.Proxy):
 			"rewardItemCount": entry["rewardItemCount"],
 		})
 		if task is None:
+			if periodic_day is not None:
+				self.dailyQuestDay = previous_daily_day
+				self.writeToDB()
 			ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: create Task failed def={defId}")
 			return
 
 		def onSaved(success, _task):
 			if not success:
+				if periodic_day is not None and int(self.dailyQuestDay) == periodic_day:
+					self.dailyQuestDay = previous_daily_day
+					self.writeToDB()
 				ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: writeToDB failed def={defId}")
 				return
 			self.tasks = list(self.tasks) + [task.databaseID]

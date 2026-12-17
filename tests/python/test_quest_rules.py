@@ -133,5 +133,12 @@ class RewardSummaryTests(unittest.TestCase):
         self.assertEqual(summary["itemCount"], 0)
 
 
+class DailyClaimTests(unittest.TestCase):
+    def test_daily_task_can_be_claimed_once_per_day_bucket(self):
+        self.assertTrue(quests.daily_claim_allowed(99, 100))
+        self.assertFalse(quests.daily_claim_allowed(100, 100))
+        self.assertTrue(quests.daily_claim_allowed(100, 101))
+
+
 if __name__ == "__main__":
     unittest.main()
