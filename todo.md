@@ -66,6 +66,7 @@ TEST-DEMO-SRC 阶段107（2026-12-18）：修正 `telnetWiring` XML 解析夹具
 TEST-DEMO-SRC 阶段108（2026-12-18）：`idxAuditKR26to29` 的 KR-AUD-26 首项递归冷扫描 demo 的 98 个 Python 文件，Windows 单跑约 23.5s，超出默认 5s 后回归断言本身仍全绿。将此冷扫描用例预算设为 30s；该文件在 30s 门下 5/5 通过。
 TEST-DEMO-SRC 阶段109（2026-12-18）：修正 `inferPipeline` Windows watcher 子进程测试的临时目录清理竞争：Windows `.cmd` 进程写完标记后句柄释放稍晚，afterEach 直接 `rmSync` 可触发 `EPERM`。改为复用 `extensionTestShared.removeDirBestEffort` 短期重试；该文件 62/62 通过。
 TEST-DEMO-SRC 阶段110（2026-12-18）：修正 `processOwnershipSwitchLens` 竞态用例 Windows 路径预期：`Uri.fsPath` 规范为 `/`，测试 `path.join` 产生 `\`；所有打开目标断言统一按路径身份分隔符对拍。该文件 11/11 通过。
+TEST-DEMO-SRC 阶段111（2026-12-18）：提高 `nativeSmokeRetry` 子进程超时夹具的单次预算（300ms→1000ms）。Windows 冷启动 `node.exe` 在负载下偶尔无法在 300ms 内进入子脚本，导致夹具把启动阶段超时误当成重试循环耗尽；子脚本仍阻塞 5s，1000ms 仍稳定触发超时并给启动留出余量。验证：该测试文件重复运行 3 次均 5/5。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 

@@ -47,7 +47,9 @@ fs.writeFileSync(child, childSource);
 if (mode === 'retry' || mode === 'exhaust') {
   try {
     const out = run(process.execPath, [child, marker], {
-      encoding: 'utf8', stdio: 'pipe', timeout: 300,
+      // Leave enough time for a cold Node process to start on Windows; the
+      // child itself remains blocked for 5s, so each attempt still times out.
+      encoding: 'utf8', stdio: 'pipe', timeout: 1000,
     });
     console.log('RETRY_OUT:' + out.stdout.trim());
   } catch (error) {
