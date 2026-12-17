@@ -84,6 +84,8 @@ const makeTree = (): string => {
   return dir;
 };
 
+const pathIdentity = (value: string): string => value.replace(/\\/g, '/');
+
 /** 慢速 showTextDocument:记账但立即返回可手动放行的延迟 promise;
  * 刻意不更新 activeTextEditor——真机连按窗口内编辑器就是没翻转。 */
 const deferShowTextDocument = (): {
@@ -139,6 +141,7 @@ const installEditorChangeHook = (): { fire: (fileName: string) => void } => {
 
 describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
   let root = '';
+  const inRoot = (...parts: string[]): string => pathIdentity(join(root, ...parts));
 
   afterEach(() => {
     delete (stubWindow as { activeTextEditor?: unknown }).activeTextEditor;
@@ -170,9 +173,9 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     await Promise.all([press1, press2, press3, press4]);
 
     // 链式交替:cell→base→cell;末发 C 把用户送回 cell 侧,不卡在 base
-    expect(slow.calls.map(call => call.fsPath)).toEqual([
-      join(root, 'scripts', 'base', 'Hero.py'),
-      join(root, 'scripts', 'cell', 'Hero.py')
+    expect(slow.calls.map(call => pathIdentity(call.fsPath))).toEqual([
+      inRoot('scripts', 'base', 'Hero.py'),
+      inRoot('scripts', 'cell', 'Hero.py')
     ]);
     expect(messages.info.join('\n')).not.toContain('未找到同名');
   });
@@ -190,7 +193,7 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     // 间隔后再按 C:编辑器还是旧 cell 文件(陈旧值),状态机以停泊侧 base 为源
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_CELL_COMMAND);
     const second = windowState.showTextDocumentCalls[1].document as { fsPath: string };
-    expect(second.fsPath).toBe(join(root, 'scripts', 'cell', 'Hero.py'));
+    expect(pathIdentity(second.fsPath)).toBe(inRoot('scripts', 'cell', 'Hero.py'));
     expect(messages.info.join('\n')).not.toContain('未找到同名');
   });
 
@@ -213,8 +216,8 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     stubWindow.activeTextEditor = { document: { fileName: cellFile } } as never;
     editorHook.fire(cellFile);
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_BASE_COMMAND);
-    expect(windowState.showTextDocumentCalls.map(c => (c.document as { fsPath: string }).fsPath))
-      .toEqual([baseFile, baseFile]);
+    expect(windowState.showTextDocumentCalls.map(c => pathIdentity((c.document as { fsPath: string }).fsPath)))
+      .toEqual([pathIdentity(baseFile), pathIdentity(baseFile)]);
     expect(messages.info.join('\n')).not.toContain('未找到同名');
   });
 
@@ -242,9 +245,9 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     editorHook.fire(elsewhere);
     await slow.releaseAll();
     await Promise.all([press1, press2]);
-    expect(slow.calls.map(call => call.fsPath)).toEqual([
-      join(root, 'scripts', 'base', 'Hero.py'),
-      join(root, 'scripts', 'cell', 'Hero.py')
+    expect(slow.calls.map(call => pathIdentity(call.fsPath))).toEqual([
+      inRoot('scripts', 'base', 'Hero.py'),
+      inRoot('scripts', 'cell', 'Hero.py')
     ]);
     expect(messages.info.join('\n')).not.toContain('判不出进程归属');
   });
@@ -267,9 +270,9 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     // 首跳 cell→base;最新请求仍是 B,2026-11-27 同侧翻转后从 base 翻回
     // cell → 第二次真打开 cell(钉「只认最新 B」而不是首个入队的 C:若取
     // C 则从 base 跨侧打开 base 自己,断言仍对;故另钉末态落在 cell)。
-    expect(slow.calls.map(call => call.fsPath)).toEqual([
-      join(root, 'scripts', 'base', 'Hero.py'),
-      join(root, 'scripts', 'cell', 'Hero.py')
+    expect(slow.calls.map(call => pathIdentity(call.fsPath))).toEqual([
+      inRoot('scripts', 'base', 'Hero.py'),
+      inRoot('scripts', 'cell', 'Hero.py')
     ]);
   });
 
@@ -308,9 +311,9 @@ describe('base↔cell 切换连按竞态(SWITCH-DEGRADE-001)', () => {
     // 陈旧编辑器 cell 则第二次又开 base)→ 2026-11-27 同侧翻转落 cell。
     // 注:toggle 语义下「只认最新 B/C」的方向区分已退化(从 base 侧两键都
     // 落 cell),本例钉「入队续跳恰好执行一次且落翻转目标」,双开/零开都红。
-    expect(slow.calls.map(call => call.fsPath)).toEqual([
-      join(root, 'scripts', 'base', 'Hero.py'),
-      join(root, 'scripts', 'cell', 'Hero.py')
+    expect(slow.calls.map(call => pathIdentity(call.fsPath))).toEqual([
+      inRoot('scripts', 'base', 'Hero.py'),
+      inRoot('scripts', 'cell', 'Hero.py')
     ]);
   });
 });
