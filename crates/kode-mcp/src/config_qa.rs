@@ -632,6 +632,13 @@ mod tests {
         }
     }
 
+    /// Owns the environment guard before the lock so Rust drops the environment
+    /// guard first and releases the lock only after restoration is complete.
+    struct ConfigEnvIsolation {
+        _env: ResPathEnvGuard,
+        _lock: std::sync::MutexGuard<'static, ()>,
+    }
+
     /// Unified isolation for config-parse-face tests: the parse functions
     /// (`custom_config_path` / `defaults_config_path` → `match_res_path`) read the
     /// process-level `KBE_RES_PATH`, so without isolation they cross-contaminate
@@ -639,9 +646,13 @@ mod tests {
     /// multi-threaded by default). Hold the same lock and set an empty value for
     /// the test duration — empty = no usable segment, parsing falls back to the
     /// asset root, same semantics as "env unset".
-    fn config_env_isolation() -> (std::sync::MutexGuard<'static, ()>, ResPathEnvGuard) {
+    fn config_env_isolation() -> ConfigEnvIsolation {
         let lock = RES_PATH_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        (lock, ResPathEnvGuard::set(""))
+        let env = ResPathEnvGuard::set("");
+        ConfigEnvIsolation {
+            _env: env,
+            _lock: lock,
+        }
     }
 
     /// Same reading as the engine's `matchRes`: the first hit in `KBE_RES_PATH`
