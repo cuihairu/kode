@@ -28,7 +28,7 @@ function allTs(): string[] {
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.name.endsWith('.ts')) {
-        out.push(path.relative(SRC_ROOT, full));
+        out.push(path.relative(SRC_ROOT, full).replace(/\\/g, '/'));
       }
     }
   };
