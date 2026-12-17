@@ -26,6 +26,7 @@ TEST-DEMO-SRC 阶段67（2026-12-17）：`kode-kbengine-protocol` schema cache c
 TEST-DEMO-SRC 阶段68（2026-12-17）：MCP/KBE CLI crate 内部真实数据测试切换到 `templates/assets`；配置 QA 中需要“无引擎默认值”的反例改为从模板复制组件配置到隔离临时项目，保留 absence 语义而不依赖全量测试镜像。`kode-mcp --lib` 220/220、`kode-kbengine --lib` 28/28 通过。
 TEST-DEMO-SRC 阶段69（2026-12-17）：Client SDK headless 与真实 CLI 验收改为读取 `templates/assets`；实体预期从注册表动态生成，unregistered Critical 排除与合并类型输出仍受测。`client_sdk_headless` 4/4、`client_sdk_gen_bin` 4/4 通过。
 TEST-DEMO-SRC 阶段70（2026-12-17）：拓扑校验 CLI 的“无清单项目”腿改指向官方模板目录；成功/缺 dbmgr 的隔离 topology fixture 保持独立。`process_topology_bin` 3/3 通过。
+TEST-DEMO-SRC 阶段71（2026-12-17）：拓扑核心单测不再读合并训练镜像；Avatar/Monster/Account 从模板读取，TrainingAvatar/TrainingMonster/EliteMonster 从独立 training overlay 读取。`process_topology_units` 27/27 通过。
 
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）

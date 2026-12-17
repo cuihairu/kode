@@ -18,19 +18,22 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn def_path(name: &str) -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    p.pop();
-    p.pop();
-    p.push("tests/fixtures/kbengine-demo-assets/scripts/entity_defs");
-    p.push(format!("{name}.def"));
-    p
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let template = repo
+        .join("templates/assets/scripts/entity_defs")
+        .join(format!("{name}.def"));
+    if template.is_file() {
+        return template;
+    }
+    repo.join("tests/fixtures/kbengine-demo-training-assets/scripts/entity_defs")
+        .join(format!("{name}.def"))
 }
 
 fn read(name: &str) -> String {
     std::fs::read_to_string(def_path(name)).unwrap_or_else(|_| panic!("missing def {name}"))
 }
 
-/// demo-assets 实体 def 集(Avatar/Monster/Account 为演示主体)。
+/// 官方模板主体 + 独立训练 overlay 实体。
 fn demo_defs() -> Vec<DefInput> {
     [
         ("Avatar", "entity"),
