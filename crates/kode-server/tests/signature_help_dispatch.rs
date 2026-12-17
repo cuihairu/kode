@@ -10,6 +10,7 @@ use serde_json::json;
 
 use kode_protocol::{error_codes, IncomingMessage, Notification, Request, RequestId};
 use kode_server::{handle_message, Outgoing, ServerState};
+use kode_vfs::CanonicalUri;
 
 fn request(id: i64, method: &str, params: serde_json::Value) -> IncomingMessage {
     IncomingMessage::Request(Request {
@@ -100,14 +101,18 @@ fn make_workspace() -> (String, String, String) {
     std::fs::write(defs_dir.join("Avatar.def"), AVATAR_DEF).expect("write Avatar.def");
     let root_str = root.to_string_lossy().to_string();
     (
-        format!("file://{}", root_str),
-        format!("file://{}/scripts/entity_defs/Avatar.def", root_str),
-        format!("file://{}/scripts/cell/Avatar.py", root_str),
+        CanonicalUri::from_path(&root_str).to_uri_string(),
+        CanonicalUri::from_path(&root.join("scripts/entity_defs/Avatar.def").to_string_lossy())
+            .to_uri_string(),
+        CanonicalUri::from_path(&root.join("scripts/cell/Avatar.py").to_string_lossy())
+            .to_uri_string(),
     )
 }
 
 fn cleanup_workspace(root_uri: &str) {
-    let path = root_uri.strip_prefix("file://").expect("root uri");
+    let path = CanonicalUri::parse(root_uri)
+        .expect("root uri")
+        .to_native_path();
     let _ = std::fs::remove_dir_all(path);
 }
 
