@@ -32,6 +32,7 @@ import {
   currentPlatformAssetKey,
   minPyreflyVersion
 } from '../src/backend/pyreflyInfer';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // KODE-CFG-017 装配层执行器测试:三个执行器(隔离面/副本/推断)在假 vscode
 // 注入 deps 下走全链。scripts 根发现用真 fs(临时工作区),读/写/列举/探测
@@ -178,7 +179,7 @@ function makeTmpWorkspace(): { root: string; scriptsRoot: string; files: Map<str
   return { root, scriptsRoot, files };
 }
 
-afterEach(() => {
+afterEach(async () => {
   window.showInformationMessage = defaultShowInformationMessage;
   messages.info.length = 0;
   messages.warning.length = 0;
@@ -187,7 +188,7 @@ afterEach(() => {
   memento.clear();
   stubWorkspace.workspaceFolders = [];
   for (const root of tmpRoots) {
-    fs.rmSync(root, { recursive: true, force: true });
+    await removeDirBestEffort(root);
   }
   tmpRoots = [];
 });
