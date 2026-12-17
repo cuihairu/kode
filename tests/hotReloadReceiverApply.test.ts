@@ -356,7 +356,10 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 四五六轮 apply/�
     outsideDirs.push(outsideDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
     // 产物子路径 subLink 是指向引擎目录外的 symlink
-    symlinkSync(outsideDir, path.join(engineDir, 'subLink'), 'dir');
+    // Windows directory symlinks require Developer Mode or elevation; a
+    // junction exercises the same realpath escape boundary without that host
+    // privilege. POSIX continues to use a directory symlink.
+    symlinkSync(outsideDir, path.join(engineDir, 'subLink'), process.platform === 'win32' ? 'junction' : 'dir');
     const file = path.join(receiver.root, 'subLink', 'X.py');
     const content = 'X_ESCAPE_PROBE = 51\n';
     mkdirSync(path.dirname(file), { recursive: true });
