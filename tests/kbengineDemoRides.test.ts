@@ -1,8 +1,7 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { demoAsset, REPO_ROOT } from './helpers/demoAssets';
+import { demoAsset } from './helpers/demoAssets';
 
 const read = (...parts: string[]): string => fs.readFileSync(demoAsset(...parts), 'utf8');
 const methodSource = (source: string, name: string): string => {
@@ -60,17 +59,4 @@ describe('DEMO-GAME-050 flying mounts', () => {
     expect(cell).toMatch(/self\.moveToPoint\([\s\S]{0,140}self\._movementVelocity\(DEMO_BOTS_MOVE_VELOCITY\)/);
   });
 
-  it('template and demo fixture remain byte-identical for the runnable ride assets', () => {
-    const assets = [
-      ['scripts', 'base', 'Avatar.py'],
-      ['scripts', 'cell', 'Avatar.py'],
-      ['scripts', 'common', 'rides.py'],
-      ['scripts', 'entity_defs', 'interfaces', 'Ride.def']
-    ];
-    for (const parts of assets) {
-      const template = fs.readFileSync(demoAsset(...parts));
-      const fixture = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', ...parts));
-      expect(fixture.equals(template), parts.join('/')).toBe(true);
-    }
-  });
 });

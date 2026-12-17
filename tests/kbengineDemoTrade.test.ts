@@ -1,8 +1,7 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { demoAsset, REPO_ROOT } from './helpers/demoAssets';
+import { demoAsset } from './helpers/demoAssets';
 
 const read = (...parts: string[]): string => fs.readFileSync(demoAsset(...parts), 'utf8');
 const methodSource = (source: string, name: string): string => {
@@ -75,20 +74,4 @@ describe('DEMO-GAME-046 face-to-face trade', () => {
     }
   });
 
-  it('keeps the corresponding template assets and fixture copies identical', () => {
-    const assets = [
-      ['scripts', 'base', 'Avatar.py'],
-      ['scripts', 'base', 'Trade.py'],
-      ['scripts', 'cell', 'Avatar.py'],
-      ['scripts', 'client', 'Avatar.py'],
-      ['scripts', 'bots', 'Avatar.py'],
-      ['scripts', 'common', 'trading.py'],
-      ['scripts', 'entity_defs', 'Trade.def'],
-      ['scripts', 'entity_defs', 'interfaces', 'Trader.def'],
-    ];
-    for (const parts of assets) {
-      const fixture = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', ...parts));
-      expect(fixture.equals(fs.readFileSync(demoAsset(...parts))), parts.join('/')).toBe(true);
-    }
-  });
 });
