@@ -80,9 +80,9 @@ const makeDeps = (root: string, overrides: Partial<DefMd5CheckDeps> = {}): DefMd
       if (typeof glob === 'string' && glob.endsWith('**/*.def')) {
         matched = all.filter((p) => p.endsWith('.def'));
       } else if (glob === '**/base/components/*.py') {
-        matched = all.filter((p) => p.includes('/base/components/') && p.endsWith('.py'));
+        matched = all.filter((p) => p.replace(/\\/g, '/').includes('/base/components/') && p.endsWith('.py'));
       } else if (glob === '**/cell/components/*.py') {
-        matched = all.filter((p) => p.includes('/cell/components/') && p.endsWith('.py'));
+        matched = all.filter((p) => p.replace(/\\/g, '/').includes('/cell/components/') && p.endsWith('.py'));
       } else if (glob === '**/kbengine.js') {
         matched = all.filter((p) => path.basename(p) === 'kbengine.js');
       } else if (glob === '**/KBEngine.cs') {
