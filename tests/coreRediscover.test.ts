@@ -52,8 +52,9 @@ const disposeAll = (context: ExtensionContext): void => {
 const writeBinary = (root: string, name: string): string => {
   const binDir = path.join(root, 'bin');
   fs.mkdirSync(binDir, { recursive: true });
-  const file = path.join(binDir, name);
-  fs.writeFileSync(file, Buffer.from('7f454c46', 'hex'));
+  const executable = process.platform === 'win32' ? `${name}.exe` : name;
+  const file = path.join(binDir, executable);
+  fs.writeFileSync(file, Buffer.from(process.platform === 'win32' ? '4d5a0000' : '7f454c46', 'hex'));
   return file;
 };
 

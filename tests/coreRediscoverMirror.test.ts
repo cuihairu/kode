@@ -42,9 +42,10 @@ const cancelMock = vi.mocked(cancelCorpusMirrorRuns);
 
 /** A runnable ELF header so matchesPlatformFormat accepts the binary. */
 const writeBinary = (file: string): string => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from('7f454c46', 'hex'));
-  return file;
+  const executable = process.platform === 'win32' && !file.toLowerCase().endsWith('.exe') ? `${file}.exe` : file;
+  fs.mkdirSync(path.dirname(executable), { recursive: true });
+  fs.writeFileSync(executable, Buffer.from(process.platform === 'win32' ? '4d5a0000' : '7f454c46', 'hex'));
+  return executable;
 };
 
 const setCore = (core: Record<string, unknown>): void => {
