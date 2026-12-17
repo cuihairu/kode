@@ -300,7 +300,9 @@ describe('kbengine.python.entityStubMethods(entity_types.pyi 方法面)', () => 
   it('默认开(缺省参):plan 含方法面', () => {
     const plan = buildEntityTypeStubPlan([baseMapping], []);
     expect(plan.entries[0]?.methods.map(method => method.name)).toEqual(['cellTick']);
-    expect(plan.content).toContain('def cellTick(arg1: int) -> None: ...');
+    // Without an explicit DEF <ReturnType> or a supplied body inference fact,
+    // the generated surface must remain unknown instead of asserting None.
+    expect(plan.content).toContain('def cellTick(arg1: int) -> Any: ...');
     // mailbox 面(pyi ④ 任务1)随方法面:MB 句柄类 + base/cell/client 收窄
     expect(plan.content).toContain('class AvatarMB(EntityCall):');
     expect(plan.content).toContain('from KBEngine import Entity, EntityCall');
