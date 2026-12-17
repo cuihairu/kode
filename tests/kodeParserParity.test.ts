@@ -489,7 +489,7 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     // query / drill relays); no new Avatar properties.
     expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins', 'containerBar', 'regTime']);
     expect(record.interfaces).toEqual([
-      'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
+      'ROLE', 'Cultivation', 'Combat', 'ChallengeGoer', 'AchievementKeeper', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
       'ArenaGoer', 'Trader', 'Partier', 'Shopper', 'BountyHunter',
       'MercCaptain', 'OpsVip', 'FormationCaster', 'MailUser', 'ContainerKeeper',

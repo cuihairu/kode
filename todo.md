@@ -68,6 +68,7 @@ TEST-DEMO-SRC 阶段109（2026-12-18）：修正 `inferPipeline` Windows watcher
 TEST-DEMO-SRC 阶段110（2026-12-18）：修正 `processOwnershipSwitchLens` 竞态用例 Windows 路径预期：`Uri.fsPath` 规范为 `/`，测试 `path.join` 产生 `\`；所有打开目标断言统一按路径身份分隔符对拍。该文件 11/11 通过。
 TEST-DEMO-SRC 阶段111（2026-12-18）：提高 `nativeSmokeRetry` 子进程超时夹具的单次预算（300ms→1000ms）。Windows 冷启动 `node.exe` 在负载下偶尔无法在 300ms 内进入子脚本，导致夹具把启动阶段超时误当成重试循环耗尽；子脚本仍阻塞 5s，1000ms 仍稳定触发超时并给启动留出余量。验证：该测试文件重复运行 3 次均 5/5。
 TEST-DEMO-SRC 阶段112（2026-12-18）：重写 `pythonSymbolsParity` 两个 demo 大文件手抄位置清单：Monster/Avatar 语料更新后，清单中行号、方法集合持续陈旧，导致 parity 断言失去有效性。改用稳定内联样例锁定 Rust 0-based 装饰器起点、def 行/列、block endLine、`self.` 调用列偏移与 `self()` 过滤，并保留 files/symbols 不同步防御覆盖。验证：`tests/pythonSymbolsParity.test.ts` 3/3。
+TEST-DEMO-SRC 阶段113（2026-12-18）：更新 `kodeParserParity` 的 Avatar 接口清单，纳入 demo 语料新增的 `ChallengeGoer` 与 `AchievementKeeper`；解析器复算仍为 77/77 文件一致，修正后该测试文件通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
