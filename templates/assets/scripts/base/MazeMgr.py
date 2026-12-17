@@ -89,8 +89,6 @@ class MazeMgr(KBEngine.Entity):
         match["placements"].append(loserId)
         loser = self._avatar(loserId)
         if loser is not None:
-            if loser.cell is not None:
-                loser.destroyCellEntity()
             loser._mazeMatchId = 0
         INFO_MSG("MAZE ELIMINATED match=%i dbid=%i alive=%i" % (
             match_id, getattr(loser, "databaseID", 0), len(match["alive"])))
@@ -99,6 +97,8 @@ class MazeMgr(KBEngine.Entity):
                 match["placements"].append(match["alive"].pop())
             self._settle(match_id, match)
         elif loser is not None:
+            if loser.cell is not None:
+                loser.destroyCellEntity()
             self._returnToWorld(loser)
             match["returned"].add(loserId)
 
@@ -110,15 +110,20 @@ class MazeMgr(KBEngine.Entity):
         avatar.enterSpace(1)
 
     def _settle(self, match_id, match):
-        for rank, entity_id in enumerate(match["placements"], 1):
+        # placements records the elimination order (earliest first); rank
+        # order is its reverse so the final survivor receives first place.
+        for rank, entity_id in enumerate(reversed(match["placements"]), 1):
             avatar = self._avatar(entity_id)
             self._avatarMatch.pop(entity_id, None)
             if avatar is None:
                 continue
             avatar._mazeMatchId = 0
             reward = maze_brawl.placement_reward(rank)
-            avatar.bag.gold = min(0xFFFFFFFF, int(avatar.bag.gold) + reward)
-            avatar.writeToDB()
+            if avatar.cell is not None:
+                avatar.cell.equipGrantCost(5, reward, 0, 0)
+            else:
+                ERROR_MSG("MAZE REWARD DEFERRED match=%i dbid=%i gold=%i reason=no-cell" % (
+                    match_id, avatar.databaseID, reward))
             if avatar.client is not None:
                 avatar.client.onMazeResult(rank, reward)
             if entity_id not in match["returned"]:
