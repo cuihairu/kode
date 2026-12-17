@@ -215,3 +215,11 @@ def banner(activity_id, on, multiplier_value):
     if on:
         return f"[activity] {name} ON x{multiplier_value}"
     return f"[activity] {name} OFF x1"
+
+
+def extend_expiry(current_day, today, duration_days):
+    """Extend an entitlement from today or its still-live expiry."""
+    current_day, today, duration_days = int(current_day), int(today), int(duration_days)
+    if duration_days <= 0:
+        raise ValueError("duration_days must be positive")
+    return max(current_day, today) + duration_days

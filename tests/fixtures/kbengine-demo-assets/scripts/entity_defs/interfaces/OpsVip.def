@@ -39,6 +39,10 @@
 		</vipClaimDay>
 	</Properties>
 
+	<ClientMethods>
+		<onFirstRechargeResult><Arg> UINT8 </Arg><Arg> UINT32 </Arg></onFirstRechargeResult>
+		<onMonthlyCardResult><Arg> UINT8 </Arg><Arg> UINT32 </Arg></onMonthlyCardResult>
+	</ClientMethods>
 	<BaseMethods>
 		<!-- Operations activities (DEMO-GAME-067): one-time first
 		     recharge claim, monthly-card purchase (extends expiry by

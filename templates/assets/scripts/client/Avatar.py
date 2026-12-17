@@ -240,3 +240,9 @@ class Avatar(object):
 
 	def onAchievementBook(self, rows):
 		print("ACHIEVEMENT BOOK count=%i rows=%s" % (len(rows), rows))
+
+	def onFirstRechargeResult(self, ok, gold):
+		print("FIRST RECHARGE ok=%i gold=%i" % (ok, gold))
+
+	def onMonthlyCardResult(self, ok, untilDay):
+		print("MONTHLY CARD ok=%i until=%i" % (ok, untilDay))

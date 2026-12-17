@@ -646,3 +646,9 @@ class Avatar(KBEngine.Entity):
 
 	def onAchievementBook(self, rows):
 		INFO_MSG("BOT ACHIEVEMENT BOOK count=%i" % len(rows))
+
+	def onFirstRechargeResult(self, ok, gold):
+		INFO_MSG("BOT FIRST RECHARGE ok=%i gold=%i" % (ok, gold))
+
+	def onMonthlyCardResult(self, ok, untilDay):
+		INFO_MSG("BOT MONTHLY CARD ok=%i until=%i" % (ok, untilDay))

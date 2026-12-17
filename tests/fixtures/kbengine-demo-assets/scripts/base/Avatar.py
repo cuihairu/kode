@@ -40,6 +40,12 @@ EQUIP_TAG_SOCKET = 3
 EQUIP_TAG_STRENGTHEN = 4
 EQUIP_TAG_VIP_GOLD = 5
 EQUIP_TAG_TEMPER = 6
+EQUIP_TAG_MONTHLY_CARD = 7
+EQUIP_TAG_FIRST_RECHARGE = 8
+FIRST_RECHARGE_GOLD = 500
+MONTHLY_CARD_COST = 500
+MONTHLY_CARD_DAYS = 30
+MONTHLY_CARD_VIP_LEVEL = 1
 
 
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
@@ -218,13 +224,22 @@ class Avatar(KBEngine.Proxy):
 		collects and executes.
 		"""
 		before = self.realm
-		self.experience += cultivation.PRACTICE_EXP_GAIN
+		activity = self._findActivity(activities.ACT_DOUBLE_EXP)
+		multiplier = activities.multiplier(
+			activities.ACT_DOUBLE_EXP,
+			activity.state if activity is not None else activities.ACT_STATE_OFF,
+			activity.startAt if activity is not None else 0,
+			activity.endAt if activity is not None else 0,
+			int(time.time()))
+		practice_gain = cultivation.PRACTICE_EXP_GAIN * multiplier
+		self.experience += practice_gain
 		new_realm, _gained, _need = cultivation.realm_of(self.experience)
 		if new_realm != before:
 			self.realm = new_realm
 			self.writeToDB()
-			msg = "Avatar[%i] REALM UP %s->%s exp=%i (writeToDB)" % (
+			msg = "Avatar[%i] REALM UP %s->%s exp=%i gain=%i multiplier=%i (writeToDB)" % (
 				self.id, cultivation.REALM_NAMES[before], cultivation.REALM_NAMES[new_realm], self.experience,
+				practice_gain, multiplier,
 			)
 			INFO_MSG(msg)
 			# DEMO-GAME-034: realm-goal quests snapshot the new realm
@@ -245,8 +260,9 @@ class Avatar(KBEngine.Proxy):
 				INFO_MSG("Avatar[%i] TITLE GAIN id=%i realm=%i owned=%s" % (
 					self.id, titleId, new_realm, list(self.titleList)))
 		else:
-			DEBUG_MSG("Avatar[%i].reqPractice exp=%i realm=%s" % (
-				self.id, self.experience, cultivation.REALM_NAMES[new_realm]))
+			DEBUG_MSG("Avatar[%i].reqPractice exp=%i gain=%i multiplier=%i realm=%s" % (
+				self.id, self.experience, practice_gain, multiplier,
+				cultivation.REALM_NAMES[new_realm]))
 
 	def enterSpace(self, spaceIndex):
 		"""
@@ -3235,6 +3251,27 @@ class Avatar(KBEngine.Proxy):
 			self._settleSocket(ok)
 		elif tag == EQUIP_TAG_STRENGTHEN:
 			self._settleStrengthen(ok)
+		elif tag == EQUIP_TAG_MONTHLY_CARD:
+			self._monthlyCardPending = False
+			if ok:
+				today = activities.day_index(int(time.time()))
+				self.monthlyCardUntil = max(today, int(self.monthlyCardUntil)) + MONTHLY_CARD_DAYS
+				self.vipLevel = max(int(self.vipLevel), MONTHLY_CARD_VIP_LEVEL)
+				self.writeToDB()
+			if self.client is not None:
+				self.client.onMonthlyCardResult(1 if ok else 0, self.monthlyCardUntil)
+			INFO_MSG("Avatar[%i] MONTHLY CARD SETTLE ok=%i until=%i vip=%i" % (
+				self.id, 1 if ok else 0, self.monthlyCardUntil, self.vipLevel))
+		elif tag == EQUIP_TAG_FIRST_RECHARGE:
+			self._firstRechargePending = False
+			if ok:
+				self.firstRechargeDone = 1
+				self.vipLevel = max(int(self.vipLevel), 1)
+				self.writeToDB()
+			if self.client is not None:
+				self.client.onFirstRechargeResult(1 if ok else 0, FIRST_RECHARGE_GOLD)
+			INFO_MSG("Avatar[%i] FIRST RECHARGE SETTLE ok=%i done=%i gold=%i" % (
+				self.id, 1 if ok else 0, self.firstRechargeDone, FIRST_RECHARGE_GOLD))
 		elif tag == EQUIP_TAG_VIP_GOLD:
 			# Grant leg of the VIP daily gift (gold has no cap, ok is
 			# always 1); nothing further to settle.
@@ -3675,10 +3712,28 @@ class Avatar(KBEngine.Proxy):
 		         f"name={cultivation.PATH_NAMES[path]} trait={pct}")
 
 	def reqClaimFirstRecharge(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Claim the one-time demo first-recharge grant through the cell bag."""
+		if self.firstRechargeDone or getattr(self, "_firstRechargePending", False):
+			INFO_MSG("Avatar[%i] FIRST RECHARGE DENY reason=already-claimed-or-pending" % self.id)
+			return
+		if self.cell is None:
+			INFO_MSG("Avatar[%i] FIRST RECHARGE DENY reason=no-cell" % self.id)
+			return
+		self._firstRechargePending = True
+		self.cell.equipGrantCost(EQUIP_TAG_FIRST_RECHARGE, FIRST_RECHARGE_GOLD, 0, 0)
+
+	def reqBuyMonthlyCard(self):
+		"""Buy 30 days of card by charging the authoritative cell bag."""
+		if self.cell is None or getattr(self, "_monthlyCardPending", False):
+			INFO_MSG("Avatar[%i] MONTHLY CARD DENY reason=no-cell-or-pending" % self.id)
+			return
+		if self.bag.gold < MONTHLY_CARD_COST:
+			INFO_MSG("Avatar[%i] MONTHLY CARD DENY reason=insufficient-gold" % self.id)
+			if self.client is not None:
+				self.client.onMonthlyCardResult(0, self.monthlyCardUntil)
+			return
+		self._monthlyCardPending = True
+		self.cell.equipSpendCost(EQUIP_TAG_MONTHLY_CARD, MONTHLY_CARD_COST, 0, 0)
 
 	def reqClaimVipReward(self):
 		"""Exposed. (OpsVip.def BaseMethods; claim face of DEMO-GAME-067
