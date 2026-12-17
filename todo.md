@@ -60,6 +60,7 @@ TEST-DEMO-SRC 阶段101（2026-12-18）：修正热更两组真实 HTTP 回执�
 TEST-DEMO-SRC 阶段102（2026-12-18）：修复 `hotReloadProviderSchedulingIsolation` Windows 路径过滤假红：源码枚举器生成反斜杠相对路径，而断言按 `backend/` POSIX 前缀排除允许的 provider 后端文件，导致误报两个合法后端模块。枚举路径统一为 `/`；该文件 3/3 通过。
 TEST-DEMO-SRC 阶段103（2026-12-18）：修复 `hotReloadReceiverHelpers` 的 Vitest Windows 模块评估错误：内联 `.mjs` 时脚本 shebang 不在模块首行，Node VM 将其解析为非法 token；该参考接收端由所有仓内调用方显式通过 `node <script>` 启动，不依赖可执行 shebang，移除后模块可被单测直接导入。另将两个真实 symlink 断言接入统一能力探测；该文件 8 passed、2 skipped，`tsc -p . --noEmit`、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段104（2026-12-18）：修正 `hotReloadRootContext` 歧义诊断断言：生产诊断消息按协议用 `/` 输出路径，Windows 测试却搜索原生反斜杠；将根路径预期转换为 wire/display separator 后匹配。该文件 10/10 通过。
+TEST-DEMO-SRC 阶段105（2026-12-18）：修正 `traceImport` 相对帧路径断言：生产 trace payload 固定序列化 `/`，测试常量由 Windows `path.join` 生成 `\`，改将预期转换为协议分隔符。该文件 9/9 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 

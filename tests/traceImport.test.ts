@@ -97,7 +97,7 @@ describe('traceImport: sys-monitoring 真实会话导入(FLOW-024)', () => {
     };
     for (const [fn, className] of Object.entries(methodClasses)) {
       const call = callByFunction(fn);
-      expect(call.frame.file, `${fn} 帧文件=负载相对路径`).toBe(WORKLOAD_REL);
+      expect(call.frame.file, `${fn} 帧文件=负载相对路径`).toBe(WORKLOAD_REL.replace(/\\/g, '/'));
       expect(call.frame.line, `${fn} 帧=真实 def 行`).toBe(defLine(fn));
       expect(call.frame.className, `${fn} 类名如实`).toBe(className);
       expect(frameJumpTarget(call.frame)).toEqual({ file: call.frame.file, line: call.frame.line });
