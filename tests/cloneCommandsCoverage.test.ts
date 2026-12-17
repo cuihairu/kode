@@ -1101,7 +1101,7 @@ describe('runImportCloneCommand(0504/0505)', () => {
     });
 
     expect(recorded.info[0]).toContain('Import finished: new DBID=1000');
-    expect(recorded.info[0]).toContain('audit /audit-out/import-Avatar-1700000000.json');
+    expect(recorded.info[0]).toContain(`audit ${path.join('/audit-out', 'import-Avatar-1700000000.json')}`);
     expect(recorded.info[0]).toContain(PERSISTED_NOT_LIVE);
     expect(recorded.error).toHaveLength(0);
     // 探测连接 + 写连接各关闭一次
@@ -1122,7 +1122,7 @@ describe('runImportCloneCommand(0504/0505)', () => {
     await runImportCloneCommand(deps);
     expect(recorded.auditWrites).toHaveLength(1);
     expect(recorded.error[0]).toContain('Import committed but verification did not fully pass');
-    expect(recorded.error[0]).toContain('/audit-out/import-Avatar-1700000000.json');
+    expect(recorded.error[0]).toContain(path.join('/audit-out', 'import-Avatar-1700000000.json'));
   });
 
   it('首次确认取消 → 返回(不写不登记)', async () => {
