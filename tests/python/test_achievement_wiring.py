@@ -21,3 +21,11 @@ def test_achievement_book_snapshot_includes_social_state():
     avatar = (ROOT / 'base' / 'Avatar.py').read_text(encoding='utf-8')
     assert 'len(getattr(self, "friendList", []) or [])' in avatar
     assert '1 if getattr(self, "sectId", 0) else 0' in avatar
+
+
+def test_client_renders_each_achievement_with_progress_and_reward():
+    client = (ROOT / 'client' / 'Avatar.py').read_text(encoding='utf-8')
+    callback = client.split('def onAchievementBook(self, rows):', 1)[1].split('\n\tdef ', 1)[0]
+    assert 'for row in rows:' in callback
+    assert 'row["progress"], row["target"], row["gold"]' in callback
+    assert 'state, row["name"]' in callback
