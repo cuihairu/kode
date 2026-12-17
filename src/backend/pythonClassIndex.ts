@@ -2512,9 +2512,14 @@ export class PythonClassIndex {
       // Unknown candidates (staging probes that do not exist) cost a stat and
       // are skipped, so a batch that only skips never waits for the scan slot.
       const loadImports = async (): Promise<void> => {
-        for (let offset = 0; offset < missingImports.length; offset += 8) {
+        // The candidate list is uncapped for correctness, but loading it in
+        // groups of eight made a moderate 80-import file exceed the interactive
+        // staging budget on Windows. Keep concurrency bounded while avoiding
+        // excessive sequential waves.
+        const batchSize = 64;
+        for (let offset = 0; offset < missingImports.length; offset += batchSize) {
           if (token?.isCancellationRequested) { return; }
-          await Promise.all(missingImports.slice(offset, offset + 8).map(target =>
+          await Promise.all(missingImports.slice(offset, offset + batchSize).map(target =>
             this.loadFileNow(target)));
         }
       };
