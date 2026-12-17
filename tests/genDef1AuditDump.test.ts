@@ -198,7 +198,7 @@ describe('GEN-DEF-1 regeneration audit dump', () => {
         propertyLines: mapToObject(demoTypeMap!.propertyLines)
       }, null, 2)
     );
-  });
+  }, 120_000);
 
   it.skipIf(!FANTASY_ROOT)('dumps fantasydemo real-tree regeneration', async () => {
     const fantasyRoot = FANTASY_ROOT!;

@@ -1319,7 +1319,7 @@ describe('buildKbeRuntimeModule(IDX-REL-004 kbe_runtime.py 伴生层)', () => {
     fs.writeFileSync(file, driver);
     try {
       const out = execFileSync(python, [file], { encoding: 'utf8' });
-      const lines = out.trim().split('\n');
+      const lines = out.trim().split(/\r?\n/);
       // type name first, then declared field order (size before label), missing marked
       expect(lines[0]).toBe("AVATAR_INFO(size=<missing>, label='x')");
       expect(lines[1]).toBe('4');
