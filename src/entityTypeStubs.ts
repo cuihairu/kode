@@ -40,6 +40,7 @@ import {
   type PyrightCommandRunner
 } from './backend/pyrightStubGate';
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { processStubRoot } from './backend/pythonProcess';
 import {
   normalizeEntityMethodAnnotationForPython37,
@@ -210,7 +211,7 @@ export async function exportEntityTypeStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }]
     });
     const stubDir = resolved.dir;
-    const isolated = deps.exists(`${processStubRoot(stubDir, 'base')}/KBEngine/__init__.pyi`);
+    const isolated = deps.exists(path.join(processStubRoot(stubDir, 'base'), 'KBEngine', '__init__.pyi'));
     const outputs = isolated
       ? (['base', 'cell', 'bots', 'client'] as const).map(process => ({
         dir: processStubRoot(stubDir, process), role: process === 'bots' ? 'client' as const : process
@@ -264,13 +265,13 @@ export async function exportEntityTypeStubs(
         managedDir: managedDirName, setting: readStubDirSetting(),
         folders: [{ fsPath: folder.uri.fsPath, name: folder.name }]
       }).dir;
-      const isolated = deps.exists(`${processStubRoot(stubDir, 'base')}/KBEngine/__init__.pyi`);
+      const isolated = deps.exists(path.join(processStubRoot(stubDir, 'base'), 'KBEngine', '__init__.pyi'));
       const candidates = [
-        `${stubDir}/${ENTITY_TYPE_STUB_FILE_NAME}`,
-        `${stubDir}/KBEngine.pyi`,
+        path.join(stubDir, ENTITY_TYPE_STUB_FILE_NAME),
+        path.join(stubDir, 'KBEngine.pyi'),
         // The root-level kbe_types.pyi enters the candidates unconditionally: after legacy layouts or type-list changes, the on-disk
         // root-level split file must not miss validation just because the current list has no empty key
-        `${stubDir}/${PYTHON_TYPE_STUB_FILE_NAME}`
+        path.join(stubDir, PYTHON_TYPE_STUB_FILE_NAME)
       ];
       for (const moduleKey of groupCustomTypesByModule(
         listCustomTypes(folder.uri.fsPath),
@@ -279,7 +280,7 @@ export async function exportEntityTypeStubs(
         if (moduleKey === '') {
           continue;
         }
-        candidates.push(`${stubDir}/${moduleKey}/${PYTHON_TYPE_STUB_FILE_NAME}`);
+        candidates.push(path.join(stubDir, moduleKey, PYTHON_TYPE_STUB_FILE_NAME));
       }
       if (isolated) {
         const project = `${folder.uri.fsPath}/pyrightconfig.json`;
