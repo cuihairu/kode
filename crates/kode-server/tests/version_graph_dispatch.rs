@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use kode_protocol::{IncomingMessage, Request, RequestId};
 use kode_server::server::Outgoing;
 use kode_server::{handle_message, ServerState};
+use kode_vfs::CanonicalUri;
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -45,7 +46,7 @@ fn init_state(dir: &std::path::Path) -> ServerState {
             0,
             "initialize",
             json!({"capabilities": {}, "workspaceFolders": [
-                {"uri": format!("file://{}", dir.display())}
+                {"uri": CanonicalUri::from_path(&dir.to_string_lossy()).to_uri_string()}
             ]}),
         ),
     );
@@ -185,7 +186,7 @@ fn rust_snapshot_reuses_the_ingest_counters() {
     let path = dir.join("Avatar.def");
     let v1 = "<root>\n  <Properties>\n    <hp>\n      <Type>UINT32</Type>\n    </hp>\n  </Properties>\n</root>\n";
     std::fs::write(&path, v1).expect("write def");
-    let uri = format!("file://{}", path.display());
+    let uri = CanonicalUri::from_path(&path.to_string_lossy()).to_uri_string();
     let mut state = init_state(&dir);
     did_open(&mut state, &uri, v1);
     let before = version_graph(&mut state, 1);
