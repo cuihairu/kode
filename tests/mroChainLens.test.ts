@@ -52,6 +52,17 @@ const stubDemoScripts = (): void => {
   }) as typeof workspace.findFiles;
 };
 
+let trainingIndex: PythonClassIndex | null = null;
+const readyTrainingIndex = async (): Promise<PythonClassIndex> => {
+  stubDemoScripts();
+  if (!trainingIndex) {
+    const index = new PythonClassIndex();
+    await index.waitForInitialScan();
+    trainingIndex = index;
+  }
+  return trainingIndex;
+};
+
 const lineOf = (file: string, needle: string): number => {
   const text = fs.readFileSync(file, 'utf8');
   const index = text.indexOf(needle);
@@ -93,8 +104,7 @@ describe('MRO-CHAIN 纯核格式化', () => {
 
 describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
   it('TrainingAvatar 根链:4 定义者按 MRO 序,根入口在最前', async () => {
-    stubDemoScripts();
-    const index = new PythonClassIndex();
+    const index = await readyTrainingIndex();
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const defLine = lineOf(avatar, 'def onCrossDay');
     const doc = makeTextDocument(fs.readFileSync(avatar, 'utf8'), { fileName: avatar, languageId: 'python' });
@@ -110,8 +120,7 @@ describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
   });
 
   it('python3 真跑对拍:遍历 __mro__ 调度 onCrossDay 的真实执行序 == 静态推导序', async () => {
-    stubDemoScripts();
-    const index = new PythonClassIndex();
+    const index = await readyTrainingIndex();
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const doc = makeTextDocument(fs.readFileSync(avatar, 'utf8'), { fileName: avatar, languageId: 'python' });
     const chains = await index.resolveMroMethodChains(
@@ -148,8 +157,7 @@ describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
   });
 
   it('同名双 DamageMixin:compute_damage 链 critical 覆写在前、damage 基类在后', async () => {
-    stubDemoScripts();
-    const index = new PythonClassIndex();
+    const index = await readyTrainingIndex();
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const doc = makeTextDocument(fs.readFileSync(avatar, 'utf8'), { fileName: avatar, languageId: 'python' });
     const chains = await index.resolveMroMethodChains(
@@ -164,8 +172,7 @@ describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
   });
 
   it('mixin 文件视角:health.py 的 onCrossDay 出多根两链(Avatar+Monster 反向后代)', async () => {
-    stubDemoScripts();
-    const index = new PythonClassIndex();
+    const index = await readyTrainingIndex();
     const health = path.join(DEMO_SCRIPTS, 'common/training/mixins/health.py');
     const doc = makeTextDocument(fs.readFileSync(health, 'utf8'), { fileName: health, languageId: 'python' });
     const chains = await index.resolveMroMethodChains(
@@ -182,8 +189,7 @@ describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
   });
 
   it('单定义者方法无顺序可言:take_damage 只有链长 1,不出镜', async () => {
-    stubDemoScripts();
-    const index = new PythonClassIndex();
+    const index = await readyTrainingIndex();
     const health = path.join(DEMO_SCRIPTS, 'common/training/mixins/health.py');
     const doc = makeTextDocument(fs.readFileSync(health, 'utf8'), { fileName: health, languageId: 'python' });
     const chains = await index.resolveMroMethodChains(
@@ -245,6 +251,7 @@ describe('MRO-CHAIN 组合根视角(嵌套作用域 + def mixin 面)', () => {
     stubNestedMetadata(root);
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       // 组合根派生按「首次查询」口径预热(真机=跳转/CodeLens 早已触发过派生,
       // rootsMap 已落地);否则 resolveMroMethodChains 的交互预算内派生会被
       // raceWithBudget 判超时,组合根视角整臂跳过,本测试就退化成静态自身链。
@@ -272,6 +279,7 @@ describe('MRO-CHAIN provider 面与开关', () => {
   it('TrainingAvatar 的 onCrossDay def 行出「链 4」镜;关掉 kbengine.codeLens.mroChain 不出', async () => {
     stubDemoScripts();
     const index = new PythonClassIndex();
+    await index.waitForInitialScan();
     const provider = new MroChainCodeLensProvider(index);
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const text = fs.readFileSync(avatar, 'utf8');
@@ -293,6 +301,7 @@ describe('MRO-CHAIN provider 面与开关', () => {
   it('一次 CodeLens 刷新只做一次文档级 staging(多方法不得重复占满 scheduler)', async () => {
     stubDemoScripts();
     const index = new PythonClassIndex();
+    await index.waitForInitialScan();
     const provider = new MroChainCodeLensProvider(index);
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const text = fs.readFileSync(avatar, 'utf8');
