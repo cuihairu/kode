@@ -76,8 +76,8 @@ async fn list_tools_exposes_all_twenty_six() {
             "list_config_settings",
             "protocol_frame",
             "query_assets",
-            "query_type",
             "query_excel",
+            "query_type",
             "query_xml",
             "read_node",
             "search",
@@ -296,12 +296,12 @@ async fn call_tools_return_real_data() {
         .all(|s| s["key"].as_str().unwrap().starts_with("baseapp.")));
     assert!(settings.iter().any(|s| s["key"] == "baseapp.archivePeriod"));
 
-    // search_docs(KODE-MCP-KB-001 ⑥):项目自身 .md 检索真数据(夹具 README)。
+    // search_docs(KODE-MCP-KB-001 ⑥):检索模板项目自身 README 真数据。
     let payload = payload_of(
         client
             .call_tool(call_params(
                 "search_docs",
-                serde_json::json!({"query": "TrainingAvatar"}),
+                serde_json::json!({"query": "cultivation"}),
             ))
             .await
             .expect("call search_docs"),
@@ -310,7 +310,7 @@ async fn call_tools_return_real_data() {
     let m = &payload["matches"][0];
     assert!(m["file"].as_str().unwrap().ends_with("README.md"));
     assert!(m["title"].as_str().unwrap().contains("KBEngine"));
-    assert!(m["snippet"].as_str().unwrap().contains("TrainingAvatar"));
+    assert!(m["snippet"].as_str().unwrap().to_lowercase().contains("cultivation"));
 
     // search_symbols(KODE-MCP-KB-001 ⑦):scripts/ 下 Python 符号真数据。
     let payload = payload_of(
