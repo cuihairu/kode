@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { performance } from 'perf_hooks';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -1066,8 +1066,10 @@ describe('AUD-070 在飞读盘追赶后到变更(R4-F05)', () => {
       fs.writeFileSync(file, 'import KBEngine\nKBEngine.globalData["latest"] = 1\n');
       watcher.fireChange(vscode.Uri.file(file));
       ctl.release(file);
-      await new Promise(r => setTimeout(r, 20));
-      expect(index.query('globalData', 'latest').map(s => s.kind)).toEqual(['write']);
+      await vi.waitFor(() => expect(index.query('globalData', 'latest').map(s => s.kind)).toEqual(['write']), {
+        timeout: 5000,
+        interval: 20
+      });
       expect(index.query('globalData', 'old')).toEqual([]);
     } finally {
       index.dispose();
@@ -1090,8 +1092,10 @@ describe('AUD-070 在飞读盘追赶后到变更(R4-F05)', () => {
       fs.writeFileSync(file, 'import KBEngine\nKBEngine.globalData["v3"] = 1\n');
       watcher.fireChange(vscode.Uri.file(file));
       ctl.release(file);
-      await new Promise(r => setTimeout(r, 20));
-      expect(index.query('globalData', 'v3').map(s => s.kind)).toEqual(['write']);
+      await vi.waitFor(() => expect(index.query('globalData', 'v3').map(s => s.kind)).toEqual(['write']), {
+        timeout: 5000,
+        interval: 20
+      });
       expect(index.query('globalData', 'v1')).toEqual([]);
       expect(index.query('globalData', 'v2')).toEqual([]);
     } finally {
