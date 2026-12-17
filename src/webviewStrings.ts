@@ -235,6 +235,15 @@ const zh = {
     errStartFailed: (message: string) => `采样失败:${message}`,
     rounds: (n: number) => `已采样 ${n} 轮`
   },
+  eventProfile: {
+    title: '事件流量分析', refresh: '刷新组件', component: '目标组件', window: '采样窗(秒)', sample: '采样事件',
+    totalCount: '事件总数', totalBytes: '总字节数', activeEvents: '活跃事件类型', countRanking: '事件触发次数排行',
+    sizeRanking: '事件流量排行(总字节)', histogram: '包大小分布估算',
+    histogramNote: '按每种事件的总字节/次数估算平均包大小并按次数加权；引擎不提供单包样本，因此不是精确单包直方图。',
+    details: '事件明细', type: '事件类型', name: '事件名', count: '次数', bytes: '字节', averageBytes: '平均字节/次',
+    noComponents: '未发现可查询的 KBEngine 组件。', noResponse: '采样窗内未收到 eventprofile 数据。',
+    failed: (message: string) => `事件采样失败:${message}`, duration: '采样时长 {0} 秒'
+  },
   entityDependency: {
     title: '实体依赖关系',
     nodes: '节点',
@@ -776,6 +785,15 @@ const en: typeof zh = {
     errNoResponse: 'No response within the sampling window (component never answered); sampling stopped.',
     errStartFailed: (message: string) => `Sampling failed: ${message}`,
     rounds: (n: number) => `${n} rounds`
+  },
+  eventProfile: {
+    title: 'Event Traffic Profile', refresh: 'Refresh components', component: 'Target component', window: 'Sampling window (s)', sample: 'Sample events',
+    totalCount: 'Total events', totalBytes: 'Total bytes', activeEvents: 'Active event kinds', countRanking: 'Event count ranking',
+    sizeRanking: 'Event traffic ranking (bytes)', histogram: 'Estimated packet-size distribution',
+    histogramNote: 'Bins use total bytes / count per event kind as the mean packet size, weighted by count. The engine returns aggregates, not individual packet samples.',
+    details: 'Event details', type: 'Event type', name: 'Event name', count: 'Count', bytes: 'Bytes', averageBytes: 'Mean bytes / event',
+    noComponents: 'No queryable KBEngine components found.', noResponse: 'No eventprofile data arrived within the sampling window.',
+    failed: (message: string) => `Event sampling failed: ${message}`, duration: 'Sample duration {0} s'
   },
   entityDependency: {
     title: 'Entity Dependencies',

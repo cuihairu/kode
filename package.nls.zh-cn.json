@@ -122,6 +122,7 @@
   "kbengine.command.runtimeQuery.show.title": "打开运行时查询面板",
   "kbengine.command.watcherTree.show.title": "打开 Watcher 树浏览器",
   "kbengine.command.networkProfile.show.title": "打开 Network 带宽排行",
+  "kbengine.command.eventProfile.show.title": "打开事件流量分析",
   "kbengine.command.liveObservation.openExceptionSource.title": "打开异常源码定位",
   "kbengine.command.spaces.query.title": "查询空间",
   "kbengine.command.compatibility.check.title": "检查引擎兼容性",

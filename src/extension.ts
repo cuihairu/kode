@@ -1629,7 +1629,7 @@ export function activate(context: vscode.ExtensionContext) {
   // (pure move, assembly order kept by this call site);entityMappingManager,indexScheduler
   // (coreServices L1)/sharedWorkspaceIndex(languageServices L2) injected via deps;
   // Panel instances and the region create their own outputChannel, returned to the composition root for deactivate to close out dispose.
-  const { monitoringCollector, monitoringWebView, watcherTreeWebView, networkProfileWebView, dependencyWebView, flowWebView, outputChannel } = activateMonitoring({
+  const { monitoringCollector, monitoringWebView, watcherTreeWebView, networkProfileWebView, eventProfileWebView, dependencyWebView, flowWebView, outputChannel } = activateMonitoring({
     context,
     entityMappingManager,
     indexScheduler,
@@ -1741,6 +1741,7 @@ export function activate(context: vscode.ExtensionContext) {
       monitoringWebView.dispose();
       watcherTreeWebView.dispose();
       networkProfileWebView.dispose();
+      eventProfileWebView.dispose();
       monitoringCollector.dispose();
       entityMappingManager.dispose();
       dependencyWebView.dispose();

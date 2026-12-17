@@ -14,7 +14,7 @@ import { commandRegistry, commands } from './fake-vscode/commandRegistry';
 import { languagesRegistry } from './fake-vscode/languages';
 import { channels, messages, window as fakeWindow, windowState } from './fake-vscode/windowState';
 import { panelRegistry } from './fake-vscode/panelRegistry';
-import { configurationOverrides, workspace, workspaceEvents, workspaceState } from './fake-vscode/workspaceState';
+import { configurationOverrides, workspace, workspaceEvents } from './fake-vscode/workspaceState';
 import { makeTextDocument, Uri, type ExtensionContext } from './fake-vscode/core';
 import {
   readOnlyQueryCheckConnectionLabel,
@@ -400,6 +400,13 @@ describe('monitoring 与 git 历史命令面(覆盖补测)', () => {
   it('profile.start:本机无组件 → 如实警示', async () => {
     await commands.executeCommand('kbengine.profile.start');
     expect(messages.warning[messages.warning.length - 1]).toContain('未发现可查询的 KBEngine 组件');
+  });
+
+  it('eventProfile.show: command palette opens the event traffic view', async () => {
+    expect(commandRegistry.registeredCommandIds()).toContain('kbengine.eventProfile.show');
+    await commands.executeCommand('kbengine.eventProfile.show');
+    await settle(120);
+    expect(panelRegistry.panels.some(panel => panel.viewType === 'kbengine.eventProfile')).toBe(true);
   });
 
   it('liveObservation.openExceptionSource:无参/原始串解析失败如实保留原文', async () => {

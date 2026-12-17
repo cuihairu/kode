@@ -29,6 +29,7 @@ import { MonitoringWebView } from '../monitoringWebView';
 import { RuntimeQueryWebView } from '../runtimeQueryWebView';
 import { WatcherTreeWebView } from '../watcherTreeWebView';
 import { NetworkProfileWebView } from '../networkProfileWebView';
+import { EventProfileWebView } from '../eventProfileWebView';
 import { createWarmupStages } from '../backend/warmupStages';
 import { discoverLocalComponents, querySpaces, startProfileQuery } from '../backend/kbengineProtocol';
 import { findEngineRoot, formatEngineCompatibilityReport, runCompatibilityCheck, ExtensionCompatibilityTarget } from '../backend/engineCompatibility';
@@ -55,6 +56,7 @@ export interface MonitoringShared {
   monitoringWebView: MonitoringWebView;
   watcherTreeWebView: WatcherTreeWebView;
   networkProfileWebView: NetworkProfileWebView;
+  eventProfileWebView: EventProfileWebView;
   dependencyWebView: EntityDependencyWebView;
   flowWebView: EntityFlowWebView;
   outputChannel: vscode.OutputChannel;
@@ -164,6 +166,13 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
     () => networkProfileWebView.show()
   );
   context.subscriptions.push(showNetworkProfileCommand);
+
+  const eventProfileWebView = new EventProfileWebView(context);
+  const showEventProfileCommand = vscode.commands.registerCommand(
+    'kbengine.eventProfile.show',
+    () => eventProfileWebView.show()
+  );
+  context.subscriptions.push(showEventProfileCommand);
 
   // IDE-LIV-007: link runtime exception to source location -- exception with a resolvable file line jumps to
   // the real workspace file line; when source cannot be resolved, warning box keeps original info verbatim.
@@ -605,5 +614,5 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
       )
       .then(undefined, () => undefined);
   });
-  return { monitoringCollector, monitoringWebView, watcherTreeWebView, networkProfileWebView, dependencyWebView, flowWebView, outputChannel };
+  return { monitoringCollector, monitoringWebView, watcherTreeWebView, networkProfileWebView, eventProfileWebView, dependencyWebView, flowWebView, outputChannel };
 }
