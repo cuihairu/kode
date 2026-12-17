@@ -78,7 +78,7 @@
 - [x] KTYPE-33 [P2] （KTYPE-04）为 MCP 增加只读类型查询，返回限定符号、证据与版本，查询不触发全仓扫描。（新增 `query_type`：按 `Entity.property`、`Entity.<section>.method` 或 `type:Name` 精确读已装载的 DEF/types.xml/alias.xml 快照；输出递归 TypeFact、限定符号、来源 URI/行及覆盖 DEF 与类型表依赖的内容版本。未知/动态结构显式返回 unknown；工具不调用 Python 全树索引或工作区发现。更新 MCP 工具清单、契约测试列表、README 与索引设计文档。）
 - [x] KTYPE-34 [P1] （KTYPE-02、KTYPE-04）建立 Rust 与 TS 查询协议样例，校验三种未知状态、容器嵌套与角色键往返。（新增 Rust serde/JsonSchema DTO `kode-protocol::type_query`，字段和判别标签与 TS `TypeFact`/`TypeQueryKey` 一致；共享 golden 覆盖 explicit Any、unknown、conflict、嵌套 list/dict/tuple、None、证据来源/位置/版本及八种 Python 角色。Rust 2/2、TS 2/2 往返通过。）
 - [x] KTYPE-35 [P1] （KTYPE-34、KAPI-21）首批将 Rust 同文件返回注解接入 shadow 对照，输出归一化差异，保留 TS 回退。（返回注解 RPC 的 Rust 完整事实与 TS 同源抽取结果接入现有 shadow 差异日志，不重复请求 Rust；imports 统一排序，facts 保留定义序、调用保留行序。Rust 响应整面校验失败继续协作式 TS 回退，比较不覆盖 Rust 当前结果；补装配测试和设计记录。`npx tsc -p . --noEmit` 与定向 Vitest 通过；真实 Rust parity 套件因未构建 `kode-server` 跳过。）
-- [x] KTYPE-36 [P1] （KTYPE-21、KTYPE-27）对比冷启动、单文件保存与配置改型的真机延迟、重推文件数和过期回包数，记录工程规模及基线。（Windows x64/i5-14400F、Pyrefly 1.5.2 上测量 demo fixture 98 个脚本：冷全量 98 文件/98 桩 966ms，单文件签名改型 1/1 229ms，Python target 改型全量 98/98 759ms；TypeQueryService 版本竞争回归中 1 个旧回包被丢弃。报告说明单次测量、OS 热缓存、非 VS Code 端到端延迟以及无生产 stale 计数器的限制，给出复现步骤。）
+- [x] KTYPE-36 [P1] （KTYPE-21、KTYPE-27）对比冷启动、单文件保存与配置改型的真机延迟、重推文件数和过期回包数，记录工程规模及基线。（Windows x64/i5-14400F、Pyrefly 1.5.2；2026-12-17 使用当前 KBEngine demo fixture 120 个脚本：冷全量 120 文件/120 桩 1164ms，单文件 `base/Avatar.py` 1/1 330ms，Python target 改型全量 120/120 733ms；TypeQueryService 版本竞争回归中 1 个旧回包被丢弃。对比 12-16 的 98 文件历史基线，报告说明单次测量、OS 热缓存、非 VS Code 端到端延迟以及无生产 stale 计数器的限制，给出复现步骤。）
 
 ### KVAL · 配置值和游戏国际化
 
