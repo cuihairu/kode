@@ -18,7 +18,9 @@ def validate_post(description, reward):
 	return True, description
 
 
-def can_accept(status, poster_dbid, acceptor_dbid, accepted_bounty_id):
+def can_accept(status, poster_dbid, acceptor_dbid, accepted_bounty_id, acceptance_pending=False):
+	if acceptance_pending:
+		return False, "acceptance-pending"
 	if status != 0:
 		return False, "not-open"
 	if poster_dbid == acceptor_dbid:

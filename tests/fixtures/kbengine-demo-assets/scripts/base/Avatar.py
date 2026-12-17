@@ -3535,10 +3535,14 @@ class Avatar(KBEngine.Proxy):
 			return
 		ok, _reason = bounties.can_accept(
 			bounty.status, bounty.posterDbid, self.databaseID,
-			getattr(self, "acceptedBountyId", 0))
+			getattr(self, "acceptedBountyId", 0),
+			getattr(bounty, "_acceptPending", False))
 		if not ok or self.databaseID == 0:
 			self._pushBountyResult(BOUNTY_RESULT_FAILED, a1)
 			return
+		# Baseapp callbacks are serialized, so this entity-local lock closes
+		# the race between different Avatar entities before the DB write.
+		bounty._acceptPending = True
 		old = (bounty.status, bounty.acceptorDbid, bounty.acceptorName)
 		bounty.status = 1
 		bounty.acceptorDbid = self.databaseID
@@ -3546,6 +3550,7 @@ class Avatar(KBEngine.Proxy):
 		self._bountyAcceptPending = a1
 
 		def onSaved(success, saved):
+			bounty._acceptPending = False
 			if self._bountyAcceptPending != a1:
 				return
 			self._bountyAcceptPending = 0
