@@ -35,5 +35,32 @@ def world_boss_ranking(damage_by_dbid):
                   key=lambda row: (-row[1], row[0]))
 
 
+def consume_world_boss_claim(rewards, dbid, receipt_id, claimed_gold):
+    """Consume one acknowledged payout without dropping a newer round.
+
+    globalData stores unclaimed gold cumulatively until the owning Avatar
+    confirms a cell-side grant. A newer round may append to that row while
+    an older grant is in flight, so subtract the acknowledged amount.
+    """
+    updated = dict(rewards or {})
+    key = str(int(dbid))
+    stored = updated.get(key)
+    if stored is None:
+        return updated
+    stored_id = int(stored.get("receiptId", 0))
+    receipt_id = int(receipt_id)
+    if stored_id == receipt_id:
+        updated.pop(key, None)
+    elif stored_id > receipt_id:
+        remaining = max(0, int(stored.get("gold", 0)) - int(claimed_gold))
+        if remaining:
+            new_row = dict(stored)
+            new_row["gold"] = remaining
+            updated[key] = new_row
+        else:
+            updated.pop(key, None)
+    return updated
+
+
 def now():
     return time.time()

@@ -35,6 +35,13 @@
 			<Persistent> true </Persistent>
 			<Default> 0 </Default>
 		</lastBountyCreditId>
+		<!-- Cell-side idempotency receipt for a delayed world-boss payout. -->
+		<lastWorldBossReceiptId>
+			<Type> UINT64 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</lastWorldBossReceiptId>
 	</Properties>
 
 	<CellMethods>

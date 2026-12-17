@@ -54,8 +54,10 @@ class FakeAvatar:
         self.bag.gold += gold
         self.grants.append(gold)
 
-    def writeToDB(self):
+    def writeToDB(self, callback=None, *_args):
         self.writes += 1
+        if callback is not None:
+            callback(True, self)
 
     def enterSpace(self, space_index):
         self.entered.append(space_index)
@@ -137,6 +139,7 @@ def test_party_challenge_charges_each_member_enters_together_and_settles(monkeyp
     state = manager._active[avatars[0].id]
     assert manager._active[avatars[1].id] is state
     assert [avatar.bag.gold for avatar in avatars] == [75, 75]
+    assert [avatar.writes for avatar in avatars] == [1, 1]
     assert len(spaces.created) == 1
     manager.onChallengeSpaceReady(avatars[0].id, state["space"])
     assert [avatar.entered for avatar in avatars] == [[state["space"]], [state["space"]]]

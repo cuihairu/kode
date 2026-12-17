@@ -30,6 +30,18 @@ def test_world_boss_damage_board_is_stable_for_ties():
     assert challenges.WORLD_BOSS_REWARDS == (1000, 500, 250)
 
 
+def test_world_boss_claim_consumes_its_receipt():
+    rewards = {"42": {"receiptId": 7, "gold": 100, "rank": 1}}
+    assert challenges.consume_world_boss_claim(rewards, 42, 7, 100) == {}
+    assert rewards["42"]["gold"] == 100
+
+
+def test_world_boss_claim_preserves_gold_added_by_an_inflight_newer_round():
+    rewards = {"42": {"receiptId": 8, "gold": 150, "rank": 2, "damage": 90}}
+    assert challenges.consume_world_boss_claim(rewards, 42, 7, 100) == {
+        "42": {"receiptId": 8, "gold": 50, "rank": 2, "damage": 90}}
+
+
 def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     root = Path(__file__).parents[2] / "templates" / "assets" / "scripts"
     manager = (root / "base" / "ChallengeMgr.py").read_text(encoding="utf-8")
@@ -37,6 +49,12 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     avatar = (root / "base" / "Avatar.py").read_text(encoding="utf-8")
     interface = (root / "entity_defs" / "interfaces" / "ChallengeGoer.def").read_text(
         encoding="utf-8")
+    inventory = (root / "entity_defs" / "components" / "Inventory.def").read_text(
+        encoding="utf-8")
+    world_boss_claim = avatar.split("def onWorldBossRewardDone", 1)[1].split(
+        "def _findMazeMgr", 1)[0]
+    monthly_card_buy = avatar.split("def reqBuyMonthlyCard", 1)[1].split(
+        "def reqClaimMonthlyCardReward", 1)[0]
     assert "def _challengeRoster(self, leader):" in manager
     assert 'getattr(party, "leaderDbid", 0)' in manager
     assert '"members": [member.id for member in roster]' in manager
@@ -49,5 +67,13 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "def challengeSpendTicket(self, mode, amount):" in cell_avatar
     assert "self.base.onChallengeTicketDone(mode, 1 if ok else 0)" in cell_avatar
     assert "def onChallengeTicketDone(self, mode, ok):" in avatar
+    assert "self.cell.worldBossGrant(receipt_id" in world_boss_claim
+    assert "self.bag.gold" not in world_boss_claim
+    assert "self.bag.gold" not in monthly_card_buy
+    assert "def worldBossGrant(self, receiptId, amount):" in cell_avatar
+    assert "lastWorldBossReceiptId" in cell_avatar
+    assert "lastWorldBossReceiptId" in inventory
     assert "<challengeSpendTicket>" in interface
+    assert "<worldBossGrant>" in interface
     assert "<onChallengeTicketDone>" in interface
+    assert "<onWorldBossRewardDone>" in interface

@@ -936,6 +936,21 @@ class Avatar(KBEngine.Entity):
 				self.id, mode, amount, self.bag.gold))
 		self.base.onChallengeTicketDone(mode, 1 if ok else 0)
 
+	def worldBossGrant(self, receiptId, amount):
+		"""Idempotent cell-side payout for a delayed world-boss receipt."""
+		if (isinstance(receiptId, bool) or int(receiptId) <= 0
+				or isinstance(amount, bool) or int(amount) < 0):
+			self.base.onWorldBossRewardDone(receiptId, 0)
+			return
+		if int(receiptId) <= int(getattr(self.bag, "lastWorldBossReceiptId", 0)):
+			self.base.onWorldBossRewardDone(receiptId, 1)
+			return
+		self.bag.gold += int(amount)
+		self.bag.lastWorldBossReceiptId = int(receiptId)
+		INFO_MSG("Avatar[%i] WORLD BOSS CELL GRANT receipt=%i gold=+%i" % (
+			self.id, receiptId, amount))
+		self.base.onWorldBossRewardDone(receiptId, 1)
+
 	def equipSeedItems(self, itemId, count):
 		"""Avatar cell Cell face (Equip.def, DEMO-GAME-073 drill seed): the
 		equip acceptance drill funds its deposit/socket legs through the

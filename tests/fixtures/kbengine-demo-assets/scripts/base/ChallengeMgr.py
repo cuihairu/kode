@@ -80,6 +80,7 @@ class ChallengeMgr(KBEngine.Entity):
             avatar = self._avatar(entity_id)
             if avatar is not None and avatar.cell is not None:
                 avatar.cell.equipGrantCost(5, pending["ticket"], 0, 0)
+                avatar.writeToDB()
         for entity_id in pending["members"]:
             avatar = self._avatar(entity_id)
             if avatar is not None and avatar.client is not None:
@@ -94,6 +95,25 @@ class ChallengeMgr(KBEngine.Entity):
         if not ok:
             INFO_MSG("CHALLENGE DENY entity=%i mode=%i reason=insufficient-ticket" % (
                 entityId, mode))
+            self._failPendingChallenge(pending)
+            return
+        avatar = self._avatar(entityId)
+        if avatar is None:
+            self._failPendingChallenge(pending)
+            return
+
+        def onTicketSaved(success, _avatar):
+            self.onChallengeTicketSaved(entityId, mode, success)
+
+        avatar.writeToDB(onTicketSaved, 1)
+
+    def onChallengeTicketSaved(self, entityId, mode, success):
+        pending = self._pendingStarts.get(entityId)
+        if (pending is None or pending["mode"] != mode
+                or pending["members"][pending["nextTicket"]] != entityId):
+            return
+        if not success:
+            pending["paid"].append(entityId)
             self._failPendingChallenge(pending)
             return
         pending["paid"].append(entityId)
@@ -215,6 +235,7 @@ class ChallengeMgr(KBEngine.Entity):
             if refund:
                 if avatar.cell is not None:
                     avatar.cell.equipGrantCost(5, state["ticket"], 0, 0)
+                    avatar.writeToDB()
                 else:
                     ERROR_MSG("CHALLENGE REFUND DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
                         avatar.databaseID, state["mode"], state["ticket"]))

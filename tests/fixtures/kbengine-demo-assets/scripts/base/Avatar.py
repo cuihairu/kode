@@ -3772,11 +3772,6 @@ class Avatar(KBEngine.Proxy):
 		if self.cell is None or getattr(self, "_monthlyCardPending", False):
 			INFO_MSG("Avatar[%i] MONTHLY CARD DENY reason=no-cell-or-pending" % self.id)
 			return
-		if self.bag.gold < MONTHLY_CARD_COST:
-			INFO_MSG("Avatar[%i] MONTHLY CARD DENY reason=insufficient-gold" % self.id)
-			if self.client is not None:
-				self.client.onMonthlyCardResult(0, self.monthlyCardUntil)
-			return
 		self._monthlyCardPending = True
 		self.cell.equipSpendCost(EQUIP_TAG_MONTHLY_CARD, MONTHLY_CARD_COST, 0, 0)
 
@@ -4084,8 +4079,53 @@ class Avatar(KBEngine.Proxy):
 		if mgr is not None:
 			mgr.onWorldBossDefeated()
 
+	def onWorldBossRewardDone(self, receiptId, ok):
+		pending = getattr(self, "_worldBossClaimPending", 0)
+		if not pending or int(pending) != int(receiptId):
+			return
+		rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
+		key = str(int(self.databaseID))
+		receipt = rewards.get(key)
+		if receipt is None or int(receipt.get("receiptId", 0)) < int(receiptId):
+			self._worldBossClaimPending = 0
+			self._worldBossClaimDetails = None
+			return
+		if not ok:
+			self._worldBossClaimPending = 0
+			self._worldBossClaimDetails = None
+			ERROR_MSG("Avatar[%i] WORLD BOSS CELL GRANT failed receipt=%i" % (
+				self.id, receiptId))
+			return
+		claim = getattr(self, "_worldBossClaimDetails", None)
+		if claim is None or int(claim["receiptId"]) != int(receiptId):
+			self._worldBossClaimPending = 0
+			self._worldBossClaimDetails = None
+			return
+		old_receipt = int(getattr(self, "worldBossReceiptId", 0))
+		self.worldBossReceiptId = max(old_receipt, int(receiptId))
+
+		def onSaved(success, _avatar):
+			self._worldBossClaimPending = 0
+			self._worldBossClaimDetails = None
+			if not success:
+				self.worldBossReceiptId = old_receipt
+				ERROR_MSG("Avatar[%i] WORLD BOSS receipt save failed receipt=%i" % (
+					self.id, receiptId))
+				return
+			current = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
+			KBEngine.globalData["demoWorldBossRewards"] = challenges.consume_world_boss_claim(
+				current, self.databaseID, receiptId, claim["gold"])
+			if self.client is not None:
+				self.client.onChallengeResult(0, int(claim["rank"]), int(claim["gold"]), 0)
+			INFO_MSG("Avatar[%i] WORLD BOSS REWARD rank=%i damage=%i gold=%i receipt=%i" % (
+				self.id, claim["rank"], claim["damage"], claim["gold"], receiptId))
+
+		self.writeToDB(onSaved, 1)
+
 	def _claimWorldBossReward(self):
 		if not getattr(self, "databaseID", 0):
+			return
+		if self.cell is None or getattr(self, "_worldBossClaimPending", 0):
 			return
 		rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
 		key = str(int(self.databaseID))
@@ -4093,39 +4133,20 @@ class Avatar(KBEngine.Proxy):
 		if receipt is None:
 			return
 		receipt_id = int(receipt.get("receiptId", 0))
-		if getattr(self, "_worldBossClaimPending", 0):
-			return
 		if receipt_id <= int(getattr(self, "worldBossReceiptId", 0)):
 			# The DB receipt proves an earlier write completed before a crash;
 			# only then is it safe to remove this globalData replay row.
 			rewards.pop(key, None)
 			KBEngine.globalData["demoWorldBossRewards"] = rewards
 			return
-		old_gold = int(self.bag.gold)
-		old_receipt = int(getattr(self, "worldBossReceiptId", 0))
-		self.bag.gold = min(0xFFFFFFFF, old_gold + int(receipt["gold"]))
-		self.worldBossReceiptId = receipt_id
+		self._worldBossClaimDetails = {
+			"receiptId": receipt_id,
+			"gold": int(receipt["gold"]),
+			"rank": int(receipt["rank"]),
+			"damage": int(receipt["damage"]),
+		}
 		self._worldBossClaimPending = receipt_id
-
-		def onSaved(success, _avatar):
-			self._worldBossClaimPending = 0
-			if not success:
-				self.bag.gold = old_gold
-				self.worldBossReceiptId = old_receipt
-				ERROR_MSG("Avatar[%i] WORLD BOSS REWARD save failed receipt=%i" % (
-					self.id, receipt_id))
-				return
-			current = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
-			stored = current.get(key)
-			if stored is not None and int(stored.get("receiptId", 0)) == receipt_id:
-				current.pop(key, None)
-				KBEngine.globalData["demoWorldBossRewards"] = current
-			if self.client is not None:
-				self.client.onChallengeResult(0, int(receipt["rank"]), int(receipt["gold"]), 0)
-			INFO_MSG("Avatar[%i] WORLD BOSS REWARD rank=%i damage=%i gold=%i receipt=%i" % (
-				self.id, receipt["rank"], receipt["damage"], receipt["gold"], receipt_id))
-
-		self.writeToDB(onSaved, 1)
+		self.cell.worldBossGrant(receipt_id, int(receipt["gold"]))
 
 	def _findMazeMgr(self):
 		return next((e for e in KBEngine.entities.values()
