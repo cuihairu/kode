@@ -724,18 +724,26 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
     for child in doc.child_elements(root) {
         let e = doc.element(child);
         let text_directive = e.first_text_token(doc).unwrap_or_default();
+        // Element-form top-level declarations wrap their directive (`<X><ARRAY>…` or
+        // `<X><FIXED_DICT>…`) instead of storing it as direct text.
+        let directive_element = doc
+            .child_element(child, "FIXED_DICT")
+            .or_else(|| doc.child_element(child, "ARRAY"));
         // Attribute-form entry (`<JSONDATA type="UINT32"/>`): with no text directive, fall back to the `type`
         // attribute value (PR-012 gate §1.3-(1) caliber closed: attribute-form entries were previously skipped, inconsistent with the TS provider/
         // parseTypesXml registration face; for an attribute-form ARRAY the element type falls back to the `of` attribute).
-        let directive = if text_directive.is_empty() {
+        let directive = if !text_directive.is_empty() {
+            text_directive
+        } else if let Some(element) = directive_element {
+            doc.element(element).name.clone()
+        } else {
             e.attributes
                 .iter()
                 .find(|a| a.name == "type")
                 .map(|a| a.value.trim().to_string())
                 .unwrap_or_default()
-        } else {
-            text_directive
         };
+        let definition_node = directive_element.unwrap_or(child);
         let kind = match directive.as_str() {
             "FIXED_DICT" => TypeKind::FixedDict,
             "ARRAY" => TypeKind::Array,
@@ -745,7 +753,7 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
         let (implemented_by_symbol, field_refs, fields, element_ref) = match kind {
             TypeKind::FixedDict => {
                 let symbol = doc
-                    .scalar_child_value(child, "implementedBy")
+                    .scalar_child_value(definition_node, "implementedBy")
                     .map(|full| {
                         full.trim()
                             .rsplit('.')
@@ -757,7 +765,7 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
                     .filter(|s| !s.is_empty());
                 let mut field_refs = Vec::new();
                 let mut fields = Vec::new();
-                if let Some(props) = doc.child_element(child, "Properties") {
+                if let Some(props) = doc.child_element(definition_node, "Properties") {
                     for prop in doc.child_elements(props) {
                         if let Some(t) = doc.child_element(prop, "Type") {
                             field_refs.extend(collect_type_refs(doc, t));
@@ -776,7 +784,7 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
             }
             TypeKind::Array => {
                 let element_ref = doc
-                    .child_element(child, "of")
+                    .child_element(definition_node, "of")
                     .map(|of| doc.element(of).text(doc).trim().to_string())
                     .filter(|s| !s.is_empty())
                     .or_else(|| {

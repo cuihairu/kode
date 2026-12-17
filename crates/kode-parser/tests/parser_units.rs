@@ -335,6 +335,20 @@ fn entities_types_alias_models() {
 }
 
 #[test]
+fn types_xml_element_form_array_and_fixed_dict_wrappers_are_registered() {
+    let types = parse_types(
+        "<root>\n<ROW><FIXED_DICT><Properties><id><Type> UINT16 </Type></id></Properties></FIXED_DICT></ROW>\n<BOOK><ARRAY><of> ROW </of></ARRAY></BOOK>\n</root>",
+    );
+    assert_eq!(types.types.len(), 2);
+    assert_eq!(types.types[0].name, "ROW");
+    assert_eq!(types.types[0].kind, kode_parser::model::TypeKind::FixedDict);
+    assert_eq!(types.types[0].field_refs, vec!["UINT16"]);
+    assert_eq!(types.types[1].name, "BOOK");
+    assert_eq!(types.types[1].kind, kode_parser::model::TypeKind::Array);
+    assert_eq!(types.types[1].element_ref.as_deref(), Some("ROW"));
+}
+
+#[test]
 fn empty_alias_entry_is_skipped_like_ts() {
     // TS buildAliasXmlCustomTypeInfo:无子元素且无非空文本 → null
     let alias = parse_alias("<root>\n<EMPTY></EMPTY>\n<OK> UINT8 </OK>\n</root>");
