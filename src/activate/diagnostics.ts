@@ -136,6 +136,7 @@ import { PythonClassIndex } from '../backend/pythonClassIndex';
 import { getKodeCoreShadowGate } from '../backend/kodeCoreShadowFaces';
 import { getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot } from '../definitionWorkspace';
 import { getDefinitionWorkspaceLayout, listDefinitionFiles } from '../definitionWorkspace';
+import { hasKbEngineProjectEvidence } from '../backend/kbEngineProjectEvidence';
 import { readSharedFileSnapshot, readSharedFileSnapshotAsync } from '../sharedFileSnapshot';
 import { isPythonMroJumpEnabled, serveRustPythonDiagnosticsFace, validateAliasXmlDocument, validateDocument, validateEntitiesXmlDocument, validateTypesXmlDocument, wireDiagnosticsPush } from '../languageProviders';
 import { DiagnosticScheduler, getDiagnosticScheduler } from '../backend/diagnosticScheduler';
@@ -896,7 +897,21 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       const batch = [...changes];
       changes.clear();
       try {
-        discover ||= Boolean(!projectReady && root && getDefinitionWorkspaceLayout(root).entityDefsRoot);
+        const hasKbEngineProject = Boolean(root && hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root)));
+        if (!hasKbEngineProject) {
+          scope = undefined;
+          watchRoots([]);
+          index = undefined;
+          projectReady = false;
+          configSourceDiscovery.clear();
+          schema = [];
+          collection.clear();
+          baseInputReadiness.publish(root ?? '', {
+            status: 'no-config', version: current
+          });
+          return;
+        }
+        discover ||= !projectReady;
         if (discover) {
           const settings = readConfigDataSettings();
           const typedDictExportEnabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
@@ -926,7 +941,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           const scanFiles: ConfigSourceFile[] = [];
           scope = getKbengineScanScope(excludedDirectories);
           watchRoots(scope.roots);
-          const hasLayout = Boolean(getDefinitionWorkspaceLayout(root).entityDefsRoot);
+          const hasLayout = hasKbEngineProject;
           if (hasLayout) {
             const uris = await findFilesForKbengineSurfaces('**/*.py', excluded, { legacyMaxResults: 20000 });
             for (const uri of uris.slice(0, 20000)) {
@@ -1022,10 +1037,13 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       if (readiness?.status === 'failed') {
         throw new Error(`Config base inputs failed: ${readiness.reason}`);
       }
-      await exportConfigGetChainStubs(undefined, { silent: true });
+      const hasKbEngineProject = Boolean(root && hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root)));
+      if (hasKbEngineProject) {
+        await exportConfigGetChainStubs(undefined, { silent: true });
+      }
       const settings = readConfigDataSettings();
       const enabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
-      if (root && enabled && shouldDiscoverConfigSources(settings.enabled, enabled)) {
+      if (root && hasKbEngineProject && enabled && shouldDiscoverConfigSources(settings.enabled, enabled)) {
         await exportConfigSnapshot(root, settings);
       }
     };
