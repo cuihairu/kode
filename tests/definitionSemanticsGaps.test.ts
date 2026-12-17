@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
 import {
   createDefinitionSemanticsLoader,
   parseLocalDefinition
@@ -390,7 +391,7 @@ describe('接口的接口混入嵌套链:实体把二级接口的混入组带上
   });
 });
 
-describe('身份键词法折叠与符号链接实解析分叉:consumed 路径探不到身份不落缓存', () => {
+describe.skipIf(!supportsSymlinkCreation())('身份键词法折叠与符号链接实解析分叉:consumed 路径探不到身份不落缓存', () => {
   let aliasRoot = '';
   let realRoot = '';
   let rawDefPath = '';

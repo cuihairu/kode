@@ -2,6 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
+
+const symlinksAvailable = supportsSymlinkCreation();
 import {
   DISCOVERY_CONVENTIONS,
   applyDiscoveryChoices,
@@ -168,7 +171,7 @@ describe('scanWorkspaceAnchors(一次有界 walk 收集全部锚点)', () => {
     });
   });
 
-  it('ignores entries that are neither file nor directory (symlinks)', () => {
+  it.skipIf(!symlinksAvailable)('ignores entries that are neither file nor directory (symlinks)', () => {
     // 符号链接既不是 isFile 也不是 isDirectory:walk 不跟随,候选只来自真实目录
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-discovery-out-'));
     try {

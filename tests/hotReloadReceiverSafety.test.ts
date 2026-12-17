@@ -9,6 +9,9 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { createHotReloadReceiverRoundtripHarness } from './helpers/hotReloadReceiverHarness';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
+
+const symlinksAvailable = supportsSymlinkCreation();
 
 describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮复审 路径/别名安全证据)', () => {
   let harness: ReturnType<typeof createHotReloadReceiverRoundtripHarness>;
@@ -163,7 +166,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // 目录外**不存在文件**的 symlink 时,realpath 抛 ENOENT 回落到最深已存在
   // 祖先(引擎目录本身)→ 六轮防护误判安全 → 写入沿悬空链接把产物落到引擎
   // 目录外。修后写前 lstat 最终组件:是 symlink(无论悬空与否)一律拒绝。
-  it('F3 七轮回归:产物位悬空 symlink 指向目录外 → 拒绝写入不逃逸', async () => {
+  it.skipIf(!symlinksAvailable)('F3 七轮回归:产物位悬空 symlink 指向目录外 → 拒绝写入不逃逸', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-outside-'));
@@ -187,7 +190,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
 
   // F3 七轮:lstat 拒链接不分悬空与否——产物位是**指向引擎目录内**的 symlink
   // 也一律拒绝(链接位被整体替换的语义不引入;产物只落自建普通文件)。
-  it('F3 七轮回归:产物位 symlink 指向目录内也一律拒绝', async () => {
+  it.skipIf(!symlinksAvailable)('F3 七轮回归:产物位 symlink 指向目录内也一律拒绝', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
@@ -253,7 +256,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // (解析结果与原路径逐字一致,否则说明有 symlink 组件)→ 一致性不过即拒绝。
   // 竞态(检查后目录被换成外部 symlink)在同一代码路径上被同一验证拦截;
   // JS 无 O_NOFOLLOW,realpath→rename 一瞬的残余窗口如实记录(见设计 §4.3)。
-  it('F3 八轮回归:父目录链含 symlink 组件(指向引擎目录内)→ rename 前拒绝,不落盘', async () => {
+  it.skipIf(!symlinksAvailable)('F3 八轮回归:父目录链含 symlink 组件(指向引擎目录内)→ rename 前拒绝,不落盘', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
@@ -319,7 +322,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // .staged(或更深目录)被换成指向暂存根外的 symlink 时,copyFileSync 沿
   // 链接把暂存副本写到暂存根外。修后暂存写前做与 rename 目标同一套双重验证
   // (包含性+一致性)+ lstat 最终组件拒 symlink,任一不过即拒绝本文件暂存。
-  it('F3 九轮回归:.staged 是指向暂存根外的 symlink → 拒绝暂存,副本不沿链接逃逸', async () => {
+  it.skipIf(!symlinksAvailable)('F3 九轮回归:.staged 是指向暂存根外的 symlink → 拒绝暂存,副本不沿链接逃逸', async () => {
     const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-outside-'));
     outsideDirs.push(outsideDir);
     const receiver = await start('stage', 'accepted');
@@ -345,7 +348,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // (A.py 预置于暂存树内),X.py 的暂存目标 .staged/X.py 虽不直接覆盖 A.py,
   // 但 alias/A.py 读取经别名落到暂存树内、内容可被批内暂存动作影响——整批
   // 必须在写入前拒绝。
-  it('F3 九轮复审回归:源路径 symlink 别名指向暂存树 → 拒绝整批', async () => {
+  it.skipIf(!symlinksAvailable)('F3 九轮复审回归:源路径 symlink 别名指向暂存树 → 拒绝整批', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
@@ -381,7 +384,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // 旧实现预检放行后读取阶段经别名读到 X.py 的暂存副本内容并照常 applied。
   // 修后预检 realpath 失败但 lstat 成功(悬空链接)= 无法证明不在暂存树内 →
   // 写入前拒绝整批。
-  it('F3 九轮复审回归:悬空别名源被批内暂存补齐 → 预检拒绝整批,不产生经别名的 applied', async () => {
+  it.skipIf(!symlinksAvailable)('F3 九轮复审回归:悬空别名源被批内暂存补齐 → 预检拒绝整批,不产生经别名的 applied', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
@@ -414,7 +417,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
   // F3 九轮复审 FAIL-4 兼容性回归:--root 自身经合法 symlink 祖先到达(如
   // macOS /tmp → /private/tmp)时,一致性验证必须相对已解析的暂存根比较,
   // 不误拒正常暂存;树内 symlink 组件仍拒绝(由既有八/九轮回归钉住)。
-  it('F3 九轮复审回归:暂存根经 symlink 祖先到达 → 正常暂存不误拒', async () => {
+  it.skipIf(!symlinksAvailable)('F3 九轮复审回归:暂存根经 symlink 祖先到达 → 正常暂存不误拒', async () => {
     const baseDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-rootbase-'));
     engineDirs.push(baseDir); // 复用 afterEach 清理
     const engineDir = path.join(baseDir, 'engine');
@@ -454,7 +457,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 七八九轮与九轮
 
   // F3 九轮复审三轮 FAIL-1 补口:源文件**自身**是悬空 symlink(final 组件)
   // 时同样会在批内暂存补齐目标后经别名复活——预检必须连文件自身一起查。
-  it('F3 九轮复审回归:源文件自身为悬空 symlink → 预检拒绝整批', async () => {
+  it.skipIf(!symlinksAvailable)('F3 九轮复审回归:源文件自身为悬空 symlink → 预检拒绝整批', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', ['--artifact-dir', engineDir]);
