@@ -163,12 +163,6 @@ beforeAll(() => {
   gsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-sc-gs-'));
 });
 
-afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
-  fs.rmSync(extDir, { recursive: true, force: true });
-  fs.rmSync(gsDir, { recursive: true, force: true });
-});
-
 beforeAll(async () => {
   commandRegistry.reset();
   languagesRegistry.reset();
@@ -193,6 +187,9 @@ beforeAll(async () => {
 afterAll(() => {
   disposeContext(context);
   expect(deactivate()).toBeUndefined();
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(extDir, { recursive: true, force: true });
+  fs.rmSync(gsDir, { recursive: true, force: true });
 });
 
 beforeEach(() => {
