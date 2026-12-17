@@ -22,7 +22,7 @@ fn repo_root() -> PathBuf {
 }
 
 fn demo_assets() -> PathBuf {
-    repo_root().join("tests/fixtures/kbengine-demo-assets")
+    repo_root().join("templates/assets")
 }
 
 fn engine_defaults_xml() -> PathBuf {
