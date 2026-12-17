@@ -53,19 +53,28 @@ describe('LogHub', () => {
     const directory = mkdtempSync(join(tmpdir(), 'kode-loghub-'));
     const file = join(directory, 'server.log');
     const hub = new LogHub({ flushIntervalMs: 5 });
-    writeFileSync(file, 'first\n');
-    hub.watchFile('svc', file, 5);
-    await new Promise(resolve => setTimeout(resolve, 100));
-    writeFileSync(file, 'first\nsecond\n');
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const lines = hub.getRetained().map(event => event.text);
-    expect(lines).toEqual(['first', 'second']);
-    writeFileSync(file, 'tiny\n');
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(hub.getRetained().map(event => event.text)).toEqual(['first', 'second', 'tiny']);
-    hub.dispose();
-    rmSync(directory, { recursive: true, force: true });
-  });
+    try {
+      writeFileSync(file, 'first\n');
+      hub.watchFile('svc', file, 5);
+      await vi.waitFor(() => expect(hub.getRetained().map(event => event.text)).toEqual(['first']), {
+        timeout: 3000,
+        interval: 20
+      });
+      writeFileSync(file, 'first\nsecond\n');
+      await vi.waitFor(() => expect(hub.getRetained().map(event => event.text)).toEqual(['first', 'second']), {
+        timeout: 3000,
+        interval: 20
+      });
+      writeFileSync(file, 'tiny\n');
+      await vi.waitFor(() => expect(hub.getRetained().map(event => event.text)).toEqual(['first', 'second', 'tiny']), {
+        timeout: 3000,
+        interval: 20
+      });
+    } finally {
+      hub.dispose();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 10000);
 
   it('日志突增分批读取:单次分配不超过批上限,绝不一次吃下全部增量(IDE-RES-005)', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'kode-loghub-chunk-'));
