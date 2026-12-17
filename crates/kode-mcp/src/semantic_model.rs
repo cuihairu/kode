@@ -1032,14 +1032,14 @@ mod tests {
     fn kb() -> AssetKnowledge {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/kbengine-demo-assets");
+            .join("templates/assets");
         AssetKnowledge::load(&root)
     }
 
     fn root() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/kbengine-demo-assets")
+            .join("templates/assets")
     }
 
     #[test]

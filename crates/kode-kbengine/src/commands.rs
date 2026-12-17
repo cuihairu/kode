@@ -386,7 +386,7 @@ mod tests {
     }
 
     fn demo_assets() -> std::path::PathBuf {
-        repo_root().join("tests/fixtures/kbengine-demo-assets")
+        repo_root().join("templates/assets")
     }
 
     fn defaults_xml() -> String {

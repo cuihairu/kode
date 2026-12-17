@@ -571,12 +571,32 @@ mod tests {
     /// avoid cross-contamination).
     static RES_PATH_ENV_LOCK: Mutex<()> = Mutex::new(());
 
-    fn fixture_root() -> PathBuf {
+    fn demo_assets_root() -> PathBuf {
         let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         p.pop();
         p.pop();
-        p.push("tests/fixtures/kbengine-demo-assets");
+        p.push("templates/assets");
         p
+    }
+
+    /// A disconnected project root retaining the template's component config,
+    /// but deliberately outside templates/kbe so engine defaults are absent.
+    fn demo_project_without_engine_defaults() -> PathBuf {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "kode-mcp-no-engine-defaults-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let target = root.join("res/server/kbengine.xml");
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::copy(
+            demo_assets_root().join("res/server/kbengine.xml"),
+            &target,
+        )
+        .unwrap();
+        root
     }
 
     fn write_config(root: &Path, name: &str, text: &str) {
@@ -841,7 +861,7 @@ mod tests {
 
     #[test]
     fn database_schema_builds_table_index() {
-        let k = crate::kb::AssetKnowledge::load(&fixture_root());
+        let k = crate::kb::AssetKnowledge::load(&demo_assets_root());
         let out = crate::config_qa::database_schema(&k, Some("Avatar")).expect("schema");
         // Table-name index: Avatar persistent properties → at least one table indexed by name.
         let index = out["tableIndex"].as_object().expect("tableIndex");
@@ -855,7 +875,8 @@ mod tests {
     #[test]
     fn final_config_reads_component_xml_and_reports_missing_defaults() {
         let _iso = config_env_isolation();
-        let payload = final_config(&fixture_root());
+        let root = demo_project_without_engine_defaults();
+        let payload = final_config(&root);
         // Component config present: the dbmgr section + databaseInterfaces are readable.
         assert!(payload["customTree"].is_object(), "custom tree parsed");
         assert!(payload["merged"].is_null(), "no defaults → merged 不猜");
@@ -868,6 +889,7 @@ mod tests {
         assert!(notes
             .iter()
             .any(|n| n.as_str().unwrap().contains("defaults")));
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
@@ -1010,7 +1032,7 @@ mod tests {
     #[test]
     fn entry_scripts_reports_module_path_exists_per_component() {
         let _iso = config_env_isolation();
-        let payload = entry_scripts(&fixture_root());
+        let payload = entry_scripts(&demo_assets_root());
         let facts = payload["entryScripts"].as_array().unwrap();
         let by_process: std::collections::BTreeMap<&str, &Value> = facts
             .iter()
@@ -1055,7 +1077,7 @@ mod tests {
     fn why_setting_answers_value_meaning_and_origin() {
         let _iso = config_env_isolation();
         let payload = why_setting(
-            &fixture_root(),
+            &demo_assets_root(),
             "dbmgr.account_system.account_registration.enable",
         )
         .expect("answer");
@@ -1085,7 +1107,7 @@ mod tests {
     #[test]
     fn why_setting_unknown_key_is_found_false_not_error() {
         let _iso = config_env_isolation();
-        let payload = why_setting(&fixture_root(), "no.such.key").expect("graceful");
+        let payload = why_setting(&demo_assets_root(), "no.such.key").expect("graceful");
         assert_eq!(payload["found"], false);
         assert!(payload["meaningZh"].is_null());
         assert!(payload["origin"].is_null());
@@ -1095,24 +1117,26 @@ mod tests {
     #[test]
     fn why_setting_empty_key_is_error() {
         let _iso = config_env_isolation();
-        assert!(why_setting(&fixture_root(), "  ").is_err());
+        assert!(why_setting(&demo_assets_root(), "  ").is_err());
     }
 
     #[test]
     fn why_setting_catalog_key_absent_in_tree_is_honest_null_value() {
         let _iso = config_env_isolation();
         // baseapp.archivePeriod is in the catalog but not configured on the component side (no defaults, not guessed).
-        let payload = why_setting(&fixture_root(), "baseapp.archivePeriod").expect("answer");
+        let root = demo_project_without_engine_defaults();
+        let payload = why_setting(&root, "baseapp.archivePeriod").expect("answer");
         assert_eq!(payload["found"], true);
         assert!(payload["meaningZh"].as_str().unwrap().contains("存档"));
         assert!(payload["value"].is_null());
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
     fn why_setting_section_key_lists_children() {
         let _iso = config_env_isolation();
         // dbmgr.account_system is a container section → the value honestly lists child key names.
-        let payload = why_setting(&fixture_root(), "dbmgr.account_system").expect("answer");
+        let payload = why_setting(&demo_assets_root(), "dbmgr.account_system").expect("answer");
         assert_eq!(payload["found"], true);
         let value = payload["value"].as_str().unwrap();
         assert!(value.starts_with("section with"));
@@ -1122,7 +1146,8 @@ mod tests {
     #[test]
     fn list_config_settings_enumerates_catalog_with_values() {
         let _iso = config_env_isolation();
-        let payload = list_config_settings(&fixture_root(), None, None);
+        let root = demo_project_without_engine_defaults();
+        let payload = list_config_settings(&root, None, None);
         let settings = payload["settings"].as_array().unwrap();
         assert!(settings.len() > 200, "full catalog enumerated");
         // Every item has a meaning in Chinese and English + origin + group.
@@ -1146,17 +1171,18 @@ mod tests {
         // groupCounts covers all groups.
         assert!(payload["groupCounts"]["account"].as_u64().unwrap() > 0);
         assert_eq!(payload["count"].as_u64().unwrap() as usize, settings.len());
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
     fn list_config_settings_filters_by_group_and_prefix() {
         let _iso = config_env_isolation();
-        let group = list_config_settings(&fixture_root(), Some("backup"), None);
+        let group = list_config_settings(&demo_assets_root(), Some("backup"), None);
         let gs = group["settings"].as_array().unwrap();
         assert!(!gs.is_empty(), "backup group non-empty");
         assert!(gs.iter().all(|s| s["group"] == "backup"));
 
-        let prefix = list_config_settings(&fixture_root(), None, Some("baseapp."));
+        let prefix = list_config_settings(&demo_assets_root(), None, Some("baseapp."));
         let ps = prefix["settings"].as_array().unwrap();
         assert!(!ps.is_empty());
         assert!(ps
@@ -1164,7 +1190,7 @@ mod tests {
             .all(|s| s["key"].as_str().unwrap().starts_with("baseapp.")));
 
         // Unknown group name → empty set honestly, no error.
-        let none = list_config_settings(&fixture_root(), Some("no-such-group"), None);
+        let none = list_config_settings(&demo_assets_root(), Some("no-such-group"), None);
         assert_eq!(none["count"], 0);
         assert!(none["settings"].as_array().unwrap().is_empty());
     }

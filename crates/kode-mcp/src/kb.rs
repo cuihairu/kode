@@ -727,10 +727,10 @@ mod tests {
     use super::*;
     use kode_server::wire_codec::WireField;
 
-    fn fixture_like_demo_assets() -> PathBuf {
+    fn demo_assets_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/kbengine-demo-assets")
+            .join("templates/assets")
     }
 
     #[test]
@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn validate_defs_reports_unreadable_manifest() {
-        let k = AssetKnowledge::load(&fixture_like_demo_assets());
+        let k = AssetKnowledge::load(&demo_assets_root());
         let out = k.validate_defs(Some("/definitely/not/a/manifest.xml"));
         let findings = out["findings"].as_array().unwrap();
         let hit = findings
