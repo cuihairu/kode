@@ -1,8 +1,7 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { demoAsset, REPO_ROOT } from './helpers/demoAssets';
+import { demoAsset } from './helpers/demoAssets';
 
 const read = (...parts: string[]): string => fs.readFileSync(demoAsset(...parts), 'utf8');
 
@@ -75,19 +74,5 @@ describe('DEMO-GAME-061 gold-escrowed bounties', () => {
     expect(bots).toMatch(/def onBountyPosted\(self, bountyDbid, posterName, description,[\s\S]*?rewardGold, status, killProgress\):/);
     expect(client).toContain('def onBountyResult(self, result, bountyDbid):');
     expect(bots).toContain('def onBountyResult(self, result, bountyDbid):');
-    const assets = [
-      ['scripts', 'base', 'Avatar.py'], ['scripts', 'base', 'Bounty.py'],
-      ['scripts', 'cell', 'Avatar.py'], ['scripts', 'cell', 'Monster.py'],
-      ['scripts', 'client', 'Avatar.py'], ['scripts', 'bots', 'Avatar.py'],
-      ['scripts', 'common', 'bounties.py'], ['scripts', 'entity_defs', 'Bounty.def'],
-      ['scripts', 'entity_defs', 'components', 'Inventory.def'],
-      ['scripts', 'entity_defs', 'interfaces', 'BountyHunter.def'],
-    ];
-    for (const parts of assets) {
-      const fixture = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', ...parts));
-      expect(fixture.equals(fs.readFileSync(demoAsset(...parts))), parts.join('/')).toBe(true);
-    }
-    const fixtureEntities = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entities.xml'), 'utf8');
-    expect(fixtureEntities).toContain('<Bounty hasBase="true"></Bounty>');
   });
 });

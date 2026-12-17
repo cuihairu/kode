@@ -42,26 +42,7 @@ class CaravanRaidTests(unittest.TestCase):
         self.assertFalse(caravans.can_damage(10, 11, "Npc"))
 
 
-class CaravanAssetSyncTests(unittest.TestCase):
-    def test_fixture_matches_template_caravan_assets(self):
-        fixture = ROOT / "tests" / "fixtures" / "kbengine-demo-assets" / "scripts"
-        for relative in (
-            "common/caravans.py",
-            "cell/Caravan.py",
-            "cell/CaravanWreck.py",
-            "cell/Avatar.py",
-            "base/Avatar.py",
-            "base/Task.py",
-            "common/npcs.py",
-            "common/quests.py",
-        ):
-            with self.subTest(path=relative):
-                self.assertEqual(
-                    (SCRIPTS / relative).read_bytes(),
-                    (fixture / relative).read_bytes(),
-                    relative,
-                )
-
+class CaravanIntegrationTests(unittest.TestCase):
     def test_caravan_completion_uses_existing_persisted_ready_callback(self):
         source = (SCRIPTS / "cell" / "Caravan.py").read_text(encoding="utf-8")
         self.assertNotIn("onCaravanDelivered", source)

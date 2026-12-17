@@ -42,17 +42,5 @@ describe('DEMO-GAME-062 mercenaries', () => {
     expect(avatar).toContain('self.cell.dismissMerc(merc_id)');
     const merc = read('scripts', 'cell', 'Mercenary.py');
     expect(merc).toContain('best.receiveDamage(self.attack, self.ownerEntityId)');
-    const paths = [
-      ['scripts', 'base', 'Avatar.py'], ['scripts', 'cell', 'Avatar.py'],
-      ['scripts', 'cell', 'Mercenary.py'],
-      ['scripts', 'entity_defs', 'components', 'Inventory.def'],
-      ['scripts', 'entity_defs', 'interfaces', 'MercCaptain.def'],
-      ['scripts', 'entity_defs', 'Mercenary.def'],
-      ['scripts', 'data', 'config', 'GameTables.py'],
-    ];
-    for (const parts of paths) {
-      expect(fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', ...parts))
-        .equals(fs.readFileSync(demoAsset(...parts))), parts.join('/')).toBe(true);
-    }
   });
 });

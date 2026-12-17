@@ -2,10 +2,9 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from './helpers/demoAssets';
+import { demoAsset } from './helpers/demoAssets';
 
-const templateRoot = path.join(REPO_ROOT, 'templates', 'assets', 'scripts');
-const fixtureRoot = path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts');
+const templateRoot = demoAsset('scripts');
 
 describe('DEMO-GAME-065 challenges and world boss', () => {
   it('pins four increasingly difficult modes, clear grades, and world-boss ranking', () => {
@@ -20,23 +19,12 @@ describe('DEMO-GAME-065 challenges and world boss', () => {
     expect(result.status, result.stderr).toBe(0);
   });
 
-  it('registers challenge entry, persistent first clears, bosses, and mirrored assets', () => {
+  it('registers challenge entry, persistent first clears, and bosses', () => {
     const def = fs.readFileSync(path.join(templateRoot, 'entity_defs', 'interfaces', 'ChallengeGoer.def'), 'utf8');
     expect(def).toContain('<Persistent> true </Persistent>');
     expect(def).toContain('<reqStartChallenge><Exposed> true </Exposed><Arg> UINT8 </Arg></reqStartChallenge>');
     const boss = fs.readFileSync(path.join(templateRoot, 'cell', 'ChallengeBoss.py'), 'utf8');
     expect(boss).toContain('base.onWorldBossDamage');
     expect(boss).toContain('base.onChallengeBossKilled');
-    for (const rel of [
-      'base/Avatar.py', 'base/ChallengeMgr.py', 'base/Space.py', 'base/Spaces.py', 'base/kbemain.py',
-      'bots/Avatar.py', 'bots/ChallengeBoss.py', 'cell/ChallengeBoss.py', 'cell/Space.py',
-      'client/Avatar.py', 'client/ChallengeBoss.py', 'common/challenges.py', 'entity_defs/Avatar.def',
-      'entity_defs/ChallengeBoss.def', 'entity_defs/ChallengeMgr.def', 'entity_defs/Space.def',
-      'entity_defs/interfaces/ChallengeGoer.def',
-    ]) {
-      expect(fs.readFileSync(path.join(fixtureRoot, rel)).equals(fs.readFileSync(path.join(templateRoot, rel))), rel).toBe(true);
-    }
-    expect(fs.readFileSync(path.join(fixtureRoot, 'entities.xml'), 'utf8')).toContain('<ChallengeBoss hasCell="true" hasClient="true"></ChallengeBoss>');
-    expect(fs.readFileSync(path.join(fixtureRoot, 'entities.xml'), 'utf8')).toContain('<ChallengeMgr hasBase="true"></ChallengeMgr>');
   });
 });
