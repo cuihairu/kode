@@ -71,6 +71,10 @@ describe('KBEngine demo navigation acceptance manifest', () => {
     pythonProvider = new PythonDefinitionProvider(manager, pythonClassIndex);
     defProvider = new KBEngineDefinitionProvider(manager);
     await pythonClassIndex.waitForInitialScan();
+    // The acceptance manifest includes runtime roots reached through entity
+    // inheritance and .def declarations. Settle that layer too; the interactive
+    // definition budget intentionally returns partial results when it is cold.
+    await (pythonClassIndex as unknown as { ensureCompositionRoots(): Promise<void> }).ensureCompositionRoots();
   }, 60_000);
 
   afterAll(() => {

@@ -312,6 +312,9 @@ describe('组合根:≥2 实体 4 组端到端跳转', () => {
     try {
       const index = new PythonClassIndex();
       await index.waitForInitialScan();
+      // This is a complete-corpus acceptance test; the production query path
+      // keeps its bounded readiness budget and may otherwise return partial.
+      await (index as unknown as { ensureCompositionRoots(): Promise<void> }).ensureCompositionRoots();
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
       const provider = new PythonDefinitionProvider(manager, index);
       const report: Array<Record<string, unknown>> = [];
