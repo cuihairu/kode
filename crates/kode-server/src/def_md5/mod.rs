@@ -448,17 +448,24 @@ impl Replayer {
         for el in doc.child_elements(root) {
             let alias_name = doc.element(el).name.clone();
             let type_text = first_text(&doc, el);
-            if type_text == "FIXED_DICT" {
+            // The canonical KBEngine type table uses both directive text
+            // (`<X> FIXED_DICT ...`) and nested directive elements
+            // (`<X><FIXED_DICT>...</FIXED_DICT></X>`). Resolve the latter
+            // against the directive node so its Properties/of children are
+            // read from the same level as the legacy text form.
+            let fixed_dict_el = child_el(&doc, el, "FIXED_DICT");
+            let array_el = child_el(&doc, el, "ARRAY");
+            if type_text == "FIXED_DICT" || fixed_dict_el.is_some() {
                 let id = self
                     .types
                     .construct(&mut self.stream, TypeKind::Dict, "type-uid");
-                self.replay_fixed_dict(&doc, el, &alias_name)?;
+                self.replay_fixed_dict(&doc, fixed_dict_el.unwrap_or(el), &alias_name)?;
                 self.types.register(&alias_name, id);
-            } else if type_text == "ARRAY" {
+            } else if type_text == "ARRAY" || array_el.is_some() {
                 let id = self
                     .types
                     .construct(&mut self.stream, TypeKind::Array, "type-uid");
-                let element = self.replay_array(&doc, el)?;
+                let element = self.replay_array(&doc, array_el.unwrap_or(el))?;
                 if let Some(info) = self.types.info.get_mut(&id) {
                     info.element = Some(element);
                 }
