@@ -6,7 +6,7 @@
 //   T2 id->record table (GAME_ITEMS) -> cross-row field union into an Item TypedDict;
 //   T3 list[record] table (GAME_MALL_GOODS) -> a MallGood TypedDict;
 //   T4 names derive from the binding name (GAME_ITEMS->Item / GAME_MALL_GOODS->MallGood);
-//   T5 switch off -> zero output / configDirGlobs miss -> zero output.
+//   T5 diagnostics switch off does not disable independent stub collection / configDirGlobs miss -> zero output.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -114,9 +114,14 @@ describe('collectConfigTypedDicts', () => {
     expect(names).toContain('xpReward');
   });
 
-  it('T5 开关关闭 → 零产出', () => {
+  it('T5 配置诊断开关关闭不阻止独立的桩收集', () => {
     const out = collect(GAME_TABLES, { ...CONFIG_DATA_SETTINGS_DEFAULT, enabled: false });
-    expect(out).toEqual([]);
+    expect(out.map(item => item.sourceVar)).toEqual([
+      'GAME_GLOBAL',
+      'GAME_ITEMS',
+      'GAME_MONSTERS',
+      'GAME_MALL_GOODS'
+    ]);
   });
 
   it('T5b configDirGlobs 不命中 → 零产出', () => {
