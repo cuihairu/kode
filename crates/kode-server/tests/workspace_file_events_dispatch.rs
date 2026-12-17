@@ -55,9 +55,9 @@ fn notification(method: &str, params: Value) -> IncomingMessage {
 /// initialize(多根注册走 workspaceFolders)并返回 ServerState。
 fn init_state(dir: &std::path::Path, extra_dirs: &[&std::path::Path]) -> ServerState {
     let mut state = ServerState::new();
-    let mut folders = vec![json!({"uri": format!("file://{}", dir.display())})];
+    let mut folders = vec![json!({"uri": CanonicalUri::from_path(&dir.to_string_lossy()).to_uri_string()})];
     for extra in extra_dirs {
-        folders.push(json!({"uri": format!("file://{}", extra.display())}));
+        folders.push(json!({"uri": CanonicalUri::from_path(&extra.to_string_lossy()).to_uri_string()}));
     }
     let out = handle_message(
         &mut state,
@@ -72,7 +72,7 @@ fn init_state(dir: &std::path::Path, extra_dirs: &[&std::path::Path]) -> ServerS
 }
 
 fn uri_for(dir: &std::path::Path, name: &str) -> String {
-    format!("file://{}", dir.join(name).display())
+    CanonicalUri::from_path(&dir.join(name).to_string_lossy()).to_uri_string()
 }
 
 fn key_for(state: &ServerState, uri: &str) -> DocumentKey {
