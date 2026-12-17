@@ -29,8 +29,8 @@ import { demoAsset } from './helpers/demoAssets';
 //
 // 来源:用户 2026-10-15「最好创建一个相对完整的测试验证的模板项目,
 // kbengine 的模板里有的」。做法:
-//   ① 单一事实源 = templates/assets(2026-11-29 用户令;TEST-DEMO-SRC 阶段4:
-//      原 tests/fixtures/kbengine-demo-assets 镜像逐字迁出,cpSync 源换这里);
+//   ① 单一事实源 = templates/assets(2026-11-29 用户令;TEST-DEMO-SRC:
+//      通用资产直接读模板,训练特例另由小 overlay 临时组装);
 //   ② templates/assets 自带引擎模板没有的丰富实体模型:Avatar/Monster def、
 //      interfaces/ROLE.def、components/Inventory.def、含 implementedBy 的
 //      types.xml、各角色脚本(base/cell/client/interfaces/cell 组件)与

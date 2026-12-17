@@ -8,8 +8,8 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 /**
  * TEST-DEMO-SRC stage 1: templates/assets is the single source of truth for
  * the demo corpus (2026-11-29 user order: tests may read the demo directly).
- * Migrated tests take their file paths from here instead of the
- * tests/fixtures/kbengine-demo-assets mirror. Training-specific consumers use
+ * Migrated tests take their file paths from here instead of a checked-in
+ * merged project mirror. Training-specific consumers use
  * a generated workspace assembled from this tree and the small
  * tests/fixtures/kbengine-demo-training-assets overlay. Its *_assets directory
  * name keeps workspace discovery behavior under test without retaining a

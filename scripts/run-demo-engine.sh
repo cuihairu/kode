@@ -21,8 +21,7 @@
 #
 # 环境变量:
 #   KBE_ROOT        引擎仓根(默认 ~/workspaces/kbengine;二进制在 kbe/bin/server)
-#   KBE_DEMO_ASSETS 资产源目录(默认项目模板 templates/assets；可覆盖为
-#                   tests/fixtures/kbengine-demo-assets 运行含训练资产的夹具)
+#   KBE_DEMO_ASSETS 资产源目录(默认项目模板 templates/assets；可覆盖为任意完整项目资产根)
 #   KBE_DEMO_RUN    run dir (default ~/.cache/kode-demo-engine-run; group 2 adds -arena)
 #   KBE_DEMO_DB     MySQL host (default 127.0.0.1:3306, db kode_demo)
 #   KBE_DEMO_NIC    engine internalInterface (default: first global LAN address, or set explicitly)

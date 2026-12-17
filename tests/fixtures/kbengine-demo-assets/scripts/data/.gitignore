@@ -1,7 +1,0 @@
-# Ignore everything in this directory
-*
-# Except this file
-!.gitignore
-# Except the canonical config package (generated from config_tables/*.xlsx)
-!config/
-!config/**

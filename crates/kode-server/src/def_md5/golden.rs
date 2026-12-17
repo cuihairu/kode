@@ -54,8 +54,8 @@ fn fixture_params(root: &Path, sub: &str) -> Option<DefMd5Params> {
             }
         }
     }
-    // Component script existence (kbengine-demo-assets's
-    // scripts/{base,cell}/components/).
+    // Component script existence under the demo's
+    // scripts/{base,cell}/components/ directories.
     let mut component_scripts = HashSet::new();
     for side in ["base", "cell"] {
         if let Ok(entries) = std::fs::read_dir(scripts.join(side).join("components")) {

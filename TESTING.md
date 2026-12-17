@@ -4598,15 +4598,14 @@ loadImplModule 的「模块路径.实现对象」装载语义。主题新增模�
 来源:用户「现在测试数据用的项目模型的数据有了吗?最好创建一个相对完整的测试
 验证的模板项目,kbengine 的模板里有的」。
 
-测试资产:tests/fixtures/kbengine-demo-assets(251 个生成文件)=由 `templates/assets`
-与 `tests/fixtures/kbengine-demo-training-assets` 组装的兼容测试工程。用
-`pnpm demo:sync-fixture` 再生,`pnpm demo:check-fixture` 检查同步。基础资产来自
-官方 SDK 模板(/home/cui/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets,63
-文件全量入库,引擎仓只读故整体拷贝进仓)+ 在官方模板之上补齐引擎模板没有的
-丰富实体模型:Avatar/Monster def(含 `<Components>` 声明、`<Interfaces>` 混入、
-DetailLevel)、interfaces/ROLE.def、components/Inventory.def、含 implementedBy
-的 types.xml(SKILL_SLOT/POSITION 别名)、user_type 实现模块与各角色脚本
-(base/cell/client/interfaces/组件)。不重写官方注释头,只补模型。
+测试资产以 `templates/assets` 为唯一事实源。通用语料测试直接读取模板；需要
+Training/Elite 导航、继承链或跨文件场景的测试使用
+`tests/fixtures/kbengine-demo-training-assets` overlay，通过
+`materializeDemoTrainingWorkspace()` 临时组装 `_assets` 工作区。没有持久化的整树
+镜像，也不需要镜像同步脚本。基础资产来自官方 SDK 模板
+(`/home/cui/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets`，引擎仓只读故整体拷贝进仓)，
+再由训练 overlay 补充训练实体与专用导航样例。模板自身的实体注册/定义闭合、各进程脚本面
+和模块覆盖由 `demoGameTemplate.test.ts` 验证。
 
 端到端走查:tests/kbengineDemoAssets.test.ts(23 用例,6 describe)。工作区形态
 刻意选「打开资产根的上层」——tmp 根下仅一级目录 kbengine_demo_assets(名字以

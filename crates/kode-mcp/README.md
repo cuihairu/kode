@@ -90,8 +90,8 @@ Generic `.mcp.json`:
 
 ## Tests
 
-- `tests/units.rs` — same-source logic tests against the
-  `tests/fixtures/kbengine-demo-assets` fixture.
+- `tests/units.rs` — same-source logic tests against the canonical
+  `templates/assets` demo project.
 - `tests/e2e.rs` — real `rmcp` client over stdio spawning the binary:
   `list_tools` (all 11) → `call_tool` each tool with real data (3 cases).
 - `tests/http_mode.rs` — HTTP transport over a real listener: bearer

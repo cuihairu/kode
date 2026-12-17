@@ -1,8 +1,0 @@
-<root>
-	<!-- Baseapp-local individual maze brawl queue and referee. -->
-	<BaseMethods>
-		<joinQueue><Arg> UINT32 </Arg></joinQueue>
-		<leaveQueue><Arg> UINT32 </Arg></leaveQueue>
-		<onMazeDeath><Arg> UINT32 </Arg><Arg> UINT32 </Arg></onMazeDeath>
-	</BaseMethods>
-</root>
