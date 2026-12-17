@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // DEMO-GAME-072: Windows twin of scripts/run-demo-engine.sh. The bat must keep
 // the same contract as the POSIX twin: env knobs (KBE_DEMO_DB / DB_USER /
@@ -63,14 +64,13 @@ const writeFakeMysql = (): void => {
   fs.writeFileSync(fakeMysql, ['@echo off', 'echo fake-mysql + %*', ''].join('\r\n'));
 };
 
-afterEach(() => {
-  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+afterEach(async () => {
+  await Promise.all(tmpDirs.splice(0).map(dir => removeDirBestEffort(dir)));
   writeFakeMysql();
 });
 
-afterAll(() => {
-  fs.rmSync(mysqlDir, { recursive: true, force: true });
-  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+afterAll(async () => {
+  await Promise.all([mysqlDir, ...tmpDirs.splice(0)].map(dir => removeDirBestEffort(dir)));
 });
 
 describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract)', () => {
@@ -164,7 +164,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).toContain(`KBE_RES_PATH=${root}/res/;${runDir}/res/;${runDir}/scripts/;${runDir}/`);
     expect(res.output).toMatch(/engine binary not found/);
   });
-  it('group1 kbengine.xml mirrors the .sh twin (dbmgr + NIC + telnet defaults)', async () => {
+  it('group1 kbengine.xml mirrors the .sh twin (dbmgr + NIC + telnet defaults)', { timeout: 30000 }, async () => {
     const runDir = mkTmp('xml-g1');
     const res = await runBat(['start'], {
       KBE_DEMO_RUN: runDir,
@@ -192,7 +192,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(xml).not.toMatch(/externalTcpPorts_min/);
   });
 
-  it('group2 arena shifts ports +100, skips DB reset, relabels the run dir', async () => {
+  it('group2 arena shifts ports +100, skips DB reset, relabels the run dir', { timeout: 30000 }, async () => {
     const base = mkTmp('xml-g2');
     const runDir = `${base}-arena`;
     const res = await runBat(['start'], {
@@ -218,7 +218,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).not.toMatch(/fake-mysql/);
   });
 
-  it('clean removes the run dir', async () => {
+  it('clean removes the run dir', { timeout: 30000 }, async () => {
     const runDir = mkTmp('clean');
     fs.mkdirSync(path.join(runDir, 'res', 'server'), { recursive: true });
     const res = await runBat(['clean'], { KBE_DEMO_RUN: runDir });

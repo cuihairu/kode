@@ -3754,3 +3754,4 @@ TEST-DEMO-SRC 阶段131（2026-12-18）：阶段129 的候选裁剪需保留不�
 TEST-DEMO-SRC 阶段132（2026-12-18）：全量测试中的 L2 structural signature 与 query readiness 双轨对拍因 `pythonClassIndex.ts` 已改动而按设计拒绝陈旧 fixture；按脚本重算 TS verdict/hash，并分别运行 `cargo test -p kode-corpus --test l2_signature_parity` 与 `cargo test -p kode-server --test query_readiness_contract`，Rust 对拍通过。同步更新 `perfCallChainDoc` 两个源码行锚点（2794/2995）。相关 Vitest 3 文件 7/7 通过。
 TEST-DEMO-SRC 阶段133（2026-12-18）：全量负载下 `serverReadiness` 的固定宽限期用例未能在原 4s 内观察到 Running（外部子进程调度也计入等待）；将状态轮询上限设为 8s、用例总预算设为 12s。目标文件 10/10 通过。
 TEST-DEMO-SRC 阶段134（2026-12-18）：GlobalDataDictIndex 在释放挂起读盘后仅固定等待 20ms 才断言最新快照，调度负载下会先于重新解析完成；两处 latest 断言改为等待目标写入出现（5s 有界）。生命周期目标文件 63/63 通过。
+TEST-DEMO-SRC 阶段135（2026-12-18）：Windows 全量压测时 `cov-debug-process` pip 子进程退出后临时目录仍短暂占用，teardown 改用 `removeDirBestEffort` 有界重试；`run-demo-engine.bat` 启动/清理子进程用例在 5s 默认预算下受 worker 调度影响，改设 30s，并对用例临时目录统一重试清理。两文件 67 passed/2 skipped。

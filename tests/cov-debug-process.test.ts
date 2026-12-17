@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDirBestEffort } from './extensionTestShared';
 import {
   CONSOLE_PROFILE_CB_MSG_ID,
   buildCString,
@@ -118,10 +119,8 @@ const f32 = (value: number): Buffer => {
   return buffer;
 };
 
-afterEach(() => {
-  while (tempDirs.length > 0) {
-    fs.rmSync(tempDirs.pop() as string, { recursive: true, force: true });
-  }
+afterEach(async () => {
+  await Promise.all(tempDirs.splice(0).map(dir => removeDirBestEffort(dir)));
   process.env.PATH = originalPath;
   configurationOverrides.delete('kbengine');
   configurationOverrides.delete('python.analysis');
