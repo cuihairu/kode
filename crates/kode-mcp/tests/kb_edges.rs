@@ -1,19 +1,19 @@
 //! AssetKnowledge 边缘面:线格式编解码全布局、组件递归、拓扑清单联动、
 //! 装载容错(不可读 def/目录/非 UTF-8 文件名)、别名装载与诊断、搜索截断。
 //!
-//! 主路径在 tests/units.rs(真实 kbengine-demo-assets);这里用合成根 +
-//! 真实夹具补齐纯逻辑面里语料没有走到的分支。
+//! 主路径在 tests/units.rs(真实 templates/assets);这里用合成根 +
+//! 官方模板补齐纯逻辑面里语料没有走到的分支。
 
 use kode_mcp::AssetKnowledge;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-fn fixture_root() -> PathBuf {
+fn demo_assets_root() -> PathBuf {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop(); // crates/kode-mcp → crates
     p.pop(); // crates → workspace 根
-    p.push("tests/fixtures/kbengine-demo-assets");
+    p.push("templates/assets");
     p
 }
 
@@ -151,7 +151,7 @@ fn wire_reports_structural_mismatches_precisely() {
 
 #[test]
 fn component_slots_walk_deep_and_skip_untyped_slots() {
-    let kb = AssetKnowledge::load(&fixture_root());
+    let kb = AssetKnowledge::load(&demo_assets_root());
     // Avatar 有 bag → Inventory 组件;Inventory def 本体存在 → 递归解析出 file 与子组件表。
     let model = kb.get_entity_model("Avatar").unwrap();
     let ownership = &model["processOwnership"];
@@ -181,7 +181,7 @@ fn component_slots_walk_deep_and_skip_untyped_slots() {
 
 #[test]
 fn search_truncates_at_limit_and_counts_all_defs() {
-    let kb = AssetKnowledge::load(&fixture_root());
+    let kb = AssetKnowledge::load(&demo_assets_root());
     let limited = kb.search_entities("monster", 1);
     assert_eq!(limited["matches"].as_array().unwrap().len(), 1);
     assert!(
@@ -192,7 +192,7 @@ fn search_truncates_at_limit_and_counts_all_defs() {
 
 #[test]
 fn message_entry_without_filter_returns_full_table() {
-    let kb = AssetKnowledge::load(&fixture_root());
+    let kb = AssetKnowledge::load(&demo_assets_root());
     let all = kb.get_message_entry("Account", None).unwrap();
     assert_eq!(all["entity"], "Account");
     // loadFailed 是布尔、issues 是数组(同源形状契约)。

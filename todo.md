@@ -21,6 +21,7 @@
 TEST-DEMO-SRC 阶段63（2026-12-17）：Rust MCP `units.rs` 与 stdio `e2e.rs` 主语料从旧全量训练镜像切换到 `templates/assets`；单测不再把 TrainingAvatar 当官方模板实体，真实模板查询结果与空 JSON 资产事实分别断言。首次全量端到端运行 5/6 通过，失败项是模板没有训练 overlay 的 `navigation-cases.json`；改为核验官方模板空结果后，定向端到端 1/1、MCP 单测 8/8 通过。全量端到端未重跑。
 TEST-DEMO-SRC 阶段64（2026-12-17）：`kode-kbengine` CLI acceptance 的 schema validate/build/diff/inspect 工程根改为直接读取 `templates/assets`；无需 Training/Elite overlay。`cargo test -p kode-kbengine --test cli_acceptance` 13/13 通过。
 TEST-DEMO-SRC 阶段65（2026-12-17）：MCP `probe_mode.rs` 与 `http_mode.rs` 改为官方模板根；探活测试仍以模板内 Avatar 证明 probe 不加载语料。探活 2/2、HTTP 在串行模式 6/6（并发模式 3/6 因启动争用超时，串行运行通过）通过。
+TEST-DEMO-SRC 阶段66（2026-12-17）：MCP `kb_edges.rs` 使用官方 `templates/assets` 验证真实实体/消息/组件边，分支边界仍由合成根覆盖；8/8 通过。
 
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）
