@@ -13,7 +13,7 @@ import { hasLocalReturnCandidate, matchingAssignments } from '../src/backend/pyt
 // 与非法查询仍零 RPC 快跳;miss 后重入恰一次(无重复查询);大文件无候选
 // 零请求有界耗时,重复查询请求量恒定。
 
-const PY_URI = '/workspace/demo/scripts/base/Avatar.py';
+let nextDocumentId = 1;
 
 function makeStubClient() {
   const calls: { method: string; params?: unknown }[] = [];
@@ -43,8 +43,12 @@ function makeGate(client: ShadowClientLike, backend = 'rust'): KodeCoreGate {
 }
 
 function makePyDoc(text: string) {
+  const documentId = nextDocumentId;
+  nextDocumentId += 1;
   return makeTextDocument(text, {
-    fileName: PY_URI,
+    // Each fixture models a distinct open document. Reusing URI+version would
+    // intentionally hit the production per-document annotation bucket.
+    fileName: `/workspace/demo/scripts/base/fixture-${documentId}/Avatar.py`,
     languageId: 'python',
     version: 1
   });
@@ -86,7 +90,7 @@ describe('KBUG-GATE:悬停预检放行 Rust 腿(provider 层)', () => {
     // 别名链面在生产入口被吞(账本缺陷本体)
     expect(client.calls.filter(call => call.method === 'request:$/kode/rpc')).toHaveLength(1);
     expect(client.calls.filter(call => call.method === 'request:textDocument/hover')).toHaveLength(0);
-    expect(hoverText(hover)).toBe('**x: PAYLOAD**\n\n推导自 build_original() 返回注解');
+    expect(hoverText(hover)).toBe('**x: PAYLOAD**\n\n推导自 build_original() 返回注解（Avatar.py:2）');
     // 命中无 TS 重入
     expect(spy.mock.calls).toHaveLength(1);
   });
@@ -101,7 +105,7 @@ describe('KBUG-GATE:悬停预检放行 Rust 腿(provider 层)', () => {
 
     // 修前:rhs 含点号被 SIMPLE/ATTRIBUTE 双正则否决 → 零 RPC
     expect(client.calls.filter(call => call.method === 'request:$/kode/rpc')).toHaveLength(1);
-    expect(hoverText(hover)).toBe('**x: DATA**\n\n推导自 load() 返回注解');
+    expect(hoverText(hover)).toBe('**x: DATA**\n\n推导自 load() 返回注解（Avatar.py:1）');
   });
 
   it('伪赋值快跳:字符串/注释体内同名写不触发 Rust 腿(GATE-02)', async () => {
@@ -165,7 +169,7 @@ describe('KBUG-GATE:悬停预检放行 Rust 腿(provider 层)', () => {
     expect(result ?? null).toBeNull();
   });
 
-  it('同版本重复查询:请求量恒定每 hover 恰一次(GATE-05)', async () => {
+  it('同版本重复查询:相同位置复用请求,不放大 RPC(GATE-05)', async () => {
     const { client, responses } = makeStubClient();
     responses.set('$/kode/rpc', { ret: { target: 'x', annotation: 'PAYLOAD', methodName: 'build_original' } });
     setKodeCoreShadowGate(makeGate(client));
@@ -175,8 +179,8 @@ describe('KBUG-GATE:悬停预检放行 Rust 腿(provider 层)', () => {
       await provider.provideHoverTimed(document, new Position(1, 0));
     }
 
-    // 无重入累积/无查询放大:5 次 hover = 5 次 RPC(每次 1 次扫描 + 1 次请求)
-    expect(client.calls.filter(call => call.method === 'request:$/kode/rpc')).toHaveLength(5);
+    // 同一文档版本和位置连续 hover:异步请求去重,5 次 hover 只产生 1 次 RPC。
+    expect(client.calls.filter(call => call.method === 'request:$/kode/rpc')).toHaveLength(1);
   });
 
   it('大文件无同名写点:零请求且有界耗时(GATE-05)', async () => {
