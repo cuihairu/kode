@@ -1822,6 +1822,11 @@ add_library(kbe_pyscript STATIC
 
 add_library(KBEngine::pyscript ALIAS kbe_pyscript)
 
+target_compile_definitions(kbe_pyscript
+  PUBLIC
+    PY_SSIZE_T_CLEAN
+)
+
 target_link_libraries(kbe_pyscript
   PUBLIC
     KBEngine::build_config
