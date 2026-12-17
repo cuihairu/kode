@@ -15,3 +15,10 @@ templates/assets/** text eol=lf
 # shebang-bearing scripts imported by vitest: esbuild chokes on shebang+CRLF
 # (SyntaxError at import time), and Windows autocrlf checks out CRLF. Force LF.
 scripts/*.mjs text eol=lf
+# Generated source/report files are emitted with LF. Keep Windows checkouts on
+# that same byte shape so drift checks compare generated output, not Git's
+# core.autocrlf conversion.
+src/generated/** text eol=lf
+crates/kode-server/assets/** text eol=lf
+crates/kode-protocol/protocol.schema.json text eol=lf
+docs/generated/** text eol=lf
