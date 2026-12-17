@@ -33,25 +33,20 @@ fn headless_collects_registered_entities_in_registry_order() {
     .expect("generate ok");
 
     let names = file_names(&files);
-    // 8 实体(entities.xml 文档序)+ 组件伴随 + FIXED_DICT 伴随
-    // (DEMO-GAME-010 起 demo types.xml 有被客户端面引用的裸 FIXED_DICT:
-    //  Avatar.spiritRoots: SPIRIT_ROOTS,Flags=BASE_AND_CLIENT 客户端可见);
-    // 未登记的 Critical.def 不生成。
-    assert_eq!(
-        names,
-        vec![
-            "Account.py",
-            "Spaces.py",
-            "Space.py",
-            "Avatar.py",
-            "Monster.py",
-            "TrainingAvatar.py",
-            "TrainingMonster.py",
-            "EliteMonster.py",
-            "ClientSdkFixedDicts.py",
-            "ClientSdkComponents.py",
-        ]
-    );
+    // The registered-entity roster is read from the current demo entities.xml,
+    // so new registered definitions join this assertion without a stale list.
+    // Unregistered Critical.def remains excluded; the two aggregate type files
+    // are appended after the entities in registry order.
+    let entities_xml = demo_assets_root().join("scripts/entities.xml");
+    let registered = read_registered_entity_names(&entities_xml).expect("entities.xml roster");
+    assert!(!registered.iter().any(|name| name == "Critical"));
+    let mut expected: Vec<String> = registered
+        .into_iter()
+        .map(|name| format!("{name}.py"))
+        .collect();
+    expected.push("ClientSdkFixedDicts.py".to_string());
+    expected.push("ClientSdkComponents.py".to_string());
+    assert_eq!(names, expected);
 
     let avatar = files
         .iter()
