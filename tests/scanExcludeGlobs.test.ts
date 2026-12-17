@@ -46,13 +46,15 @@ describe('kbengine.index.scanExcludeGlobs 用户排除兜底(ENGINE-LIB-SCAN-005
       files.map(file => ({ fsPath: path.join(root, file) }))) as never;
     return root;
   };
+  const relativePaths = (files: readonly { fsPath: string }[]): string[] =>
+    files.map(file => path.relative(root, file.fsPath).replace(/\\/g, '/'));
 
   it('glob 子树剔:gen 目录整棵不进,业务文件照留', async () => {
     setUp(['gen/schema_a.py', 'gen/nested/schema_b.py', 'game/main.py', 'game/api.py']);
     configurationOverrides.set('kbengine.index', { scanExcludeGlobs: ['**/gen/**'] });
 
     const found = await findFilesAcrossRoots('**/*.py', null);
-    expect(found.map(uri => path.relative(root, uri.fsPath)).sort()).toEqual(['game/api.py', 'game/main.py']);
+    expect(relativePaths(found).sort()).toEqual(['game/api.py', 'game/main.py']);
   });
 
   it('裸目录名简写:kbe 按「任意前缀/kbe/任意后缀」解释', async () => {
@@ -60,7 +62,7 @@ describe('kbengine.index.scanExcludeGlobs 用户排除兜底(ENGINE-LIB-SCAN-005
     configurationOverrides.set('kbengine.index', { scanExcludeGlobs: ['kbe'] });
 
     const found = await findFilesAcrossRoots('**/*.py', null);
-    expect(found.map(uri => path.relative(root, uri.fsPath))).toEqual(['src/main.py']);
+    expect(relativePaths(found)).toEqual(['src/main.py']);
   });
 
   it('默认空=零排除,不误伤', async () => {
@@ -76,7 +78,7 @@ describe('kbengine.index.scanExcludeGlobs 用户排除兜底(ENGINE-LIB-SCAN-005
     configurationOverrides.set('kbengine.index', { scanExcludeGlobs: ['[', '**/gen/**'] });
 
     const found = await findFilesAcrossRoots('**/*.py', null);
-    expect(found.map(uri => path.relative(root, uri.fsPath))).toEqual(['game/main.py']);
+    expect(relativePaths(found)).toEqual(['game/main.py']);
   });
 
   it('配置变化即时生效(缓存按 globs 内容换 key)', async () => {
@@ -84,10 +86,10 @@ describe('kbengine.index.scanExcludeGlobs 用户排除兜底(ENGINE-LIB-SCAN-005
 
     configurationOverrides.set('kbengine.index', { scanExcludeGlobs: ['**/gen/**'] });
     let found = await findFilesAcrossRoots('**/*.py', null);
-    expect(found.map(uri => path.relative(root, uri.fsPath)).sort()).toEqual(['game/main.py', 'tmp_gen/out.py']);
+    expect(relativePaths(found).sort()).toEqual(['game/main.py', 'tmp_gen/out.py']);
 
     configurationOverrides.set('kbengine.index', { scanExcludeGlobs: ['**/gen/**', '**/tmp_gen/**'] });
     found = await findFilesAcrossRoots('**/*.py', null);
-    expect(found.map(uri => path.relative(root, uri.fsPath))).toEqual(['game/main.py']);
+    expect(relativePaths(found)).toEqual(['game/main.py']);
   });
 });
