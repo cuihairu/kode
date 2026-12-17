@@ -1,7 +1,8 @@
 import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
 
 // F3 八轮(2026-11-08 复审):接收端两处精确缺陷的单元级红绿钉——
 // ①失败收尾清理必须以「确认自建」为前提(wx 独占创建失败/EEXIST 时该路径上
@@ -21,18 +22,24 @@ interface TempCleanupReceipt {
   rollback_skipped?: string;
 }
 
-const receiverModule = (await import('../scripts/hot-reload-receiver/referenceReceiver.mjs')) as {
-  tempCleanupReceipt: (
-    file: string,
-    tempArtifact: string,
-    reasonBase: string,
-    created: boolean,
-    createdStat?: { dev: number; ino: number }
-  ) => TempCleanupReceipt;
-  verifiedRealParentForRename: (dir: string, artifactDirReal: string) => string | undefined;
-};
+let tempCleanupReceipt!: (
+  file: string,
+  tempArtifact: string,
+  reasonBase: string,
+  created: boolean,
+  createdStat?: { dev: number; ino: number }
+) => TempCleanupReceipt;
+let verifiedRealParentForRename!: (dir: string, artifactDirReal: string) => string | undefined;
+const symlinksAvailable = supportsSymlinkCreation();
 
-const { tempCleanupReceipt, verifiedRealParentForRename } = receiverModule;
+beforeAll(async () => {
+  const receiverModule = (await import('../scripts/hot-reload-receiver/referenceReceiver.mjs')) as {
+    tempCleanupReceipt: typeof tempCleanupReceipt;
+    verifiedRealParentForRename: typeof verifiedRealParentForRename;
+  };
+  tempCleanupReceipt = receiverModule.tempCleanupReceipt;
+  verifiedRealParentForRename = receiverModule.verifiedRealParentForRename;
+});
 
 describe('F3 八轮:接收端失败收尾清理标志位 + rename 父目录双重验证', () => {
   const dirs: string[] = [];
@@ -157,7 +164,7 @@ describe('F3 八轮:接收端失败收尾清理标志位 + rename 父目录双�
     expect(verifiedRealParentForRename(engineReal, engineReal)).toBe(engineReal);
   });
 
-  it('rename 父目录验证:中间组件是 symlink(即使指向引擎目录内)→ 拒绝', () => {
+  it.skipIf(!symlinksAvailable)('rename 父目录验证:中间组件是 symlink(即使指向引擎目录内)→ 拒绝', () => {
     const dir = scratch();
     const engineReal = mkdtempSync(path.join(dir, 'engine-'));
     const other = path.join(engineReal, 'other');
@@ -168,7 +175,7 @@ describe('F3 八轮:接收端失败收尾清理标志位 + rename 父目录双�
     expect(verifiedRealParentForRename(through, engineReal)).toBeUndefined();
   });
 
-  it('rename 父目录验证:解析到引擎目录外(外部 symlink)→ 拒绝', () => {
+  it.skipIf(!symlinksAvailable)('rename 父目录验证:解析到引擎目录外(外部 symlink)→ 拒绝', () => {
     const dir = scratch();
     const engineReal = mkdtempSync(path.join(dir, 'engine-'));
     const outside = mkdtempSync(path.join(dir, 'outside-'));

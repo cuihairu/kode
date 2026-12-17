@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Reference receiver (IDE-AUD-007): the Kode hot-reload accepted/applied receipt contract's
  * reference implementation -- zero-dependency node:http, truly listens on a loopback port,
