@@ -25,6 +25,7 @@ import {
   Position,
   makeTextDocument
 } from './helpers/vscodeStub';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
 // QA-002(旧 KSEM-QA-02)Provider 端到端验证:同一文件实际走补全/hover/
 // 跳转/诊断/图入口,包含 RPC 缺失、旧二进制和失败降级 —— 避免只测核心函数。
@@ -38,7 +39,7 @@ import {
 const repoRoot = join(__dirname, '..');
 const serverBinary = join(repoRoot, 'target', 'debug', 'kode-server');
 const mcpBinary = join(repoRoot, 'target', 'debug', 'kode-mcp');
-const demoRoot = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets');
+const demoRoot = materializeDemoTrainingWorkspace();
 const DEF = join(demoRoot, 'scripts', 'entity_defs', 'Avatar.def');
 const PY = join(demoRoot, 'scripts', 'cell', 'Avatar.py');
 
@@ -254,17 +255,23 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     expect(hpItem?.detail).toBe('UINT32');
   }, 30_000);
 
-  it('图入口:demo 根经真二进制出依赖图(8 实体含 Avatar)', async () => {
+  it('图入口:模板+训练 overlay 经真二进制出依赖图', async () => {
     const { gate } = realGate();
     gates.push(gate);
     setKodeCoreShadowGate(gate);
     const graph = await buildDependencyGraphInRust(demoRoot);
     expect(graph).not.toBeNull();
-    expect(graph!.stats.entityCount).toBe(8);
-    expect(graph!.stats.defCount).toBe(8);
-    expect(graph!.stats.nodeCount).toBe(22);
-    expect(graph!.stats.edgeCount).toBe(11);
-    expect(JSON.stringify(graph)).toContain('Avatar');
+    const entitiesXml = readFileSync(join(demoRoot, 'scripts', 'entities.xml'), 'utf8');
+    const registrations = entitiesXml.match(/<[A-Za-z_][A-Za-z0-9_]*\s+has(?:Base|Cell|Client)=/g) ?? [];
+    expect(graph!.stats.entityCount).toBe(registrations.length);
+    expect(graph!.stats.defCount).toBe(graph!.nodes.filter(node => node.kind === 'def').length);
+    expect(graph!.stats.nodeCount).toBe(graph!.nodes.length);
+    expect(graph!.stats.edgeCount).toBe(graph!.edges.length);
+    expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('Avatar');
+    expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('TrainingAvatar');
+    expect(graph!.edges).toContainEqual(expect.objectContaining({
+      from: 'def:Avatar', to: 'interface:Combat', kind: 'is-a'
+    }));
   }, 60_000);
 
   it('降级臂①RPC 缺失(门未装配):悬停/跳转/补全走 TS 链仍出有效结果', async () => {
