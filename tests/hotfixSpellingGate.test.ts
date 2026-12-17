@@ -31,40 +31,40 @@ const repositoryFiles = (): string[] =>
  * 扫描给定目录下的给定相对路径:二进制内容(含 NUL 字节)跳过,其余按 utf8
  * 全文比对(大小写不敏感)。清单里的目录项(嵌套 worktree)与已删文件如实跳过。
  */
-const findForbiddenSpelling = (dir: string, files: readonly string[]): string[] => {
+const findForbiddenSpelling = async (dir: string, files: readonly string[]): Promise<string[]> => {
   const offenders: string[] = [];
-  for (const relative of files) {
-    const file = path.join(dir, relative);
-    let bytes: Buffer;
-    try {
-      bytes = fs.readFileSync(file);
-    } catch {
-      continue;
-    }
-    if (bytes.includes(0)) {
-      continue;
-    }
-    if (bytes.toString('utf8').toLowerCase().includes(FORBIDDEN)) {
-      offenders.push(relative);
-    }
+  // Bounded async I/O avoids blocking Vitest's timeout timer on Windows' per-file open cost.
+  for (let offset = 0; offset < files.length; offset += 128) {
+    const batch = files.slice(offset, offset + 128);
+    await Promise.all(batch.map(async relative => {
+      let bytes: Buffer;
+      try {
+        bytes = await fs.promises.readFile(path.join(dir, relative));
+      } catch {
+        return;
+      }
+      if (!bytes.includes(0) && bytes.toString('utf8').toLowerCase().includes(FORBIDDEN)) {
+        offenders.push(relative);
+      }
+    }));
   }
-  return offenders;
+  return offenders.sort();
 };
 
 describe('旧示例错误拼写全仓门', () => {
-  it('仓库全部文本文件(已跟踪 + 未跟踪未忽略)零命中', () => {
-    const offenders = findForbiddenSpelling(root, repositoryFiles());
+  it('仓库全部文本文件(已跟踪 + 未跟踪未忽略)零命中', async () => {
+    const offenders = await findForbiddenSpelling(root, repositoryFiles());
     expect(offenders, `旧拼写回潮文件: ${offenders.join(', ')}`).toEqual([]);
-  });
+  }, 120_000);
 
-  it('扫描面名副其实:非 TS 面(.rs/锁文件/无扩展名)同样被扫(仓外夹具自证)', () => {
+  it('扫描面名副其实:非 TS 面(.rs/锁文件/无扩展名)同样被扫(仓外夹具自证)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-spelling-gate-'));
     try {
       // 真字面量只写进仓外临时夹具,仓库内仍是拼接书写
       fs.writeFileSync(path.join(dir, 'engine.rs'), `pub fn hotfix() -> &'static str { "${FORBIDDEN}" }\n`);
       fs.writeFileSync(path.join(dir, 'Cargo.lock'), '# nothing to see\n');
       fs.writeFileSync(path.join(dir, 'noext'), 'plain text\n');
-      expect(findForbiddenSpelling(dir, ['engine.rs', 'Cargo.lock', 'noext'])).toEqual(['engine.rs']);
+      expect(await findForbiddenSpelling(dir, ['engine.rs', 'Cargo.lock', 'noext'])).toEqual(['engine.rs']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
