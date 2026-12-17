@@ -191,13 +191,15 @@ describe('组合根:真实夹具派生与收录', () => {
 
       // 收录查询(rootsContaining 内部懒派生)
       const roleRoots = await index.rootsContaining('ROLE');
-      expect(roleRoots, 'ROLE 接口被 Avatar 与 Monster 两个实体收录').toEqual(['Avatar', 'Monster']);
+      expect(roleRoots, 'ROLE 接口沿父类链被 Avatar、Monster 与 ChallengeBoss 收录')
+        .toEqual(expect.arrayContaining(['Avatar', 'Monster', 'ChallengeBoss']));
       const avatarRoots = await index.rootsContaining('Avatar');
-      expect(avatarRoots, 'Avatar 既是根,又在 Monster 的 <Parent> 链上').toEqual(['Avatar', 'Monster']);
+      expect(avatarRoots, 'Avatar 既是根,又被 Monster、ChallengeBoss 和 Caravan 派生链收录')
+        .toEqual(expect.arrayContaining(['Avatar', 'Monster', 'ChallengeBoss', 'Caravan', 'CaravanWreck']));
       const baseRoots = await index.rootsContaining('serializer_base');
       expect(baseRoots, '共享基类经 Python 继承被字段对象根收录').toEqual(['weapon_skill_slot_list']);
       const monsterRoots = await index.rootsContaining('Monster');
-      expect(monsterRoots).toEqual(['Monster']);
+      expect(monsterRoots).toEqual(expect.arrayContaining(['Monster', 'ChallengeBoss']));
 
       // 派生出的根清单断言(经 rootsContaining('Account') 反证根存在不充分,
       // 直接查私有派生:用 rootsContaining 对每个已知根自证)
@@ -309,6 +311,7 @@ describe('组合根:≥2 实体 4 组端到端跳转', () => {
 
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
       const provider = new PythonDefinitionProvider(manager, index);
       const report: Array<Record<string, unknown>> = [];

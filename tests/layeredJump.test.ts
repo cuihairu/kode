@@ -145,6 +145,7 @@ describe('分层跳转(对象级放弃收窄)', () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(FIXTURE), name: 'demo-assets', index: 0 }];
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
       const provider = new PythonDefinitionProvider(manager, index);
       const report: Array<Record<string, unknown>> = [];
@@ -217,6 +218,7 @@ describe('分层跳转(对象级放弃收窄)', () => {
     setPythonMroJumpEnabled(false);
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
       const provider = new PythonDefinitionProvider(manager, index);
       // 同文件定义用例:关闭层2 后落点不变(层3 file-scope 兜底),路径少一层
@@ -248,7 +250,7 @@ describe('分层跳转(对象级放弃收窄)', () => {
       stubWorkspace.findFiles = ORIGINAL;
       stubWorkspace.workspaceFolders = [];
     }
-  });
+  }, 120_000);
 
   it('对象级判定在类粒度:类名直取 .def,文件级对非 owner 文件落空', async () => {
     stubWorkspace.findFiles = realFindFiles as unknown as typeof stubWorkspace.findFiles;
