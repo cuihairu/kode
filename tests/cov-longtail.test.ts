@@ -783,6 +783,7 @@ describe('logHub(告警与文件监控边角)', () => {
       const file = join(tmp(), 'app.log');
       writeFileSync(file, 'first\nlast-tail');
       hub.watchFile('kb', file, 60_000);
+      hub.flush();
       const texts = hub.getRetained().map(event => event.text);
       expect(texts).toContain('first');
       expect(texts).toContain('last-tail');
