@@ -13,8 +13,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
 use kode_vfs::CanonicalUri;
+use serde_json::{Value, json};
 
 struct ServerProc {
     child: Child,
@@ -141,7 +141,9 @@ fn assert_clean_exit(mut proc: ServerProc) {
 }
 
 fn def_with(prop: &str) -> String {
-    format!("<root>\n\t<Properties>\n\t\t<{prop}>\n\t\t\t<Type> UINT32 </Type>\n\t\t</{prop}>\n\t</Properties>\n</root>\n")
+    format!(
+        "<root>\n\t<Properties>\n\t\t<{prop}>\n\t\t\t<Type> UINT32 </Type>\n\t\t</{prop}>\n\t</Properties>\n</root>\n"
+    )
 }
 
 #[test]
