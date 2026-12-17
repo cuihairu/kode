@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
 import { runTests } from '@vscode/test-electron';
+import { materializeDemoTrainingWorkspace } from '../demoAssets';
 
 /**
  * UX-REVIEW-010f 真机 zh-cn locale 公共装配(manifest 回退 / 运行时 bundle 回退
@@ -297,7 +298,7 @@ async function main(): Promise<void> {
   if (demoMode || uxwalkMode || walk026Mode) {
     const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(),
       demoMode ? 'kode-kbengine-demo-' : walk026Mode ? 'kode-kbengine-walk026-' : 'kode-kbengine-uxwalk-'));
-    const demoSource = path.resolve(extensionDevelopmentPath, 'tests/fixtures/kbengine-demo-assets');
+    const demoSource = materializeDemoTrainingWorkspace();
     workspacePath = path.join(temporaryRoot, 'kbengine-demo-assets');
     fs.cpSync(demoSource, workspacePath, { recursive: true });
     fs.mkdirSync(path.join(workspacePath, '.vscode'), { recursive: true });
@@ -329,7 +330,7 @@ async function main(): Promise<void> {
     // 有命中断言的请求。KODE_VSIX_PATH 可注入预构建 vsix(复跑提速/
     // prove-red 对照),缺省现场 vsce package。
     const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-kbengine-vsix-'));
-    const demoSource = path.resolve(extensionDevelopmentPath, 'tests/fixtures/kbengine-demo-assets');
+    const demoSource = materializeDemoTrainingWorkspace();
     workspacePath = path.join(temporaryRoot, 'kbengine-demo-assets');
     fs.cpSync(demoSource, workspacePath, { recursive: true });
     fs.mkdirSync(path.join(workspacePath, '.vscode'), { recursive: true });
@@ -395,7 +396,7 @@ async function main(): Promise<void> {
     // P0-4b 现场基线:工作区用 demo 资产(含 nav: runtime-damage 符号),
     // 外部资产根用生成器现造 ~5000 文件 large 场景(绝对路径,真扫描外部根)。
     const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-kbengine-field-'));
-    const demoSource = path.resolve(extensionDevelopmentPath, 'tests/fixtures/kbengine-demo-assets');
+    const demoSource = materializeDemoTrainingWorkspace();
     workspacePath = path.join(temporaryRoot, 'kbengine-demo-assets');
     fs.cpSync(demoSource, workspacePath, { recursive: true });
     const perfOut = path.join(temporaryRoot, 'perf-assets');
@@ -1203,7 +1204,7 @@ async function main(): Promise<void> {
     // 段1:demo 资产副本+探针;设置只关开窗提示——python.stubExport/
     // extraPathsSync 留默认开(被测面就是默认激活链,与 --demo 显式关闸相反)。
     const wireRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-pylance-wire1-'));
-    const demoSource = path.resolve(extensionDevelopmentPath, 'tests/fixtures/kbengine-demo-assets');
+    const demoSource = materializeDemoTrainingWorkspace();
     workspacePath = path.join(wireRoot, 'kbengine-demo-assets');
     fs.cpSync(demoSource, workspacePath, { recursive: true });
     // 探针放 scripts/ 根:importer 自身目录不是绝对 import 的搜索根
