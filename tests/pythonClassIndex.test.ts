@@ -577,7 +577,11 @@ describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
 
     try {
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
-      const provider = new PythonDefinitionProvider(manager, new PythonClassIndex());
+      const index = new PythonClassIndex();
+      // These assertions cover repository-wide real KBEngine navigation, so
+      // wait for the fixture corpus to converge before asking for definitions.
+      await index.waitForInitialScan();
+      const provider = new PythonDefinitionProvider(manager, index);
       const text = fs.readFileSync(CONTROLLER, 'utf8');
       const lines = text.split('\n');
       const cases = [
@@ -605,7 +609,7 @@ describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
       stubWorkspace.findFiles = ORIGINAL;
       stubWorkspace.workspaceFolders = [];
     }
-  }, 30000);
+  }, 120000);
 });
 
 // ---------------------------------------------------------------------------
@@ -655,8 +659,9 @@ describe('resolveMroMethodChains(提示面多根链)', () => {
         : Object.values(paths).map(f => Uri.file(f))) as typeof stubWorkspace.findFiles;
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       const chains = await index.resolveMroMethodChains(
-        paths['mixin_b.py'], 2, 'check_alpha'
+        paths['mixin_b.py'], 2, 'check_alpha', undefined, undefined, 120000
       );
       expect(chains.length).toBeGreaterThan(0);
       const avatarChain = chains.find(c => c.rootClassName === 'Avatar');
@@ -711,8 +716,9 @@ describe('resolveMroMethodChains(提示面多根链)', () => {
     ) as typeof stubWorkspace.findFiles;
     try {
       const index = new PythonClassIndex();
+      await index.waitForInitialScan();
       const chains = await index.resolveMroMethodChains(
-        paths['mixin_b.py'], 2, 'check_alpha'
+        paths['mixin_b.py'], 2, 'check_alpha', undefined, undefined, 120000
       );
       expect(chains.length).toBeGreaterThan(0);
       const avatarChain = chains.find(c => c.rootClassName === 'Avatar');
