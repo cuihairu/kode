@@ -341,7 +341,11 @@ describe('PA-007-2:setupProtocolSchemaSync 装配', () => {
     workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'w', index: 0 }];
     setConfig({ assetsRoot: root, 'protocol.cliPath': '/bin/echo' });
     const context = makeContext(globalRoot);
-    setupProtocolSchemaSync(context);
+    const buildArgs = `schema build --project ${root} --out ${path.join(globalRoot, SCHEMA_OUT_FILENAME)}`;
+    setupProtocolSchemaSync(context, () => makeDeps({
+      ...versionTable(),
+      [`${CLI} ${buildArgs}`]: { stdout: 'schema written' }
+    }));
     try {
       expect(commandRegistry.registeredCommandIds()).toContain(BUILD_SCHEMA_COMMAND);
       await commands.executeCommand(BUILD_SCHEMA_COMMAND);

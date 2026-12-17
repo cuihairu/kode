@@ -825,7 +825,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // baseline lockstep.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, resolveClassBase re-probed 1807->1825.
-  ['src/backend/pythonClassIndex.ts', 2778, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 2787, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -833,7 +833,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 2979, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 2988, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

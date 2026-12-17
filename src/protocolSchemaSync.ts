@@ -229,10 +229,12 @@ export function wireProtocolSchemaAutoBuild(
 
 /** The assembly entry: the manual command kbengine.protocol.buildSchema + the automatic face (when schemaAutoBuild
  * is on, watchers mount; a config switch tears them down/remounts). Every handle enters context.subscriptions. */
-export function setupProtocolSchemaSync(context: vscode.ExtensionContext): void {
+export function setupProtocolSchemaSync(
+  context: vscode.ExtensionContext,
+  deps: () => ProtocolToolingDeps = () => readProtocolToolingConfig(context.extensionUri.fsPath)
+): void {
   // the channel is fetched lazily (built only when the command-triggered face runs; the same zero-cost-at-activation face as showStatus).
   const channel = (): vscode.OutputChannel => ensureProtocolChannel(context);
-  const deps = (): ProtocolToolingDeps => readProtocolToolingConfig(context.extensionUri.fsPath);
   const globalStoragePath = (): string => context.globalStorageUri.fsPath;
   const readAutoBuild = (): boolean =>
     vscode.workspace.getConfiguration('kbengine').get<boolean>(SCHEMA_AUTO_BUILD_CONFIG, true);

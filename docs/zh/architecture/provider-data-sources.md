@@ -57,6 +57,9 @@
 | InferredMirrorTypeInlayHintsProvider | languageProviders/inlay.ts:68 | :584 | 托管目录推断镜像注解文件(kbengine.infer.enabled 闸;定义点行差分) | 纯读 |
 | DefParamInlayHintsProvider | defParamInlayHints.ts:226 | :1217 | EntityMappingManager | 纯读 |
 | DefPropsInlayHintsProvider | defPropsInlayHints.ts:126 | :1432 | EntityMappingManager(`listPropertyDefinitionsForFile` 锚点所属实体的根级属性清单) | 纯读 |
+| LocalizedTextInlayHintsProvider | languageProviders/localizedTextInlay.ts:98 | activate/languageServices.ts:915 | 当前 Python 文档可见区间的 AST 引用 + 注入的 `LocalizedTextReferenceResolver`(解析绑定的国际化常量) | 只读提示;不查询 Pyrefly、不修改源码 |
+| LocalizedTextHoverProvider | languageProviders/localizedTextHover.ts | activate/languageServices.ts:926 | 当前 Python 悬停词元 + 注入的 `LocalizedTextHoverResolver`(解析绑定的国际化常量) | 只读悬停;不修改源码 |
+| LocalizedTextDefinitionProvider | languageProviders/localizedTextDefinition.ts:25 | activate/languageServices.ts:931 | 当前 Python 符号 + 注入的 `LocalizedTextDefinitionResolver`(解析绑定的国际化常量) | 只读导航到可解析的常量定义 |
 | SemanticTokensProvider | semanticTokensProvider.ts:35 | activate/languageServices.ts:644(RUST-144 批 4) | 无(纯文本决策核 backend/semanticTokens.ts,与 Rust golden 对拍同源;按文档版本缓存;kbengine.semanticTokens.enabled 闸,默认关待 RUST-148 冲突矩阵裁定) | 纯读 |
 | KBEnginePropertyShadowInlayHintsProvider | languageProviders/inlay.ts:122 | :600 | EntityMappingManager(`resolvePropertyDefinitionInfo` 复制属性与 cellData 键提示的域位/类型面;`kbengine.inlayHints.propertyShadow` × `kbengine.propertyDirectionDiagnostics` 双控) | 纯读 |
 | KBEngineProxyInternalAttrHintsProvider | languageProviders/inlay.ts:225 | :609 | 项目桩副本 Proxy.pyi(声明行现场扫描;`kbengine.python.proxyInternalAttrHints` 单闸;仅 demo 资产脚本域) | 纯读 |

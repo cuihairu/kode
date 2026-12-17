@@ -148,7 +148,7 @@ describe('project wizard 纯构造面(RUST-172)', () => {
       // base/cell 两角色目录在盘 → 恰两个派生环境
       expect(facts[1]).toContain('environments derived: 2');
       expect(facts[1]).toContain('base/cell');
-      expect(facts[2]).toContain('.kbengine/stubs');
+      expect(facts[2].replace(/\\/g, '/')).toContain('.kbengine/stubs');
       expect(facts[3]).toContain('loginapp:31000');
       expect(facts[4]).toContain('absent');
     } finally {

@@ -73,7 +73,7 @@ const normalizePath = (fsPath: string, tempDir: string | null): string => {
 
 // provider 标题内嵌目标文件路径(临时根)→ 归一为 /w 后再比。
 const normalizeTitle = (title: string, tempDir: string | null): string =>
-  tempDir ? title.split(tempDir).join('/w') : title;
+  tempDir ? title.replace(/\\/g, '/').split(tempDir.replace(/\\/g, '/')).join('/w') : title.replace(/\\/g, '/');
 
 const kindValue = (kind: vscode.CodeActionKind | undefined): string => {
   // Rust face 记 TS 约定名(QuickFix/Refactor);真机与替身 kind.value 均

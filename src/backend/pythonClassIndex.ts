@@ -2516,11 +2516,15 @@ export class PythonClassIndex {
         // groups of eight made a moderate 80-import file exceed the interactive
         // staging budget on Windows. Keep concurrency bounded while avoiding
         // excessive sequential waves.
-        const batchSize = 64;
+        const batchSize = 128;
         for (let offset = 0; offset < missingImports.length; offset += batchSize) {
-          if (token?.isCancellationRequested) { return; }
-          await Promise.all(missingImports.slice(offset, offset + batchSize).map(target =>
-            this.loadFileNow(target)));
+          const batch: Promise<void>[] = [];
+          const batchEnd = Math.min(offset + batchSize, missingImports.length);
+          for (let index = offset; index < batchEnd; index += 1) {
+            if (token?.isCancellationRequested) { return; }
+            batch.push(this.loadFileNow(missingImports[index]));
+          }
+          await Promise.all(batch);
         }
       };
       await raceWithBudget('stage:imports',
