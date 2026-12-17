@@ -184,7 +184,7 @@ describe('PA-007-3:runAnalyzePcap(跑 TShark)', () => {
 describe('PA-007-3:createPcapRunBinary(真实 execFile 收敛语义)', () => {
   it('退出 0:code 0 + stdout 原文', async () => {
     const run = createPcapRunBinary();
-    const outcome = await run('/bin/sh', ['-c', 'echo pcap-ok']);
+    const outcome = await run(process.execPath, ['-e', 'process.stdout.write("pcap-ok\\n")']);
     expect(outcome.code).toBe(0);
     expect(outcome.stdout).toBe('pcap-ok\n');
     expect(outcome.stderr).toBe('');
@@ -192,7 +192,7 @@ describe('PA-007-3:createPcapRunBinary(真实 execFile 收敛语义)', () => {
 
   it('非零退出:err.code 数值直取,stderr 归因', async () => {
     const run = createPcapRunBinary();
-    const outcome = await run('/bin/sh', ['-c', 'echo bad >&2; exit 7']);
+    const outcome = await run(process.execPath, ['-e', 'process.stderr.write("bad\\n"); process.exitCode = 7']);
     expect(outcome.code).toBe(7);
     expect(outcome.stderr).toContain('bad');
   });
@@ -204,8 +204,8 @@ describe('PA-007-3:createPcapRunBinary(真实 execFile 收敛语义)', () => {
   });
 
   it('超时击杀(signal 终结,无数字 code):回落 1', async () => {
-    const run = createPcapRunBinary(30);
-    const outcome = await run('/bin/sleep', ['1']);
+    const run = createPcapRunBinary(300);
+    const outcome = await run(process.execPath, ['-e', 'setTimeout(() => {}, 2000)']);
     expect(outcome.code).toBe(1);
   });
 });
