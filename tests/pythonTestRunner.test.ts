@@ -353,8 +353,15 @@ describe('spawnTestProcess(KR-AUD-05 挂死兜底与输出上限)', () => {
       { timeoutMs: 500 }
     );
     expect(result.timedOut).toBe(true);
-    expect(result.code).toBeNull();
-    expect(result.signal).toBe('SIGKILL');
+    if (process.platform === 'win32') {
+      // taskkill terminates through the Windows process API; Node reports the
+      // child's numeric exit status rather than a POSIX signal field.
+      expect(result.code).toBe(1);
+      expect(result.signal).toBeUndefined();
+    } else {
+      expect(result.code).toBeNull();
+      expect(result.signal).toBe('SIGKILL');
+    }
   }, 10000);
 
   it('超时树杀:pytest 派生的 worker 子进程不残留(按 RUN-007 进程组收净)', async () => {
@@ -379,7 +386,9 @@ describe('spawnTestProcess(KR-AUD-05 挂死兜底与输出上限)', () => {
       { timeoutMs: 800 }
     );
     expect(result.timedOut).toBe(true);
-    expect(result.signal).toBe('SIGKILL');
+    if (process.platform !== 'win32') {
+      expect(result.signal).toBe('SIGKILL');
+    }
     // 等组信号送达孙进程(异步投递)
     await new Promise(resolve => setTimeout(resolve, 600));
     const grandchildPid = Number(readFileSync(pidFile, 'utf8'));

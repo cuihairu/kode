@@ -48,6 +48,7 @@ TEST-DEMO-SRC 阶段89（2026-12-18）：`protocolPcapActions` 三个真实子�
 TEST-DEMO-SRC 阶段90（2026-12-18）：`fileModifiedLens` 的打开目标断言比较 Windows Uri.fsPath 的正斜杠表示与 Node `path.join` 的反斜杠结果；测试比较路径分隔符统一后的身份。该文件 13/13、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段91（2026-12-18）：状态栏复制命令测试固定要求 POSIX 单引号，而实现按 Windows shell 规则不对无空格路径加引号；断言改调用既有 `buildKodeServerStartCommand`，由平台契约决定结果。`statusbarStandalone` 21/21、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段92（2026-12-18）：Clone 导入验收把审计文件路径固定写作 POSIX `/audit-out/...`，而 Windows `path.join` 生成反斜杠；预期改由 `path.join` 构造平台原生路径。`cloneCommandsCoverage` 67/67、`git diff --check` 通过。
+TEST-DEMO-SRC 阶段93（2026-12-18）：Python 子进程超时在 Windows 经 taskkill 终止时，Node 返回数值退出码且不设置 POSIX signal 字段；超时树杀测试按平台断言退出形态，并继续验证派生进程已退出。`pythonTestRunner` 24/24、`git diff --check` 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
