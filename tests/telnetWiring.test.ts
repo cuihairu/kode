@@ -18,6 +18,7 @@ import {
   type ConfigResolveOverrides
 } from '../src/serverConfigResolve';
 import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
+import { expandWorkspacePlaceholders } from '../src/backend/workspacePath';
 import { makeContractGate } from './helpers/configCoreContract';
 
 // KODE-CFG-009:配置读值半由 core(`$/kode/config/resolve`)供给,读值断言
@@ -126,7 +127,9 @@ describe('readTelnetTargetsFromSettings', () => {
     override({ 'telnet.configXmlPath': '${workspaceFolder}/kbengine.xml' });
 
     try {
-      await refreshCore({ customXmlPath: path.join(xmlDir, 'kbengine.xml') });
+      await refreshCore({
+        customXmlPath: expandWorkspacePlaceholders('${workspaceFolder}/kbengine.xml', xmlDir)
+      });
       const targets = readTelnetTargetsFromSettings();
       expect(targets).toHaveLength(1);
       expect(targets[0]).toMatchObject({
