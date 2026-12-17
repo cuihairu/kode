@@ -665,8 +665,9 @@ describe('extension 激活链命令面(补测)', () => {
       'kbengine-fixeddict-construct',
       'kbengine-scalar-assign'
     ];
+    const goneRoot = path.resolve('/gone-root-xyz');
     const goneDoc = makeTextDocument('value = 1\n', {
-      fileName: '/gone-root-xyz/scripts/gone.py',
+      fileName: path.join(goneRoot, 'scripts', 'gone.py'),
       languageId: 'python'
     });
     const keptDoc = makeTextDocument('value = 2\n', {
@@ -690,7 +691,7 @@ describe('extension 激活链命令面(补测)', () => {
     const previousTextDocuments = workspace.textDocuments;
     workspace.textDocuments = [goneDoc, keptDoc];
     try {
-      workspaceEvents.foldersChanged.fire({ added: [], removed: [{ uri: { fsPath: '/gone-root-xyz' } }] });
+      workspaceEvents.foldersChanged.fire({ added: [], removed: [{ uri: { fsPath: goneRoot } }] });
     } finally {
       workspace.textDocuments = previousTextDocuments;
     }

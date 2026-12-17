@@ -41,6 +41,7 @@ TEST-DEMO-SRC 阶段82（2026-12-18）：修复实体类型桩 Pyright 校验目
 TEST-DEMO-SRC 阶段83（2026-12-18）：热更默认 glob 以 `/` 序列化是既定配置格式；Windows 验收断言改为比较平台路径转为 `/` 后的结果。`covWiringCommands` 40/40、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段84（2026-12-18）：实体方法缺少 DEF 返回声明且没有 body inference fact 时，生成桩保持 `Any`；更新功能开关测试的陈旧 `None` 预期，并说明不虚构返回类型的依据。`featureToggles` 14/14、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段85（2026-12-18）：修正纯 Python 工作区激活测试中的过时预期。配置数据 watcher 只在发现配置源后绑定工作区根；无 DEF、无配置源时不应期待一条根前缀 Python watcher。记录器对 `RelativePattern` 的 URI base 也改读 `fsPath`。`extensionWorkspaceGate` 3/3、`git diff --check` 通过。
+TEST-DEMO-SRC 阶段86（2026-12-18）：根移除扇出测试原用 POSIX 根 `/gone-root-xyz` 拼接 Windows `path.sep`，未真实模拟 Windows 文档路径；夹具根改为 `path.resolve`，文档和移除事件共用该 native 绝对路径。目标用例通过，`git diff --check` 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
