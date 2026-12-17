@@ -316,10 +316,6 @@ def main():
         if database not in known:
             raise SystemExit(f"database {database} does not exist")
     preflight_lock(mysql, args.source)
-    backup = args.backup or os.path.join(
-        args.backup_dir, f"{args.dest}.{datetime.datetime.now():%Y%m%d%H%M%S}.sql")
-    backup_sql(mysql, args.dest, backup, args.mysqldump_bin)
-    print(f"backup: {backup}")
     schemas = compare_schema(mysql, args.dest, args.source)
     rows = {tag: load_snapshot(mysql, schemas, tag) for tag in args.source}
     sources = [planner.source(t, singleton_tables=args.singleton) for t in args.source]
@@ -348,6 +344,11 @@ def main():
         print(script)
         print(json.dumps(report, indent=2))
         return 0
+    # A dry run is read-only: do not create a backup file or execute writes.
+    backup = args.backup or os.path.join(
+        args.backup_dir, f"{args.dest}.{datetime.datetime.now():%Y%m%d%H%M%S}.sql")
+    backup_sql(mysql, args.dest, backup, args.mysqldump_bin)
+    print(f"backup: {backup}")
     out = mysql.script(script)
     if any(row.strip() not in ("0", "") for row in out.splitlines()):
         raise SystemExit(f"merged rows with sm_autoLoad<>0 remain; the merge was rolled back:\n{out}")
