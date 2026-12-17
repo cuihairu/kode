@@ -2496,16 +2496,15 @@ export class PythonClassIndex {
     const importTargets: string[] = [];
     const seenTargets = new Set<string>();
     for (const binding of cached.parsed.imports?.values() ?? []) {
-      // Python import resolution uses the first module file/package found.
       // Staging every theoretical root candidate made each import fan out to
       // dozens of failed reads (especially in shallow temp/demo workspaces),
       // exhausting the interactive budget before late real imports were read.
-      // Keep the resolver's candidate order and stage only its first on-disk
-      // candidate; cached candidates are included even if their file vanished
-      // while a watcher notification is pending.
-      const target = this.importModuleCandidates(filePath, binding.module)
-        .find(candidate => this.fileCache.has(candidate) || fs.existsSync(candidate));
-      if (target && !seenTargets.has(target)) {
+      // Keep every cached/on-disk candidate in resolver order: KBEngine script
+      // roots may intentionally expose the same module name in more than one
+      // context, while nonexistent probes are not useful staging work.
+      for (const target of this.importModuleCandidates(filePath, binding.module)) {
+        if (seenTargets.has(target) ||
+            (!this.fileCache.has(target) && !fs.existsSync(target))) { continue; }
         seenTargets.add(target);
         importTargets.push(target);
       }

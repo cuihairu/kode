@@ -3750,3 +3750,4 @@ TEST-DEMO-SRC 阶段127（2026-12-18）：全量测试期间 Windows 目录句�
 TEST-DEMO-SRC 阶段128（2026-12-18）：`logHub.test.ts` 文件增量/截断用例以固定 100ms 睡眠等待轮询，负载下存在断言早于文件监视器读取的竞态；改为对各阶段期望日志行使用 3s 有界轮询，并以 finally 保证 watcher 与临时目录清理。目标文件 12/12 通过。
 TEST-DEMO-SRC 阶段129（2026-12-18）：全量压力下 `pythonIndexStageRequestCap` 首查超时/未命中：每个 import 都按顺序尝试脚本角色、common、user_type、scripts 与全部祖先的理论路径，80 imports 放大为数百次不存在文件读取，挤满 250ms 交互预算。按解析优先序只补载第一个已缓存或真实存在的模块候选（命中缓存者可覆盖待处理删除通知）；模块导入首个命中语义不变。目标回归 1/1 通过。
 TEST-DEMO-SRC 阶段130（2026-12-18）：全量压测下六组真实集成验收越过 Vitest 默认 5s：回环接收端外部应用命令、python3 同步执行夹具、官方资产 RPC CodeLens、MRO demo 首扫/CodeLens、深组件冷构建链、源码全量 i18n 反查。仅给这些慢路径增加与工作量匹配的单测预算（20s–120s），不更改生产逻辑。6 个目标文件 75 passed/2 skipped；`tsc -p . --noEmit` 与 diff 检查通过。
+TEST-DEMO-SRC 阶段131（2026-12-18）：阶段129 的候选裁剪需保留不同 KBEngine 脚本根下同名模块的全部真实候选；改为按原顺序筛掉不存在且未缓存的理论路径，仅对磁盘实际存在/已缓存路径补载。同步把取消回归夹具补成 20 个真实 import 文件，明确验证第 8 次入队后停止。Python index maintenance、80-import 首查与 KBEngine demo navigation 合计 32/32 通过。

@@ -92,6 +92,9 @@ describe('Python index maintenance', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-python-cancel-'));
     const importer = path.join(root, 'Caller.py');
     const source = Array.from({ length: 20 }, (_, i) => `import Module${i}`).join('\n') + '\nclass Caller: pass\n';
+    for (let i = 0; i < 20; i += 1) {
+      fs.writeFileSync(path.join(root, `Module${i}.py`), `class Module${i}: pass\n`);
+    }
     fs.writeFileSync(importer, source);
     const token = { isCancellationRequested: false };
     const index = new PythonClassIndex() as unknown as ClassIndexInternals & {
