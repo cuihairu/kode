@@ -114,18 +114,21 @@ describe('extension document lifecycle: no-folder window and late folder add', (
   it('a folder added after activation gets the activation-time pass for its already-open documents', async () => {
     const spy = vi.spyOn(consistencyCollection(), 'set');
     const previousTextDocuments = workspace.textDocuments;
+    const previousWorkspaceFolders = workspace.workspaceFolders;
+    const lateRoot = path.resolve(os.tmpdir(), 'kode-late-root');
     try {
       const lateDoc = makeTextDocument('value = 1\n', {
-        fileName: '/late-root/scripts/late.py',
+        fileName: path.join(lateRoot, 'scripts', 'late.py'),
         languageId: 'python'
       });
       const outsideDoc = makeTextDocument('value = 1\n', {
-        fileName: '/elsewhere/scripts/other.py',
+        fileName: path.join(os.tmpdir(), 'kode-outside', 'scripts', 'other.py'),
         languageId: 'python'
       });
       workspace.textDocuments = [lateDoc, outsideDoc];
+      workspace.workspaceFolders = [{ uri: Uri.file(lateRoot), name: 'late', index: 0 }];
       workspaceEvents.foldersChanged.fire({
-        added: [{ uri: { fsPath: '/late-root' }, name: 'late', index: 0 }],
+        added: [{ uri: Uri.file(lateRoot), name: 'late', index: 0 }],
         removed: []
       });
       workspace.textDocuments = previousTextDocuments;
@@ -135,6 +138,7 @@ describe('extension document lifecycle: no-folder window and late folder add', (
       expect(publishedFor(spy, outsideDoc.uri)).toBe(false);
     } finally {
       spy.mockRestore();
+      workspace.workspaceFolders = previousWorkspaceFolders;
     }
   });
 
