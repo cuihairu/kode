@@ -3765,3 +3765,4 @@ TEST-DEMO-SRC 阶段142（2026-12-18）：`nativeSmokeRetry` 永久超时分支�
 TEST-DEMO-SRC 阶段143（2026-12-18）：`compositionRootsSwr` 内容变更后立即断言新 Avatar2 根，忽略 roots SWR 输入失效后异步重推的传播窗口；改为等待新根可见（5s 有界），仍断言只重推一次。目标文件含组合回归 72/72 通过。
 TEST-DEMO-SRC 阶段144（2026-12-18）：全量执行时 `GlobalDataDictIndex.noteSaved` wall-clock 守卫因 OS 抢占报 361ms，但被测同步入口 CPU 工作量不超过 200ms 的预算；改为同时锁 wall <500ms 与 process CPU <200ms，避免把其他 worker 的调度停顿算作被测函数 CPU，同时仍覆盖大文件解析不能同步执行。生命周期目标 63/63 通过。
 TEST-DEMO-SRC 阶段145（2026-12-18）：`kodePythonCallAtParity` 面定义护栏会在 4 个 Python corpus 上逐字符复算真实生产调用解析器，5s 默认预算在全量 worker 调度下超时；设 30s 预算，golden 内容与断言不变。目标文件 3 项通过。
+TEST-DEMO-SRC 阶段146（2026-12-18）：全量回归最后失败落在 `serverManagerProcesses` auto-start 用例的 afterEach：两个真实 Windows cmd→node 进程树被串行 SIGKILL，清理超出 20s hook。teardown 改并行 kill 两个独立进程树、目录清理复用有界重试并给 hook 30s；目标用例 1/1 在 6s 通过。

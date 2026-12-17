@@ -12,6 +12,7 @@ import type * as vscode from 'vscode';
 import { window as stubWindow, workspace as stubWorkspace } from './helpers/vscodeStub';
 import { FakeComponentBin } from './sim/fakeComponentBin';
 import { killProcessTree } from '../src/backend/processManager';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // KBEngineServerManager 的进程编排层:startComponent 检查链(已运行/可执行
 // 文件缺失/配置目录三态)、真实 spawn 的 stdout/stderr/error/exit 事件流、
@@ -138,7 +139,7 @@ beforeEach(async () => {
 afterEach(async () => {
   const running = currentManager?.getRunningServers();
   if (running) {
-    for (const server of running.values()) {
+    await Promise.all([...running.values()].map(async server => {
       try {
         // WIN-2:win32 假组件是 cmd 转发层(见 spawnProcess),直接 kill 只杀
         // cmd 不杀 node 子——树杀防孤儿占盘(rmSync EPERM)。
@@ -146,7 +147,7 @@ afterEach(async () => {
       } catch {
         // 进程已退出
       }
-    }
+    }));
     await until(
       () => (currentManager as KBEngineServerManager).getRunningServers().size === 0,
       2000
@@ -154,9 +155,9 @@ afterEach(async () => {
   }
   currentManager = undefined;
   stubWorkspace.workspaceFolders = [];
-  fs.rmSync(root, { recursive: true, force: true });
+  await removeDirBestEffort(root);
 // WIN-3:win32 树杀与 rm EPERM 重试收尾慢,hook 平台化超时
-}, 20000);
+}, 30000);
 
 describe('KBEngineServerManager startComponent preflight', () => {
   it('warns and refuses when the component is already running', async () => {
