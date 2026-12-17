@@ -237,7 +237,9 @@ const assetsRootOfDefFile = (file: string): string | null => {
  * Undeterminable → null.
  */
 export const pythonScriptDomain = (filePath: string): PropertyFlagDomain | null => {
-  const segments = filePath.split(path.sep);
+  // VS Code Uri.fsPath may use forward slashes even on Windows; recognize both
+  // separator spellings instead of splitting only by the host's path.sep.
+  const segments = filePath.replace(/\\/g, '/').split('/');
   if (segments.includes('base')) { return 'base'; }
   if (segments.includes('cell')) { return 'cell'; }
   if (segments.includes('client') || segments.includes('bots')) { return 'client'; }
