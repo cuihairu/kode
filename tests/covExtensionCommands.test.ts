@@ -1435,9 +1435,19 @@ describe('extension 激活链命令面(活动 profile 侧)', () => {
 // The shared fixture roots must outlive every describe-local extension
 // teardown above; deleting them before dispose leaves background watchers with
 // open Windows handles and makes recursive cleanup fail with EPERM.
-afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
-  fs.rmSync(assets, { recursive: true, force: true });
-  fs.rmSync(extDir, { recursive: true, force: true });
-  fs.rmSync(gsDir, { recursive: true, force: true });
+afterAll(async () => {
+  // Windows may release extension asset handles just after deactivate(); retry
+  // transient sharing violations instead of failing the entire suite cleanup.
+  for (const target of [root, assets, extDir, gsDir]) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.rmSync(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+        break;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (attempt >= 9 || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(code ?? '')) throw error;
+        await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+      }
+    }
+  }
 });

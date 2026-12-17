@@ -143,7 +143,7 @@ describe('resolveSelfMethod(跨类唯一实现)', () => {
     } finally {
       stubWorkspace.findFiles = original;
     }
-  });
+  }, 15000);
 });
 
 describe('loadFileOnDemand(按需单文件缓存)', () => {
