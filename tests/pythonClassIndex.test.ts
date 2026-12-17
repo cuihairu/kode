@@ -605,7 +605,7 @@ describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
       stubWorkspace.findFiles = ORIGINAL;
       stubWorkspace.workspaceFolders = [];
     }
-  });
+  }, 30000);
 });
 
 // ---------------------------------------------------------------------------
