@@ -531,6 +531,9 @@ fn open_self_fixture(state: &mut ServerState) {
         );
         assert!(out.is_empty());
     }
+    wait_for_index(state, |snapshot| {
+        snapshot.ingest_signature + snapshot.ingest_identical >= 4
+    });
 }
 
 /// py `self.` 位出实体成员(LSP 投影 label/kind/detail):本类属性 →
