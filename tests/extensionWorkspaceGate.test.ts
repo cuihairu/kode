@@ -53,7 +53,8 @@ const recordWatchers = (): string[] => {
   const original = workspace.createFileSystemWatcher;
   workspace.createFileSystemWatcher = ((pattern: unknown) => {
     if (pattern instanceof RelativePattern) {
-      patterns.push(`${String(pattern.base)}/${pattern.pattern}`);
+      const base = pattern.base instanceof Uri ? pattern.base.fsPath : String(pattern.base);
+      patterns.push(`${base}/${pattern.pattern}`);
     } else {
       patterns.push(String(pattern));
     }
@@ -96,13 +97,15 @@ describe('extension activate 工作区门控(书 PR-002)', () => {
       // 判据换真(2026-11-24):config 数据面 watcher 增量化后也带根前缀
       // (RelativePattern(root,'**/*.py')),根前缀 py pattern 不再是管理器
       // 专属代理。管理器零启动仍由「def watcher 零 + {types,alias}.xml
-      // watcher 零 + 根前缀 py watcher 恰一件(config 数据面)」锁定。
-      expect(patterns.some(p => p.startsWith('/ws/plain-py') && p.endsWith('/**/*.def'))).toBe(false);
+      // watcher 零 + 无 DEF watcher」锁定。无可发现配置源时,配置数据增量 watcher
+      // 也不应凭空绑定到纯 Python 根。
+      const portablePatterns = patterns.map(pattern => pattern.replace(/\\/g, '/'));
+      expect(portablePatterns.some(p => p.startsWith('/ws/plain-py') && p.endsWith('/**/*.def'))).toBe(false);
       expect(patterns.some(p => p.includes('{types,alias}.xml'))).toBe(false);
-      const rootPyWatchers = patterns.filter(
+      const rootPyWatchers = portablePatterns.filter(
         p => p.startsWith('/ws/plain-py') && p.endsWith('/**/*.py')
       );
-      expect(rootPyWatchers).toHaveLength(1);
+      expect(rootPyWatchers).toHaveLength(0);
       // 静置再确认:不会迟到的启动
       const countAtSettle = patterns.length;
       await new Promise(resolve => setTimeout(resolve, 300));
