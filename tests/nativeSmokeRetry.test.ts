@@ -49,7 +49,7 @@ if (mode === 'retry' || mode === 'exhaust') {
     const out = run(process.execPath, [child, marker], {
       // Leave enough time for a cold Node process to start on Windows; the
       // child itself remains blocked for 5s, so each attempt still times out.
-      encoding: 'utf8', stdio: 'pipe', timeout: 1000,
+      encoding: 'utf8', stdio: 'pipe', timeout: 4000,
     });
     console.log('RETRY_OUT:' + out.stdout.trim());
   } catch (error) {
@@ -100,13 +100,13 @@ function drive(mode: 'retry' | 'exhaust' | 'output'): string {
 const stagingSource = () => fs.readFileSync(staging, 'utf8');
 
 describe('packaging smoke spawn retry (nightly 43817266345)', () => {
-  it('retries a cold-start ETIMEDOUT and reports the recovered output', () => {
+  it('retries a cold-start ETIMEDOUT and reports the recovered output', { timeout: 30000 }, () => {
     const stdout = drive('retry');
     expect(stdout).toContain('RETRY_OUT:recovered on attempt 2');
     expect(stdout).toContain('MARK:cold,warm');
   });
 
-  it('exhausts three attempts on a permanent timeout and names the code', () => {
+  it('exhausts three attempts on a permanent timeout and names the code', { timeout: 30000 }, () => {
     const stdout = drive('exhaust');
     expect(stdout).toContain('EXHAUST_CODE:ETIMEDOUT');
     expect(stdout).toContain('EXHAUST_MSG:');
@@ -114,7 +114,7 @@ describe('packaging smoke spawn retry (nightly 43817266345)', () => {
     expect(stdout).toContain('MARK:cold,warm,warm');
   });
 
-  it('keeps the child output in the error instead of swallowing it', () => {
+  it('keeps the child output in the error instead of swallowing it', { timeout: 30000 }, () => {
     const stdout = drive('output');
     expect(stdout).toContain('out-marker-8842');
     expect(stdout).toContain('err-marker-8842');

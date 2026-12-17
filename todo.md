@@ -3761,3 +3761,4 @@ TEST-DEMO-SRC 阶段138（2026-12-18）：全量并行时 demo navigation 与 co
 TEST-DEMO-SRC 阶段139（2026-12-18）：`processTopologyPerf` 输入性能基准本身约 0.5s，但默认 5s 用例预算在全量 worker 启动/调度负载下先行超时；将此大批量同步性能用例预算设为 20s，原 1000-def 的 5s 性能回归上限保持不变。目标文件 4 passed/1 skipped。
 TEST-DEMO-SRC 阶段140（2026-12-18）：`covExtensionCommands` 活动 profile 侧激活 hook 在 10s hookTimeout 下遭 worker 调度超时（其余激活与命令断言正常）；该激活链 beforeAll 设 30s 专用预算。三目标文件回归组合 91 passed/1 skipped。
 TEST-DEMO-SRC 阶段141（2026-12-18）：`kodeSignatureHelpParity` 逐 Python 文件重算 golden 的同步深对拍在全量低并发 worker 队列中超过默认 5s；为 CPU/语料批处理用例设 30s 总预算，复算结果与黄金数据判定不变。
+TEST-DEMO-SRC 阶段142（2026-12-18）：`nativeSmokeRetry` 永久超时分支把模拟子进程 spawn timeout 设为 1s，全量队列下 Node 冷启动本身偶发超过该值，导致 driver 在第三次重试前先超时（MARK 仅 cold,warm）。模拟单次上限增至 4s，测试/外层 driver 预算相应设 30s；冷启动恢复与三次耗尽仍覆盖真实 `vsix-staging.mjs` retry 逻辑。
