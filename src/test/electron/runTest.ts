@@ -46,6 +46,29 @@ function prepareZhLocaleHost(
   return { extensionsDir, userDataDir };
 }
 
+/** Keep real Pylance checks isolated from unrelated user-installed extensions. */
+function preparePylanceExtensionsDir(extensionDevelopmentPath: string): string {
+  const installedRoot = path.join(os.homedir(), '.vscode', 'extensions');
+  const isolatedRoot = path.join(extensionDevelopmentPath, '.vscode-test', 'pylance-config-getchain-extensions');
+  fs.mkdirSync(isolatedRoot, { recursive: true });
+  for (const extensionId of ['ms-python.vscode-pylance', 'ms-python.python', 'ms-python.vscode-python-envs']) {
+    const candidates = fs.readdirSync(installedRoot)
+      .filter(name => name.startsWith(`${extensionId}-`))
+      .map(name => ({ name, path: path.join(installedRoot, name) }))
+      .filter(candidate => fs.statSync(candidate.path).isDirectory())
+      .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }));
+    const extension = candidates[candidates.length - 1];
+    if (!extension) {
+      throw new Error(`--pylance-config requires installed ${extensionId}`);
+    }
+    const link = path.join(isolatedRoot, extension.name);
+    if (!fs.existsSync(link)) {
+      fs.symlinkSync(extension.path, link, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+  }
+  return isolatedRoot;
+}
+
 async function main(): Promise<void> {
   // 仓库根 = out/test/electron 上溯三级(与 main 字段同根)
   const extensionDevelopmentPath = path.resolve(__dirname, '../../..');
@@ -192,7 +215,7 @@ async function main(): Promise<void> {
       'python.analysis.stubPath': '.kbengine/stubs'
     }, null, 2));
     pylLaunchArgs = [
-      '--extensions-dir', path.join(os.homedir(), '.vscode', 'extensions'),
+      '--extensions-dir', preparePylanceExtensionsDir(extensionDevelopmentPath),
       '--user-data-dir', path.join(extensionDevelopmentPath, '.vscode-test', 'pylance-config-getchain-user-data')
     ];
     process.on('exit', () => fs.rmSync(temporaryRoot, { recursive: true, force: true }));

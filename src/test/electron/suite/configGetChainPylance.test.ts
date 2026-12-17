@@ -37,8 +37,13 @@ describe('CFG-GETCHAIN-003 generated config manager types in real Pylance', func
   before(async () => {
     const pylance = vscode.extensions.getExtension('ms-python.vscode-pylance');
     assert.ok(pylance, 'Pylance extension did not load; run with --pylance-config and the installed extensions directory');
-    await pylance.activate();
-    await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(WORKSPACE!, 'scripts', 'config_probe.py')));
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(WORKSPACE!, 'scripts', 'config_probe.py')));
+    await vscode.window.showTextDocument(document);
+    const deadline = Date.now() + 30_000;
+    while (!pylance.isActive && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(pylance.isActive, 'Pylance did not activate for the Python probe document');
   });
 
   it('resolves get() and [] result types from the generated declaration stub', async () => {
