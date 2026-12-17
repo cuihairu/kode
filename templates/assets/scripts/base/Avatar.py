@@ -3646,11 +3646,6 @@ class Avatar(KBEngine.Proxy):
 		if getattr(target, "cell", None) is not None:
 			target._achievementEvent("friends", len(target.friendList))
 
-	def reqBuyGoods(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
 
 	def reqChatMessage(self, channel, content):
 		"""Exposed. (DEMO-GAME-044 six-channel chat face; routing plans in
