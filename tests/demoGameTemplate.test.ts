@@ -9,15 +9,13 @@ import { identifyProjectLayout } from '../src/projectImport';
 // DEMO-GAME-006: demo game template load contract. The template is the single
 // source of truth; tests/demoGameTemplate.test.ts locks its INTERNAL
 // consistency (entities.xml registry <-> entity_defs on disk, declared script
-// faces, module accounting) so the template must stand on its own without any
-// fixture comparison. The fixture mirror tests/fixtures/kbengine-demo-assets is
-// a stale superset snapshot kept only for the training-asset suites; the gate
-// no longer compares bytes across the two (that forced a two-sided manual copy
-// on every template edit).
+// faces, module accounting) so the template must stand on its own. Training
+// tests use a small overlay containing only assets that do not exist in this
+// template; the legacy full fixture is no longer part of this contract.
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_ROOT = path.join(REPO_ROOT, 'templates', 'assets');
-const FIXTURE_ROOT = path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-assets');
+const TRAINING_OVERLAY_ROOT = path.join(REPO_ROOT, 'tests', 'fixtures', 'kbengine-demo-training-assets');
 
 const loadTemplateFiles = (): Map<string, string> =>
   new Map(
@@ -190,47 +188,30 @@ describe('demo game template internal consistency (single-source lock)', () => {
   });
 });
 
-describe('demo game template mirror ledger (the fixture is a stale superset snapshot)', () => {
-  it('every template file still has a mirror counterpart (mirror never falls behind the template)', () => {
-    // Superset-direction gate only: it checks that the mirror keeps every file
-    // the template has, so the training-asset suites that still read the mirror
-    // can rely on the game-subset files. It does NOT compare bytes -- editing a
-    // template file (the common case) no longer forces a manual copy into the
-    // fixture; the template is authoritative and the mirror is a snapshot.
-    for (const relativePath of loadTemplateFiles().keys()) {
-      expect(
-        fs.existsSync(path.join(FIXTURE_ROOT, relativePath)),
-        `template file has no mirror counterpart: ${relativePath}`
-      ).toBe(true);
-    }
-  });
-
-  it('the mirror still carries the whole game subset (containment ledger)', () => {
-    // 排除账本:导航测试资产(Training/Elite 实体与 mixin、navigation-cases、
-    // play_demo、README)与 .vscode 工程设置(脚手架不写它,避免与既有
-    // settings.json 冲突)。除账本外,夹具文件必须在模板里有同名拷贝。
-    const excluded = (relativePath: string): boolean =>
-      relativePath === 'README.md' ||
-      relativePath === 'navigation-cases.json' ||
-      relativePath === 'play_demo.py' ||
-      relativePath === 'scripts/entity_defs/Critical.def' ||
-      relativePath === 'scripts/entity_defs/interfaces/TRAINING_ACTOR.def' ||
-      relativePath.startsWith('.vscode/') ||
-      relativePath.includes('Training') ||
-      relativePath.includes('Elite') ||
-      relativePath.startsWith('scripts/common/training/');
+describe('demo training overlay ledger', () => {
+  it('contains only training or navigation assets that the template does not provide', () => {
     const templateFiles = loadTemplateFiles();
+    const overlayFiles: string[] = [];
     const walk = (dirPath: string, relativeDir: string): void => {
       for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
         const relativePath = relativeDir === '' ? entry.name : `${relativeDir}/${entry.name}`;
         if (entry.isDirectory()) {
           walk(path.join(dirPath, entry.name), relativePath);
-        } else if (!excluded(relativePath)) {
-          expect(templateFiles.has(relativePath), `mirror file missing from template: ${relativePath}`).toBe(true);
+        } else if (relativePath !== 'entities.fragment.xml') {
+          overlayFiles.push(relativePath);
+          expect(templateFiles.has(relativePath), `overlay duplicates template asset: ${relativePath}`).toBe(false);
         }
       }
     };
-    walk(FIXTURE_ROOT, '');
+    walk(TRAINING_OVERLAY_ROOT, '');
+    expect(overlayFiles).toContain('navigation-cases.json');
+    expect(overlayFiles).toContain('scripts/cell/TrainingAvatar.py');
+    expect(overlayFiles).toContain('scripts/entity_defs/EliteMonster.def');
+
+    const registrationNames = fs.readFileSync(path.join(TRAINING_OVERLAY_ROOT, 'entities.fragment.xml'), 'utf8')
+      .match(/<([A-Za-z_][A-Za-z0-9_]*)\b/g)
+      ?.map(tag => tag.slice(1));
+    expect(registrationNames).toEqual(['TrainingAvatar', 'TrainingMonster', 'EliteMonster']);
   });
 });
 

@@ -1,6 +1,6 @@
 // MRO-CHAIN (user order 2026-11-18 "derive the execution order of mixin traversal calls"):
 // the demo's onCrossDay() has multiple mixin implementations and the root class dispatches
-// with `for cls in type(self).__mro__` (tests/fixtures/kbengine-demo-assets training family).
+// with `for cls in type(self).__mro__` (the demo training overlay).
 // Chain order = the MRO order filtered down to the classes that define the method = the real
 // execution order of the traversal/super() relay, statically derivable (C3 is determined by
 // base-class declaration order); tests/mroChainLens.test.ts nails it by actually running

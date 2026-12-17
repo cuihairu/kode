@@ -1,9 +1,9 @@
 /**
  * demo game template loading (DEMO-GAME-006): reads the templates/assets
- * directory (the game subset of the fixture tests/fixtures/
- * kbengine-demo-assets, with the Training/Elite navigation test assets cut
- * and entities.xml converged into the game entity registry) into a project
- * creation manifest (projectTemplate.ProjectTemplateEntry).
+ * directory (the game asset source, with Training/Elite navigation test
+ * assets kept in a separate test overlay and entities.xml converged into the
+ * game entity registry) into a project creation manifest
+ * (projectTemplate.ProjectTemplateEntry).
  *
  * The template lives in the extension install directory (the vsce packaging
  * side; .vscodeignore does not exclude templates/), and the contents of
@@ -11,9 +11,7 @@
  * the on-disk file. The template must stand on its own: tests/
  * demoGameTemplate.test.ts locks its INTERNAL consistency (the entities.xml
  * registry matches the entity_defs on disk, every registered entity ships a
- * script face, no orphan modules) and keeps the fixture mirror as a superset
- * snapshot — it no longer compares bytes across the two trees, so editing a
- * template file never forces a manual copy into the fixture.
+ * script face, and no orphan modules).
  *
  * The manifest has the same shape as the minimal template: directory entries
  * (parent before child) first, the files under them following; the existing

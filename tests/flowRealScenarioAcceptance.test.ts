@@ -7,7 +7,7 @@ import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import type { FlowCallResolverResult } from '../src/backend/flowCallResolver';
 
 // FLOW-021(旧 KFLOW-UI-08)真实业务流转验收:登录 / 创建角色入场 / 一次
-// 战斗 RPC 三个场景全部取自 tests/fixtures/kbengine-demo-assets 真实项目
+// 战斗 RPC 三个场景全部取自 templates/assets 的 demo 工程
 // 资产(scripts/{base,cell,client}/*.py + entity_defs/*.def)。def 注册表在
 // 运行时从真实 .def 推导(沿 <Parent> 链),实现注册表沿父链扫真实脚本(缺
 // 位=如实 null),行号一律运行时推导——不手写行号、不冒充真实项目覆盖。
