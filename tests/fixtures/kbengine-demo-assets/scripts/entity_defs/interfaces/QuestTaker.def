@@ -8,6 +8,7 @@
 		<!-- Personal task list: dbids of live Task instances (delivered
 		     tasks leave the list; tasks auto-load on boot so the list
 		     stays true across restarts). -->
+		<weeklyQuestWeek><Type> UINT32 </Type><Flags> BASE </Flags><Default> 0 </Default><Persistent> true </Persistent></weeklyQuestWeek>
 		<dailyQuestDay>
 			<Type> UINT32 </Type>
 			<Flags> BASE </Flags>

@@ -19,6 +19,7 @@ QUEST_SECT = 1     # accepted from a Sect quest board posting
 KIND_MAIN = 0
 KIND_DAILY = 1
 KIND_SIDE = 2
+KIND_WEEKLY = 3
 KIND_NAMES = {
     KIND_MAIN: "main",
     KIND_DAILY: "daily",
@@ -72,6 +73,18 @@ QUESTS = {
         "rewardExp": 60,
         "rewardItemId": 1,
         "rewardItemCount": 2,
+    },
+    "q-weekly-slaughter": {
+        "title": "weekly monster hunt",
+        "category": QUEST_NORMAL,
+        "kind": KIND_WEEKLY,
+        "goalType": GOAL_KILL,
+        "goalParam": 0,
+        "goalCount": 10,
+        "rewardGold": 100,
+        "rewardExp": 200,
+        "rewardItemId": 1,
+        "rewardItemCount": 5,
     },
     "q-side-breakthrough": {
         "title": "breakthrough to foundation",
@@ -196,3 +209,8 @@ def reward_summary(entry):
 def daily_claim_allowed(last_claim_day, today):
 	"""One daily-kind Task claim per local day bucket."""
 	return int(last_claim_day) != int(today)
+
+
+def periodic_claim_allowed(last_bucket, current_bucket):
+	"""A periodic task can be accepted only once in its bucket."""
+	return int(last_bucket) != int(current_bucket)

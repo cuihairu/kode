@@ -901,17 +901,23 @@ class Avatar(KBEngine.Proxy):
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason={reason}"
 			INFO_MSG(msg)
 			return
-		periodic_day = None
-		previous_daily_day = None
-		if entry["kind"] == quests.KIND_DAILY:
-			periodic_day = activities.day_index(int(time.time()))
-			previous_daily_day = int(getattr(self, "dailyQuestDay", 0))
-			if not quests.daily_claim_allowed(previous_daily_day, periodic_day):
-				INFO_MSG(f"Avatar[{self.id}] QUEST DENY def={defId} reason=daily-already-claimed day={periodic_day}")
+		periodic_bucket = None
+		periodic_property = None
+		previous_periodic_bucket = None
+		if entry["kind"] in (quests.KIND_DAILY, quests.KIND_WEEKLY):
+			if entry["kind"] == quests.KIND_DAILY:
+				periodic_bucket = activities.day_index(int(time.time()))
+				periodic_property = "dailyQuestDay"
+			else:
+				periodic_bucket = activities.week_index(int(time.time()))
+				periodic_property = "weeklyQuestWeek"
+			previous_periodic_bucket = int(getattr(self, periodic_property, 0))
+			if not quests.periodic_claim_allowed(previous_periodic_bucket, periodic_bucket):
+				INFO_MSG(f"Avatar[{self.id}] QUEST DENY def={defId} reason=periodic-already-claimed bucket={periodic_bucket}")
 				return
-			# Reserve before the async Task DB write: delivery rewards have a
-			# one-way cell grant and must never be repeatable in this day bucket.
-			self.dailyQuestDay = periodic_day
+			# Reserve before the async Task DB write; delivery rewards have a
+			# one-way cell grant and must never be repeatable in this bucket.
+			setattr(self, periodic_property, periodic_bucket)
 			self.writeToDB()
 		init_progress = self.realm if entry["goalType"] == quests.GOAL_REALM else 0
 		task = KBEngine.createEntityLocally("Task", {
@@ -932,16 +938,16 @@ class Avatar(KBEngine.Proxy):
 			"rewardItemCount": entry["rewardItemCount"],
 		})
 		if task is None:
-			if periodic_day is not None:
-				self.dailyQuestDay = previous_daily_day
+			if periodic_property is not None:
+				setattr(self, periodic_property, previous_periodic_bucket)
 				self.writeToDB()
 			ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: create Task failed def={defId}")
 			return
 
 		def onSaved(success, _task):
 			if not success:
-				if periodic_day is not None and int(self.dailyQuestDay) == periodic_day:
-					self.dailyQuestDay = previous_daily_day
+				if periodic_property is not None and int(getattr(self, periodic_property)) == periodic_bucket:
+					setattr(self, periodic_property, previous_periodic_bucket)
 					self.writeToDB()
 				ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: writeToDB failed def={defId}")
 				return
