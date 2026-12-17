@@ -303,6 +303,13 @@ async function main(): Promise<void> {
     fs.cpSync(demoSource, workspacePath, { recursive: true });
     fs.mkdirSync(path.join(workspacePath, '.vscode'), { recursive: true });
     const engineRoot = path.resolve(extensionDevelopmentPath, 'templates', 'kbe');
+    const serverExecutable = process.platform === 'win32' ? 'kode-server.exe' : 'kode-server';
+    const serverPath = ['bin', path.join('target', 'debug'), path.join('target', 'release')]
+      .map(directory => path.join(extensionDevelopmentPath, directory, serverExecutable))
+      .find(candidate => { try { return fs.statSync(candidate).isFile(); } catch { return false; } });
+    if (walk026Mode && !serverPath) {
+      throw new Error('--walk026 requires a built kode-server binary in bin/ or target/{debug,release}');
+    }
     fs.writeFileSync(path.join(workspacePath, '.vscode/settings.json'), JSON.stringify({
       'kbengine.assetsRoot': '.',
       'kbengine.showFinalConfigOnOpen': false,
@@ -314,7 +321,7 @@ async function main(): Promise<void> {
       // and the real Rust core binary so serve-track faces run production.
       ...(walk026Mode ? {
         'kbengine.engineRoot': engineRoot,
-        'kbengine.core.serverPath': path.resolve(extensionDevelopmentPath, 'bin', 'kode-server')
+        'kbengine.core.serverPath': serverPath
       } : {})
     }, null, 2));
     process.env.KODE_ELECTRON_SUITE = demoMode ? 'demo' : walk026Mode ? 'walk026' : 'uxwalk';

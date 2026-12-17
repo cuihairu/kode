@@ -12,7 +12,7 @@
  *                             only the final quickpick is intercepted because
  *                             a headless modal never resolves)
  *  4  dict.get value type    hover over GEM_CATALOG.get(...) read site
- *  5  FIXED_DICT inline      hover spiritRoots in Avatar.def + self-prop face
+ *  5  FIXED_DICT inline      hover spiritRoots in Cultivation.def + self-prop face
  *  6  config merge           kbengine.config.showFinalText against the real
  *                            engine defaults (templates/kbe) + override 500
  *  7  createNamespace hover  hover __init__ in base/Pet.py (CREATE-06 face)
@@ -148,12 +148,13 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
     const pyRaw = await vscode.commands.executeCommand(
       'vscode.executeDefinitionProvider', cellPy.uri, new vscode.Position(pyLine, pyChar));
     const pyHits = kodeLocations(pyRaw);
-    const defLine = findLine(fs.readFileSync(path.join(DEMO_ROOT!, 'scripts', 'entity_defs', 'Avatar.def'), 'utf8'), '<reqAttack>');
-    const toDef = pyHits.find(location => location.uri.fsPath.endsWith('Avatar.def'));
-    assert.ok(toDef, `py->def expected an Avatar.def location, got ${JSON.stringify(pyHits.map(l => l.uri.fsPath))}`);
+    const defRel = 'scripts/entity_defs/interfaces/Combat.def';
+    const defLine = findLine(fs.readFileSync(path.join(DEMO_ROOT!, defRel), 'utf8'), '<reqAttack>');
+    const toDef = pyHits.find(location => location.uri.fsPath.endsWith(path.join('interfaces', 'Combat.def')));
+    assert.ok(toDef, `py->def expected a Combat.def location, got ${JSON.stringify(pyHits.map(l => l.uri.fsPath))}`);
     assert.strictEqual(toDef.range.start.line, defLine, 'py->def must land on the <reqAttack> def declaration line');
 
-    const defDoc = await openDoc('scripts/entity_defs/Avatar.def');
+    const defDoc = await openDoc(defRel);
     const defChar = defDoc.lineAt(defLine).text.indexOf('reqAttack') + 2;
     const defRaw = await vscode.commands.executeCommand(
       'vscode.executeDefinitionProvider', defDoc.uri, new vscode.Position(defLine, defChar));
@@ -278,7 +279,7 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
   });
 
   it('face 5: FIXED_DICT inline expansion (def hover + self-property hover)', async function () {
-    const defDoc = await openDoc('scripts/entity_defs/Avatar.def');
+    const defDoc = await openDoc('scripts/entity_defs/interfaces/Cultivation.def');
     const defLine = findLine(defDoc.getText(), '<spiritRoots>');
     const defChar = defDoc.lineAt(defLine).text.indexOf('spiritRoots') + 2;
     const defHover = await hoverTextAt(defDoc, defLine, defChar);
@@ -290,7 +291,7 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
     const pyHover = await hoverTextAt(avatar, pyLine, pyChar);
     assert.ok(pyHover.includes('SPIRIT_ROOTS'), `self.spiritRoots hover must resolve the SPIRIT_ROOTS type, got: ${pyHover.slice(0, 400)}`);
     evidence('fixed-dict-hover', {
-      defAnchor: `Avatar.def:${defLine + 1}`,
+      defAnchor: `interfaces/Cultivation.def:${defLine + 1}`,
       defHover: defHover.slice(0, 1200),
       pyAnchor: `base/Avatar.py:${pyLine + 1}`,
       pyHover: pyHover.slice(0, 1200)
@@ -364,11 +365,11 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
     const base = path.join(DEMO_ROOT!, 'scripts', 'base', 'Avatar.py');
     const cell = path.join(DEMO_ROOT!, 'scripts', 'cell', 'Avatar.py');
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(base)));
-    assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, base);
+    assert.strictEqual(canonicalFsPath(vscode.window.activeTextEditor?.document.fileName ?? ''), canonicalFsPath(base));
     await vscode.commands.executeCommand('kbengine.processOwnership.openCell');
-    assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, cell, 'openCell must land on cell/Avatar.py');
+    assert.strictEqual(canonicalFsPath(vscode.window.activeTextEditor?.document.fileName ?? ''), canonicalFsPath(cell), 'openCell must land on cell/Avatar.py');
     await vscode.commands.executeCommand('kbengine.processOwnership.openBase');
-    assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, base, 'openBase must land back on base/Avatar.py');
+    assert.strictEqual(canonicalFsPath(vscode.window.activeTextEditor?.document.fileName ?? ''), canonicalFsPath(base), 'openBase must land back on base/Avatar.py');
     evidence('base-cell-switch', { base, cell });
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
@@ -433,8 +434,13 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
       }
       return names;
     };
+    // Pet is registered in the current template. Use a synthetic trimmed
+    // snapshot to exercise the missing-registration warning without changing
+    // the actual demo project's registration contract.
+    const trimmedEntitiesXmlText = entitiesXmlText.replace(/\s*<Pet\b[^>]*>[\s\S]*?<\/Pet>/, '');
+    assert.notStrictEqual(trimmedEntitiesXmlText, entitiesXmlText, 'synthetic snapshot must remove Pet');
     const findings = auditEntitiesRegistration({
-      entitiesXmlText,
+      entitiesXmlText: trimmedEntitiesXmlText,
       defNames,
       baseScriptNames: faceScriptNames('base'),
       cellScriptNames: faceScriptNames('cell')
@@ -443,15 +449,15 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
     const withoutEntry = findings.filter(finding => finding.check === 'def-without-entry');
     const missingFace = findings.filter(finding => finding.check === 'face-script-missing');
     assert.strictEqual(withoutDef.length, 0, `every registry entry must have a def, got: ${JSON.stringify(withoutDef)}`);
-    assert.ok(withoutEntry.some(finding => finding.entity === 'Pet'), 'Pet.def must be reported as not in the registry (trimmed entities.xml)');
+    assert.ok(withoutEntry.some(finding => finding.entity === 'Pet'), 'Pet.def must be reported as missing from the synthetic trimmed registry');
     assert.ok(!missingFace.some(finding => finding.entity === 'Avatar'), 'Avatar faces must not be reported missing');
     evidence('entities-audit', {
       rendered: renderEntitiesRegistrationAudit(findings, collectAuditStats({
-        entitiesXmlText, defNames,
+        entitiesXmlText: trimmedEntitiesXmlText, defNames,
         baseScriptNames: faceScriptNames('base'),
         cellScriptNames: faceScriptNames('cell')
       }), 'en'),
-      stats: collectAuditStats({ entitiesXmlText, defNames, baseScriptNames: faceScriptNames('base'), cellScriptNames: faceScriptNames('cell') }),
+      stats: collectAuditStats({ entitiesXmlText: trimmedEntitiesXmlText, defNames, baseScriptNames: faceScriptNames('base'), cellScriptNames: faceScriptNames('cell') }),
       withoutEntryEntities: withoutEntry.map(finding => finding.entity)
     });
   });

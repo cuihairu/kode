@@ -29,6 +29,8 @@ TEST-DEMO-SRC 阶段70（2026-12-17）：拓扑校验 CLI 的“无清单项目�
 TEST-DEMO-SRC 阶段71（2026-12-17）：拓扑核心单测不再读合并训练镜像；Avatar/Monster/Account 从模板读取，TrainingAvatar/TrainingMonster/EliteMonster 从独立 training overlay 读取。`process_topology_units` 27/27 通过。
 TEST-DEMO-SRC 阶段72（2026-12-17）：清除已迁移消费者后的旧全量训练镜像及同步脚本；CI Rust/VSIX 与 package test 门禁不再依赖镜像同步检查，`TESTING.md`、MCP README 和模板一致性测试说明改为模板单一事实源 + 独立训练 overlay。对应删除 `tests/fixtures/kbengine-demo-assets` 和 `scripts/sync-demo-fixture.py`；模板契约/资产/导航/组合根/MRO/定义跳转 7 个 Vitest 文件单 worker 80 passed、8 skipped；奇偶门演练将 `entities.xml` 的 Account 注册名临时变异后 2 例如期失败，字节级恢复后 8/8 通过。`pnpm test:unit` 全量并行运行触发多处既有 Windows/工具可用性/负载失败及 worker 超时，主动中断；不作为本阶段通过证据。TEST-DEMO-SRC 总项仍保持未勾，因全量 Vitest 验收未绿。
 
+DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
+
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）
 - [x] KAPI-03 [P0] 建立引擎视图版本键。切换引擎根、版本、角色或清单时仅对应视图变化，编辑译文不变。（`src/backend/engineApiView.ts` 以根路径、引擎版本、角色及所选清单签名摘要生成稳定身份，不含显示语言和译文；`tests/engineApiView.test.ts` 覆盖四种失效维度、路径规范化及清单顺序无关；Vitest 通过。）
