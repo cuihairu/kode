@@ -3764,3 +3764,4 @@ TEST-DEMO-SRC 阶段141（2026-12-18）：`kodeSignatureHelpParity` 逐 Python �
 TEST-DEMO-SRC 阶段142（2026-12-18）：`nativeSmokeRetry` 永久超时分支把模拟子进程 spawn timeout 设为 1s，全量队列下 Node 冷启动本身偶发超过该值，导致 driver 在第三次重试前先超时（MARK 仅 cold,warm）。模拟单次上限增至 4s，测试/外层 driver 预算相应设 30s；冷启动恢复与三次耗尽仍覆盖真实 `vsix-staging.mjs` retry 逻辑。
 TEST-DEMO-SRC 阶段143（2026-12-18）：`compositionRootsSwr` 内容变更后立即断言新 Avatar2 根，忽略 roots SWR 输入失效后异步重推的传播窗口；改为等待新根可见（5s 有界），仍断言只重推一次。目标文件含组合回归 72/72 通过。
 TEST-DEMO-SRC 阶段144（2026-12-18）：全量执行时 `GlobalDataDictIndex.noteSaved` wall-clock 守卫因 OS 抢占报 361ms，但被测同步入口 CPU 工作量不超过 200ms 的预算；改为同时锁 wall <500ms 与 process CPU <200ms，避免把其他 worker 的调度停顿算作被测函数 CPU，同时仍覆盖大文件解析不能同步执行。生命周期目标 63/63 通过。
+TEST-DEMO-SRC 阶段145（2026-12-18）：`kodePythonCallAtParity` 面定义护栏会在 4 个 Python corpus 上逐字符复算真实生产调用解析器，5s 默认预算在全量 worker 调度下超时；设 30s 预算，golden 内容与断言不变。目标文件 3 项通过。

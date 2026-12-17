@@ -101,7 +101,7 @@ describe('kode2 Phase2 python call-at 对拍(Rust golden ↔ 生产函数复算)
     expect(hitTotal).toBe(golden.hitCount);
   });
 
-  it('面定义护栏:section 仅三段值或 null,activeArgument 非负', () => {
+  it('面定义护栏:section 仅三段值或 null,activeArgument 非负', { timeout: 30000 }, () => {
     const sections = new Set(['BaseMethods', 'CellMethods', 'ClientMethods']);
     for (const file of golden.files) {
       for (const hit of file.hits ?? []) {
