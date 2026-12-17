@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as path from 'path';
+import { demoAsset } from './helpers/demoAssets';
 import {
   collectRuntimeWireBindings,
   injectWireMethodSignatures,
@@ -8,7 +8,7 @@ import {
   type RuntimeWireBinding
 } from '../src/backend/runtimeWireSignature';
 
-const demoRoot = path.resolve(__dirname, 'fixtures/kbengine-demo-assets');
+const demoRoot = demoAsset();
 
 describe('runtimeWireSignature - injectWireMethodSignatures', () => {
   const binding: RuntimeWireBinding = {
@@ -156,12 +156,12 @@ describe('runtimeWireSignature - pickler 改写', () => {
 });
 
 describe('runtimeWireSignature - workspace index', () => {
-  it('从 demo fixture 的 implementedBy 链推出 ITEMINFO_LIST → TItemInfoList 绑定', () => {
+  it('从 demo template 的 implementedBy 链推出 ITEMINFO_LIST → TItemInfoList 绑定', () => {
     const bindings = collectRuntimeWireBindings(demoRoot);
     const hit = bindings.find(item => item.wireTypeName === 'ITEMINFO_LIST');
     expect(hit).toBeDefined();
     expect(hit!.runtimeClass).toBe('TItemInfoList');
-    // The demo fixture's types.xml lives under scripts/entity_defs/, so its
+    // The demo template's types.xml lives under scripts/entity_defs/, so its
     // wire TypedDict module mirrors that directory (not the root kbe_types).
     expect(hit!.wireModule).toBe('scripts.entity_defs.kbe_types');
     expect(hit!.pythonFilePath.replace(/\\/g, '/')).toContain('user_type/ITEM_INFO_LIST.py');
