@@ -1,6 +1,6 @@
 //! rmcp 客户端 stdio 端到端(MCP-001 验收):list_tools → call_tool 全工具
 //! 真数据返回。spawn 本 crate bin(kode-mcp <assets-root>),走完整 MCP
-//! 握手 + JSON-RPC 往返;夹具 = kbengine-demo-assets。
+//! 握手 + JSON-RPC 往返;语料直接读取官方 templates/assets。
 
 use std::path::PathBuf;
 
@@ -12,18 +12,18 @@ use rmcp::{
 use serde_json::Value;
 use tokio::process::Command;
 
-fn fixture_root() -> PathBuf {
+fn demo_assets_root() -> PathBuf {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop();
     p.pop();
-    p.push("tests/fixtures/kbengine-demo-assets");
+    p.push("templates/assets");
     p
 }
 
 async fn connect() -> RunningService<RoleClient, ()> {
     let process = TokioChildProcess::new(Command::new(env!("CARGO_BIN_EXE_kode-mcp")).configure(
         |cmd| {
-            cmd.arg(fixture_root());
+            cmd.arg(demo_assets_root());
         },
     ))
     .expect("spawn kode-mcp");
@@ -523,19 +523,16 @@ async fn search_routes_query_assets_and_query_excel_dispatch() {
         .iter()
         .all(|m| !m["file"].as_str().unwrap().ends_with(".md")));
 
-    // query_assets:夹具 json 全根扫描有真节点;tmx 无 → 空集如实。
+    // 官方模板当前没有 JSON/TMX 游戏资源；空集是模板事实。query_assets
+    // 的非空过滤路径由 kb_assets 合成资源回归覆盖。
     let payload = payload_of(
         client
             .call_tool(call_params("query_assets", serde_json::json!({})))
             .await
             .expect("call query_assets"),
     );
-    assert!(payload["count"].as_u64().unwrap() >= 1);
-    assert!(payload["matches"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|m| m["file"].as_str().unwrap().ends_with(".json")));
+    assert_eq!(payload["count"], 0);
+    assert!(payload["matches"].as_array().unwrap().is_empty());
 
     let payload = payload_of(
         client

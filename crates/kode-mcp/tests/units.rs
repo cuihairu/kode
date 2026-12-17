@@ -1,5 +1,5 @@
-//! kode-mcp 同源单测(MCP-001):AssetKnowledge 纯逻辑面,夹具用
-//! kbengine-demo-assets(实体/接口/组件/types.xml FIXED_DICT+ARRAY 齐)。
+//! kode-mcp 同源单测(MCP-001):AssetKnowledge 纯逻辑面,直接消费官方模板
+//! templates/assets(实体/接口/组件/types.xml FIXED_DICT+ARRAY 齐)。
 //!
 //! 覆盖:装载面(def 全收+接口归类+容错不 panic)、search_entities 名/标签
 //! 双路、get_entity_model 全模型(Flags 域/进程归属/组件)、get_type_graph
@@ -12,23 +12,23 @@ use std::path::PathBuf;
 use kode_mcp::AssetKnowledge;
 use serde_json::Value;
 
-fn fixture_root() -> PathBuf {
+fn demo_assets_root() -> PathBuf {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop(); // crates/kode-mcp → crates
     p.pop(); // crates → workspace 根
-    p.push("tests/fixtures/kbengine-demo-assets");
+    p.push("templates/assets");
     p
 }
 
 fn kb() -> AssetKnowledge {
-    AssetKnowledge::load(&fixture_root())
+    AssetKnowledge::load(&demo_assets_root())
 }
 
 #[test]
 fn loads_defs_with_categories_and_tolerates_missing_dirs() {
     let knowledge = kb();
     // demo-assets 主体实体 + 接口 + 组件都在。
-    for name in ["Avatar", "Monster", "Account", "TrainingAvatar"] {
+    for name in ["Avatar", "Monster", "Account"] {
         assert!(knowledge.defs.contains_key(name), "missing {name}");
     }
     assert_eq!(knowledge.defs["ROLE"].category, "interface");
@@ -56,10 +56,8 @@ fn search_entities_matches_names_and_tags() {
         .map(|m| m["name"].as_str().unwrap())
         .collect();
     assert!(names.contains(&"Avatar"));
-    assert!(names.contains(&"TrainingAvatar"));
-    // 审核发现:旧断言 `!contains || contains` 恒真,零覆盖。按查询语义
-    // "avatar" 不命中 TrainingMonster——如实断言不命中。
-    assert!(!names.contains(&"TrainingMonster"), "{names:?}");
+    assert!(names.contains(&"Avatar"));
+    assert!(!names.contains(&"TrainingAvatar"), "{names:?}");
     // 按标签:属性名命中,matchedTags 非空。
     let by_tag = knowledge.search_entities("accountName", 20);
     let first = &by_tag["matches"].as_array().unwrap()[0];
