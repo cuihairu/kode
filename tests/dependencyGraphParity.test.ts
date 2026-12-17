@@ -325,14 +325,14 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
   it('场景B 真实 fixture:继承投影相等 + Rust 引擎规范形态超集(is-a/has-a/文本形态对象类)', async () => {
     await withTsWorkspace(REAL_FIXTURE_ROOT, async tsGraph => {
       const rust = await rustGraph(realFixtureRustParams());
-      const registered = [
-        'Account', 'Spaces', 'Space', 'Avatar',
-        'Monster', 'TrainingAvatar', 'TrainingMonster', 'EliteMonster'
-      ];
+      const entitiesXml = readFileSync(join(REAL_FIXTURE_SCRIPTS, 'entities.xml'), 'utf8');
+      const registered = (entitiesXml.match(/<[A-Za-z_][A-Za-z0-9_]*\s+has(?:Base|Cell|Client)=/g) ?? [])
+        .map(tag => tag.slice(1, tag.indexOf(' ')));
+      expect(registered).toHaveLength(16);
       expect([...rust.entityNames].sort()).toEqual(registered.sort());
 
       // Inheritance projection: the Rust engine only emits edges for entities
-      // registered in entities.xml (Monster/EliteMonster); the 2026-11-28
+      // registered in entities.xml (ChallengeBoss/Monster/EliteMonster); the 2026-11-28
       // demo-def batch added Equipment/Talisman -> Item, which the TS graph
       // sees across all .def files. Assert the Rust subset with the same
       // shape, and the TS superset it derives from the full corpus.
@@ -341,6 +341,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         .map(e => `${e.from}->${e.to}`)
         .sort();
       expect(rustInheritance).toEqual([
+        'def:ChallengeBoss->def:Monster',
         'def:EliteMonster->def:TrainingMonster',
         'def:Monster->def:Avatar'
       ]);
@@ -349,6 +350,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         .map(e => `${e.from}->${e.to}`)
         .sort();
       expect(tsInheritance).toEqual([
+        'ChallengeBoss->Monster',
         'EliteMonster->TrainingMonster',
         'Equipment->Item',
         'Monster->Avatar',
