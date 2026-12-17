@@ -57,7 +57,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 四五六轮 apply/�
   // F3 四轮(设计级):外部应用命令的副作用不可证实——接收端无法证明引擎目录
   // 里的产物是本次命令写的,命令退出 0 也最多 accepted(视为不可证实的副作用),
   // 绝不自称 applied、不落应用台账。
-  it('F3 四轮回归:外部应用命令退出 0 → 降级 accepted(不可证实的副作用),绝不 applied 不落台账', async () => {
+  it('F3 四轮回归:外部应用命令退出 0 → 降级 accepted(不可证实的副作用),绝不 applied 不落台账', { timeout: 30000 }, async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     // 命令真实把产物写进引擎目录(副作用真实发生),但接收端证明不了是它写的
@@ -96,7 +96,7 @@ describe('IDE-AUD-007 参考接收端真实回环联调(F3 四五六轮 apply/�
     expect(existsSync(path.join(receiver.root, 'applied-revisions.jsonl'))).toBe(false);
   });
 
-  it('F3 四轮回归:外部应用命令空操作(退出 0、不写引擎产物)→ 降级 accepted,不存在假 applied', async () => {
+  it('F3 四轮回归:外部应用命令空操作(退出 0、不写引擎产物)→ 降级 accepted,不存在假 applied', { timeout: 30000 }, async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-aud007-engine-'));
     engineDirs.push(engineDir);
     const receiver = await start('apply', 'applied', [

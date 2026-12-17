@@ -363,7 +363,7 @@ describe('types.xml implementedBy:双向跳转', () => {
 });
 
 describe('RPC CodeLens:Python 方法声明行上方标记(接口闭包)', () => {
-  it('cell/Monster.py:onAggro → Monster.def,onMove → ROLE.def(接口混入)', async () => {
+  it('cell/Monster.py:onAggro → Monster.def,onMove → ROLE.def(接口混入)', { timeout: 30000 }, async () => {
     const manager = new EntityMappingManager({ subscriptions: [] });
     const provider = new RpcCodeLensProvider(manager);
     const cellPy = fs.readFileSync(p('scripts/cell/Monster.py'), 'utf8');

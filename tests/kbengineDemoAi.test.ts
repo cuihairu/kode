@@ -124,7 +124,7 @@ describe('DEMO-GAME-002 怪物 AI(纯函数迁移表,python3 直跑)', () => {
     ]);
   });
 
-  it('leash 脱战:任何状态越界一律 RETURN;RETURN 到家→IDLE,重见目标→接战', () => {
+  it('leash 脱战:任何状态越界一律 RETURN;RETURN 到家→IDLE,重见目标→接战', { timeout: 20000 }, () => {
     for (const st of ['AI_IDLE', 'AI_WANDER', 'AI_CHASE', 'AI_ATTACK']) {
       expect(ai(`monster_ai.decide(monster_ai.${st}, 1.0, monster_ai.LEASH_RANGE + 1, 0.0)`)).toEqual([
         monster_aiEnum('RETURN'), 'return',

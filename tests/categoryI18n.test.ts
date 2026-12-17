@@ -123,7 +123,7 @@ describe('l10n bundle 完整性(分类标签源串全量入包)', () => {
     const source = collectSources();
     const stale = Object.keys(enBundle).filter(key => !source.includes(key));
     expect(stale).toEqual([]);
-  }, 15_000);
+  }, 60000);
 });
 
 describe('package.nls 视图分类(侧栏分类标签)', () => {

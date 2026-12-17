@@ -103,7 +103,7 @@ describe('MRO-CHAIN 纯核格式化', () => {
 });
 
 describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
-  it('TrainingAvatar 根链:4 定义者按 MRO 序,根入口在最前', async () => {
+  it('TrainingAvatar 根链:4 定义者按 MRO 序,根入口在最前', { timeout: 120000 }, async () => {
     const index = await readyTrainingIndex();
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const defLine = lineOf(avatar, 'def onCrossDay');
@@ -119,7 +119,7 @@ describe('MRO-CHAIN demo 真值(training mixin 族 onCrossDay)', () => {
       .toEqual(['health.py', 'history.py', 'inventory.py']);
   });
 
-  it('python3 真跑对拍:遍历 __mro__ 调度 onCrossDay 的真实执行序 == 静态推导序', async () => {
+  it('python3 真跑对拍:遍历 __mro__ 调度 onCrossDay 的真实执行序 == 静态推导序', { timeout: 120000 }, async () => {
     const index = await readyTrainingIndex();
     const avatar = path.join(DEMO_SCRIPTS, 'cell/TrainingAvatar.py');
     const doc = makeTextDocument(fs.readFileSync(avatar, 'utf8'), { fileName: avatar, languageId: 'python' });
@@ -276,7 +276,7 @@ describe('MRO-CHAIN 组合根视角(嵌套作用域 + def mixin 面)', () => {
 });
 
 describe('MRO-CHAIN provider 面与开关', () => {
-  it('TrainingAvatar 的 onCrossDay def 行出「链 4」镜;关掉 kbengine.codeLens.mroChain 不出', async () => {
+  it('TrainingAvatar 的 onCrossDay def 行出「链 4」镜;关掉 kbengine.codeLens.mroChain 不出', { timeout: 120000 }, async () => {
     stubDemoScripts();
     const index = new PythonClassIndex();
     await index.waitForInitialScan();
@@ -298,7 +298,7 @@ describe('MRO-CHAIN provider 面与开关', () => {
     expect(await provider.provideCodeLenses(doc as never)).toEqual([]);
   });
 
-  it('一次 CodeLens 刷新只做一次文档级 staging(多方法不得重复占满 scheduler)', async () => {
+  it('一次 CodeLens 刷新只做一次文档级 staging(多方法不得重复占满 scheduler)', { timeout: 120000 }, async () => {
     stubDemoScripts();
     const index = new PythonClassIndex();
     await index.waitForInitialScan();

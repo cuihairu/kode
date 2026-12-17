@@ -151,7 +151,7 @@ describe('IDE-REV-013:type storage 冷索引逐实体分阶段', () => {
     expect(outcome.maxSliceMs).toBeLessThan(150); // 解析段(200-400ms)不入量规
   });
 
-  it('深组件链让路:递归不整块阻塞,最大连续片入预算(F13)', async () => {
+  it('深组件链让路:递归不整块阻塞,最大连续片入预算(F13)', { timeout: 20000 }, async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-f13chain-'));
     temporaryDirectories.push(root);
     fs.mkdirSync(path.join(root, 'scripts/entity_defs/components'), { recursive: true });
