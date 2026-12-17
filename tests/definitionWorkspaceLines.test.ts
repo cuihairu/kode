@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
 import { getDefinitionEntries } from '../src/definitionWorkspace';
 
 // 批62 行覆盖:定义文件清单对"非普通文件条目"的跳过。
@@ -12,6 +13,7 @@ import { getDefinitionEntries } from '../src/definitionWorkspace';
 
 const p = (...segments: string[]) => path.join(root, ...segments);
 let root = '';
+let symlinksAvailable = false;
 
 beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-defws-lines-'));
@@ -24,8 +26,11 @@ beforeAll(() => {
   fs.writeFileSync(path.join(interfaces, 'IBase.def'), '<root>\n</root>\n', 'utf8');
 
   // 目录条目(已有覆盖)与两类链接条目
-  fs.symlinkSync(p('scripts', 'entity_defs', 'nested'), path.join(interfaces, 'Loop.def'));
-  fs.symlinkSync(path.join(interfaces, 'IBase.def'), path.join(interfaces, 'Linked.def'));
+  symlinksAvailable = supportsSymlinkCreation();
+  if (symlinksAvailable) {
+    fs.symlinkSync(p('scripts', 'entity_defs', 'nested'), path.join(interfaces, 'Loop.def'));
+    fs.symlinkSync(path.join(interfaces, 'IBase.def'), path.join(interfaces, 'Linked.def'));
+  }
 });
 
 afterAll(() => {
@@ -33,7 +38,7 @@ afterAll(() => {
 });
 
 describe('definitionWorkspace 定义文件清单的链接条目', () => {
-  it('符号链接的 .def 名不出现在接口清单中,普通文件照常列出', () => {
+  it.skipIf(!symlinksAvailable)('符号链接的 .def 名不出现在接口清单中,普通文件照常列出', () => {
     const interfaces = p('scripts', 'entity_defs', 'interfaces');
     const entries = getDefinitionEntries(root, 'interface');
 
@@ -50,7 +55,7 @@ describe('definitionWorkspace 定义文件清单的链接条目', () => {
     expect(entry.filePath).toBe(path.join(interfaces, 'IBase.def'));
   });
 
-  it('实体清单里链接名同样不会被当作未注册定义补入', () => {
+  it.skipIf(!symlinksAvailable)('实体清单里链接名同样不会被当作未注册定义补入', () => {
     // entity_defs 下只放一个链接形式的 Ghost.def:实体类别先按 entities.xml 建条目,
     // 再从未注册文件补齐——链接条目不得出现在补齐结果里。
     fs.symlinkSync(p('scripts', 'entity_defs', 'Hero.def'), p('scripts', 'entity_defs', 'Ghost.def'));

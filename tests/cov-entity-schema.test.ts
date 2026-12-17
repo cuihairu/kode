@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { supportsSymlinkCreation } from './helpers/symlinkCapability';
 import { EntityMappingManager, type EntityMapping } from '../src/entityMapping';
 import { DiagnosticScheduler } from '../src/backend/diagnosticScheduler';
 import { resetLanguageServiceMetrics } from '../src/languageServiceMetrics';
@@ -858,7 +859,9 @@ describe('entityMapping 散点分支', () => {
     ].join('\n'));
     fs.chmodSync(p('scripts/noperm'), 0o000);
     // 断链软链:walk 视其为 .py 文件但读盘 ENOENT → 该文件静默 continue
-    fs.symlinkSync('/nonexistent-kode-cov-target', p('scripts/broken.py'));
+    if (supportsSymlinkCreation()) {
+      fs.symlinkSync('/nonexistent-kode-cov-target', p('scripts/broken.py'));
+    }
 
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'cov', index: 0 }];
     stubWorkspace.findFiles = (async (raw?: unknown) => {
