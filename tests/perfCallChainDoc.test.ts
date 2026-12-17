@@ -362,15 +362,17 @@ const ANCHORS: Array<[string, number, string]> = [
   // Shared interface field (+1 at :117) push every probe +4; the registration
   // block (+19 at :634) pushes the python-context completion probe +19 more.
   // Re-probed at HEAD: 244->248, 317->321, 411->415, 159->163, 1052->1075.
-  ['src/activate/languageServices.ts', 248, "startLanguageServiceOperation('hover'"],
-  ['src/activate/languageServices.ts', 321, "startLanguageServiceOperation('definition'"],
+  // 2026-12-17: re-probed the full anchor set after subsequent service/index growth;
+  // the line literals below track current call sites, not the historical offsets above.
+  ['src/activate/languageServices.ts', 256, "startLanguageServiceOperation('hover'"],
+  ['src/activate/languageServices.ts', 329, "startLanguageServiceOperation('definition'"],
   // 2026-12-01 (ADVREV-R2 late folder re-arm): the activation-time gate
   // call moved below the folder handler (5 lines removed at the old spot,
   // +13 for the gate flag/helper and +19 in the folder handler): definition
   // probe 414 -> 409, python-context completion probe 977 -> 1004
   // (re-probed at the real position).
-  ['src/activate/languageServices.ts', 415, "startLanguageServiceOperation('definition'"],
-  ['src/activate/languageServices.ts', 163, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 423, "startLanguageServiceOperation('definition'"],
+  ['src/activate/languageServices.ts', 171, "startLanguageServiceOperation('completion'"],
   // 2026-11-27(index-ready inlay 刷新):装配区 +9 行(typeInlayHintsProviderInstance
   // 变量与 onIndexReady().finally fire 块)→ completion 打点锚 964→973(真位重探)。
   // 2026-12-02(ADVREV-R2 follow-up): the once-per-window start latch over the
@@ -378,7 +380,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-04(IDE-REF-005/006, 75d0122c): the entities.xml/alias.xml
   // references faces (+17 net at ~:898) move this probe 1010 -> 1025
   // (re-probed; the :936 hit is the alias probe, not this one).
-  ['src/activate/languageServices.ts', 1075, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 1105, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import
@@ -463,8 +465,8 @@ const ANCHORS: Array<[string, number, string]> = [
   // shifts both, the DiagnosticsShared interface entry (+1) shifts both too,
   // the second probe re-found at 256 — the block landed after the probes, not between them). Re-probed at HEAD; provenance
   // follows baseline lockstep.
-  ['src/activate/diagnostics.ts', 243, "startLanguageServiceOperation('diagnostics'"],
-  ['src/activate/diagnostics.ts', 256, "startLanguageServiceOperation('diagnostics'"],
+  ['src/activate/diagnostics.ts', 249, "startLanguageServiceOperation('diagnostics'"],
+  ['src/activate/diagnostics.ts', 262, "startLanguageServiceOperation('diagnostics'"],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的
@@ -525,8 +527,8 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-10 (KBE-PY-032): extension.ts gained one destructuring line and two
   // trigger lines (open immediate + change queued, all above the probes) ->
   // 584/696 -> 587/701, re-probed at HEAD; provenance follows baseline lockstep.
-  ['src/extension.ts', 587, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 701, 'flushQueued()'],
+  ['src/extension.ts', 596, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 710, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。
@@ -571,7 +573,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-04: i18n drain batch (58d822cac) rewrote inlay.ts comments to
   // english and shifted the block by +2 lines; anchor re-probed 62->64
   // (docs/perf/2026-baseline.md citation kept in lockstep)
-  ['src/languageProviders/inlay.ts', 64, 'getDocumentLines(document)'],
+  ['src/languageProviders/inlay.ts', 65, 'getDocumentLines(document)'],
   // 2026-11-08:「直接切」批次位移——navigation.ts Rust-first 派发块
   // (serveDefinitionFromRust await + 语料镜像前置,24→47)、completion.ts
   // Rust-first 包装层(provideCompletionRustFirst + lspCompletionToVscode,
@@ -616,7 +618,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-12 (CI anchor re-probe): provideHover sat at line 331 while the
   // anchor pinned 330, so the anchor-drift gate went red on every build;
   // re-probed 330->331, provenance follows the baseline lockstep.
-  ['src/languageProviders/hover.ts', 331, 'provideHover('],
+  ['src/languageProviders/hover.ts', 346, 'provideHover('],
   // 2026-11-29 (def module-split batch): interface def collection in the
   // python class index and the pushDefChain extraction in navigation.ts
   // added +1 line above the shared entry, shadowCompareDefinition call
@@ -694,7 +696,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // readiness wait (+6). True positions re-probed by text: 418->413, 953->961, 1309->1317.
   // 2026-12-12 (batch 160 createEntity dual landing): entity-create branch returns Location[]
   // (def + script class); branch sits BELOW this line, so 413 holds (net 0 here).
-  ['src/languageProviders/pythonDefinition.ts', 413, 'provideDefinitionTracedImpl'],
+  ['src/languageProviders/pythonDefinition.ts', 414, 'provideDefinitionTracedImpl'],
   // 2026-11-06(六):二次并入 origin main(KR-AUD-84 引擎整串开关表在 4725 后
   // +13)——层0 接收者段闸/withInitialScanTimeout/provideCompletionItems 锚点
   // 再 +13(真位重探 5146/5252/7063,出处随 baseline 锁步)。
@@ -707,7 +709,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-10 (IDXRECON P3): definition entry grew one health-snapshot log
   // line above, tier-0 comment anchor 1228->1234; re-probed at HEAD.
   // 2026-12-12 (batch 160): entity-create branch +1 -> 1317->1318.
-  ['src/languageProviders/pythonDefinition.ts', 1318, 'Tier-0 receiver-section gate'],
+  ['src/languageProviders/pythonDefinition.ts', 1319, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚
@@ -715,7 +717,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-10 (IDXRECON P3): first-scan fallback probe re-anchored with the
   // health-log line shift; re-probed at HEAD (872->878).
   // 2026-12-12 (batch 160): entity-create branch +1 -> 961->962.
-  ['src/languageProviders/pythonDefinition.ts', 962, 'withInteractiveScanBudget'],
+  ['src/languageProviders/pythonDefinition.ts', 963, 'withInteractiveScanBudget'],
   // 2026-11-06:IDE-LINT-012 快速修复边界——languageProviders.ts 在 receiver
   // 守卫 provider 前新增 receiverFromDiagnosticLine helper(区间归属提取)+
   // 提取块重写,+31 行,7007 后锚点随之 +31(真位重探 7038;其余 languageProviders
@@ -756,7 +758,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // PythonCompletionProvider 之前)→ 真位重探 1086→1134,出处随 baseline 锁步。
   // 2026-11-27(def-属性补全):completion.ts withDefPropertyCompletions 及其
   // 装配调用在 provideCompletionItems#2 前插入 +55 行 → 锚 1187→1242(真位重探)。
-  ['src/languageProviders/completion.ts', 1258, 'provideCompletionItems('],
+  ['src/languageProviders/completion.ts', 1261, 'provideCompletionItems('],
   // KR-AUD-04(DIA-1,2026-11-04):diagnosticScheduler.ts 统计面新增 errored
   // 字段(+4 行接口 +1 行初始化,全在诊断链锚点之前),本文件两个锚点 +5,
   // 出处随 baseline 锁步(baseline 的 :218/:248 本就指向注释行,越界面不受影响)
