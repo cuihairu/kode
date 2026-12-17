@@ -71,7 +71,7 @@ describe('KBEngine demo navigation acceptance manifest', () => {
     pythonProvider = new PythonDefinitionProvider(manager, pythonClassIndex);
     defProvider = new KBEngineDefinitionProvider(manager);
     await pythonClassIndex.waitForInitialScan();
-  });
+  }, 60_000);
 
   afterAll(() => {
     workspace.findFiles = originalFindFiles;

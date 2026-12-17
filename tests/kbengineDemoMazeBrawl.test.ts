@@ -25,7 +25,7 @@ describe('DEMO-GAME-064 maze brawl', () => {
     const combat = fs.readFileSync(path.join(templateRoot, 'entity_defs', 'interfaces', 'Combat.def'), 'utf8');
     expect(combat).toContain('<reqJoinMazeQueue><Exposed> true </Exposed></reqJoinMazeQueue>');
     const space = fs.readFileSync(path.join(templateRoot, 'base', 'Space.py'), 'utf8');
-    expect(space).toContain('self.cell.setupMaze()');
+    expect(space).toContain('self.cell.setupMaze(self.spaceIndex)');
     const entities = fs.readFileSync(path.join(templateRoot, 'entities.xml'), 'utf8');
     expect(entities).toContain('<MazeMgr hasBase="true"></MazeMgr>');
   });

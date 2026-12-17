@@ -7,7 +7,7 @@ describe('demo training workspace assembly', () => {
   it('combines the current template with training-only files and entity registrations', () => {
     const root = materializeDemoTrainingWorkspace();
     expect(path.basename(root)).toBe('kbengine_demo_assets');
-    expect(fs.existsSync(path.join(root, 'scripts', 'ChallengeBoss.py'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'scripts', 'cell', 'ChallengeBoss.py'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'scripts', 'cell', 'TrainingAvatar.py'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'scripts', 'common', 'training', 'mixins', 'health.py'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'navigation-cases.json'))).toBe(true);

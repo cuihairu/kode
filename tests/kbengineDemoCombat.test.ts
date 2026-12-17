@@ -23,7 +23,7 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(def).toMatch(/<experience>[\s\S]*?<Type>\s*UINT32\s*<\/Type>\s*<Flags>\s*BASE_AND_CLIENT\s*<\/Flags>/);
     // 基座结算 + 死亡回调 + 升级通知
     expect(def).toMatch(/<cellAddExperience>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/cellAddExperience>/);
-    expect(def).toMatch(/<onAvatarDead>\s*<\/onAvatarDead>/);
+    expect(def).toMatch(/<onAvatarDead>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/onAvatarDead>/);
     expect(def).toMatch(/<onLevelUp>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/onLevelUp>/);
   });
 
@@ -48,14 +48,16 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(cell).toMatch(/damage\s*=\s*int\(DEMO_AVATAR_DAMAGE\s*\*\s*mult\)/);
     expect(cell).toMatch(/target\.receiveDamage\(damage,\s*self\.id\)/);
     // cellapp 脚本无 destroyCellEntity(基座面 API),死亡只上报基座
-    expect(cell).toMatch(/base = getattr\(self,\s*"base",\s*None\)[\s\S]{0,120}base\.onAvatarDead\(\)/);
+    expect(cell).toMatch(/base = getattr\(self,\s*"base",\s*None\)[\s\S]{0,120}base\.onAvatarDead\(attackerId\)/);
     expect(cell).not.toMatch(/self\.destroyCellEntity\(\)/);
   });
 
   it('base/Avatar.py:销 cell+重生计时 + 经验/升级结算(基座持有)', () => {
     const base = read('scripts', 'base', 'Avatar.py');
-    expect(base).toMatch(/def\s+onAvatarDead\(self\)[\s\S]*destroyCellEntity\(\)[\s\S]*addTimer\(DEMO_RESPAWN_DELAY/);
-    expect(base).toMatch(/def\s+onTimer\(self,\s*timerID,\s*userArg\)[\s\S]*RESPAWN/);
+    // The current death flow tears down the cell and starts reincarnation;
+    // respawn occurs only after the player confirms or the reincarnation timer settles.
+    expect(base).toMatch(/def\s+onAvatarDead\(self,\s*attackerId=0\)[\s\S]*destroyCellEntity\(\)[\s\S]*addTimer\(DEMO_RESPAWN_DELAY,\s*0,\s*TIMER_REINCARNATE\)/);
+    expect(base).toMatch(/def\s+_settleReincarnate\(self,\s*confirmed\)[\s\S]*addTimer\(0\.5,\s*0,\s*TIMER_RESPAWN\)/);
     // DEMO-GAME-068: level-up step comes from the exported config tables (GameTables), not DemoConsts.
     expect(base).toMatch(/def\s+cellAddExperience\(self,\s*xp\)[\s\S]*newLevel\s*=\s*self\.experience\s*\/\/\s*GAME_GLOBAL\["levelUpStep"\]\s*\+\s*1/);
     expect(base).toMatch(/self\.client\.onLevelUp\(newLevel\)/);
