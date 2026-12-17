@@ -25,8 +25,9 @@ import { KodeCoreGate, DEFAULT_CORE_GATE_CONFIG } from '../src/backend/kodeCoreG
 import { setKodeCoreShadowGate, serveDefinitionFromRust } from '../src/backend/kodeCoreShadowFaces';
 import { Position, Uri, makeTextDocument, workspace } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
-const DEMO = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const DEMO = materializeDemoTrainingWorkspace();
 
 /** 二进制探测:CI 的 cargo build 产物 → 随包 bin;都缺 = 本地纯 Node 面,skip */
 function resolveProbeBinary(): string | null {

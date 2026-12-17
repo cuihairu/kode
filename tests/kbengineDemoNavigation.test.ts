@@ -6,8 +6,9 @@ import { KBEngineDefinitionProvider, PythonDefinitionProvider } from '../src/lan
 import { PythonClassIndex } from '../src/backend/pythonClassIndex';
 import { Position, Uri, makeTextDocument, workspace } from './helpers/vscodeStub';
 import { patternGlob } from './helpers/findPattern';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
-const DEMO = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
+const DEMO = materializeDemoTrainingWorkspace();
 const manifest = JSON.parse(fs.readFileSync(path.join(DEMO, 'navigation-cases.json'), 'utf8')) as {
   cases: Array<{
     id: string;
