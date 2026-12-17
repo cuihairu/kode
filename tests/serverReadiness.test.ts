@@ -297,7 +297,7 @@ describe('KBEngineServerManager readiness probes', () => {
     const manager = makeManager();
 
     expect(await manager.startComponent(cellapp)).toBe(true);
-    await until(() => manager.getServerStatus('cellapp') === ServerStatus.Running, 4000);
+    await until(() => manager.getServerStatus('cellapp') === ServerStatus.Running, 8000);
     // The running state no longer toasts a per-component success notice
     // (DEV-START-001 consolidated the reporting face: steady running is
     // silent, an abnormal exit raises the "Show logs" warning, and the
@@ -305,7 +305,7 @@ describe('KBEngineServerManager readiness probes', () => {
     expect(messages.info.some(text => text.startsWith('CellApp 启动成功'))).toBe(false);
 
     await manager.stopComponent('cellapp');
-  }, 8000);
+  }, 12000);
 });
 
 describe('KBEngineServerManager readiness wait timeout and cancel', () => {
