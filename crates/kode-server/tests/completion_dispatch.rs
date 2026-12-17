@@ -6,6 +6,10 @@ use serde_json::json;
 use kode_protocol::{error_codes, IncomingMessage, Notification, Request, RequestId};
 use kode_server::{handle_message, Outgoing, ServerState};
 
+fn file_uri(path: &std::path::Path) -> String {
+    kode_vfs::CanonicalUri::from_path(&path.to_string_lossy()).to_uri_string()
+}
+
 fn request(id: i64, method: &str, params: serde_json::Value) -> IncomingMessage {
     IncomingMessage::Request(Request {
         jsonrpc: "2.0".into(),
@@ -21,6 +25,17 @@ fn notification(method: &str, params: serde_json::Value) -> IncomingMessage {
         method: method.into(),
         params: Some(params),
     })
+}
+
+fn wait_for_index(state: &mut ServerState, ready: impl Fn(kode_server::index_queue::IndexQueueSnapshot) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !ready(state.index.snapshot()) && std::time::Instant::now() < deadline {
+        state.index.pump_budgeted_until(
+            16,
+            std::time::Instant::now() + std::time::Duration::from_millis(50),
+        );
+    }
+    assert!(ready(state.index.snapshot()), "index read did not settle: {:?}", state.index.snapshot());
 }
 
 fn initialize_message(id: i64) -> IncomingMessage {
@@ -295,8 +310,8 @@ fn did_close_keeps_disk_types_in_corpus() {
     std::fs::create_dir_all(&tmp).expect("mkdir");
     let types_body = "<root>\n\t<MYTYPE> UINT32 </MYTYPE>\n</root>\n";
     std::fs::write(tmp.join("types.xml"), types_body).expect("write types.xml");
-    let types_uri = format!("file://{}/types.xml", tmp.display());
-    let avatar_uri = format!("file://{}/entity_defs/Avatar.def", tmp.display());
+    let types_uri = file_uri(&tmp.join("types.xml"));
+    let avatar_uri = file_uri(&tmp.join("entity_defs/Avatar.def"));
 
     let mut state = ServerState::new();
     handle_message(
@@ -306,7 +321,7 @@ fn did_close_keeps_disk_types_in_corpus() {
             "initialize",
             json!({
                 "processId": 1234,
-                "rootUri": format!("file://{}", tmp.display()),
+                "rootUri": file_uri(&tmp),
                 "capabilities": {}
             }),
         ),
@@ -332,6 +347,7 @@ fn did_close_keeps_disk_types_in_corpus() {
             json!({ "textDocument": { "uri": types_uri } }),
         ),
     );
+    wait_for_index(&mut state, |snapshot| snapshot.ingest_signature > 0);
     handle_message(
         &mut state,
         notification(
@@ -368,8 +384,8 @@ fn did_close_of_deleted_file_drops_corpus() {
     let tmp = std::env::temp_dir().join(format!("kode-close-gone-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("mkdir");
-    let types_uri = format!("file://{}/types.xml", tmp.display());
-    let avatar_uri = format!("file://{}/entity_defs/Avatar.def", tmp.display());
+    let types_uri = file_uri(&tmp.join("types.xml"));
+    let avatar_uri = file_uri(&tmp.join("entity_defs/Avatar.def"));
     std::fs::write(
         tmp.join("types.xml"),
         "<root>\n\t<MYTYPE> UINT32 </MYTYPE>\n</root>\n",
@@ -384,7 +400,7 @@ fn did_close_of_deleted_file_drops_corpus() {
             "initialize",
             json!({
                 "processId": 1234,
-                "rootUri": format!("file://{}", tmp.display()),
+                "rootUri": file_uri(&tmp),
                 "capabilities": {}
             }),
         ),
@@ -411,6 +427,7 @@ fn did_close_of_deleted_file_drops_corpus() {
             json!({ "textDocument": { "uri": types_uri } }),
         ),
     );
+    wait_for_index(&mut state, |snapshot| snapshot.ingest_removed > 0);
     handle_message(
         &mut state,
         notification(
