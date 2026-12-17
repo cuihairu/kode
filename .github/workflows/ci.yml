@@ -270,6 +270,8 @@ jobs:
 
     # 工具链版本由 rust-toolchain.toml 钉死（1.99.0），rustup 进入该目录后
     # rustup 首次调用自动安装工具链组件（rust-toolchain.toml 声明）。
+    - name: Check generated KBEngine demo fixture
+      run: python scripts/sync-demo-fixture.py --check
     - name: 运行 Rust 测试并生成覆盖率（全 workspace，唯一执行点）
       timeout-minutes: 25
       # 门禁口径 = cargo test --workspace --all-targets --no-fail-fast（QA 计划批0 的实测口径）：

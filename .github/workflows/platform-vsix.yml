@@ -93,6 +93,8 @@ jobs:
         run: |
           echo 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld' >> "$GITHUB_ENV"
           echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld' >> "$GITHUB_ENV"
+      - name: Check generated KBEngine demo fixture
+        run: python scripts/sync-demo-fixture.py --check
       - name: Native Rust correctness tests
         run: >-
           cargo test --locked --target '${{ matrix.rust }}' --lib
