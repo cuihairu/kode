@@ -104,7 +104,7 @@ export function smokeBinaries(directory, target) {
   });
   if (!/kode-kbengine\s+\d+\./.test(cli.stdout)) { throw new Error(`Invalid CLI version: ${cli.stdout}`); }
   const schema = run(path.resolve(directory, `kode-kbengine${suffix}`), [
-    'schema', 'validate', '--project', path.resolve('tests/fixtures/kbengine-demo-assets'),
+    'schema', 'validate', '--project', path.resolve('templates/assets'),
     '--defaults', path.resolve('crates/kode-kbengine/tests/fixtures/messages_fixed_defaults.xml'),
   ], { encoding: 'utf8', stdio: 'pipe', timeout: 20000 });
   const report = JSON.parse(schema.stdout);
@@ -129,7 +129,7 @@ export function smokeBinaries(directory, target) {
     JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }),
     JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
   ].join('\n') + '\n';
-  const mcp = run(path.resolve(directory, `kode-mcp${suffix}`), [path.resolve('tests/fixtures/kbengine-demo-assets')], {
+  const mcp = run(path.resolve(directory, `kode-mcp${suffix}`), [path.resolve('templates/assets')], {
     input: mcpInput, encoding: 'utf8', stdio: 'pipe', timeout: 60000, maxBuffer: 4 * 1024 * 1024,
   });
   const mcpReplies = mcp.stdout.split('\n').filter(Boolean)

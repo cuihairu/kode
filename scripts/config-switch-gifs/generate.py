@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SWITCHES = ROOT / "scripts/config-switch-gifs/switches.json"
 OUTPUT = ROOT / "docs/public/config-switch-gifs"
-DEMO_ASSETS = ROOT / "tests/fixtures/kbengine-demo-assets"
+DEMO_ASSETS = ROOT / "templates/assets"
 # Screenshot workspace/frames directory (kept with --keep). When several sessions
 # share this tree, or captures run concurrently, point KODE_GIF_CAP at a private
 # directory per session so shared vscode-profile and staging areas do not step on

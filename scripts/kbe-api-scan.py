@@ -13,7 +13,7 @@ Output: JSON (``--json PATH``) plus a deterministic Markdown report on stdout.
 Stdlib only; deterministic ordering everywhere (sorted keys, sorted files).
 
 Usage:
-    python3 scripts/kbe-api-scan.py tests/fixtures/kbengine-demo-assets \
+    python3 scripts/kbe-api-scan.py templates/assets \
         templates/assets --json docs/knowledge/api-usage-stats.json
 """
 

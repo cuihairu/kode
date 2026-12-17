@@ -262,7 +262,7 @@ function smoke({ target }) {
     request({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   // The first argument is the asset root; feed the same demo assets the Rust
   // e2e suite uses so the index is real rather than empty.
-  const assets = path.join(root, 'tests', 'fixtures', 'kbengine-demo-assets');
+  const assets = path.join(root, 'templates', 'assets');
   const result = spawnSync(executable, [assets], {
     input,
     encoding: 'utf8',

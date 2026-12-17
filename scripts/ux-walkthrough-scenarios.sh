@@ -4,7 +4,7 @@
 # 用法: scripts/ux-walkthrough-scenarios.sh <outdir>
 #   生成:
 #     1-empty/              空工作区(零文件)
-#     2-valid-project/      有效 KBEngine 项目(demo 资产:8 def + 完整 res/server)
+#     2-valid-project/      有效 KBEngine 项目(仓库模板资产 + 完整 res/server)
 #     3-missing-config/     缺配置(scripts/defs 在,res/server 引擎配置整体缺席)
 #     4-backend-unavailable/后端不可用(引擎配置指向 127.0.0.1:13306,无监听)
 #
@@ -14,7 +14,7 @@ set -euo pipefail
 
 OUT="${1:?usage: ux-walkthrough-scenarios.sh <outdir>}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
-FIX="$SRC/tests/fixtures/kbengine-demo-assets"
+FIX="$SRC/templates/assets"
 
 if [ ! -d "$FIX" ]; then
   echo "fixture missing: $FIX" >&2
