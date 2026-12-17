@@ -889,7 +889,7 @@ fn message_map_defaults_entry_and_alias_ops() {
 
 fn demo_schema() -> kode_kbengine_schema::Schema {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/kbengine-demo-assets");
+        .join("../../templates/assets");
     kode_kbengine_schema::build_schema_from_project(
         &root,
         Some(&engine_defaults_xml()),
