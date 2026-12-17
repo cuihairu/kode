@@ -161,6 +161,42 @@ async function main(): Promise<void> {
       path.join(extensionDevelopmentPath, '.vscode-test', 'extensions')
     ];
   }
+  // CFG-GETCHAIN-003: verify the generated config_gen.pyi is consumed by the
+  // installed Pylance extension, not only by the pure stub generator tests.
+  const configGetChainPylanceMode = process.argv.includes('--pylance-config');
+  if (configGetChainPylanceMode) {
+    process.env.KODE_ELECTRON_SUITE = 'pylanceconfig';
+    const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-pylance-config-getchain-'));
+    workspacePath = temporaryRoot;
+    fs.mkdirSync(path.join(temporaryRoot, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(temporaryRoot, '.vscode'), { recursive: true });
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'entities.xml'), '<root><Avatar hasBase="true" hasCell="true"></Avatar></root>');
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'config_probe.py'), [
+      'from config_gen import config',
+      '',
+      'def read_hp():',
+      '    hp_value = config.get("hp")',
+      '    return hp_value',
+      '',
+      'def read_name():',
+      '    name_value = config["name"]',
+      '    return name_value',
+      ''
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, '.vscode', 'settings.json'), JSON.stringify({
+      'kbengine.showFinalConfigOnOpen': false,
+      'kbengine.configData.schemas': {
+        config: { keys: { hp: 'int', name: 'str' } }
+      },
+      'kbengine.python.stubExport': true,
+      'python.analysis.stubPath': '.kbengine/stubs'
+    }, null, 2));
+    pylLaunchArgs = [
+      '--extensions-dir', path.join(os.homedir(), '.vscode', 'extensions'),
+      '--user-data-dir', path.join(extensionDevelopmentPath, '.vscode-test', 'pylance-config-getchain-user-data')
+    ];
+    process.on('exit', () => fs.rmSync(temporaryRoot, { recursive: true, force: true }));
+  }
   // IDE-LIV-003..007 真机运行观测联验:工作区=KODE_LIV_WORKSPACE(引擎资产根,
   // 供 LIV-007 源码解析),引擎日志目录=KODE_LIV_ENGINE_LOG_DIR,证据出=
   // KODE_LIV_OUT;引擎须已在本机运行(组件发现走真实广播)。

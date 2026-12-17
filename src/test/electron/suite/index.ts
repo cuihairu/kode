@@ -63,6 +63,8 @@ export function run(): Promise<void> {
                     ? file === 'exec008Live.test.js'
                   : suite === 'pylance'
                     ? file === 'pylanceStubPriority.test.js'
+                      : suite === 'pylanceconfig'
+                        ? file === 'configGetChainPylance.test.js'
                   : suite === 'pylancewire'
                     ? file === 'pylanceWire.test.js'
                     : suite === 'hrrender'
