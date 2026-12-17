@@ -23,6 +23,7 @@ import {
 // 格式化半边 + 切换命令半边;mtime 呈现面用例在 hotReloadFileStateLens。
 
 // 固定钟:今天=2026-11-17 10:20:30 本地时间,格式断言不随真时钟漂移。
+const comparablePath = (value: string): string => value.replace(/\\/g, '/');
 const NOW = new Date(2026, 10, 17, 10, 20, 30).getTime();
 const TODAY_90501 = new Date(2026, 10, 17, 9, 5, 1).getTime();
 const YESTERDAY_235959 = new Date(2026, 10, 16, 23, 59, 59).getTime();
@@ -90,7 +91,7 @@ describe('base↔cell 切换命令(FILE-TIME-001 快捷键半边)', () => {
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_CELL_COMMAND);
     expect(windowState.showTextDocumentCalls).toHaveLength(1);
     const opened = windowState.showTextDocumentCalls[0].document as { fsPath: string };
-    expect(opened.fsPath).toBe(join(root, 'scripts', 'cell', 'Hero.py'));
+    expect(comparablePath(opened.fsPath)).toBe(comparablePath(join(root, 'scripts', 'cell', 'Hero.py')));
   });
 
   it('反向 cell→base 同链(openBase)', async () => {
@@ -101,7 +102,7 @@ describe('base↔cell 切换命令(FILE-TIME-001 快捷键半边)', () => {
     } as never;
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_BASE_COMMAND);
     const opened = windowState.showTextDocumentCalls[0].document as { fsPath: string };
-    expect(opened.fsPath).toBe(join(root, 'scripts', 'base', 'Hero.py'));
+    expect(comparablePath(opened.fsPath)).toBe(comparablePath(join(root, 'scripts', 'base', 'Hero.py')));
   });
 
   it('同侧键翻转:已在 cell 侧按 openCell → 跳另一侧 base(2026-11-27 用户令)', async () => {
@@ -113,7 +114,7 @@ describe('base↔cell 切换命令(FILE-TIME-001 快捷键半边)', () => {
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_CELL_COMMAND);
     expect(windowState.showTextDocumentCalls).toHaveLength(1);
     const opened = windowState.showTextDocumentCalls[0].document as { fsPath: string };
-    expect(opened.fsPath).toBe(join(root, 'scripts', 'base', 'Hero.py'));
+    expect(comparablePath(opened.fsPath)).toBe(comparablePath(join(root, 'scripts', 'base', 'Hero.py')));
   });
 
   it('同侧键翻转:已在 base 侧按 openBase → 跳另一侧 cell', async () => {
@@ -124,7 +125,7 @@ describe('base↔cell 切换命令(FILE-TIME-001 快捷键半边)', () => {
     } as never;
     await commands.executeCommand(KBENGINE_PROCESS_OWNERSHIP_OPEN_BASE_COMMAND);
     const opened = windowState.showTextDocumentCalls[0].document as { fsPath: string };
-    expect(opened.fsPath).toBe(join(root, 'scripts', 'cell', 'Hero.py'));
+    expect(comparablePath(opened.fsPath)).toBe(comparablePath(join(root, 'scripts', 'cell', 'Hero.py')));
   });
 
   it('同侧键对端缺位:按翻转后的侧如实提示', async () => {

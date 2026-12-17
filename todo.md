@@ -45,6 +45,7 @@ TEST-DEMO-SRC 阶段86（2026-12-18）：根移除扇出测试原用 POSIX 根 `
 TEST-DEMO-SRC 阶段87（2026-12-18）：在阶段74 Windows 夹具修正后再次执行完整 Vitest（报告存于系统临时目录，避免污染仓库扫描）：1167 files，45 failed、77 failed tests、186 skipped；错误分类含 30 项超时、46 项断言失败、1 项文件系统错误。相比阶段74 的 72 个失败文件/129 个失败测试减少 27 个文件/52 项测试；symlink 失败不再出现。总门禁仍未通过，需继续逐项排查剩余稳定失败并处理四 worker 超时/并发负载。
 TEST-DEMO-SRC 阶段88（2026-12-18）：`scanExcludeGlobs` 的四条用例在 Windows 只因 `path.relative` 返回反斜杠而与 POSIX 夹具不等；测试统一把相对路径转为 `/` 后比较，不改 glob 生产逻辑。该文件 5/5 通过，`git diff --check` 通过。
 TEST-DEMO-SRC 阶段89（2026-12-18）：`protocolPcapActions` 三个真实子进程测试固定使用 `/bin/sh`、`/bin/sleep`，导致 Windows 将启动失败误当进程语义；改用跨平台 `process.execPath -e` 覆盖 stdout、stderr/exit code 与超时终止。该文件 16/16、`git diff --check` 通过。
+TEST-DEMO-SRC 阶段90（2026-12-18）：`fileModifiedLens` 的打开目标断言比较 Windows Uri.fsPath 的正斜杠表示与 Node `path.join` 的反斜杠结果；测试比较路径分隔符统一后的身份。该文件 13/13、`git diff --check` 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
