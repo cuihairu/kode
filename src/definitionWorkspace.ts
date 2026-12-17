@@ -1606,7 +1606,9 @@ export function defBufferStampForRoot(root: string): string {
     }
     const version = typeof doc.version === 'number' ? doc.version : 0;
     const dirty = doc.isDirty === true ? 1 : 0;
-    parts.push(`${relative}#${version}#${dirty}`);
+    // Cache signatures are serialized identifiers; keep them platform-neutral
+    // so the same open document has the same key on Windows and POSIX.
+    parts.push(`${relative.replace(/\\/g, '/')}#${version}#${dirty}`);
   }
   return parts.sort().join('|');
 }

@@ -34,6 +34,7 @@ TEST-DEMO-SRC 阶段75（2026-12-18）：将同一 symlink 能力门控补到定
 TEST-DEMO-SRC 阶段76（2026-12-18）：复跑全量后确认 `coreRediscover`/`coreRediscoverMirror` 6 项失败是二进制 fixture 固定写 ELF 且遗漏 Windows `.exe` 后缀；按当前平台生成 PE `MZ` 头和实际可执行名，模拟生产 `nativeBinary` 的平台校验。两个文件 10/10 通过，`git diff --check` 通过。
 TEST-DEMO-SRC 阶段77（2026-12-18）：全量 JSON 报告确认 `defMd5Check` 缺失 base/cell component 的断言来自测试替身将 Windows 原生反斜杠路径按 POSIX 子串匹配；在替身匹配前统一为 `/`。`tests/defMd5Check.test.ts` 26 passed、1 skipped，`git diff --check` 通过。
 TEST-DEMO-SRC 阶段78（2026-12-18）：全量报告中的实体扫描顺序回归在 Windows 暴露 `normalizeLookupPath` 会折叠大小写，导致用不区分大小写的身份路径排序而非原始路径码点排序。实体首扫排序现在只统一分隔符并保留原文件名大小写；`entityMappingScanOrder` 1/1、`tsc -p . --noEmit`、`git diff --check` 通过。
+TEST-DEMO-SRC 阶段79（2026-12-18）：修正 `defBufferStampForRoot` 在 Windows 将 `path.relative` 的反斜杠直接纳入缓存键的问题，序列化前统一为 `/`，使相同 DEF 文档签名跨平台稳定。`cellDataDirtyDef` 10/10、`tsc -p . --noEmit`、`git diff --check` 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
