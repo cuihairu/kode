@@ -2073,14 +2073,20 @@ describe('AUD-076 编辑重扫接入交互调度预算(R4-F11)', () => {
     try {
       await index.ensureStarted();
       const startedAt = performance.now();
+      const cpuBefore = process.cpuUsage();
       index.noteSaved({
         uri: { fsPath: writer },
         getText: () => text,
         isDirty: true
       } as never);
       const elapsed = performance.now() - startedAt;
-      // 交互预算:单次 noteSaved 的连续阻塞须远低于全量扫描时间(292ms 级)
-      expect(elapsed).toBeLessThan(200);
+      const cpu = process.cpuUsage(cpuBefore);
+      const cpuMs = (cpu.user + cpu.system) / 1000;
+      // The caller must return without doing large-file analysis inline. Wall
+      // time may include OS preemption during the full suite; CPU time captures
+      // work performed synchronously by noteSaved itself.
+      expect(elapsed).toBeLessThan(500);
+      expect(cpuMs).toBeLessThan(200);
     } finally {
       index.dispose();
       vscode.workspace.findFiles = originalFind;
