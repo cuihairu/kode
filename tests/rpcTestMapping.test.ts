@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   extractPytestFailureLocation,
@@ -147,8 +148,9 @@ describe('rpcMappingCandidatesForFile(映射文件候选)', () => {
   });
 
   it('resolveMappedCasePath:相对节点按运行 cwd 落绝对路径', () => {
-    expect(resolveMappedCasePath('/ws/scripts', 'tests/test_x.py'))
-      .toBe('/ws/scripts/tests/test_x.py');
+    const cwd = path.resolve('/ws/scripts');
+    expect(resolveMappedCasePath(cwd, 'tests/test_x.py'))
+      .toBe(path.resolve(cwd, 'tests/test_x.py'));
     expect(resolveMappedCasePath('/ws/scripts', '/abs/test_x.py'))
       .toBe('/abs/test_x.py');
   });
