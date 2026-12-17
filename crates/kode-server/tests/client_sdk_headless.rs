@@ -1,7 +1,7 @@
 //! client-sdk-gen headless 收集面(client_sdk::generate_sdk_headless):
 //! entities.xml 登记序(平铺+分节/首条去重)→ def 读取 → 组件闭包
-//! (components/ 优先 interfaces/ 回落)→ types.xml。语料=真实夹具
-//! tests/fixtures/kbengine-demo-assets(与 bin 同路径);生成核心与 RPC
+//! (components/ 优先 interfaces/ 回落)→ types.xml。语料直接读取官方
+//! 模板 `templates/assets`;生成核心与 RPC
 //! dispatch 共用同一 `generate` 函数,双入口零分叉(核心面断言在
 //! client_sdk_dispatch.rs,此处只钉收集装配面)。
 
@@ -12,7 +12,7 @@ use kode_server::client_sdk::{
 };
 
 fn demo_assets_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/kbengine-demo-assets")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/assets")
 }
 
 fn file_names(files: &[kode_server::client_sdk::ClientSdkCliFile]) -> Vec<String> {

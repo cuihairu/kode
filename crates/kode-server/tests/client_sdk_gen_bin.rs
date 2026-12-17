@@ -1,13 +1,13 @@
 //! client-sdk-gen CLI 冒烟(COV-007):`CARGO_BIN_EXE_` 真实拉起二进制,
 //! 走 main 全链(参数解析 → 校验 → generate_sdk_headless → 落盘报告)。
-//! 语料=真实夹具 tests/fixtures/kbengine-demo-assets(与 headless 面同源);
+//! 语料直接读取官方模板 `templates/assets`(与 headless 面同源);
 //! 输出一律进临时目录,绝不回写夹具。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn demo_assets_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/kbengine-demo-assets")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/assets")
 }
 
 fn run_bin(args: &[&str]) -> (bool, String, String) {
