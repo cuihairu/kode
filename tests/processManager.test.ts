@@ -307,7 +307,7 @@ describe('processManager 平台臂(WIN-3)与 taskkill 回落', () => {
       expect(child).toBeInstanceOf(FakeChild);
       expect(spawns).toHaveLength(1);
       // 整行走 ComSpec + /d /c,@ 前缀在引号外(escape 修饰符)
-      expect(child.spawnargs?.[0]).toBe('cmd.exe');
+      expect(child.spawnargs?.[0]).toBe(process.env.ComSpec || 'cmd.exe');
       expect(child.spawnargs?.[1]).toBe('/d');
       expect(child.spawnargs?.[2]).toBe('/c');
       const line = String(child.spawnargs?.[3]);
