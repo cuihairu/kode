@@ -249,15 +249,18 @@ describe('最终配置默认开启(批112 默认开启令)', () => {
 });
 
 describe('激活期 debug.json 缺失自动生成(批143)', () => {
-  it('工作区没有配置文件时生成带注释骨架,生效工作目录与来源落输出通道', () => {
+  it('工作区没有配置文件时生成带注释骨架,生效工作目录与来源落输出通道', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-ext-debugcfg-'));
     fs.writeFileSync(path.join(root, 'start_server.bat'), '@echo off\n');
+    const originalFindFiles = workspace.findFiles;
+    workspace.findFiles = (async () => [Uri.file(path.join(root, 'scripts', 'entity_defs', 'Avatar.def'))]) as typeof workspace.findFiles;
     workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     const context = makeContext();
     try {
       activate(context);
 
       const configPath = path.join(root, '.kbengine', 'debug.json');
+      await until(() => fs.existsSync(configPath));
       expect(fs.existsSync(configPath)).toBe(true);
       const content = fs.readFileSync(configPath, 'utf8');
       // 骨架是 JSONC:注释说明字段含义,剥注释后仍是合法 JSON
@@ -276,6 +279,7 @@ describe('激活期 debug.json 缺失自动生成(批143)', () => {
       expect(fs.readFileSync(configPath, 'utf8')).toBe(content);
     } finally {
       disposeAll(context);
+      workspace.findFiles = originalFindFiles;
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
