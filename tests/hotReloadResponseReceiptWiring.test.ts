@@ -289,15 +289,16 @@ describe('setupHotReload accepted 回执接线(IDE-REV-022)', () => {
     expected: 'accepted' | 'sent-unverified'
   ): Promise<void> => {
     const key = { rootId: '/ws', targetId: 't1' };
+    const stateFile = file.replace(/\\/g, '/');
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
-      const outcome = store.get(key, file)?.outcome;
+      const outcome = store.get(key, stateFile)?.outcome;
       if (outcome === expected) {
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 10));
     }
-    expect(store.get(key, file)?.outcome).toBe(expected);
+    expect(store.get(key, stateFile)?.outcome).toBe(expected);
   };
 
   it('真实接收端 accepted 回包(真 wire):火线路径升格 accepted', async () => {
@@ -306,12 +307,13 @@ describe('setupHotReload accepted 回执接线(IDE-REV-022)', () => {
       const clock = makeTimers();
       const store = new HotReloadTargetStateStore({ now: () => 7 });
       const realFile = path.join(receiver.root, 'Avatar.py');
+      const wireFile = realFile.replace(/\\/g, '/');
       writeFileSync(realFile, 'class Avatar:\n    pass\n', 'utf8');
       enableHotReload();
       setupHotReload(
         makeContext(),
         async (_name, sendOptions) => {
-          const response = await realHttpPost(receiver.port, JSON.stringify({ files: [realFile] }));
+          const response = await realHttpPost(receiver.port, JSON.stringify({ files: [wireFile] }));
           sendOptions?.onHttpResponse?.(response);
           return true;
         },
@@ -333,7 +335,7 @@ describe('setupHotReload accepted 回执接线(IDE-REV-022)', () => {
     } finally {
       receiver.dispose();
     }
-  });
+  }, 15_000);
 
   it('真实接收端非 JSON 回包(真 wire):已送达但保持未确认', async () => {
     const receiver = await startReferenceReceiver('stage', 'echo');
@@ -341,12 +343,13 @@ describe('setupHotReload accepted 回执接线(IDE-REV-022)', () => {
       const clock = makeTimers();
       const store = new HotReloadTargetStateStore({ now: () => 7 });
       const realFile = path.join(receiver.root, 'Avatar.py');
+      const wireFile = realFile.replace(/\\/g, '/');
       writeFileSync(realFile, 'class Avatar:\n    pass\n', 'utf8');
       enableHotReload();
       setupHotReload(
         makeContext(),
         async (_name, sendOptions) => {
-          const response = await realHttpPost(receiver.port, JSON.stringify({ files: [realFile] }));
+          const response = await realHttpPost(receiver.port, JSON.stringify({ files: [wireFile] }));
           sendOptions?.onHttpResponse?.(response);
           return true;
         },
@@ -368,7 +371,7 @@ describe('setupHotReload accepted 回执接线(IDE-REV-022)', () => {
     } finally {
       receiver.dispose();
     }
-  });
+  }, 15_000);
 
   it.each([false, true])('HR-WATCH-011 回执按发送代际入账（新版先到=%s）', async newestFirst => {
     const clock = makeTimers();

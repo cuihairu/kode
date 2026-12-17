@@ -56,6 +56,7 @@ TEST-DEMO-SRC 阶段97（2026-12-18）：修复 `extension.misc` 激活期 debug
 TEST-DEMO-SRC 阶段98（2026-12-18）：修正 `extensionNoFolderLifecycle` Windows 路径夹具：晚加入工作区的文档和根原来用 POSIX `/late-root`，与生产事件处理的 native `path.sep` 身份比较不符；改用 `path.resolve`/`path.join` 并模拟 VS Code 在事件前更新 workspaceFolders。该文件 4/4 通过。
 TEST-DEMO-SRC 阶段99（2026-12-18）：`gitHistoryDiffGapArms` 的“POSIX 文件名含字面反斜杠”补臂在 Windows 不可表达：`pathApiFor` 会把反斜杠解释为 Win32 分隔符，返回 `a/b.py` 合理；用例仅在 Win32 跳过，POSIX 上仍执行原拒绝断言。该文件 4 passed、1 skipped。
 TEST-DEMO-SRC 阶段100（2026-12-18）：`hotfixSpellingGate` 全仓门逐个同步读取 6,834 个文件，Windows 上同步阻塞 112s，触发 Vitest 默认 5s 超时且阻塞计时器；改为最多 128 个并发的异步读取并排序结果，审计文件范围与二进制跳过规则不变。该文件 2/2 通过，总耗时 4.57s。
+TEST-DEMO-SRC 阶段101（2026-12-18）：修正热更两组真实 HTTP 回执验收的 Windows 测试契约：生产热更流水线把文件身份序列化为 `/`，但测试替身向接收端发送 Win32 `\` 路径，接收端按协议原样回显后无法与规范路径匹配，台账因此保持 sent-unverified。真实接收端请求改用规范 wire path、台账查询也按规范路径读取；四个启动子进程的 wire 用例预算调至 15s。Applied/receipt 两文件 25/25 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 

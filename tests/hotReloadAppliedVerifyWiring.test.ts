@@ -363,13 +363,15 @@ describe('setupHotReload applied 核验接线(IDE-REV-023)', () => {
     sentDigest?: string
   ): Promise<void> => {
     enableHotReload();
+    // The hot-reload pipeline sends canonical slash-separated paths on every host.
+    const wireFile = realFile.replace(/\\/g, '/');
     setupHotReload(
       makeContext(),
       async (_name, sendOptions) => {
         // F3 三轮:发送方冻结 digest 随报文下发(sender_digests)
-        const body: Record<string, unknown> = { files: [realFile] };
+        const body: Record<string, unknown> = { files: [wireFile] };
         if (sentDigest !== undefined) {
-          body.sender_digests = { [realFile]: sentDigest };
+          body.sender_digests = { [wireFile]: sentDigest };
         }
         const response = await realHttpPost(receiver.port, JSON.stringify(body));
         sendOptions?.onHttpResponse?.(response);
@@ -408,14 +410,15 @@ describe('setupHotReload applied 核验接线(IDE-REV-023)', () => {
       // 真实文件放进接收端暂存根;产物落位=根内相对路径映射(此处即 basename),
       // 不再回落「绝对路径全结构展开」。
       const realFile = path.join(receiver.root, 'Avatar.py');
+      const stateFile = realFile.replace(/\\/g, '/');
       writeFileSync(realFile, CONTENT, 'utf8');
       const store = new HotReloadTargetStateStore({ now: () => 5 });
       const sentDigest = createHash('sha256').update(Buffer.from(CONTENT, 'utf8')).digest('hex');
       await wireRealReceiver(receiver, store, makeTimers(), realFile, sentDigest);
       await flush();
-      await waitFor(() => store.get(KEY, realFile)?.outcome === 'applied');
+      await waitFor(() => store.get(KEY, stateFile)?.outcome === 'applied');
 
-      const record = store.get(KEY, realFile);
+      const record = store.get(KEY, stateFile);
       expect(record?.outcome).toBe('applied');
       expect(record?.detail).toContain('digest 一致');
       // 接收端重算的 digest 与所发内容一致(真实 wire 双证)
@@ -428,7 +431,7 @@ describe('setupHotReload applied 核验接线(IDE-REV-023)', () => {
       receiver.dispose();
       rmSync(engineDir, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
   it('真实接收端 digest 不符回包(真 wire):保持未确认并注解阻塞', async () => {
     const engineDir = mkdtempSync(path.join(os.tmpdir(), 'kode-rev023-engine-'));
@@ -439,14 +442,15 @@ describe('setupHotReload applied 核验接线(IDE-REV-023)', () => {
       // 真实文件放进接收端暂存根;产物落位=根内相对路径映射(此处即 basename),
       // 不再回落「绝对路径全结构展开」。
       const realFile = path.join(receiver.root, 'Avatar.py');
+      const stateFile = realFile.replace(/\\/g, '/');
       writeFileSync(realFile, CONTENT, 'utf8');
       const store = new HotReloadTargetStateStore({ now: () => 5 });
       const sentDigest = createHash('sha256').update(Buffer.from(CONTENT, 'utf8')).digest('hex');
       await wireRealReceiver(receiver, store, makeTimers(), realFile, sentDigest);
       await flush();
-      await waitFor(() => (store.get(KEY, realFile)?.detail ?? '').includes('digest 与所发内容不符'));
+      await waitFor(() => (store.get(KEY, stateFile)?.detail ?? '').includes('digest 与所发内容不符'));
 
-      const record = store.get(KEY, realFile);
+      const record = store.get(KEY, stateFile);
       expect(record?.outcome).toBe('sent-unverified');
       expect(record?.detail).toContain('applied 核验阻塞');
       rmSync(path.dirname(realFile), { recursive: true, force: true });
@@ -454,5 +458,5 @@ describe('setupHotReload applied 核验接线(IDE-REV-023)', () => {
       receiver.dispose();
       rmSync(engineDir, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 });
