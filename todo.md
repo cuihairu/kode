@@ -27,7 +27,7 @@ TEST-DEMO-SRC 阶段68（2026-12-17）：MCP/KBE CLI crate 内部真实数据测
 TEST-DEMO-SRC 阶段69（2026-12-17）：Client SDK headless 与真实 CLI 验收改为读取 `templates/assets`；实体预期从注册表动态生成，unregistered Critical 排除与合并类型输出仍受测。`client_sdk_headless` 4/4、`client_sdk_gen_bin` 4/4 通过。
 TEST-DEMO-SRC 阶段70（2026-12-17）：拓扑校验 CLI 的“无清单项目”腿改指向官方模板目录；成功/缺 dbmgr 的隔离 topology fixture 保持独立。`process_topology_bin` 3/3 通过。
 TEST-DEMO-SRC 阶段71（2026-12-17）：拓扑核心单测不再读合并训练镜像；Avatar/Monster/Account 从模板读取，TrainingAvatar/TrainingMonster/EliteMonster 从独立 training overlay 读取。`process_topology_units` 27/27 通过。
-TEST-DEMO-SRC 阶段72（2026-12-17）：清除已迁移消费者后的旧全量训练镜像及同步脚本；CI Rust/VSIX 与 package test 门禁不再依赖镜像同步检查，`TESTING.md`、MCP README 和模板一致性测试说明改为模板单一事实源 + 独立训练 overlay。对应删除 `tests/fixtures/kbengine-demo-assets` 和 `scripts/sync-demo-fixture.py`；本阶段定向验证待运行，TEST-DEMO-SRC 总项仍需全量 Vitest 和模板奇偶门翻转验收后才能勾选。
+TEST-DEMO-SRC 阶段72（2026-12-17）：清除已迁移消费者后的旧全量训练镜像及同步脚本；CI Rust/VSIX 与 package test 门禁不再依赖镜像同步检查，`TESTING.md`、MCP README 和模板一致性测试说明改为模板单一事实源 + 独立训练 overlay。对应删除 `tests/fixtures/kbengine-demo-assets` 和 `scripts/sync-demo-fixture.py`；模板契约/资产/导航/组合根/MRO/定义跳转 7 个 Vitest 文件单 worker 80 passed、8 skipped；奇偶门演练将 `entities.xml` 的 Account 注册名临时变异后 2 例如期失败，字节级恢复后 8/8 通过。`pnpm test:unit` 全量并行运行触发多处既有 Windows/工具可用性/负载失败及 worker 超时，主动中断；不作为本阶段通过证据。TEST-DEMO-SRC 总项仍保持未勾，因全量 Vitest 验收未绿。
 
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
 - [x] KAPI-02 [P0] 对每个角色验证 `getKbeSymbol` 与 `filterKbeSymbols` 的签名及反向不可见项。加入 `KBEntity` 别名和 `FixedDict` 模型例外。（`tests/engineProcessLookup.test.ts`：502 项逐角色签名命中、跨角色不可见、KBEntity 条件别名及 FixedDict 非模块模型例外；Vitest 通过。）
