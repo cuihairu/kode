@@ -17,8 +17,8 @@ fn repo_root() -> PathBuf {
 }
 
 fn fixture_project() -> PathBuf {
-    // Read-only reference to the repository-shared fixture (kbengine-demo-assets = a verbatim
-    // snapshot of the official template).
+    // Canonical source for schema coverage; the generated compatibility
+    // fixture also carries the separate training overlay for Rust consumers.
     repo_root().join("templates/assets")
 }
 
