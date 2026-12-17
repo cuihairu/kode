@@ -3759,3 +3759,4 @@ TEST-DEMO-SRC 阶段136（2026-12-18）：`cov-longtail` 首轮文件监视测�
 TEST-DEMO-SRC 阶段137（2026-12-18）：真实 KBEngine 跳转只需 `kbe/tools/server/pycluster/cluster_controller.py` 与 `pycommon/Machines.py`，但测试把工作区根设为整个引擎仓库，导致 `findFilesAcrossRoots` 的外部根路径仍扫描全仓（无关手写递归已收窄但未触及该扫描腿）。将 workspace root 和真实 findFiles 限定到 `kbe/tools/server`，保持真文件、真定义提供链路；`pythonClassIndex.test.ts` 21/21 在 14s 内通过。
 TEST-DEMO-SRC 阶段138（2026-12-18）：全量并行时 demo navigation 与 composition-root 接受测试只等待 Python 文件扫描完成，实体继承/def mixin 组合根仍在异步推导；交互查询按设计返回 partial，造成 runtime-damage/Monster 根漏项。两测试在完整语料准备处显式等待 `ensureCompositionRoots()`，生产交互预算不变。两个目标文件 32/32 通过。
 TEST-DEMO-SRC 阶段139（2026-12-18）：`processTopologyPerf` 输入性能基准本身约 0.5s，但默认 5s 用例预算在全量 worker 启动/调度负载下先行超时；将此大批量同步性能用例预算设为 20s，原 1000-def 的 5s 性能回归上限保持不变。目标文件 4 passed/1 skipped。
+TEST-DEMO-SRC 阶段140（2026-12-18）：`covExtensionCommands` 活动 profile 侧激活 hook 在 10s hookTimeout 下遭 worker 调度超时（其余激活与命令断言正常）；该激活链 beforeAll 设 30s 专用预算。三目标文件回归组合 91 passed/1 skipped。

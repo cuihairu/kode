@@ -1155,7 +1155,7 @@ describe('extension 激活链命令面(活动 profile 侧)', () => {
     };
     activate(context);
     await new Promise(resolve => setTimeout(resolve, 600));
-  });
+  }, 30000);
 
   afterAll(() => {
     configurationOverrides.delete('kbengine');
