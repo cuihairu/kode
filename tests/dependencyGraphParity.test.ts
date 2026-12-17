@@ -38,15 +38,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EntityDependencyAnalyzer } from '../src/entityDependency';
 import { KodeCoreClient } from '../src/backend/kodeCoreClient';
 import { Uri, memoryFileSystem, workspace as stubWorkspace } from './helpers/vscodeStub';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
 const repoRoot = join(__dirname, '..');
 const binaryPath = join(repoRoot, 'target', 'debug', 'kode-server');
 const binaryReady = existsSync(binaryPath);
 const suite = binaryReady ? describe : describe.skip;
 
-const REAL_FIXTURE_ROOT = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets');
-const REAL_FIXTURE_SCRIPTS = join(REAL_FIXTURE_ROOT, 'scripts');
-const REAL_FIXTURE_DEFS = join(REAL_FIXTURE_SCRIPTS, 'entity_defs');
+const DEMO_ROOT = materializeDemoTrainingWorkspace();
+const DEMO_SCRIPTS = join(DEMO_ROOT, 'scripts');
+const DEMO_DEFS = join(DEMO_SCRIPTS, 'entity_defs');
 
 interface TsEdge {
   from: string;
@@ -148,8 +149,8 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
     };
   };
 
-  /** 真实 fixture Rust 入参:全 .def 原文 + 按目录分类(interface/component/entity)。 */
-  const realFixtureRustParams = (): Record<string, unknown> => {
+  /** Generated demo Rust input: all .def sources + interface/component/entity classification. */
+  const demoRustParams = (): Record<string, unknown> => {
     const defs: Record<string, string> = {};
     const categories: Record<string, string> = {};
     const walk = (dir: string, rel: string): void => {
@@ -167,13 +168,13 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         }
       }
     };
-    walk(REAL_FIXTURE_DEFS, '');
+    walk(DEMO_DEFS, '');
     return {
-      entitiesXml: readFileSync(join(REAL_FIXTURE_SCRIPTS, 'entities.xml'), 'utf8'),
-      typesXml: readFileSync(join(REAL_FIXTURE_DEFS, 'types.xml'), 'utf8'),
-      defsRoot: REAL_FIXTURE_DEFS,
-      entitiesXmlPath: join(REAL_FIXTURE_SCRIPTS, 'entities.xml'),
-      typesXmlPath: join(REAL_FIXTURE_DEFS, 'types.xml'),
+      entitiesXml: readFileSync(join(DEMO_SCRIPTS, 'entities.xml'), 'utf8'),
+      typesXml: readFileSync(join(DEMO_DEFS, 'types.xml'), 'utf8'),
+      defsRoot: DEMO_DEFS,
+      entitiesXmlPath: join(DEMO_SCRIPTS, 'entities.xml'),
+      typesXmlPath: join(DEMO_DEFS, 'types.xml'),
       defs,
       paths: {},
       categories,
@@ -322,20 +323,18 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
     });
   }, 30000);
 
-  it('场景B 真实 fixture:继承投影相等 + Rust 引擎规范形态超集(is-a/has-a/文本形态对象类)', async () => {
-    await withTsWorkspace(REAL_FIXTURE_ROOT, async tsGraph => {
-      const rust = await rustGraph(realFixtureRustParams());
-      const entitiesXml = readFileSync(join(REAL_FIXTURE_SCRIPTS, 'entities.xml'), 'utf8');
+  it('场景B 当前 demo:继承投影相等 + Rust 引擎规范形态超集(is-a/has-a/文本形态对象类)', async () => {
+    await withTsWorkspace(DEMO_ROOT, async tsGraph => {
+      const rust = await rustGraph(demoRustParams());
+      const entitiesXml = readFileSync(join(DEMO_SCRIPTS, 'entities.xml'), 'utf8');
       const registered = (entitiesXml.match(/<[A-Za-z_][A-Za-z0-9_]*\s+has(?:Base|Cell|Client)=/g) ?? [])
         .map(tag => tag.slice(1, tag.indexOf(' ')));
-      expect(registered).toHaveLength(16);
+      expect(registered).toHaveLength(35);
       expect([...rust.entityNames].sort()).toEqual(registered.sort());
 
-      // Inheritance projection: the Rust engine only emits edges for entities
-      // registered in entities.xml (ChallengeBoss/Monster/EliteMonster); the 2026-11-28
-      // demo-def batch added Equipment/Talisman -> Item, which the TS graph
-      // sees across all .def files. Assert the Rust subset with the same
-      // shape, and the TS superset it derives from the full corpus.
+      // Both graph implementations receive the complete template corpus plus
+      // training overlay. The Rust projection includes registered Item-family
+      // inheritance as well as the Training/Elite and monster chains.
       const rustInheritance = rust.edges
         .filter(e => e.kind === 'inheritance')
         .map(e => `${e.from}->${e.to}`)
@@ -343,7 +342,12 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       expect(rustInheritance).toEqual([
         'def:ChallengeBoss->def:Monster',
         'def:EliteMonster->def:TrainingMonster',
-        'def:Monster->def:Avatar'
+        'def:Equipment->def:Item',
+        'def:Monster->def:Avatar',
+        'def:SpatialRing->def:Item',
+        'def:StorageBag->def:Item',
+        'def:StorageSpace->def:Item',
+        'def:Talisman->def:Item'
       ]);
       const tsInheritance = tsGraph.edges
         .filter(e => e.type === 'inheritance')
@@ -361,7 +365,8 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         'Talisman->Item'
       ]);
 
-      // TS 旧视图在此 fixture 上只看到继承(规范 <of>/Interfaces/Components 全丢)
+      // TS dependency analyzer currently models inheritance only; Rust adds
+      // the engine's <of>/Interfaces/Components relationships below.
       expect(tsGraph.edges.filter(e => e.type !== 'inheritance')).toEqual([]);
 
       // Rust 引擎规范形态超集:is-a + has-a(Avatar→Inventory)。Module split
@@ -376,7 +381,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       expect(rustIsA).toEqual([
         'def:Avatar->interface:ActivityGoer',
         'def:Avatar->interface:ArenaGoer',
-      'def:Avatar->interface:BountyHunter',
+        'def:Avatar->interface:BountyHunter',
         'def:Avatar->interface:Combat',
         'def:Avatar->interface:ContainerKeeper',
         'def:Avatar->interface:Cultivation',
