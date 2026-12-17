@@ -1,0 +1,13 @@
+<root>
+	<Properties>
+		<achList><Type> ARRAY <of> UINT16 </of> </Type><Flags> BASE </Flags><Default> [] </Default><Persistent> true </Persistent></achList>
+		<killCount><Type> UINT32 </Type><Flags> BASE </Flags><Default> 0 </Default><Persistent> true </Persistent></killCount>
+	</Properties>
+	<ClientMethods>
+		<onAchievementUnlocked><Arg> UINT16 </Arg></onAchievementUnlocked>
+		<onAchievementBook><Arg> ACHIEVEMENT_BOOK </Arg></onAchievementBook>
+	</ClientMethods>
+	<BaseMethods>
+		<reqGetAchievementBook><Exposed> true </Exposed></reqGetAchievementBook>
+	</BaseMethods>
+</root>

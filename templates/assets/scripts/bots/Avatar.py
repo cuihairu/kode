@@ -640,3 +640,9 @@ class Avatar(KBEngine.Entity):
 	def onChallengeResult(self, mode, rank, reward, firstClear):
 		INFO_MSG("BOT CHALLENGE RESULT mode=%i rank=%i gold=%i first=%i" % (
 			mode, rank, reward, firstClear))
+
+	def onAchievementUnlocked(self, achievementId):
+		INFO_MSG("BOT ACHIEVEMENT UNLOCKED id=%i" % achievementId)
+
+	def onAchievementBook(self, rows):
+		INFO_MSG("BOT ACHIEVEMENT BOOK count=%i" % len(rows))

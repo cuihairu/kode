@@ -6,6 +6,7 @@ import time
 
 import KBEngine
 import cultivation
+import achievements
 import quests
 import mall
 import dao
@@ -228,6 +229,7 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(msg)
 			# DEMO-GAME-034: realm-goal quests snapshot the new realm
 			self.questAddRealm(new_realm)
+			self._achievementEvent("realm", new_realm)
 			if self.client is not None:
 				self.client.onRealmUp(new_realm)
 			# DEMO-GAME-051: realm milestone titles grant on the first
@@ -237,6 +239,7 @@ class Avatar(KBEngine.Proxy):
 			if titleId > 0 and titleId not in self.titleList:
 				self.titleList.append(titleId)
 				self.writeToDB()
+				self._achievementEvent("title", len(self.titleList))
 				if self.client is not None:
 					self.client.onTitleGained(titleId)
 				INFO_MSG("Avatar[%i] TITLE GAIN id=%i realm=%i owned=%s" % (
@@ -1090,6 +1093,9 @@ class Avatar(KBEngine.Proxy):
 		"""KBEngine BaseMethod (QuestTaker.def). Kill hook from the cell
 		settlement (Monster.receiveDamage): every own kill-goal task gets
 		+1 and the client sees the progress heartbeat."""
+		self.killCount = min(0xFFFFFFFF, int(getattr(self, "killCount", 0)) + 1)
+		self.writeToDB()
+		self._achievementEvent("kills", self.killCount)
 		for task in self._ownTasks():
 			if quests.progress_on_kill(task.goalType) <= 0:
 				continue
@@ -3901,6 +3907,25 @@ class Avatar(KBEngine.Proxy):
 		self.hiredMercId = mercId
 		self.writeToDB()
 		INFO_MSG("Avatar[%i] MERC SUMMONED id=%i" % (self.id, mercId))
+
+	def _achievementEvent(self, event, value):
+		owned = list(getattr(self, "achList", []) or [])
+		for achievement_id in achievements.unlocked(owned, event, value):
+			row = achievements.ACHIEVEMENTS[achievement_id]
+			owned.append(achievement_id)
+			self.achList = owned
+			self.bag.gold = min(0xFFFFFFFF, int(self.bag.gold) + row["gold"])
+			self.writeToDB()
+			if self.client is not None:
+				self.client.onAchievementUnlocked(achievement_id)
+			INFO_MSG("Avatar[%i] ACHIEVEMENT UNLOCK id=%i event=%s reward=%i" % (
+				self.id, achievement_id, event, row["gold"]))
+
+	def reqGetAchievementBook(self):
+		if self.client is not None:
+			self.client.onAchievementBook(achievements.catalogue(
+				getattr(self, "achList", []), self.realm, getattr(self, "killCount", 0),
+				getattr(self, "challengeClears", []), self.titleList))
 
 	def _findChallengeMgr(self):
 		return next((e for e in KBEngine.entities.values()

@@ -234,3 +234,9 @@ class Avatar(object):
 	def onChallengeResult(self, mode, rank, reward, firstClear):
 		print("CHALLENGE RESULT mode=%i rank=%i gold=%i first=%i" % (
 			mode, rank, reward, firstClear))
+
+	def onAchievementUnlocked(self, achievementId):
+		print("ACHIEVEMENT UNLOCKED id=%i" % achievementId)
+
+	def onAchievementBook(self, rows):
+		print("ACHIEVEMENT BOOK count=%i rows=%s" % (len(rows), rows))

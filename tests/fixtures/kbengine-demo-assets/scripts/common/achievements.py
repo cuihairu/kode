@@ -1,0 +1,23 @@
+"""Achievement catalogue and event rules (DEMO-GAME-066)."""
+ACHIEVEMENTS = {
+    1: {"key": "realm-1", "name": "踏入修行", "event": "realm", "target": 1, "gold": 50},
+    2: {"key": "realm-3", "name": "筑基有成", "event": "realm", "target": 3, "gold": 100},
+    3: {"key": "kills-10", "name": "初试锋芒", "event": "kills", "target": 10, "gold": 80},
+    4: {"key": "kills-100", "name": "百战修士", "event": "kills", "target": 100, "gold": 300},
+    5: {"key": "challenge-1", "name": "试炼初胜", "event": "challenge", "target": 1, "gold": 100},
+    6: {"key": "challenge-4", "name": "四境通关", "event": "challenge", "target": 4, "gold": 400},
+    7: {"key": "title-1", "name": "名号初显", "event": "title", "target": 1, "gold": 50},
+}
+
+
+def unlocked(owned_ids, event, value):
+    owned = set(int(item) for item in (owned_ids or []))
+    return [item_id for item_id, row in sorted(ACHIEVEMENTS.items())
+            if item_id not in owned and row["event"] == event and int(value) >= row["target"]]
+
+
+def catalogue(owned_ids, realm, kills, challenge_clears, titles):
+    owned = set(int(item) for item in (owned_ids or []))
+    return [{"id": item_id, "name": row["name"], "unlocked": item_id in owned,
+             "target": row["target"], "gold": row["gold"]}
+            for item_id, row in sorted(ACHIEVEMENTS.items())]

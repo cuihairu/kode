@@ -16,6 +16,7 @@
 		<interface> Cultivation </interface>
 		<interface> Combat </interface>
 		<interface> ChallengeGoer </interface>
+		<interface> AchievementKeeper </interface>
 		<interface> Equip </interface>
 		<interface> Ride </interface>
 		<interface> Fashion </interface>
