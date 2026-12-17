@@ -1080,56 +1080,58 @@ fn closure_conflicts_batch(
         is_related.insert(entry.file_path.clone(), is_ancestor || is_descendant);
     }
 
-    let mut out: BTreeMap<String, Option<DefRenameConflict>> = BTreeMap::new();
-    for candidate in candidates {
-        if !is_def_identifier(candidate) || *candidate == symbol.name {
-            out.insert(candidate.clone(), None);
+    // Parse each related file once, then project conflicts by candidate name.
+    // The old candidate-outer loop repeated XML parsing and member collection
+    // for every name in the workspace (the demo corpus made the golden take
+    // minutes in debug test builds).
+    let mut conflicts_by_name: BTreeMap<String, DefRenameConflict> = BTreeMap::new();
+    for entry in file_index.values() {
+        if entry.file_path == resolved_target
+            || !*is_related.get(&entry.file_path).unwrap_or(&false)
+        {
             continue;
         }
-        let mut conflict = None;
-        for entry in file_index.values() {
-            if entry.file_path == resolved_target {
+        let Some(content) = read_cross_file_content(&entry.file_path) else {
+            continue;
+        };
+        let doc = xml::parse(&content, true);
+        let Some(root) = doc.root() else {
+            continue;
+        };
+        let units: Vec<u16> = content.encode_utf16().collect();
+        let map = Utf16Map::new(&content);
+        for decl in collect_own_member_decls(&doc, &units, &map, root) {
+            if !member_conflicts(&decl, &target_decl) {
                 continue;
             }
-            if !*is_related.get(&entry.file_path).unwrap_or(&false) {
-                continue;
-            }
-            let Some(content) = read_cross_file_content(&entry.file_path) else {
-                continue;
-            };
-            let doc = xml::parse(&content, true);
-            let Some(root) = doc.root() else {
-                continue;
-            };
-            let units: Vec<u16> = content.encode_utf16().collect();
-            let map = Utf16Map::new(&content);
-            for decl in collect_own_member_decls(&doc, &units, &map, root) {
-                if decl.name != *candidate {
-                    continue;
-                }
-                if member_conflicts(&decl, &target_decl) {
-                    conflict = Some(DefRenameConflict {
-                        surface: decl.section.map(str::to_string).unwrap_or_else(|| {
-                            if decl.kind == "property" {
-                                "Properties".to_string()
-                            } else {
-                                "Components".to_string()
-                            }
-                        }),
-                        name: candidate.clone(),
-                        line: decl.line,
-                        file_path: Some(entry.file_path.to_string_lossy().into_owned()),
-                    });
-                    break;
-                }
-            }
-            if conflict.is_some() {
-                break;
-            }
+            conflicts_by_name
+                .entry(decl.name.clone())
+                .or_insert_with(|| DefRenameConflict {
+                    surface: decl.section.map(str::to_string).unwrap_or_else(|| {
+                        if decl.kind == "property" {
+                            "Properties".to_string()
+                        } else {
+                            "Components".to_string()
+                        }
+                    }),
+                    name: decl.name,
+                    line: decl.line,
+                    file_path: Some(entry.file_path.to_string_lossy().into_owned()),
+                });
         }
-        out.insert(candidate.clone(), conflict);
     }
-    out
+
+    candidates
+        .iter()
+        .map(|candidate| {
+            let conflict = if is_def_identifier(candidate) && *candidate != symbol.name {
+                conflicts_by_name.get(candidate).cloned()
+            } else {
+                None
+            };
+            (candidate.clone(), conflict)
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
