@@ -777,13 +777,16 @@ describe('logHub(告警与文件监控边角)', () => {
     }
   });
 
-  it('watchFile 首轮全量读:完整行与无换行末行都立即入账', () => {
+  it('watchFile 首轮全量读:完整行与无换行末行都立即入账', async () => {
     const hub = new LogHub({ flushIntervalMs: 60_000 });
     try {
       const file = join(tmp(), 'app.log');
       writeFileSync(file, 'first\nlast-tail');
-      hub.watchFile('kb', file, 60_000);
-      hub.flush();
+      hub.watchFile('kb', file, 20);
+      await vi.waitFor(() => {
+        hub.flush();
+        expect(hub.getRetained().map(event => event.text)).toEqual(['first', 'last-tail']);
+      }, { timeout: 1000, interval: 20 });
       const texts = hub.getRetained().map(event => event.text);
       expect(texts).toContain('first');
       expect(texts).toContain('last-tail');
