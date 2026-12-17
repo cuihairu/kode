@@ -26,11 +26,11 @@ const TOKEN: &str = "test-token-abc123";
 const READY_PREFIX: &str = "KODE_MCP_HTTP_READY addr=";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 
-fn fixture_root() -> PathBuf {
+fn demo_assets_root() -> PathBuf {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop();
     p.pop();
-    p.push("tests/fixtures/kbengine-demo-assets");
+    p.push("templates/assets");
     p
 }
 
@@ -56,7 +56,7 @@ async fn spawn_http_ready() -> (String, tokio::process::Child) {
         .arg("127.0.0.1:0")
         .arg("--token")
         .arg(TOKEN)
-        .arg(fixture_root())
+        .arg(demo_assets_root())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
@@ -146,7 +146,7 @@ async fn http_without_token_refuses_to_start() {
     let child = Command::new(env!("CARGO_BIN_EXE_kode-mcp"))
         .arg("--http")
         .arg("127.0.0.1:0")
-        .arg(fixture_root())
+        .arg(demo_assets_root())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -167,7 +167,7 @@ async fn http_fixed_port_conflict_exits_non_zero() {
         .arg(taken.to_string())
         .arg("--token")
         .arg(TOKEN)
-        .arg(fixture_root())
+        .arg(demo_assets_root())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -184,7 +184,7 @@ async fn http_refuses_non_loopback_bind() {
         .arg("0.0.0.0:0")
         .arg("--token")
         .arg(TOKEN)
-        .arg(fixture_root())
+        .arg(demo_assets_root())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -201,7 +201,7 @@ async fn probe_and_http_are_mutually_exclusive() {
         .arg("127.0.0.1:0")
         .arg("--token")
         .arg(TOKEN)
-        .arg(fixture_root())
+        .arg(demo_assets_root())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
