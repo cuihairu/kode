@@ -15,6 +15,9 @@
 			<Default> 0 </Default>
 		</spaceKind>
 		<!-- owning party id for dungeon instances (0 = world space) -->
+		<challengeOwnerId><Type> UINT32 </Type><Flags> BASE </Flags><Default> 0 </Default></challengeOwnerId>
+		<challengeMode><Type> UINT8 </Type><Flags> BASE </Flags><Default> 0 </Default></challengeMode>
+		<challengeBossHp><Type> UINT32 </Type><Flags> BASE </Flags><Default> 0 </Default></challengeBossHp>
 		<partyId>
 			<Type> UINT32 </Type>
 			<Flags> BASE </Flags>
@@ -31,6 +34,8 @@
 		<setupArena/>
 		<!-- DEMO-GAME-064: player-only maze brawl instance (kind=3). -->
 		<setupMaze/>
+		<setupWorldBoss/>
+		<setupChallenge><Arg> UINT32 </Arg><Arg> UINT8 </Arg><Arg> UINT32 </Arg></setupChallenge>
 		<!-- DEMO-GAME-049: the Party base arms the dungeon loot rule on the
 		     cell before members enter (same race window as setupArena: the
 		     first kill must not precede the rule). leaderEntityId +

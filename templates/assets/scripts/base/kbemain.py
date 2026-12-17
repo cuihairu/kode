@@ -81,6 +81,9 @@ def onBaseAppReady(isBootstrap):
 		if _localSingleton("MazeMgr") is None:
 			KBEngine.createEntityLocally("MazeMgr", {})
 			INFO_MSG("onBaseAppReady: MazeMgr created")
+		if _localSingleton("ChallengeMgr") is None:
+			KBEngine.createEntityLocally("ChallengeMgr", {})
+			INFO_MSG("onBaseAppReady: ChallengeMgr created")
 
 		# DEMO-GAME-047: the resident shop, home groups only (same
 		# createEntityLocally + _localSingleton shape as RankMgr; process

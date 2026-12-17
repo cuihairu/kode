@@ -22,6 +22,14 @@ class Space(KBEngine.Entity):
 		# DEMO-GAME-036: arena spaces (spaceKind=2) swap the world spawn
 		# roster for the boss table. The call must land before the cell's
 		# deferred spawn timer (0.1s) reads the flag.
+		if (getattr(self, "spaceKind", 0) == 0 and getattr(self, "spaceIndex", 0) == 1
+				and self.cell is not None):
+			self.cell.setupWorldBoss()
+		if 4 <= getattr(self, "spaceKind", 0) <= 7 and self.cell is not None:
+			self.cell.setupChallenge(self.challengeOwnerId, self.challengeMode, self.challengeBossHp)
+			owner = KBEngine.entities.get(self.challengeOwnerId)
+			if owner is not None and getattr(owner, "className", "") == "Avatar":
+				owner.onChallengeSpaceReady(self.spaceIndex)
 		if getattr(self, "spaceKind", 0) == 3 and self.cell is not None:
 			self.cell.setupMaze()
 			INFO_MSG("Space[%i].onGetCell: maze kind -> cell setupMaze" % self.id)

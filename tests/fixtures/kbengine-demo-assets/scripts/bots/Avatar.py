@@ -633,3 +633,10 @@ class Avatar(KBEngine.Entity):
 
 	def onMazeResult(self, rank, gold):
 		INFO_MSG("BOT MAZE RESULT rank=%i gold=%i" % (rank, gold))
+
+	def onChallengeStarted(self, mode, spaceId):
+		INFO_MSG("BOT CHALLENGE STARTED mode=%i space=%i" % (mode, spaceId))
+
+	def onChallengeResult(self, mode, rank, reward, firstClear):
+		INFO_MSG("BOT CHALLENGE RESULT mode=%i rank=%i gold=%i first=%i" % (
+			mode, rank, reward, firstClear))

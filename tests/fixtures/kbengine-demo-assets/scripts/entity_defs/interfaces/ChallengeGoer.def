@@ -1,0 +1,27 @@
+<root>
+	<Properties>
+		<worldBossReceiptId>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</worldBossReceiptId>
+		<challengeClears>
+			<Type> ARRAY <of> UINT8 </of> </Type>
+			<Flags> BASE </Flags>
+			<Default> [] </Default>
+			<Persistent> true </Persistent>
+		</challengeClears>
+	</Properties>
+	<ClientMethods>
+		<onChallengeStarted><Arg> UINT8 </Arg><Arg> UINT32 </Arg></onChallengeStarted>
+		<onChallengeResult><Arg> UINT8 </Arg><Arg> UINT8 </Arg><Arg> UINT32 </Arg><Arg> UINT8 </Arg></onChallengeResult>
+	</ClientMethods>
+	<BaseMethods>
+		<reqStartChallenge><Exposed> true </Exposed><Arg> UINT8 </Arg></reqStartChallenge>
+		<onChallengeSpaceReady><Arg> UINT32 </Arg></onChallengeSpaceReady>
+		<onChallengeBossKilled><Arg> UINT8 </Arg></onChallengeBossKilled>
+		<onWorldBossDamage><Arg> UINT32 </Arg></onWorldBossDamage>
+		<onWorldBossDefeated/>
+	</BaseMethods>
+</root>

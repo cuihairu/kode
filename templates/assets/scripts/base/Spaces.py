@@ -30,7 +30,8 @@ class Spaces(KBEngine.Entity):
 		"""
 		KodeHotReload.on_entity_timer(self, timerID, userArg)
 
-	def createSpace(self, spaceIndex, spaceKind=0, partyId=0):
+	def createSpace(self, spaceIndex, spaceKind=0, partyId=0,
+			challengeOwnerId=0, challengeMode=0, challengeBossHp=0):
 		"""
 		KBEngine method.
 		Create a space: build the Space base entity locally; its __init__ calls createCellEntityInNewSpace
@@ -39,7 +40,11 @@ class Spaces(KBEngine.Entity):
 		owning party entity id (dungeon instances only, 0 = none); the
 		base tells its cell through setupArena (Space.def CellMethods).
 		"""
-		space = KBEngine.createEntityLocally("Space", {"spaceIndex": spaceIndex, "spaceKind": spaceKind, "partyId": partyId})
+		space = KBEngine.createEntityLocally("Space", {
+			"spaceIndex": spaceIndex, "spaceKind": spaceKind, "partyId": partyId,
+			"challengeOwnerId": challengeOwnerId, "challengeMode": challengeMode,
+			"challengeBossHp": challengeBossHp,
+		})
 		if space is None:
 			ERROR_MSG("Spaces[%i].createSpace: create Space(%i) failed" % (self.id, spaceIndex))
 			return None

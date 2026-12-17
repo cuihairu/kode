@@ -56,6 +56,12 @@ class Space(KBEngine.Entity):
 		self.npcIds = []
 		self.isArena = False
 		self.isMaze = False
+		self.challengeMode = 0
+		self.challengeOwnerId = 0
+		self.challengeBossHp = 0
+		self.isChallenge = False
+		self.worldBossId = 0
+		self.worldBossEnabled = False
 		# DEMO-GAME-049: dungeon loot rule (None = not a dungeon; armed by
 		# setupDungeon before the first member enters).
 		self.dungeonLoot = None
@@ -65,6 +71,18 @@ class Space(KBEngine.Entity):
 		# Hot-reload receiver heartbeat: once all monsters are dead the cellapp has no Python activity and the main loop holds the GIL,
 		# starving the HTTP daemon thread; the persistent Space entity provides a periodic window (KodeHotReload contract)
 		KodeHotReload.ensure_heartbeat(self)
+
+	def setupChallenge(self, ownerEntityId, mode, bossHp):
+		self.isChallenge = True
+		self.challengeOwnerId = int(ownerEntityId)
+		self.challengeMode = int(mode)
+		self.challengeBossHp = int(bossHp)
+		INFO_MSG("Space cell[%i] setupChallenge mode=%i owner=%i bossHp=%i" % (
+			self.id, self.challengeMode, self.challengeOwnerId, self.challengeBossHp))
+
+	def setupWorldBoss(self):
+		self.worldBossEnabled = True
+		INFO_MSG("Space cell[%i] world boss roster armed" % self.id)
 
 	def setupMaze(self):
 		"""Disable world mobs and NPCs for a player-only brawl instance."""
@@ -127,19 +145,37 @@ class Space(KBEngine.Entity):
 			self._topupMonsters()
 			return
 		if userArg == TIMER_ID_NPC_SPAWN:
-			if self.isArena or self.isMaze:
+			if self.isArena or self.isMaze or self.isChallenge:
 				return
 			self._spawnNpcs()
 			return
 		if userArg != TIMER_ID_SPAWN:
 			return
 		spawned = []
+		if self.isChallenge:
+			boss = KBEngine.createEntity("ChallengeBoss", self.spaceID,
+				(0.0, 0.0, 8.0), (0.0, 0.0, 0.0), {
+				"bossMode": self.challengeMode,
+				"challengeOwnerId": self.challengeOwnerId,
+				"hp": self.challengeBossHp,
+			})
+			self.monsterIds = [boss.id if boss is not None else 0]
+			INFO_MSG("Space cell[%i] challenge boss spawn mode=%i id=%i" % (
+				self.id, self.challengeMode, self.monsterIds[0]))
+			return
 		roster = ARENA_SPAWNS if self.isArena else (() if self.isMaze else DEMO_SPAWNS)
 		tag = "arena-boss" if self.isArena else ("maze-brawl" if self.isMaze else "world")
 		for entityType, offset in roster:
 			m = KBEngine.createEntity(entityType, self.spaceID, offset, (0.0, 0.0, 0.0), {})
 			spawned.append(m.id if m is not None else 0)
 		self.monsterIds = spawned
+		if self.worldBossEnabled:
+			world_boss = KBEngine.createEntity("ChallengeBoss", self.spaceID,
+				(0.0, 0.0, 24.0), (0.0, 0.0, 0.0), {
+				"bossMode": 0, "challengeOwnerId": 0, "hp": 5000})
+			self.worldBossId = world_boss.id if world_boss is not None else 0
+			INFO_MSG("Space cell[%i] world boss spawn id=%i hp=5000" % (
+				self.id, self.worldBossId))
 		INFO_MSG("Space cell[%i] spawn done: %s" % (self.id, spawned))
 		msg = f"Space cell[{self.id}] spawn done: {spawned} ({tag}) (spaceID={self.spaceID})"
 		INFO_MSG(msg)
@@ -160,7 +196,23 @@ class Space(KBEngine.Entity):
 		INFO_MSG(msg)
 
 	def _topupMonsters(self):
-		"""Spawn from the spawn-table diff: a slot whose entity has been destroyed respawns at its origin point (023 combat-loop keep-alive)."""
+		"""Top up world mobs and rotate challenge/world bosses after kills."""
+		if self.isChallenge:
+			if not self.monsterIds or not self.monsterIds[0] or KBEngine.entities.get(self.monsterIds[0]) is None:
+				boss = KBEngine.createEntity("ChallengeBoss", self.spaceID,
+					(0.0, 0.0, 8.0), (0.0, 0.0, 0.0), {
+					"bossMode": self.challengeMode, "challengeOwnerId": self.challengeOwnerId,
+					"hp": self.challengeBossHp})
+				if boss is not None:
+					self.monsterIds = [boss.id]
+			return
+		if self.worldBossEnabled and (not self.worldBossId or KBEngine.entities.get(self.worldBossId) is None):
+			boss = KBEngine.createEntity("ChallengeBoss", self.spaceID,
+				(0.0, 0.0, 24.0), (0.0, 0.0, 0.0), {
+				"bossMode": 0, "challengeOwnerId": 0, "hp": 5000})
+			if boss is not None:
+				self.worldBossId = boss.id
+				INFO_MSG("Space cell[%i] world boss respawn id=%i" % (self.id, boss.id))
 		respawned = []
 		roster = ARENA_SPAWNS if self.isArena else (() if self.isMaze else DEMO_SPAWNS)
 		for idx, (entityType, offset) in enumerate(roster):

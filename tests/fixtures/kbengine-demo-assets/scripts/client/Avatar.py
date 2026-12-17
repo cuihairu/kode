@@ -227,3 +227,10 @@ class Avatar(object):
 
 	def onMazeResult(self, rank, gold):
 		print("MAZE RESULT rank=%i gold=%i" % (rank, gold))
+
+	def onChallengeStarted(self, mode, spaceId):
+		print("CHALLENGE STARTED mode=%i space=%i" % (mode, spaceId))
+
+	def onChallengeResult(self, mode, rank, reward, firstClear):
+		print("CHALLENGE RESULT mode=%i rank=%i gold=%i first=%i" % (
+			mode, rank, reward, firstClear))

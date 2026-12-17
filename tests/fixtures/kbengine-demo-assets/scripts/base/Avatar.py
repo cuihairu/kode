@@ -122,6 +122,7 @@ DAO_BIND_TIMEOUT_SECS = 15.0
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
 TIMER_PENDING_SPACE = 14
+TIMER_WORLD_BOSS_REWARD = 24
 
 # Social drill poll cadence (DEMO-GAME-044/045/049): same shape as the
 # quest/mail drill pollers (leg ticks + honest give-up cap).
@@ -317,6 +318,10 @@ class Avatar(KBEngine.Proxy):
 		DEMO_RESPAWN_DELAY (the cadence the old auto-respawn used, so
 		arena entrants keep their round pace either way).
 		"""
+		if getattr(self, "_challengeMode", 0):
+			mgr = self._findChallengeMgr()
+			if mgr is not None:
+				mgr.failChallenge(self.id)
 		maze_match_id = getattr(self, "_mazeMatchId", 0)
 		if maze_match_id:
 			mgr = self._findMazeMgr()
@@ -377,6 +382,9 @@ class Avatar(KBEngine.Proxy):
 		"""
 		KBEngine method. (base timer: respawn callback)
 		"""
+		if userArg == TIMER_WORLD_BOSS_REWARD:
+			self._claimWorldBossReward()
+			return
 		if userArg == TIMER_FORMATION_PLACE:
 			self._flushPendingFormations()
 			return
@@ -2526,6 +2534,9 @@ class Avatar(KBEngine.Proxy):
 		The client has been handed over to this entity (after Account.giveClientTo).
 		"""
 		INFO_MSG("Avatar[%i].onClientEnabled: client=%s" % (self.id, self.client))
+		self._claimWorldBossReward()
+		if getattr(self, "_worldBossRewardTimer", None) is None:
+			self._worldBossRewardTimer = self.addTimer(5.0, 5.0, TIMER_WORLD_BOSS_REWARD)
 		msg = "Avatar[%i].onClientEnabled: client handed over (giveClientTo done)" % self.id
 		INFO_MSG(msg)
 		# DEMO-GAME-050: old rows (and new characters) get a persistent
@@ -3890,6 +3901,78 @@ class Avatar(KBEngine.Proxy):
 		self.hiredMercId = mercId
 		self.writeToDB()
 		INFO_MSG("Avatar[%i] MERC SUMMONED id=%i" % (self.id, mercId))
+
+	def _findChallengeMgr(self):
+		return next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "ChallengeMgr"), None)
+
+	def reqStartChallenge(self, mode):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.startChallenge(self.id, int(mode))
+
+	def onChallengeSpaceReady(self, spaceIndex):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.onChallengeSpaceReady(self.id, spaceIndex)
+
+	def onChallengeBossKilled(self, mode):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.completeChallenge(self.id, mode)
+
+	def onWorldBossDamage(self, damage):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.onWorldBossDamage(self.databaseID, damage)
+
+	def onWorldBossDefeated(self):
+		mgr = self._findChallengeMgr()
+		if mgr is not None:
+			mgr.onWorldBossDefeated()
+
+	def _claimWorldBossReward(self):
+		if not getattr(self, "databaseID", 0):
+			return
+		rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
+		key = str(int(self.databaseID))
+		receipt = rewards.get(key)
+		if receipt is None:
+			return
+		receipt_id = int(receipt.get("receiptId", 0))
+		if getattr(self, "_worldBossClaimPending", 0):
+			return
+		if receipt_id <= int(getattr(self, "worldBossReceiptId", 0)):
+			# The DB receipt proves an earlier write completed before a crash;
+			# only then is it safe to remove this globalData replay row.
+			rewards.pop(key, None)
+			KBEngine.globalData["demoWorldBossRewards"] = rewards
+			return
+		old_gold = int(self.bag.gold)
+		old_receipt = int(getattr(self, "worldBossReceiptId", 0))
+		self.bag.gold = min(0xFFFFFFFF, old_gold + int(receipt["gold"]))
+		self.worldBossReceiptId = receipt_id
+		self._worldBossClaimPending = receipt_id
+
+		def onSaved(success, _avatar):
+			self._worldBossClaimPending = 0
+			if not success:
+				self.bag.gold = old_gold
+				self.worldBossReceiptId = old_receipt
+				ERROR_MSG("Avatar[%i] WORLD BOSS REWARD save failed receipt=%i" % (
+					self.id, receipt_id))
+				return
+			current = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
+			stored = current.get(key)
+			if stored is not None and int(stored.get("receiptId", 0)) == receipt_id:
+				current.pop(key, None)
+				KBEngine.globalData["demoWorldBossRewards"] = current
+			if self.client is not None:
+				self.client.onChallengeResult(0, int(receipt["rank"]), int(receipt["gold"]), 0)
+			INFO_MSG("Avatar[%i] WORLD BOSS REWARD rank=%i damage=%i gold=%i receipt=%i" % (
+				self.id, receipt["rank"], receipt["damage"], receipt["gold"], receipt_id))
+
+		self.writeToDB(onSaved, 1)
 
 	def _findMazeMgr(self):
 		return next((e for e in KBEngine.entities.values()

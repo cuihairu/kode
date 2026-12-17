@@ -1,0 +1,7 @@
+<root>
+	<Parent> Monster </Parent>
+	<Properties>
+		<bossMode><Type> UINT8 </Type><Flags> CELL_PUBLIC </Flags><Default> 0 </Default></bossMode>
+		<challengeOwnerId><Type> UINT32 </Type><Flags> CELL_PUBLIC </Flags><Default> 0 </Default></challengeOwnerId>
+	</Properties>
+</root>

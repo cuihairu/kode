@@ -13,12 +13,14 @@
 	<!-- Monster (DEMO-GAME-029): hasClient = 519 export + AOI view gate
 	     (entities.xml face declaration is authoritative at finalise). -->
 	<Monster hasCell="true" hasClient="true"></Monster>
+	<ChallengeBoss hasCell="true" hasClient="true"></ChallengeBoss>
 	<Bounty hasBase="true"></Bounty>
 	<Mercenary hasCell="true"></Mercenary>
 	<Caravan hasCell="true" hasClient="true"></Caravan>
 	<CaravanWreck hasCell="true" hasClient="true"></CaravanWreck>
 	<RankedMgr hasBase="true"></RankedMgr>
 	<MazeMgr hasBase="true"></MazeMgr>
+	<ChallengeMgr hasBase="true"></ChallengeMgr>
 	<TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
 	<TrainingMonster hasCell="true"></TrainingMonster>
 	<EliteMonster hasCell="true"></EliteMonster>
