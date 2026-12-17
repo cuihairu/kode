@@ -11,6 +11,7 @@ use serde_json::json;
 
 use kode_protocol::{error_codes, IncomingMessage, Notification, Request, RequestId};
 use kode_server::{handle_message, Outgoing, ServerState};
+use kode_vfs::CanonicalUri;
 
 fn request(id: i64, method: &str, params: serde_json::Value) -> IncomingMessage {
     IncomingMessage::Request(Request {
@@ -114,14 +115,18 @@ fn make_workspace() -> (String, String, String) {
     std::fs::write(defs_dir.join("Monster.def"), MONSTER_DEF).expect("write Monster.def");
     let root_str = root.to_string_lossy().to_string();
     (
-        format!("file://{}", root_str),
-        format!("file://{}/scripts/entity_defs/Hero.def", root_str),
-        format!("file://{}/scripts/entity_defs/Monster.def", root_str),
+        CanonicalUri::from_path(&root_str).to_uri_string(),
+        CanonicalUri::from_path(&root.join("scripts/entity_defs/Hero.def").to_string_lossy())
+            .to_uri_string(),
+        CanonicalUri::from_path(&root.join("scripts/entity_defs/Monster.def").to_string_lossy())
+            .to_uri_string(),
     )
 }
 
 fn cleanup_workspace(root_uri: &str) {
-    let path = root_uri.strip_prefix("file://").expect("root uri");
+    let path = CanonicalUri::parse(root_uri)
+        .expect("root uri")
+        .to_native_path();
     let _ = std::fs::remove_dir_all(path);
 }
 
@@ -338,7 +343,9 @@ fn rename_in_file_conflict_reports_conflict_not_edits() {
 fn rename_closure_conflict_reports_closure_conflict() {
     let (root_uri, hero, monster) = make_workspace();
     // 盘上 Monster 改为占名 vigor(闭包预检读盘)。
-    let monster_path = monster.strip_prefix("file://").expect("monster uri");
+    let monster_path = CanonicalUri::parse(&monster)
+        .expect("monster uri")
+        .to_native_path();
     std::fs::write(monster_path, MONSTER_DEF_VIGOR).expect("rewrite Monster.def");
     let mut state = ServerState::new();
     handle_message(&mut state, initialize_message(1, &root_uri));

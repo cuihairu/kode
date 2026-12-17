@@ -1098,7 +1098,10 @@ fn handle_rename(state: &mut ServerState, request: Request) -> Response {
     let Some((key, text)) = request_document_text(state, &params.text_document.uri) else {
         return Response::success(request.id, serde_json::Value::Null);
     };
-    let path = key.uri.as_path().to_string();
+    // def_rename walks the filesystem (entity_defs roots / descendant DEFs),
+    // so pass the platform-native path rather than VFS's canonical identity
+    // spelling (`/C:/...` on Windows).
+    let path = key.uri.to_native_path();
     let units: Vec<u16> = text.encode_utf16().collect();
     let offset = crate::def_rename::utf16_position_to_offset(
         &units,
@@ -1113,7 +1116,12 @@ fn handle_rename(state: &mut ServerState, request: Request) -> Response {
     // readSharedFileSnapshot semantics). DocumentStore has no buffer for the path = not
     // mirrored or already closed; the disk read is the snapshot truth.
     let cross_file = |file: &std::path::Path| -> Option<String> {
-        let uri = kode_vfs::CanonicalUri::from_path(&file.to_string_lossy());
+        let file_path = file.to_string_lossy();
+        // std::fs::canonicalize on Windows commonly returns the extended path
+        // form `\\?\C:\...`; VFS document identities intentionally use the
+        // ordinary drive form, so remove the transport prefix before lookup.
+        let identity_path = file_path.strip_prefix(r"\\?\").unwrap_or(&file_path);
+        let uri = kode_vfs::CanonicalUri::from_path(identity_path);
         let root = state.session.root_for(&uri);
         let key = DocumentKey::new(root, uri);
         if let Some((_, buffer)) = state.store.borrow().open_buffer(&key) {
