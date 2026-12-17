@@ -648,6 +648,7 @@ class Avatar(KBEngine.Proxy):
 			msg = "Avatar[%i] SECT JOIN dbid=%i name=%s members=%i" % (
 				self.id, sect.databaseID, sect.name, len(sect.members))
 			INFO_MSG(msg)
+			self._achievementEvent("sect", 1)
 
 		sect = self._findSect(sectDbid)
 		if sect is not None:
@@ -2560,6 +2561,12 @@ class Avatar(KBEngine.Proxy):
 		self._restoreBountyAcceptance()
 		self._restoreMercenary()
 		self._restoreCaravanTasks()
+		self._achievementEvent("realm", self.realm)
+		self._achievementEvent("kills", getattr(self, "killCount", 0))
+		self._achievementEvent("challenge", len(getattr(self, "challengeClears", []) or []))
+		self._achievementEvent("title", len(getattr(self, "titleList", []) or []))
+		self._achievementEvent("friends", len(getattr(self, "friendList", []) or []))
+		self._achievementEvent("sect", 1 if getattr(self, "sectId", 0) else 0)
 
 	def onLoseCell(self):
 		"""
@@ -2606,6 +2613,12 @@ class Avatar(KBEngine.Proxy):
 		self._restoreBountyAcceptance()
 		self._restoreMercenary()
 		self._restoreCaravanTasks()
+		self._achievementEvent("realm", self.realm)
+		self._achievementEvent("kills", getattr(self, "killCount", 0))
+		self._achievementEvent("challenge", len(getattr(self, "challengeClears", []) or []))
+		self._achievementEvent("title", len(getattr(self, "titleList", []) or []))
+		self._achievementEvent("friends", len(getattr(self, "friendList", []) or []))
+		self._achievementEvent("sect", 1 if getattr(self, "sectId", 0) else 0)
 		# DEMO-GAME-045 friend face: my login flips the online bit in every
 		# loaded friend's roster and refreshes my own rows against live
 		# client handles (a crashed boot leaves stale persisted bits).
@@ -3629,6 +3642,9 @@ class Avatar(KBEngine.Proxy):
 		msg = (f"Avatar[{self.id}] FRIEND ADD a={self.name} b={target.name} "
 			f"rosters={len(self.friendList)}/{len(target.friendList)}")
 		INFO_MSG(msg)
+		self._achievementEvent("friends", len(self.friendList))
+		if getattr(target, "cell", None) is not None:
+			target._achievementEvent("friends", len(target.friendList))
 
 	def reqBuyGoods(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -4017,13 +4033,17 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG("Avatar[%i] MERC SUMMONED id=%i" % (self.id, mercId))
 
 	def _achievementEvent(self, event, value):
+		# Bag is CELL_PUBLIC (DEMO-GAME-073); BaseApp cannot mutate it.
+		# Retry cumulative milestones when a fresh cell becomes available.
+		if self.cell is None:
+			return
 		owned = list(getattr(self, "achList", []) or [])
 		for achievement_id in achievements.unlocked(owned, event, value):
 			row = achievements.ACHIEVEMENTS[achievement_id]
 			owned.append(achievement_id)
 			self.achList = owned
-			self.bag.gold = min(0xFFFFFFFF, int(self.bag.gold) + row["gold"])
 			self.writeToDB()
+			self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD, row["gold"], 0, 0)
 			if self.client is not None:
 				self.client.onAchievementUnlocked(achievement_id)
 			INFO_MSG("Avatar[%i] ACHIEVEMENT UNLOCK id=%i event=%s reward=%i" % (

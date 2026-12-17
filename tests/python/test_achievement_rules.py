@@ -9,3 +9,8 @@ def test_unlocks_are_idempotent_and_catalogue_shows_progress():
     book = achievements.catalogue([1, 3], 3, 10, [1], [1])
     assert book[0]["unlocked"] and not book[1]["unlocked"]
     assert len(book) == len(achievements.ACHIEVEMENTS)
+
+
+def test_social_milestones_unlock_friend_and_sect_achievements():
+    assert achievements.unlocked([], "friends", 1) == [8]
+    assert achievements.unlocked([], "sect", 1) == [9]

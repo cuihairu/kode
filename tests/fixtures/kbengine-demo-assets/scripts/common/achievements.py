@@ -7,6 +7,8 @@ ACHIEVEMENTS = {
     5: {"key": "challenge-1", "name": "试炼初胜", "event": "challenge", "target": 1, "gold": 100},
     6: {"key": "challenge-4", "name": "四境通关", "event": "challenge", "target": 4, "gold": 400},
     7: {"key": "title-1", "name": "名号初显", "event": "title", "target": 1, "gold": 50},
+    8: {"key": "friend-1", "name": "初结仙缘", "event": "friends", "target": 1, "gold": 50},
+    9: {"key": "sect-1", "name": "加入宗门", "event": "sect", "target": 1, "gold": 50},
 }
 
 
