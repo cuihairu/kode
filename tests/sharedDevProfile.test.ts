@@ -69,8 +69,8 @@ describe('resolveSharedDevProfileAt + 本机引擎根覆盖(IDE-CHANGE-005 验�
     const checkoutB = '/home/bob/work/game';
     const resolvedA = resolveSharedDevProfileAt(DECLARATION, checkoutA);
     const resolvedB = resolveSharedDevProfileAt(DECLARATION, checkoutB);
-    expect(resolvedA.assetsRoot).toBe(checkoutA);
-    expect(resolvedB.assetsRoot).toBe(checkoutB);
+    expect(resolvedA.assetsRoot).toBe(path.resolve(checkoutA));
+    expect(resolvedB.assetsRoot).toBe(path.resolve(checkoutB));
     expect(resolvedA.assetsRoot).not.toBe(resolvedB.assetsRoot);
     expect(resolvedA.engineRoot).toBe(path.resolve(checkoutA, 'engine/kbe'));
     expect(resolvedB.engineRoot).toBe(path.resolve(checkoutB, 'engine/kbe'));
@@ -88,7 +88,7 @@ describe('resolveSharedDevProfileAt + 本机引擎根覆盖(IDE-CHANGE-005 验�
       { displayName: 'bare', assetsRoot: 'assets', engineRoot: '', interpreterPath: '' },
       '/repo'
     );
-    expect(resolved.assetsRoot).toBe('/repo/assets');
+    expect(resolved.assetsRoot).toBe(path.resolve('/repo/assets'));
     expect(resolved.engineRoot).toBe('');
     expect(resolved.interpreterPath).toBeNull();
   });
@@ -113,7 +113,7 @@ describe('toShareableDeclaration(IDE-CHANGE-006 凭据隔离核)', () => {
     expect(outcome.declaration).toEqual({
       displayName: 'dev',
       assetsRoot: '.',
-      engineRoot: 'engine/kbe',
+      engineRoot: path.join('engine', 'kbe'),
       interpreterPath: path.join('scripts', '.venv', 'bin', 'python')
     });
     expect(JSON.stringify(outcome.declaration)).not.toContain('hotReload');
@@ -244,10 +244,10 @@ describe('runImportSharedDevProfileCommand(编排面,stub deps)', () => {
     expect(deps.created).toHaveLength(1);
     const input = deps.created[0] as { assetsRoot: string; engineRoot: string; interpreterPath: string | null; displayName: string };
     expect(input.displayName).toBe('dev');
-    expect(input.assetsRoot).toBe('/repo');
+    expect(input.assetsRoot).toBe(path.resolve('/repo'));
     // Local setting (trimmed) wins over the declaration's engine/kbe hint.
     expect(input.engineRoot).toBe('/opt/engine-local');
-    expect(input.interpreterPath).toBe(path.resolve('/repo', 'scripts/.venv/bin/python'));
+    expect(input.interpreterPath).toBe(path.resolve('/repo', 'scripts', '.venv', 'bin', 'python'));
   });
 });
 

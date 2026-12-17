@@ -829,6 +829,8 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     mkdir: (dir: string) => void;
   } => {
     const files = new Map(Object.entries(seed));
+    // Match the POSIX-style fixture keys regardless of the host path separator.
+    const key = (file: string): string => file.replace(/\\/g, '/');
     const state = { writes: 0, reads: 0 };
     return {
       files,
@@ -838,10 +840,10 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
       get reads(): number {
         return state.reads;
       },
-      exists: (file: string): boolean => files.has(file),
+      exists: (file: string): boolean => files.has(key(file)),
       readFile: (file: string): string => {
         state.reads += 1;
-        const content = files.get(file);
+        const content = files.get(key(file));
         if (content === undefined) {
           throw new Error(`missing ${file}`);
         }
@@ -849,7 +851,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
       },
       writeFile: (file: string, text: string): void => {
         state.writes += 1;
-        files.set(file, text);
+        files.set(key(file), text);
       },
       mkdir: (): void => {}
     };
