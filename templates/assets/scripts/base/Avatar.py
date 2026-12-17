@@ -2557,6 +2557,8 @@ class Avatar(KBEngine.Proxy):
 		# DEMO-GAME-040: a freshly created cell must learn the live
 		# activity multipliers before its first kill settles.
 		self._pushActivityMult()
+		if getattr(self, "_mazeMatchId", 0) and getattr(self, "_mazeSpaceIndex", 0):
+			self.cell.setupMazePlayer(self._mazeSpaceIndex)
 		self._syncRideCellSpeed()
 		self._restoreBountyAcceptance()
 		self._restoreMercenary()

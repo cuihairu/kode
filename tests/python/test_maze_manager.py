@@ -113,3 +113,13 @@ def test_wiring_does_not_write_cell_public_gold_from_baseapp():
     assert "avatar.cell.equipGrantCost(5, reward, 0, 0)" in source
     assert "avatar.writeToDB()" in source
     assert "reversed(match[\"placements\"])" in source
+
+
+def test_maze_space_generates_layout_and_avatar_routes_around_walls():
+    space = (SCRIPTS / "cell" / "Space.py").read_text(encoding="utf-8")
+    base_space = (SCRIPTS / "base" / "Space.py").read_text(encoding="utf-8")
+    avatar = (SCRIPTS / "cell" / "Avatar.py").read_text(encoding="utf-8")
+    assert "self.mazeLayout = maze_brawl.generate_layout(seed)" in space
+    assert "self.cell.setupMaze(self.spaceIndex)" in base_space
+    assert "maze_brawl.next_waypoint(" in avatar
+    assert "maze_brawl.can_attack(" in avatar

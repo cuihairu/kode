@@ -71,6 +71,7 @@ class MazeMgr(KBEngine.Entity):
         for _entity_id, avatar in entrants:
             self._avatarMatch[avatar.id] = match_id
             avatar._mazeMatchId = match_id
+            avatar._mazeSpaceIndex = space_index
             avatar._pendingSpaceIndex = space_index
             avatar._pendingSpaceTries = 0
             avatar.enterSpace(space_index)
@@ -90,6 +91,7 @@ class MazeMgr(KBEngine.Entity):
         loser = self._avatar(loserId)
         if loser is not None:
             loser._mazeMatchId = 0
+            loser._mazeSpaceIndex = 0
         INFO_MSG("MAZE ELIMINATED match=%i dbid=%i alive=%i" % (
             match_id, getattr(loser, "databaseID", 0), len(match["alive"])))
         if len(match["alive"]) <= 1:
@@ -118,6 +120,7 @@ class MazeMgr(KBEngine.Entity):
             if avatar is None:
                 continue
             avatar._mazeMatchId = 0
+            avatar._mazeSpaceIndex = 0
             reward = maze_brawl.placement_reward(rank)
             if avatar.cell is not None:
                 avatar.cell.equipGrantCost(5, reward, 0, 0)

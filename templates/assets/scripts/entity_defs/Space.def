@@ -33,7 +33,7 @@
 		     declared here (checkDefMethod). -->
 		<setupArena/>
 		<!-- DEMO-GAME-064: player-only maze brawl instance (kind=3). -->
-		<setupMaze/>
+		<setupMaze><Arg> UINT32 </Arg></setupMaze>
 		<setupWorldBoss/>
 		<setupChallenge><Arg> UINT32 </Arg><Arg> UINT8 </Arg><Arg> UINT32 </Arg></setupChallenge>
 		<!-- DEMO-GAME-049: the Party base arms the dungeon loot rule on the

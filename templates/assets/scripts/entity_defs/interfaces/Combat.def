@@ -137,6 +137,7 @@
 	</BaseMethods>
 
 	<CellMethods>
+		<setupMazePlayer><Arg> UINT32 </Arg></setupMazePlayer>
 		<respawn>
 		</respawn>
 		<reqRadarPing>

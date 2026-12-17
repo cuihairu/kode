@@ -2,6 +2,7 @@
 import KBEngine
 import KodeHotReload
 import party_core
+import maze_brawl
 from KBEDebug import *
 
 
@@ -84,11 +85,12 @@ class Space(KBEngine.Entity):
 		self.worldBossEnabled = True
 		INFO_MSG("Space cell[%i] world boss roster armed" % self.id)
 
-	def setupMaze(self):
-		"""Disable world mobs and NPCs for a player-only brawl instance."""
+	def setupMaze(self, seed):
+		"""Arm player-only combat and a deterministic walkable maze layout."""
 		self.isMaze = True
-		INFO_MSG("Space cell[%i] setupMaze: player-only roster armed (spaceID=%i)" % (
-			self.id, self.spaceID))
+		self.mazeLayout = maze_brawl.generate_layout(seed)
+		INFO_MSG("Space cell[%i] setupMaze: player-only maze armed (spaceID=%i)" % (
+			self.id, seed))
 
 	def setupArena(self):
 		"""Base->cell (Space.def CellMethods, DEMO-GAME-036): mark this

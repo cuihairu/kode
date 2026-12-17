@@ -31,7 +31,7 @@ class Space(KBEngine.Entity):
 			if owner is not None and getattr(owner, "className", "") == "Avatar":
 				owner.onChallengeSpaceReady(self.spaceIndex)
 		if getattr(self, "spaceKind", 0) == 3 and self.cell is not None:
-			self.cell.setupMaze()
+			self.cell.setupMaze(self.spaceIndex)
 			INFO_MSG("Space[%i].onGetCell: maze kind -> cell setupMaze" % self.id)
 		if getattr(self, "spaceKind", 0) == 2 and self.cell is not None:
 			self.cell.setupArena()

@@ -27,3 +27,39 @@ def test_elimination_rank_counts_the_survivor_first():
     assert maze_brawl.elimination_rank(3) == 4
     assert maze_brawl.elimination_rank(1) == 2
     assert maze_brawl.elimination_rank(0) == 1
+
+
+def test_generated_maze_is_seeded_centered_and_fully_connected():
+    layout = maze_brawl.generate_layout(6007)
+    assert layout == maze_brawl.generate_layout(6007)
+    assert len(layout) == maze_brawl.MAZE_GRID_SIZE
+    assert all(len(row) == maze_brawl.MAZE_GRID_SIZE for row in layout)
+    center = maze_brawl.MAZE_GRID_CENTER
+    assert layout[center][center]
+    open_cells = {(x, z) for z, row in enumerate(layout)
+                  for x, walkable in enumerate(row) if walkable}
+    pending = [next(iter(open_cells))]
+    reached = set(pending)
+    while pending:
+        x, z = pending.pop()
+        for neighbor in ((x, z - 1), (x + 1, z), (x, z + 1), (x - 1, z)):
+            if neighbor in open_cells and neighbor not in reached:
+                reached.add(neighbor)
+                pending.append(neighbor)
+    assert reached == open_cells
+    assert layout != maze_brawl.generate_layout(6008)
+
+
+def test_maze_waypoint_routes_around_blocked_cells_and_melee_respects_walls():
+    layout = [[True for _ in range(maze_brawl.MAZE_GRID_SIZE)]
+              for _ in range(maze_brawl.MAZE_GRID_SIZE)]
+    center = maze_brawl.MAZE_GRID_CENTER
+    layout[center][center] = False
+    waypoint = maze_brawl.next_waypoint(layout, -4.0, 0.0, 4.0, 0.0)
+    assert waypoint is not None
+    wx = int(round(waypoint[0] / maze_brawl.MAZE_CELL_SIZE)) + center
+    wz = int(round(waypoint[1] / maze_brawl.MAZE_CELL_SIZE)) + center
+    assert layout[wz][wx]
+    assert abs(wx - (center - 1)) + abs(wz - center) == 1
+    assert not maze_brawl.can_attack(layout, -4.0, 0.0, 4.0, 0.0)
+    assert maze_brawl.can_attack(layout, -4.0, 0.0, -4.0, 0.0)

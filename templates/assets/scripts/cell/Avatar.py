@@ -5,6 +5,7 @@ import cultivation
 import trading
 import npcs
 import skills
+import maze_brawl
 from KBEDebug import *
 
 import Evidence
@@ -128,6 +129,13 @@ class Avatar(KBEngine.Entity):
 				+ (self.position.z - target.position.z) ** 2) ** 0.5
 		if dist > DEMO_ATTACK_RANGE:
 			DEBUG_MSG("Avatar[%i].reqAttack: target(%i) out of range %.1f" % (self.id, targetId, dist))
+			return
+		layout = self._mazeLayout()
+		if (layout is not None and not maze_brawl.can_attack(
+				layout, self.position.x, self.position.z,
+				target.position.x, target.position.z)):
+			DEBUG_MSG("Avatar[%i].reqAttack: maze wall blocks target(%i)" % (
+				self.id, targetId))
 			return
 		self._attack(target)
 
@@ -431,6 +439,13 @@ class Avatar(KBEngine.Entity):
 		"""
 		DEBUG_MSG("Avatar[%i].onMove: %s" % (self.id, (position, userData)))
 
+	def _mazeLayout(self):
+		return getattr(self, "mazeLayout", None)
+
+	def setupMazePlayer(self, seed):
+		"""Install the deterministic instance layout on this Avatar cell."""
+		self.mazeLayout = maze_brawl.generate_layout(seed)
+
 	def reqGoto(self):
 		"""
 		Exposed.(Avatar.def CellMethods, bots headless player click-to-move entry:
@@ -442,13 +457,27 @@ class Avatar(KBEngine.Entity):
 		target = KBEngine.entities.get(getattr(self, "aiTargetId", 0))
 		if target is None:
 			return
+		layout = self._mazeLayout()
+		if layout is not None:
+			distance = ((self.position.x - target.position.x) ** 2
+				+ (self.position.z - target.position.z) ** 2) ** 0.5
+			if distance <= DEMO_ATTACK_RANGE:
+				return
+			waypoint = maze_brawl.next_waypoint(
+				layout, self.position.x, self.position.z,
+				target.position.x, target.position.z)
+			if waypoint is None:
+				return
+			goal = (waypoint[0], self.position.y, waypoint[1])
+		else:
+			goal = (target.position.x, self.position.y, target.position.z)
 		msg = "Avatar[%i] goto %s[%i] (%.1f,%.1f)" % (
 			self.id, getattr(target, "className", "?"), target.id,
 			target.position.x, target.position.z,
 		)
 		INFO_MSG(msg)
 		self.moveToPoint(
-			(target.position.x, self.position.y, target.position.z),
+			goal,
 			self._movementVelocity(DEMO_BOTS_MOVE_VELOCITY), 0.0, None, False, False,
 		)
 
@@ -458,6 +487,8 @@ class Avatar(KBEngine.Entity):
 		"""
 		msg = "Avatar[%i] arrived at (%.1f,%.1f)" % (self.id, self.position.x, self.position.z)
 		INFO_MSG(msg)
+		if self._mazeLayout() is not None:
+			self.reqGoto()
 
 	def onMoveFailure(self, controllerId, userarg):
 		"""
