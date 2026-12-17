@@ -127,6 +127,22 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).toContain(`KBE_DEMO_EVIDENCE=${path.join(runDir, 'evidence.log')}`);
   });
 
+  it('accepts a packaged KBE_ROOT whose bin and res directories are at its root', async () => {
+    const root = mkTmp('nightly-root');
+    fs.mkdirSync(path.join(root, 'bin', 'server'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'res'), { recursive: true });
+    const runDir = mkTmp('nightly-run');
+    const res = await runBat(['start', root], {
+      KBE_DEMO_RUN: runDir,
+      KBE_DEMO_ASSETS: FIXTURES,
+      KBE_DEMO_NIC: '127.0.0.1',
+      KBE_DEMO_MYSQL_BIN: fakeMysql
+    });
+    expect(res.code).toBe(1);
+    expect(res.output).toContain(`KBE_BIN_PATH=${root}/bin/server/`);
+    expect(res.output).toContain(`KBE_RES_PATH=${root}/res/;${runDir}/res/;${runDir}/scripts/;${runDir}/`);
+    expect(res.output).toMatch(/engine binary not found/);
+  });
   it('group1 kbengine.xml mirrors the .sh twin (dbmgr + NIC + telnet defaults)', async () => {
     const runDir = mkTmp('xml-g1');
     const res = await runBat(['start'], {

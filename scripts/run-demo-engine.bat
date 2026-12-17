@@ -247,8 +247,10 @@ exit /b 0
 :engine_env
 rem the engine reads the same env face as the .sh twin; KBE_RES_PATH follows
 rem the upstream Windows convention (semicolon-separated, forward slashes).
-set "KBE_RES_PATH=%KBE_ROOT%/kbe/res/;%RUN_DIR%;%RUN_DIR%/res;%RUN_DIR%/scripts/"
-set "KBE_BIN_PATH=%KBE_ROOT%/kbe/bin/server/"
+set "ENGINE_ROOT=%KBE_ROOT%\kbe"
+if exist "%KBE_ROOT%\bin\server" set "ENGINE_ROOT=%KBE_ROOT%"
+set "KBE_RES_PATH=%ENGINE_ROOT%/res/;%RUN_DIR%/res/;%RUN_DIR%/scripts/;%RUN_DIR%/"
+set "KBE_BIN_PATH=%ENGINE_ROOT%/bin/server/"
 set "KBE_DEMO_LOG_DIR=%RUN_DIR%\logs-proc"
 set "KBE_DEMO_EVIDENCE=%RUN_DIR%\evidence.log"
 set "KBE_DEMO_GROUP=%GROUP%"

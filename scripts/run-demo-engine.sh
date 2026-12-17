@@ -48,6 +48,10 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 FIXTURE=${KBE_DEMO_ASSETS:-"$REPO_ROOT/tests/fixtures/kbengine-demo-assets"}
 KBE_ROOT=${KBE_ROOT:-"$HOME/workspaces/kbengine"}
 GROUP=${KBE_DEMO_GROUP:-1}
+ENGINE_ROOT="$KBE_ROOT/kbe"
+[ -d "$KBE_ROOT/bin/server" ] && ENGINE_ROOT="$KBE_ROOT"
+ENGINE_RES="$ENGINE_ROOT/res"
+ENGINE_BIN="$ENGINE_ROOT/bin/server"
 RUN_DIR=${KBE_DEMO_RUN:-"$HOME/.cache/kode-demo-engine-run"}
 [ "$GROUP" = "2" ] && RUN_DIR="$RUN_DIR-arena"
 DB_HOST_PORT=${KBE_DEMO_DB:-127.0.0.1:3306}
@@ -202,8 +206,8 @@ prepare_run_dir() {
 engine_env() {
 	cat <<EOF
 KBE_ROOT='$KBE_ROOT'
-KBE_RES_PATH='$KBE_ROOT/kbe/res/:$RUN_DIR:$RUN_DIR/res:$RUN_DIR/scripts/'
-KBE_BIN_PATH='$KBE_ROOT/kbe/bin/server/'
+KBE_RES_PATH='$ENGINE_RES/:$RUN_DIR/res/:$RUN_DIR/scripts/:$RUN_DIR/'
+KBE_BIN_PATH='$ENGINE_BIN/'
 KBE_DEMO_LOG_DIR='$RUN_DIR/logs-proc'
 KBE_DEMO_EVIDENCE='$RUN_DIR/evidence.log'
 KBE_DEMO_GROUP='$GROUP'
