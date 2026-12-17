@@ -71,6 +71,7 @@ TEST-DEMO-SRC 阶段112（2026-12-18）：重写 `pythonSymbolsParity` 两个 de
 TEST-DEMO-SRC 阶段113（2026-12-18）：更新 `kodeParserParity` 的 Avatar 接口清单，纳入 demo 语料新增的 `ChallengeGoer` 与 `AchievementKeeper`；解析器复算仍为 77/77 文件一致，修正后该测试文件通过。
 TEST-DEMO-SRC 阶段114（2026-12-18）：修复 `releaseGovernance` 工作流触发块读取器对 Windows CRLF 的误判：它以 `line === 'on:'` 定位，CRLF 文件行实际残留 `\r`，触发块变为空，造成发布规则断言假红。读取时规范换行并 trim 行尾；该文件应完整解析工作流触发面。
 TEST-DEMO-SRC 阶段115（2026-12-18）：references parity 暴露 `types.xml` 顶层元素形式 `<ACHIEVEMENT_BOOK><ARRAY><of>…` 未由 `kode-parser::parse_types` 注册；这使 `ACHIEVEMENT_BOOK` 在 DEF 引用查询中被当成无声明类型，漏掉正确引用。解析器现在识别 `<ARRAY>`/`<FIXED_DICT>` 包装并从包装节点提取元素/字段；新增 parser 单测并重放 references goldens。验证：parser_units 35/35、references golden Rust 4/4、TS 双向 references parity 7/7。
+TEST-DEMO-SRC 阶段116（2026-12-18）：L2 parity fixture 中锁定的 `pythonClassIndex.ts` SHA-256 落后于当前实现，TS 侧断言要求按既有 `l2:fixture:seed` 流程重算；历史 `src/backend/pythonClassIndex.ts` 改动属于 L2 cache/index 路径演进。仅更新 TS gate 指纹/衍生判定列，保留 Rust 判定字段，然后由 TS 与 Rust parity 双侧复核。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
