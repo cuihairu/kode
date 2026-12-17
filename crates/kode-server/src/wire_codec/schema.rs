@@ -229,7 +229,17 @@ fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize, depth: us
         return RawType::TooDeep;
     }
     let next_depth = depth + 1;
+    let element_name = doc.element(idx).name.as_str();
     let directive = directive_of(doc, idx);
+    // Some real types.xml entries wrap an element-form directive in the
+    // declaration (`<ACHIEVEMENT_ROW><FIXED_DICT>...`) instead of putting a
+    // text directive in the declaration itself (`<POSITION> FIXED_DICT ...`).
+    // Treat ARRAY/FIXED_DICT elements as directives and unwrap those forms.
+    let directive = if directive.is_empty() && matches!(element_name, "ARRAY" | "FIXED_DICT") {
+        element_name.to_string()
+    } else {
+        directive
+    };
     match directive.as_str() {
         "FIXED_DICT" => {
             let mut fields = Vec::new();
@@ -251,7 +261,12 @@ fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize, depth: us
                 .unwrap_or(RawType::Builtin("STRING".to_string()));
             RawType::Array(Box::new(elem))
         }
-        "" => RawType::Builtin(String::new()),
+        "" => doc
+            .child_elements(idx)
+            .into_iter()
+            .find(|child| matches!(doc.element(*child).name.as_str(), "ARRAY" | "FIXED_DICT"))
+            .map(|child| raw_type_from_element(doc, child, next_depth))
+            .unwrap_or_else(|| RawType::Builtin(String::new())),
         other => RawType::Named(other.to_string()),
     }
 }
