@@ -78,6 +78,7 @@ TEST-DEMO-SRC 阶段119（2026-12-18）：全量并发下 MRO-CHAIN 训练 fixtu
 TEST-DEMO-SRC 阶段120（2026-12-18）：修复 covServerControls Windows 清理 EPERM：原 fterAll 先递归删除 workspace，再 dispose 扩展，后台 watcher/warmup 仍持有目录句柄；现先 dispose/deactivate，再删除 workspace/extension/global storage。验证：该文件 17/17。
 TEST-DEMO-SRC 阶段121（2026-12-18）：修正 cov-longtail 文件首读测试的观察时序。watchFile 同步读取并把事件排入 pending，测试使用 60 秒 flush 周期却立即查 retained；显式 hub.flush() 后再核对完整行和末行。验证：目标用例 1/1。
 TEST-DEMO-SRC 阶段122（2026-12-18）：修复多个全量负载下的假红：l10n 源码全集扫描缓存一次并扩展该重遍历断言预算；拓扑 map 性能样例、demo 模板复制样例按其工作量设置外层超时(保留内部性能阈值)；pyright 装配验收超时改为高于 runner 60s 硬限；本地进程清单 execFile 新增 5s timeout；serverReadiness 清理在 kill 后等待子进程 close 再删除工作区。验证：6 个目标文件 74 passed、1 skipped；拓扑 map 1000 defs 实测 532.4ms。
+TEST-DEMO-SRC 阶段123（2026-12-18）：修正 layeredJump 全量负载下 Monster 组合根候选缺失：Python 首扫收敛不等于 composition-root 层已就绪；对验收中的 esolveSelfMethodCandidates 显式使用 120s 独立层预算，用户交互默认预算不变。并修复 covExtensionCommands 模块级 temp root 早于所有 describe 扩展 teardown 删除导致的 Windows EPERM，清理移到文件末模块级 afterAll。验证：layeredJump 目标 1/1；covExtensionCommands 82 passed、1 skipped。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 

@@ -218,13 +218,6 @@ beforeAll(() => {
   gsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-ext-gs-'));
 });
 
-afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
-  fs.rmSync(assets, { recursive: true, force: true });
-  fs.rmSync(extDir, { recursive: true, force: true });
-  fs.rmSync(gsDir, { recursive: true, force: true });
-});
-
 const prepareWorkspace = (wsRoot: string, wsDefs: string): void => {
   workspace.workspaceFolders = [{ uri: Uri.file(wsRoot), name: 'ws', index: 0 }];
   workspace.textDocuments = [];
@@ -1437,4 +1430,14 @@ describe('extension 激活链命令面(活动 profile 侧)', () => {
     await commands.executeCommand('kbengine.hotReload.retryFailed');
     await commands.executeCommand('kbengine.hotReload.showRevisionEvidence');
   }, 30000);
+});
+
+// The shared fixture roots must outlive every describe-local extension
+// teardown above; deleting them before dispose leaves background watchers with
+// open Windows handles and makes recursive cleanup fail with EPERM.
+afterAll(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(assets, { recursive: true, force: true });
+  fs.rmSync(extDir, { recursive: true, force: true });
+  fs.rmSync(gsDir, { recursive: true, force: true });
 });

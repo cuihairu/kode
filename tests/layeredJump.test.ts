@@ -181,7 +181,14 @@ describe('分层跳转(对象级放弃收窄)', () => {
         expect(loc.range.start.line, `${c.label} 落点行`).toBe(finalLine);
 
         // 组合根候选(上一单验收):调用 → 定义 → 命中的组合根
-        const candidates = await index.resolveSelfMethodCandidates(callAbs, callLine, c.method);
+        const candidates = await index.resolveSelfMethodCandidates(
+          callAbs,
+          callLine,
+          c.method,
+          undefined,
+          undefined,
+          120_000
+        );
         const viaRoot = candidates.filter(candidate => candidate.compositionRoot === c.root);
         expect(viaRoot.length, `${c.label} 应命中组合根 ${c.root}`).toBeGreaterThan(0);
         expect(normalize(viaRoot[0].filePath)).toContain(c.rootDefFile);
