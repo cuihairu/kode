@@ -23,6 +23,7 @@ import {
 
 const TOOLS = 'D:/workspaces/kbengine/kbe/tools';
 const ASSETS = 'D:/workspaces/kbengine/kbe/res/sdk_templates/server/python_assets';
+const SCRIPTS = path.join(ASSETS, 'scripts');
 
 const normalize = (p: string): string => p.replace(/\\/g, '/');
 
@@ -82,30 +83,30 @@ describe('真实 kbengine:assetsRoot 扫描根验收', () => {
     }) as typeof stubWorkspace.findFiles;
 
     try {
-      // ── ① 扫描根:只扫 assetsRoot(2026-11-23 令;workspace 顶层不入列) ──
+      // ── ① 扫描根:只扫 assetsRoot/scripts (workspace 顶层不入列) ──
       const roots = getIndexScanRoots();
-      expect(roots.map(normalize)).toEqual([normalize(ASSETS)]);
+      expect(roots.map(normalize)).toEqual([normalize(SCRIPTS)]);
       expect(roots.map(normalize)).not.toContain(normalize(TOOLS));
-      expect(getExternalScanRoots().map(normalize)).toEqual([normalize(ASSETS)]);
+      expect(getExternalScanRoots().map(normalize)).toEqual([normalize(SCRIPTS)]);
 
       // ── ② 前提证据:kbe/tools 自身没有任何实体定义(索引内容只能来自 assetsRoot) ──
       expect(walkReal(TOOLS, name => name.endsWith('.def')).length, 'workspace 应无 .def').toBe(0);
       expect(walkReal(TOOLS, name => name === 'entities.xml').length, 'workspace 应无 entities.xml').toBe(0);
 
       // ── ③ 计数:扫描结果 = assetsRoot 磁盘真值(workspace 域为 0) ──
-      const fsEntities = walkReal(ASSETS, name => name === 'entities.xml');
-      const fsDefs = walkReal(ASSETS, name => name.endsWith('.def'));
-      const fsPy = walkReal(ASSETS, name => name.endsWith('.py'));
-      expect(fsEntities.length, 'assetsRoot 应有 entities.xml').toBeGreaterThan(0);
-      expect(fsDefs.length, 'assetsRoot 应有 .def').toBeGreaterThan(0);
-      expect(fsPy.length, 'assetsRoot 应有脚本').toBeGreaterThan(0);
+      const fsEntities = walkReal(SCRIPTS, name => name === 'entities.xml');
+      const fsDefs = walkReal(SCRIPTS, name => name.endsWith('.def'));
+      const fsPy = walkReal(SCRIPTS, name => name.endsWith('.py'));
+      expect(fsEntities.length, 'assetsRoot/scripts 应有 entities.xml').toBeGreaterThan(0);
+      expect(fsDefs.length, 'assetsRoot/scripts 应有 .def').toBeGreaterThan(0);
+      expect(fsPy.length, 'assetsRoot/scripts 应有脚本').toBeGreaterThan(0);
 
       const scannedEntities = (await findFilesAcrossRoots('**/entities.xml', PY_SCAN_EXCLUDE))
-        .filter(uri => normalize(uri.fsPath).startsWith(normalize(ASSETS)));
+        .filter(uri => normalize(uri.fsPath).startsWith(normalize(SCRIPTS)));
       const scannedDefs = (await findFilesAcrossRoots('**/*.def', null))
-        .filter(uri => normalize(uri.fsPath).startsWith(normalize(ASSETS)));
+        .filter(uri => normalize(uri.fsPath).startsWith(normalize(SCRIPTS)));
       const scannedPy = (await findFilesAcrossRoots('**/*.py', PY_SCAN_EXCLUDE))
-        .filter(uri => normalize(uri.fsPath).startsWith(normalize(ASSETS)));
+        .filter(uri => normalize(uri.fsPath).startsWith(normalize(SCRIPTS)));
       expect(scannedEntities.length, 'entities.xml 全扫到').toBe(fsEntities.length);
       expect(scannedDefs.length, '.def 全扫到').toBe(fsDefs.length);
       expect(scannedPy.length, '脚本全扫到').toBe(fsPy.length);
@@ -138,9 +139,11 @@ describe('真实 kbengine:assetsRoot 扫描根验收', () => {
       expect(normalize(loc.uri.fsPath)).toContain('python_assets/scripts/interface/Poller.py');
       expect(loc.range.start.line, 'processData 定义行(0-based)').toBe(defLine);
 
-      fs.writeFileSync(
-        'D:/hermes/cache/scratch/kode_assetsroot_report.json',
-        JSON.stringify({
+      const reportPath = 'D:/hermes/cache/scratch/kode_assetsroot_report.json';
+      if (fs.existsSync(path.dirname(reportPath))) {
+        fs.writeFileSync(
+          reportPath,
+          JSON.stringify({
           scanRoots: { workspace: TOOLS, assetsRoot: ASSETS, external: getExternalScanRoots() },
           workspaceTruth: { def: 0, entitiesXml: 0 },
           assetsRootCounts: {
@@ -155,9 +158,10 @@ describe('真实 kbengine:assetsRoot 扫描根验收', () => {
             definition: `python_assets/scripts/interface/Poller.py:${defLine + 1}`,
             layers: traced.layers.map(layer => `${layer.layer}=${layer.status}`)
           }
-        }, null, 2),
-        'utf8'
-      );
+          }, null, 2),
+          'utf8'
+        );
+      }
       manager.dispose();
     } finally {
       stubWorkspace.findFiles = ORIGINAL;

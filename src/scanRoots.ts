@@ -623,6 +623,17 @@ function probeEmbeddedEngineRoots(root: string): string[] {
 export function resolveEngineSubtreeExclusions(): string[] {
   const configRoot =
     vscode.workspace.getConfiguration('kbengine').get<string>('engineRoot', '').trim();
+  let workspaceRoot = '';
+  try {
+    workspaceRoot = (vscode.workspace.workspaceFolders ?? [])[0]?.uri?.fsPath ?? '';
+  } catch {
+    workspaceRoot = '';
+  }
+  const explicitAssetsSetting =
+    vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '').trim();
+  const explicitAssetsRoot = explicitAssetsSetting
+    ? resolveAssetsRootForWorkspace(workspaceRoot)
+    : '';
   const scanRoots = getIndexScanRoots();
   const key = JSON.stringify([configRoot, ...scanRoots.map(normalizeForCompare).sort()]);
   const now = Date.now();
@@ -637,10 +648,30 @@ export function resolveEngineSubtreeExclusions(): string[] {
     }
   };
   if (configRoot && hasEngineTreeMarker(configRoot, probe => fs.existsSync(probe))) {
-    push(configRoot);
+    // An explicitly selected game assetsRoot can live inside the engine checkout (for example
+    // res/sdk_templates/.../python_assets). Keep that project source indexable even when the
+    // configured engineRoot is its ancestor; the engine API index has its own discovery path.
+    const assetsNestedInConfiguredEngine = explicitAssetsRoot &&
+      isContained(normalizeForCompare(configRoot), normalizeForCompare(explicitAssetsRoot)) &&
+      !hasEngineTreeMarker(explicitAssetsRoot, probe => fs.existsSync(probe));
+    if (!assetsNestedInConfiguredEngine) {
+      push(configRoot);
+    }
   }
   for (const root of scanRoots) {
-    push(findEngineRoot(root));
+    const containingEngineRoot = findEngineRoot(root);
+    // findEngineRoot walks upward, so an assetsRoot selected below an engine checkout would
+    // otherwise inherit the engine-wide exclusion. Explicit game assets are a business scan
+    // root even when physically stored under res/ in the same checkout.
+    const rootIsNestedExplicitAssets = Boolean(
+      explicitAssetsRoot &&
+      containingEngineRoot &&
+      isContained(normalizeForCompare(containingEngineRoot), normalizeForCompare(explicitAssetsRoot)) &&
+      !hasEngineTreeMarker(explicitAssetsRoot, probe => fs.existsSync(probe))
+    );
+    if (!rootIsNestedExplicitAssets) {
+      push(containingEngineRoot);
+    }
     for (const embedded of probeEmbeddedEngineRoots(root)) {
       push(embedded);
     }

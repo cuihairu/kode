@@ -155,6 +155,22 @@ describe('引擎仓子树剔除(ENGINE-LIB-SCAN-005 刀2)', () => {
     expect(resolveEngineSubtreeExclusions().length).toBe(1);
   });
 
+  it('显式游戏 assetsRoot 位于引擎仓内时保留业务脚本', async () => {
+    const workspace = makeRoot('kode-engex-nested-assets-ws-');
+    const engine = makeRoot('kode-engex-nested-assets-engine-');
+    makeEngineTree(engine);
+    const assets = path.join(engine, 'res', 'sdk_templates', 'python_assets');
+    const gameScript = path.join(assets, 'scripts', 'base', 'Avatar.py');
+    write(gameScript, 'class Avatar: pass\n');
+
+    setWorkspace(workspace);
+    configurationOverrides.set('kbengine', { assetsRoot: assets, engineRoot: engine });
+    stubFindFilesWith([gameScript]);
+
+    expect(resolveEngineSubtreeExclusions()).toHaveLength(0);
+    expect((await findFilesAcrossRoots('**/*.py', null)).map(uri => uri.fsPath)).toEqual([gameScript]);
+  });
+
   it('显式 kbengine.engineRoot 设置被采纳(marker 校验通过才认)', () => {
     const workspaceRoot = makeRoot('kode-engex-ws-');
     const engineOutside = makeRoot('kode-engex-out-');
@@ -165,7 +181,7 @@ describe('引擎仓子树剔除(ENGINE-LIB-SCAN-005 刀2)', () => {
 
     const exclusions = resolveEngineSubtreeExclusions();
     expect(exclusions).toHaveLength(1);
-    expect(exclusions[0].endsWith(path.basename(engineOutside))).toBe(true);
+    expect(exclusions[0].toLowerCase().endsWith(path.basename(engineOutside).toLowerCase())).toBe(true);
 
     // marker 校验不通过(空目录冒充引擎根)不认,零剔除
     const fakeRoot = makeRoot('kode-engex-fake-');

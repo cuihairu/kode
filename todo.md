@@ -14,6 +14,8 @@
 
 每项以半天内可独立验证为目标。括号内列直接依赖，未标注可独立开始。勾选时补提交号及对应测试、日志或对照数据。先锁定引擎回归，再迁移查询。精选说明和语言值提示可独立推进。
 
+- [x] INDEX-SCAN-001 [P1] 保留位于引擎仓目录树中的显式游戏资产根。`engineRoot`/向上探测出的引擎祖先不得把配置指定的游戏 `assetsRoot` 一并从业务索引剔除；引擎自身脚本根和嵌入式引擎子树仍按原规则排除。（当 assetsRoot 位于 `engineRoot/res/...` 时，扫描根仍为其 `scripts/`；排除引擎祖先会令 `.def`、`entities.xml` 和 Python 全部丢失。显式、非引擎树的资产根现优先于祖先排除；`tests/scanRootsEngineExclusion.test.ts` 新增嵌套资产回归，真实 `assetsRootScan` fixture 验收确认实体、定义、脚本及 F12 命中。两文件 8/8、`tsc -p . --noEmit`、`git diff --check` 通过。）
+
 ### KAPI · 引擎兼容和覆盖
 
 - [x] KAPI-01 [P0] 固化八角色清单与 `__init__.pyi` 的双向差集检查。基线 502 个组合，任一漏导出报告角色与名称。（`tests/engineApiManifestParity.test.ts`：验证八角色、每角色公开导出双向差集及 502 个唯一组合；Vitest 通过。）
