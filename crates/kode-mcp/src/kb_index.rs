@@ -283,7 +283,8 @@ fn dir_pid(name: &str) -> Option<u32> {
 }
 
 /// Liveness belt: Linux checks /proc (pid 0 has no entry = deterministically
-/// dead); other platforms treat unknown as dead and rely on the time face.
+/// dead). Other platforms cannot check process liveness without unsafe OS
+/// APIs, so they conservatively preserve candidate directories.
 #[cfg(target_os = "linux")]
 fn pid_alive(pid: u32) -> bool {
     std::path::Path::new("/proc").join(pid.to_string()).exists()
@@ -291,7 +292,7 @@ fn pid_alive(pid: u32) -> bool {
 
 #[cfg(not(target_os = "linux"))]
 fn pid_alive(_pid: u32) -> bool {
-    false
+    true
 }
 
 impl KnowledgeIndex {
@@ -1393,6 +1394,7 @@ mod tests {
     /// injected directly (mtimes cannot be backdated portably), no env
     /// coupling.
     #[test]
+    #[cfg(target_os = "linux")]
     fn stale_temp_dir_sweep_faces() {
         let base =
             std::env::temp_dir().join(format!("kode-mcp-kbidx-sweep-{}", std::process::id()));
@@ -1428,6 +1430,27 @@ mod tests {
         let removed = sweep_stale_dirs_at(&base, 0);
         assert_eq!(removed, 0, "cutoff in the past removes nothing fresh");
         assert!(fresh_dead.exists() && live.exists());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Without a portable safe process-liveness API, non-Linux hosts must
+    /// preserve candidate directories instead of risking a live-index delete.
+    #[test]
+    #[cfg(not(target_os = "linux"))]
+    fn stale_temp_dir_sweep_is_conservative_on_other_platforms() {
+        let base = std::env::temp_dir().join(format!(
+            "kode-mcp-kbidx-sweep-conservative-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("sweep base");
+        let candidate = base.join("0123456789abcdef-0");
+        std::fs::create_dir_all(&candidate).expect("candidate dir");
+
+        let removed = sweep_stale_dirs_at(&base, u64::MAX);
+        assert_eq!(removed, 0, "unknown pid liveness must not delete data");
+        assert!(candidate.exists(), "candidate dir is preserved");
 
         let _ = std::fs::remove_dir_all(&base);
     }
