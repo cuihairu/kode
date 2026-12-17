@@ -188,7 +188,7 @@ overrides:
   serialize-javascript: 7.1.3
   source-map-js: 1.2.2
   tough-cookie: 4.1.3
-  vite: 7.3.7
+  vite: 7.3.8
   vue: 3.5.42
 
 importers:
@@ -282,7 +282,7 @@ importers:
         version: 2.0.17(mermaid@12.2.0)(vitepress@2.0.0-alpha.17(@types/node@20.19.43)(postcss@8.5.23)(typescript@4.9.5))
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.7(@types/node@20.19.43))
+        version: 5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.8(@types/node@20.19.43))
       vscode-jsonrpc:
         specifier: 10.0.1
         version: 10.0.1
@@ -1155,7 +1155,7 @@ packages:
     resolution: {integrity: sha512-b80aUQh3n+qEzzZm5oQp3rT2QImeCx58K6eFl/RkJ3d65KW0kTuv5lNsLRVAjbW9YRUpo/wzmvzMgV34bTAItA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
-      vite: 7.3.7
+      vite: 7.3.8
       vue: 3.5.42
 
   '@vitest/coverage-v8@5.1.0':
@@ -1179,7 +1179,7 @@ packages:
     resolution: {integrity: sha512-5umB9/jlWcqVS6fsrFmv5Gdnpu6wAUio/lEOwAmvB7v+lFo/IW2B9FhAD0p19GCULTgMzLCdUmuCDCnAzWgppQ==}
     peerDependencies:
       msw: ^2.4.9 || ^3.0.0
-      vite: 7.3.7
+      vite: 7.3.8
     peerDependenciesMeta:
       msw:
         optional: true
@@ -3107,8 +3107,8 @@ packages:
   vfile@6.0.3:
     resolution: {integrity: sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q==}
 
-  vite@7.3.7:
-    resolution: {integrity: sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA==}
+  vite@7.3.8:
+    resolution: {integrity: sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -3184,7 +3184,7 @@ packages:
       '@vitest/ui': 5.1.0
       happy-dom: '*'
       jsdom: '*'
-      vite: 7.3.7
+      vite: 7.3.8
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -4173,10 +4173,10 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vitejs/plugin-vue@6.0.10(vite@7.3.7(@types/node@20.19.43))(vue@3.5.42(typescript@4.9.5))':
+  '@vitejs/plugin-vue@6.0.10(vite@7.3.8(@types/node@20.19.43))(vue@3.5.42(typescript@4.9.5))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 7.3.7(@types/node@20.19.43)
+      vite: 7.3.8(@types/node@20.19.43)
       vue: 3.5.42(typescript@4.9.5)
 
   '@vitest/coverage-v8@5.1.0(vitest@5.1.0)':
@@ -4189,7 +4189,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.7(@types/node@20.19.43))
+      vitest: 5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.8(@types/node@20.19.43))
 
   '@vitest/istanbul-lib-coverage@2.1.0': {}
 
@@ -4197,14 +4197,14 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.1.0
 
-  '@vitest/mocker@5.1.0(vite@7.3.7(@types/node@20.19.43))':
+  '@vitest/mocker@5.1.0(vite@7.3.8(@types/node@20.19.43))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 7.3.7(@types/node@20.19.43)
+      vite: 7.3.8(@types/node@20.19.43)
 
   '@vitest/spy@5.1.0': {}
 
@@ -6307,7 +6307,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite@7.3.7(@types/node@20.19.43):
+  vite@7.3.8(@types/node@20.19.43):
     dependencies:
       esbuild: 0.25.0
       fdir: 6.5.0(picomatch@4.0.7)
@@ -6336,7 +6336,7 @@ snapshots:
       '@shikijs/transformers': 3.23.0
       '@shikijs/types': 3.23.0
       '@types/markdown-it': 14.2.0
-      '@vitejs/plugin-vue': 6.0.10(vite@7.3.7(@types/node@20.19.43))(vue@3.5.42(typescript@4.9.5))
+      '@vitejs/plugin-vue': 6.0.10(vite@7.3.8(@types/node@20.19.43))(vue@3.5.42(typescript@4.9.5))
       '@vue/devtools-api': 8.2.1
       '@vue/shared': 3.5.42
       '@vueuse/core': 14.4.0(vue@3.5.42(typescript@4.9.5))
@@ -6345,7 +6345,7 @@ snapshots:
       mark.js: 8.11.1
       minisearch: 7.2.0
       shiki: 3.23.0
-      vite: 7.3.7(@types/node@20.19.43)
+      vite: 7.3.8(@types/node@20.19.43)
       vue: 3.5.42(typescript@4.9.5)
     optionalDependencies:
       postcss: 8.5.23
@@ -6374,10 +6374,10 @@ snapshots:
       - universal-cookie
       - yaml
 
-  vitest@5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.7(@types/node@20.19.43)):
+  vitest@5.1.0(@types/node@20.19.43)(@vitest/coverage-v8@5.1.0)(vite@7.3.8(@types/node@20.19.43)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(vite@7.3.7(@types/node@20.19.43))
+      '@vitest/mocker': 5.1.0(vite@7.3.8(@types/node@20.19.43))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -6388,7 +6388,7 @@ snapshots:
       tinybench: 6.2.3
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 7.3.7(@types/node@20.19.43)
+      vite: 7.3.8(@types/node@20.19.43)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 20.19.43
