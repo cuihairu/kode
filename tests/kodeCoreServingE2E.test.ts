@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { KodeCoreClient } from '../src/backend/kodeCoreClient';
 import { KodeCoreGate } from '../src/backend/kodeCoreGate';
 import { serveCompletionFromRust, serveCompletionResolveFromRust, serveDefinitionFromRust, serveDiagnosticsFromRust, serveHoverFromRust, setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
 // 2026-11-08 用户令「直接切到 rust」:定义面 rust 服务 e2e(真实 kode-server
 // 二进制)。证明 switch 不是纸面:gate 服务轨道 + serveDefinitionFromRust
@@ -15,8 +16,9 @@ import { serveCompletionFromRust, serveCompletionResolveFromRust, serveDefinitio
 const repoRoot = join(__dirname, '..');
 const binaryPath = join(repoRoot, 'target', 'debug', 'kode-server');
 const suite = existsSync(binaryPath) ? describe : describe.skip;
+const demoRoot = materializeDemoTrainingWorkspace();
 
-const DEF = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'Avatar.def');
+const DEF = join(demoRoot, 'scripts', 'entity_defs', 'Avatar.def');
 
 suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
   let client: KodeCoreClient | null = null;
@@ -93,7 +95,7 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     // Split corpus truth: the value now lives in interfaces/Combat.def,
     // whose file has no same-file DetailLevels block -> honest null (the
     // declaration itself stays on Avatar.def).
-    const combatPath = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
+    const combatPath = join(demoRoot, 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
     const combatText = readFileSync(combatPath, 'utf8');
     const combatLevelLine = combatText.split('\n').findIndex(l => l.includes('<DetailLevel> MEDIUM </DetailLevel>'));
     expect(combatLevelLine).toBeGreaterThanOrEqual(0);
@@ -129,7 +131,7 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     // demo def-to-cell/base/client 验收面:方法词 Rust 不落注册行(会挡住
     // TS 下一层的 py 实现落点),返 null 由 provideDefinitionRustFirst 回落
     // TS def 调用链取 py 实现。
-    const cellDef = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'TrainingAvatar.def');
+    const cellDef = join(demoRoot, 'scripts', 'entity_defs', 'TrainingAvatar.def');
     const text = readFileSync(cellDef, 'utf8');
     const document = {
       uri: { fsPath: cellDef },
@@ -199,7 +201,7 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
   }, 20_000);
 
   it('rust 轨道:def `<Type>` 取值补全出 types.xml 类型面(需语料镜像)', async () => {
-    const typesPath = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'types.xml');
+    const typesPath = join(demoRoot, 'scripts', 'entity_defs', 'types.xml');
     const syntheticUri = '/tmp/kode-e2e-synthetic-type.def';
     const defText =
       '<root>\n' +
@@ -235,7 +237,7 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
 
   it('rust 轨道:诊断面逐码形态(真实二进制;已注册静默/missingPythonFile 不在面)', async () => {
     // 语料前置:非空类型注册视图(否则未知类型 unverifiable 静默)。
-    const typesPath = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'types.xml');
+    const typesPath = join(demoRoot, 'scripts', 'entity_defs', 'types.xml');
     await gate!.mirrorDocument(typesPath, 'xml', 1, readFileSync(typesPath, 'utf8'));
     // 逐码合成文档:标量三码(未知 Flags/`|` 组合/未知 DetailLevel)+ 未知
     // 类型 + 结构码(缺 Type/缺 Flags/属性作用域重复/方法段重复)+ 已注册
@@ -383,8 +385,8 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
 
   it('rust 轨道:py self. 实体成员面(真实二进制;RUST-134)', async () => {
     // 语料前置:entities.xml(注册 Avatar)+ Avatar.def(实体模型)镜像,
-    // py 文档 overlay 走真 fixture 路径(/scripts/ 面 + stem 归属)。
-    const scripts = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts');
+    // py 文档 overlay 走组装工程的真实 /scripts/ 面 + stem 归属路径。
+    const scripts = join(demoRoot, 'scripts');
     const entitiesPath = join(scripts, 'entities.xml');
     const avatarDefPath = join(scripts, 'entity_defs', 'Avatar.def');
     const avatarPyPath = join(scripts, 'base', 'Avatar.py');
