@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { clearRecentJumpLogs, getRecentJumpLogs } from '../../../navigationLog';
+import { canonicalFsPath } from './canonicalFsPath';
 
 interface NavigationCase {
   id: string;
@@ -22,7 +23,7 @@ function expectedLocations(testCase: NavigationCase): string[] {
     const line = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
       .findIndex(text => text.includes(target.needle));
     assert.ok(line >= 0, `${testCase.id}: missing target ${target.file}:${target.needle}`);
-    return `${filePath}:${line}`;
+    return `${canonicalFsPath(filePath)}:${line}`;
   }).sort();
 }
 
@@ -49,7 +50,9 @@ async function actualLocations(testCase: NavigationCase): Promise<string[]> {
     'vscode.executeDefinitionProvider', uri,
     new vscode.Position(line, character + Math.floor(testCase.source.symbol.length / 2))
   );
-  return kodeLocations(raw).map(location => `${location.uri.fsPath}:${location.range.start.line}`).sort();
+  return kodeLocations(raw)
+    .map(location => `${canonicalFsPath(location.uri.fsPath)}:${location.range.start.line}`)
+    .sort();
 }
 
 describe('KBEngine demo navigation through VS Code F12 provider', () => {
@@ -57,7 +60,10 @@ describe('KBEngine demo navigation through VS Code F12 provider', () => {
     const extension = vscode.extensions.getExtension('cuihairu.kode-kbengine');
     assert.ok(extension, 'Kode extension is unavailable in the extension host');
     await extension.activate();
-    assert.strictEqual(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, DEMO_ROOT);
+    assert.strictEqual(
+      canonicalFsPath(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ''),
+      canonicalFsPath(DEMO_ROOT!)
+    );
     // 冷启动预热(真机层时序):首查不等全量扫描(PR5 语义),冷态下组合根
     // 派生/全仓扫描可能超出请求预算(2500ms)→ 首例空结果,属设计内收敛行为。
     // 本套断言的是稳态精确目标集,故先轮询「多根最难例」到非空再开测(有界)。

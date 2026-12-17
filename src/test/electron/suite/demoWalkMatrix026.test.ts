@@ -34,6 +34,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { canonicalFsPath } from './canonicalFsPath';
 import { runFindReferencesRW } from '../../../rwReferencesCommand';
 import { getDefinitionWorkspaceLayout } from '../../../definitionWorkspace';
 import {
@@ -123,7 +124,10 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
     const extension = vscode.extensions.getExtension('cuihairu.kode-kbengine');
     assert.ok(extension, 'Kode extension is unavailable in the extension host');
     await extension.activate();
-    assert.strictEqual(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, DEMO_ROOT);
+    assert.strictEqual(
+      canonicalFsPath(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ''),
+      canonicalFsPath(DEMO_ROOT!)
+    );
     // Cold-start warmup: poll a mirrored cell method until the def-mixin MRO
     // lens chain appears -- asserting on steady state, not first-scan luck.
     const avatar = vscode.Uri.file(path.join(DEMO_ROOT!, 'scripts', 'cell', 'Avatar.py'));
