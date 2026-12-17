@@ -22,8 +22,8 @@ rem   (per-host singleton); no DB reset (shared kode_demo).
 rem
 rem Environment knobs (same names as run-demo-engine.sh):
 rem   KBE_ROOT          engine repo root (default %USERPROFILE%\workspaces\kbengine)
-rem   KBE_DEMO_ASSETS   asset source dir (default the repo fixture mirror;
-rem                     may point at templates\assets, same layout)
+rem   KBE_DEMO_ASSETS   asset source dir (default templates\assets; override
+rem                     with the fixture mirror to include training assets)
 rem   KBE_DEMO_RUN      run dir (default %USERPROFILE%\.cache\kode-demo-engine-run)
 rem   KBE_DEMO_DB       MySQL host (default 127.0.0.1:3306, db kode_demo)
 rem   KBE_DEMO_NIC      engine internalInterface (default: first LAN/global IPv4)
@@ -43,7 +43,7 @@ setlocal EnableExtensions EnableDelayedExpansion
 
 set "REPO_ROOT=%~dp0.."
 for %%i in ("%REPO_ROOT%") do set "REPO_ROOT=%%~fi"
-if not defined KBE_DEMO_ASSETS set "KBE_DEMO_ASSETS=%REPO_ROOT%\tests\fixtures\kbengine-demo-assets"
+if not defined KBE_DEMO_ASSETS set "KBE_DEMO_ASSETS=%REPO_ROOT%\templates\assets"
 if not defined KBE_ROOT set "KBE_ROOT=%USERPROFILE%\workspaces\kbengine"
 set "GROUP=%KBE_DEMO_GROUP%"
 if not defined GROUP set "GROUP=1"

@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 const SKIP = process.platform !== 'win32';
 const REPO = path.join(__dirname, '..');
 const SCRIPT = path.join(REPO, 'scripts', 'run-demo-engine.bat');
-const FIXTURES = path.join(REPO, 'tests', 'fixtures', 'kbengine-demo-assets');
+const ASSETS = path.join(REPO, 'templates', 'assets');
 
 interface RunResult {
   code: number;
@@ -108,11 +108,32 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).toMatch(/mysql client not found/);
   });
 
+  it('defaults to the project template, not the training fixture mirror', async () => {
+    const runDir = mkTmp('default-assets');
+    const originalAssets = process.env.KBE_DEMO_ASSETS;
+    delete process.env.KBE_DEMO_ASSETS;
+    let res: RunResult;
+    try {
+      res = await runBat(['start'], {
+        KBE_DEMO_RUN: runDir,
+        KBE_DEMO_NIC: '127.0.0.1',
+        KBE_DEMO_MYSQL_BIN: fakeMysql
+      });
+    } finally {
+      if (originalAssets === undefined) delete process.env.KBE_DEMO_ASSETS;
+      else process.env.KBE_DEMO_ASSETS = originalAssets;
+    }
+    expect(res.code).toBe(1);
+    expect(fs.existsSync(path.join(runDir, 'scripts', 'entities.xml'))).toBe(true);
+    expect(fs.existsSync(path.join(runDir, 'scripts', 'entity_defs', 'Avatar.def'))).toBe(true);
+    expect(fs.existsSync(path.join(runDir, 'scripts', 'entity_defs', 'TrainingAvatar.def'))).toBe(false);
+  });
+
   it('start resets the DB with the .sh twin SQL then aborts at the engine-binary gate', async () => {
     const runDir = mkTmp('engine-gate');
     const res = await runBat(['start'], {
       KBE_DEMO_RUN: runDir,
-      KBE_DEMO_ASSETS: FIXTURES,
+      KBE_DEMO_ASSETS: ASSETS,
       KBE_DEMO_NIC: '127.0.0.1',
       KBE_DEMO_MYSQL_BIN: fakeMysql
     });
@@ -134,7 +155,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     const runDir = mkTmp('nightly-run');
     const res = await runBat(['start', root], {
       KBE_DEMO_RUN: runDir,
-      KBE_DEMO_ASSETS: FIXTURES,
+      KBE_DEMO_ASSETS: ASSETS,
       KBE_DEMO_NIC: '127.0.0.1',
       KBE_DEMO_MYSQL_BIN: fakeMysql
     });
@@ -147,7 +168,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     const runDir = mkTmp('xml-g1');
     const res = await runBat(['start'], {
       KBE_DEMO_RUN: runDir,
-      KBE_DEMO_ASSETS: FIXTURES,
+      KBE_DEMO_ASSETS: ASSETS,
       KBE_DEMO_NIC: '127.0.0.1',
       KBE_DEMO_MYSQL_BIN: fakeMysql
     });
@@ -177,7 +198,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     const res = await runBat(['start'], {
       KBE_DEMO_GROUP: '2',
       KBE_DEMO_RUN: base,
-      KBE_DEMO_ASSETS: FIXTURES,
+      KBE_DEMO_ASSETS: ASSETS,
       KBE_DEMO_NIC: '127.0.0.1',
       KBE_DEMO_MYSQL_BIN: fakeMysql
     });

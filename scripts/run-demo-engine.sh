@@ -1,11 +1,11 @@
 #!/bin/sh
 # Mini ARPG demo real-engine acceptance (DEMO-GAME-001..005, 036 dual service groups).
 #
-# 纪律:不直跑仓库夹具——先把 tests/fixtures/kbengine-demo-assets 复制到独立运行
+# 纪律:不直跑仓库资产——先把 templates/assets 复制到独立运行
 # 目录,再对 res/server/kbengine.xml 做数据库/网卡覆盖,引擎从运行目录起服。
 #
 # 用法:
-#   scripts/run-demo-engine.sh start [KBE_ROOT]   # 复制夹具→起 9 进程
+#   scripts/run-demo-engine.sh start [KBE_ROOT]   # 复制模板→起 9 进程
 #   scripts/run-demo-engine.sh bots               # 起无头玩家 bots(已起服后)
 #   scripts/run-demo-engine.sh stop               # 杀掉本脚本起的全部引擎进程
 #   scripts/run-demo-engine.sh clean              # stop + 删运行目录
@@ -21,8 +21,8 @@
 #
 # 环境变量:
 #   KBE_ROOT        引擎仓根(默认 ~/workspaces/kbengine;二进制在 kbe/bin/server)
-#   KBE_DEMO_ASSETS 资产源目录(默认仓库夹具;DEMO-GAME-006 起可指
-#                   templates/assets 验证脚手架模板,布局同构)
+#   KBE_DEMO_ASSETS 资产源目录(默认项目模板 templates/assets；可覆盖为
+#                   tests/fixtures/kbengine-demo-assets 运行含训练资产的夹具)
 #   KBE_DEMO_RUN    run dir (default ~/.cache/kode-demo-engine-run; group 2 adds -arena)
 #   KBE_DEMO_DB     MySQL host (default 127.0.0.1:3306, db kode_demo)
 #   KBE_DEMO_NIC    engine internalInterface (default: first global LAN address, or set explicitly)
@@ -45,7 +45,7 @@
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-FIXTURE=${KBE_DEMO_ASSETS:-"$REPO_ROOT/tests/fixtures/kbengine-demo-assets"}
+FIXTURE=${KBE_DEMO_ASSETS:-"$REPO_ROOT/templates/assets"}
 KBE_ROOT=${KBE_ROOT:-"$HOME/workspaces/kbengine"}
 GROUP=${KBE_DEMO_GROUP:-1}
 ENGINE_ROOT="$KBE_ROOT/kbe"
