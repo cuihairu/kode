@@ -5163,11 +5163,6 @@ class Avatar(KBEngine.Proxy):
 		self.equipSlots = sync(self.equipSlots)
 		self.equipDepot = sync(self.equipDepot)
 
-	def reqSummonMerc(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
 
 	def reqTemperBody(self):
 		"""Exposed. (Cultivation.def BaseMethods; DEMO-GAME-055 tempering
