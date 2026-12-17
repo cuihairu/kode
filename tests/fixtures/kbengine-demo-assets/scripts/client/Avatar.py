@@ -120,6 +120,9 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
+	def onCaravanResult(self, result, taskDbid):
+		print("[CARAVAN] result=%s task=%s" % (result, taskDbid))
+
 	def onTaskAccepted(self, a1, a2):
 		"""Quest push (DEMO-GAME-034, QuestTaker.def): accept receipt."""
 		pass

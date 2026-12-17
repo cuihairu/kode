@@ -42,6 +42,26 @@ class Task(KBEngine.Entity):
 			f"progress={self.progress}/{self.goalCount} state={self.state}")
 		INFO_MSG(msg)
 
+	def setCaravanProgress(self, progress):
+		"""Persist caravan checkpoints; READY means automatic delivery may settle."""
+		if (self.goalType != quests.GOAL_ESCORT
+				or self.state != quests.STATE_ACCEPTED):
+			return
+		self.progress = min(max(int(progress), self.progress), self.goalCount)
+		if quests.quest_ready(self.goalType, self.progress, self.goalCount):
+			self.state = quests.STATE_READY
+
+		def onSaved(success, _task):
+			if not success or self.state != quests.STATE_READY:
+				return
+			owner = next((entity for entity in KBEngine.entities.values()
+					if getattr(entity, "className", "") == "Avatar"
+					and int(getattr(entity, "databaseID", 0) or 0) == int(self.ownerDbid)), None)
+			if owner is not None:
+				owner.onCaravanReady(self.databaseID)
+
+		self.writeToDB(onSaved, 1)
+
 	def markDelivered(self):
 		"""Delivery settlement: row removed (history lives in the evidence
 		log and the client push), entity tears down. Engine delete face

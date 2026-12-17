@@ -974,6 +974,36 @@ class Avatar(KBEngine.Entity):
 			f"bagGold={self.bag.gold}")
 		INFO_MSG(msg)
 
+	def startCaravan(self, taskDbid, progress):
+		"""Spawn or resume the persistent task's cell-side escort wagon."""
+		from caravans import CARAVAN_ROUTE
+		from DemoConsts import NPC_TALK_RANGE
+		for entity in KBEngine.entities.values():
+			if (getattr(entity, "className", "") == "Caravan"
+					and getattr(entity, "taskDbid", 0) == taskDbid
+					and getattr(entity, "spaceID", 0) == self.spaceID):
+				self.base.onCaravanSpawned(taskDbid, 1)
+				return
+		dispatcher = next((entity for entity in KBEngine.entities.values()
+			if getattr(entity, "className", "") == "Npc"
+			and getattr(entity, "npcKind", "") == "n-caravan-dispatch"
+			and getattr(entity, "spaceID", 0) == self.spaceID), None)
+		if dispatcher is None:
+			self.base.onCaravanSpawned(taskDbid, 0)
+			return
+		distance = ((self.position.x - dispatcher.position.x) ** 2
+			+ (self.position.y - dispatcher.position.y) ** 2
+			+ (self.position.z - dispatcher.position.z) ** 2) ** 0.5
+		if distance > NPC_TALK_RANGE:
+			self.base.onCaravanSpawned(taskDbid, 0)
+			return
+		entity = KBEngine.createEntity("Caravan", self.spaceID,
+			(self.position.x + 1.0, self.position.y, self.position.z),
+			(0.0, 0.0, 0.0), {"ownerEntityId": self.id,
+			"taskDbid": taskDbid, "progress": max(0, min(int(progress), len(CARAVAN_ROUTE))),
+			"hp": 300})
+		self.base.onCaravanSpawned(taskDbid, 1 if entity is not None else 0)
+
 	def mercHireCost(self, token, gold):
 		"""Idempotent merc hire debit, with receipt stored beside bag gold."""
 		if getattr(self.bag, "lastMercHireToken", 0) == token:

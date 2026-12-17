@@ -295,6 +295,10 @@ class Avatar(KBEngine.Entity):
 		msg = f"bots Avatar[{self.id}] SECT CHAT from={sender} text={text}"
 		INFO_MSG(msg)
 
+	def onCaravanResult(self, result, taskDbid):
+		INFO_MSG("bots Avatar[%i] CARAVAN RESULT code=%i task=%i" % (
+			self.id, result, taskDbid))
+
 	def onTaskAccepted(self, taskDbid, defId):
 		"""Quest push (DEMO-GAME-034): accept receipt."""
 		msg = f"bots Avatar[{self.id}] TASK ACCEPTED task={taskDbid} def={defId}"

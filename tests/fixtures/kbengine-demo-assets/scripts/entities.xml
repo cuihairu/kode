@@ -15,6 +15,8 @@
 	<Monster hasCell="true" hasClient="true"></Monster>
 	<Bounty hasBase="true"></Bounty>
 	<Mercenary hasCell="true"></Mercenary>
+	<Caravan hasCell="true" hasClient="true"></Caravan>
+	<CaravanWreck hasCell="true" hasClient="true"></CaravanWreck>
 	<RankedMgr hasBase="true"></RankedMgr>
 	<TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
 	<TrainingMonster hasCell="true"></TrainingMonster>

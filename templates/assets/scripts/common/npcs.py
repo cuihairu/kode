@@ -14,6 +14,7 @@ the hall office (posterDbid=0 marks the official slot).
 
 NPC_WORLD = "world"
 NPC_HALL = "hall"
+NPC_CARAVAN = "caravan"
 
 # npcKind (the Npc.def property) doubles as the catalog key: the spawn
 # table spawns each entry with npcKind=<catalog id>.
@@ -26,6 +27,15 @@ NPCS = {
             "the guide posts breakthrough errands for wandering cultivators",
         ),
         "offers": ("q-side-breakthrough",),
+    },
+    "n-caravan-dispatch": {
+        "kind": NPC_CARAVAN,
+        "name": "caravan dispatcher",
+        "lines": (
+            "escort the supply wagon along the western road",
+            "raiders can destroy the cargo before it reaches the outpost",
+        ),
+        "offers": ("q-caravan-escort",),
     },
     "n-sect-hall": {
         "kind": NPC_HALL,

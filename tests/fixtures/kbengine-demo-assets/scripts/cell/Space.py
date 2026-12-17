@@ -29,6 +29,7 @@ SPAWN_TOPUP_SECS = 15.0
 # pass alongside the monster table.
 NPC_SPAWNS = (
     ("n-world-guide", (6.0, 0.0, 0.0)),
+    ("n-caravan-dispatch", (6.0, 0.0, 4.0)),
     ("n-sect-hall", (-6.0, 0.0, 0.0)),
 )
 TIMER_ID_NPC_SPAWN = 3

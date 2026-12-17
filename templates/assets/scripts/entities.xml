@@ -80,4 +80,6 @@
 	<Mall hasBase="true"></Mall>
 	<Party hasBase="true"></Party>
 	<Mercenary hasCell="true"></Mercenary>
+	<Caravan hasCell="true" hasClient="true"></Caravan>
+	<CaravanWreck hasCell="true" hasClient="true"></CaravanWreck>
 </root>

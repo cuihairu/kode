@@ -15,19 +15,24 @@ import quests
 
 
 class QuestCatalogTests(unittest.TestCase):
-    def test_all_five_definitions_present(self):
-        # two normal classes (main/daily/side kinds) + two sect quests
-        # (member-posted blood pact + 035 hall-official bounty)
-        self.assertEqual(len(quests.QUESTS), 5)
+    def test_all_six_definitions_present(self):
+        # normal, sect board, and the 063 caravan escort Task
+        self.assertEqual(len(quests.QUESTS), 6)
         self.assertIn("q-main-beasts", quests.QUESTS)
         self.assertIn("q-daily-slaughter", quests.QUESTS)
         self.assertIn("q-side-breakthrough", quests.QUESTS)
+        self.assertIn("q-caravan-escort", quests.QUESTS)
         self.assertIn("sq-blood-pact", quests.QUESTS)
         self.assertIn("sq-hall-beasts", quests.QUESTS)
 
     def test_normal_kinds_cover_main_daily_side(self):
         kinds = {d["kind"] for d in quests.QUESTS.values() if d["category"] == quests.QUEST_NORMAL}
         self.assertEqual(kinds, {quests.KIND_MAIN, quests.KIND_DAILY, quests.KIND_SIDE})
+
+    def test_caravan_quest_uses_escort_goal(self):
+        entry = quests.quest_def("q-caravan-escort")
+        self.assertEqual(entry["goalType"], quests.GOAL_ESCORT)
+        self.assertEqual(entry["goalCount"], 3)
 
     def test_sect_quest_is_category_sect(self):
         entry = quests.quest_def("sq-blood-pact")

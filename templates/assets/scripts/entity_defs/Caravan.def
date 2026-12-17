@@ -1,0 +1,9 @@
+<root>
+	<!-- Attackable escort wagon; its durable owner/progress live on Task. -->
+	<Properties>
+		<ownerEntityId><Type> UINT32 </Type><Flags> CELL_PUBLIC </Flags></ownerEntityId>
+		<taskDbid><Type> UINT64 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags></taskDbid>
+		<progress><Type> UINT8 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags><Default> 0 </Default></progress>
+		<hp><Type> UINT32 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags><Default> 300 </Default></hp>
+	</Properties>
+</root>

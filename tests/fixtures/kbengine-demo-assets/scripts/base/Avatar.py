@@ -58,6 +58,7 @@ import chat
 import party_core
 import bounties
 import ranked
+import caravans
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -897,6 +898,12 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onTaskAccepted(task.databaseID, defId)
+			if entry["goalType"] == quests.GOAL_ESCORT:
+				if self.cell is None:
+					self.onCaravanSpawned(task.databaseID, 0)
+				else:
+					self.cell.startCaravan(task.databaseID, task.progress)
+				return
 			# realm-goal quests may already satisfy their gate at accept
 			task.setProgress(self.realm)
 		task.writeToDB(onSaved, 1)
@@ -952,6 +959,9 @@ class Avatar(KBEngine.Proxy):
 			msg = f"Avatar[{self.id}] QUEST DENY task={taskDbid} reason=not-found"
 			INFO_MSG(msg)
 			return
+		if task.goalType == quests.GOAL_ESCORT and task.state == quests.STATE_READY:
+			self.onCaravanReady(task.databaseID)
+			return
 		if task.state != quests.STATE_READY:
 			msg = (f"Avatar[{self.id}] QUEST DENY task={task.databaseID} def={task.defId} "
 				f"reason=not-ready progress={task.progress}/{task.goalCount}")
@@ -991,6 +1001,76 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onTaskDelivered(taskDbid, rewardGold, rewardExp, rewardItemId, rewardItemCount)
+
+	def _restoreCaravanTasks(self):
+		"""Recreate active cell wagons from durable Task checkpoints."""
+		if self.cell is None:
+			return
+		for task in self._ownTasks():
+			if task.goalType != quests.GOAL_ESCORT:
+				continue
+			if task.state == quests.STATE_READY:
+				self.onCaravanReady(task.databaseID)
+			elif task.state == quests.STATE_ACCEPTED:
+				self.cell.startCaravan(task.databaseID, task.progress)
+
+	def onCaravanSpawned(self, taskDbid, ok):
+		task = self._findTask(taskDbid)
+		if task is None or task.goalType != quests.GOAL_ESCORT:
+			return
+		if ok:
+			INFO_MSG("Avatar[%i] CARAVAN START task=%i checkpoint=%i/%i" % (
+				self.id, taskDbid, task.progress, task.goalCount))
+			return
+		self.tasks = [row for row in self.tasks if row != taskDbid]
+		task.destroy(True)
+		if self.client is not None:
+			self.client.onCaravanResult(0, taskDbid)
+		INFO_MSG("Avatar[%i] CARAVAN DENY task=%i reason=not-at-dispatch" % (
+			self.id, taskDbid))
+
+	def onCaravanProgress(self, taskDbid, progress):
+		task = self._findTask(taskDbid)
+		if task is None or task.goalType != quests.GOAL_ESCORT:
+			return
+		task.setCaravanProgress(progress)
+		if self.client is not None and task.state == quests.STATE_ACCEPTED:
+			self.client.onTaskProgress(taskDbid, task.progress, task.goalCount)
+		INFO_MSG("Avatar[%i] CARAVAN CHECKPOINT task=%i progress=%i/%i" % (
+			self.id, taskDbid, task.progress, task.goalCount))
+
+	def onCaravanReady(self, taskDbid):
+		task = self._findTask(taskDbid)
+		if (task is None or task.goalType != quests.GOAL_ESCORT
+				or task.state != quests.STATE_READY):
+			return
+		if self.cell is not None:
+			delivery_pending = getattr(self, "_caravanDeliveryPending", set())
+			if taskDbid in delivery_pending:
+				return
+			delivery_pending.add(taskDbid)
+			self._caravanDeliveryPending = delivery_pending
+			if self.client is not None:
+				self.client.onCaravanResult(1, taskDbid)
+			self._deliverTask(task)
+		INFO_MSG("Avatar[%i] CARAVAN DELIVERED task=%i" % (self.id, taskDbid))
+
+	def onCaravanLost(self, taskDbid, raiderDbid):
+		task = self._findTask(taskDbid)
+		if task is None or task.goalType != quests.GOAL_ESCORT:
+			return
+		self.tasks = [row for row in self.tasks if row != taskDbid]
+		task.destroy(True)
+		if self.client is not None:
+			self.client.onCaravanResult(0, taskDbid)
+		INFO_MSG("Avatar[%i] CARAVAN LOST task=%i raider=%i cargo=dropped" % (
+			self.id, taskDbid, raiderDbid))
+
+	def onCaravanRaided(self, taskDbid, ownerDbid):
+		INFO_MSG("Avatar[%i] CARAVAN RAID task=%i owner=%i" % (
+			self.id, taskDbid, ownerDbid))
+		if self.client is not None:
+			self.client.onCaravanResult(2, taskDbid)
 
 	def questAddKill(self):
 		"""KBEngine BaseMethod (QuestTaker.def). Kill hook from the cell
@@ -2417,6 +2497,7 @@ class Avatar(KBEngine.Proxy):
 		self._syncRideCellSpeed()
 		self._restoreBountyAcceptance()
 		self._restoreMercenary()
+		self._restoreCaravanTasks()
 
 	def onLoseCell(self):
 		"""
@@ -2459,6 +2540,7 @@ class Avatar(KBEngine.Proxy):
 				bounty.pushTo(self)
 		self._restoreBountyAcceptance()
 		self._restoreMercenary()
+		self._restoreCaravanTasks()
 		# DEMO-GAME-045 friend face: my login flips the online bit in every
 		# loaded friend's roster and refreshes my own rows against live
 		# client handles (a crashed boot leaves stale persisted bits).

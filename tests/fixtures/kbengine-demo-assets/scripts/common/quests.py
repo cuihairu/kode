@@ -30,10 +30,12 @@ KIND_NAMES = {
 GOAL_KILL = 0      # progress += 1 per monster kill (cell kill hook)
 GOAL_REALM = 1     # progress = current realm; ready when realm >= goalCount
 GOAL_COLLECT = 2   # checked at deliver: bag must hold goalCount of goalParam
+GOAL_ESCORT = 3    # caravan reaches all route checkpoints without being raided
 GOAL_NAMES = {
     GOAL_KILL: "kill",
     GOAL_REALM: "realm",
     GOAL_COLLECT: "collect",
+    GOAL_ESCORT: "escort",
 }
 
 # ---- Task states (mirrors the Task entity `state` property) ----
@@ -82,6 +84,20 @@ QUESTS = {
         "rewardExp": 80,
         "rewardItemId": 0,
         "rewardItemCount": 0,
+    },
+    # DEMO-GAME-063: the dispatcher NPC starts a persistent Task and
+    # cell-side Caravan; delivery is automatic, a raid removes the task.
+    "q-caravan-escort": {
+        "title": "escort the supply caravan",
+        "category": QUEST_NORMAL,
+        "kind": KIND_SIDE,
+        "goalType": GOAL_ESCORT,
+        "goalParam": 0,
+        "goalCount": 3,
+        "rewardGold": 120,
+        "rewardExp": 80,
+        "rewardItemId": 1,
+        "rewardItemCount": 3,
     },
     "sq-blood-pact": {
         "title": "sect blood pact",

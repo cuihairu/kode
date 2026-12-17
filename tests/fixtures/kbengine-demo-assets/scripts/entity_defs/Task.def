@@ -99,5 +99,8 @@
 		<!-- Delivery settlement (Avatar base -> Task). -->
 		<markDelivered>
 		</markDelivered>
+		<setCaravanProgress>
+			<Arg> UINT32 </Arg>
+		</setCaravanProgress>
 	</BaseMethods>
 </root>

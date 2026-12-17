@@ -29,6 +29,10 @@
 			<Arg> UINT32 </Arg>
 			<Arg> UINT32 </Arg>
 		</onTaskProgress>
+		<onCaravanResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</onCaravanResult>
 		<onTaskDelivered>
 			<Arg> UINT64 </Arg>
 			<Arg> UINT32 </Arg>
@@ -49,6 +53,7 @@
 		     base delivery path forwards the reward here where the live
 		     bag actually is. Experience stays on the base
 		     (cellAddExperience). -->
+		<startCaravan><Arg> UINT64 </Arg><Arg> UINT32 </Arg></startCaravan>
 		<onQuestDeliver>
 			<Arg> UINT32 </Arg>
 			<Arg> UINT32 </Arg>
@@ -89,5 +94,10 @@
 		<!-- Kill hook (cell Monster kill settlement -> Avatar base). -->
 		<questAddKill>
 		</questAddKill>
+		<onCaravanSpawned><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onCaravanSpawned>
+		<onCaravanProgress><Arg> UINT64 </Arg><Arg> UINT32 </Arg></onCaravanProgress>
+		<onCaravanDelivered><Arg> UINT64 </Arg></onCaravanDelivered>
+		<onCaravanLost><Arg> UINT64 </Arg><Arg> UINT64 </Arg></onCaravanLost>
+		<onCaravanRaided><Arg> UINT64 </Arg><Arg> UINT64 </Arg></onCaravanRaided>
 	</BaseMethods>
 </root>

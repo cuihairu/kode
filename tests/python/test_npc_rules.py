@@ -16,14 +16,16 @@ import quests
 
 
 class NpcCatalogTests(unittest.TestCase):
-    def test_both_presences_present(self):
-        self.assertEqual(len(npcs.NPCS), 2)
+    def test_world_hall_and_caravan_presences_present(self):
+        self.assertEqual(len(npcs.NPCS), 3)
         self.assertIn("n-world-guide", npcs.NPCS)
         self.assertIn("n-sect-hall", npcs.NPCS)
+        self.assertIn("n-caravan-dispatch", npcs.NPCS)
 
     def test_kinds_match_the_two_classes(self):
         self.assertEqual(npcs.npc_def("n-world-guide")["kind"], npcs.NPC_WORLD)
         self.assertEqual(npcs.npc_def("n-sect-hall")["kind"], npcs.NPC_HALL)
+        self.assertEqual(npcs.npc_def("n-caravan-dispatch")["kind"], npcs.NPC_CARAVAN)
 
     def test_unknown_npc_is_none(self):
         self.assertIsNone(npcs.npc_def("n-nope"))
@@ -50,6 +52,10 @@ class OfferCheckTests(unittest.TestCase):
         ok, reason = npcs.offer_check("n-world-guide", "q-side-breakthrough")
         self.assertTrue(ok)
         self.assertEqual(reason, "")
+
+    def test_caravan_dispatch_offers_escort_task(self):
+        self.assertEqual(
+            npcs.offer_check("n-caravan-dispatch", "q-caravan-escort"), (True, ""))
 
     def test_hall_offers_its_sect_quest(self):
         ok, reason = npcs.offer_check("n-sect-hall", "sq-hall-beasts")

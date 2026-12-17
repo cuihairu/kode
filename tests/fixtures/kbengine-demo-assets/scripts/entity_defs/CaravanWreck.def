@@ -1,0 +1,8 @@
+<root>
+	<!-- Dropped cargo marker on a failed escort route. -->
+	<Properties>
+		<taskDbid><Type> UINT64 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags></taskDbid>
+		<ownerDbid><Type> UINT64 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags></ownerDbid>
+		<raiderDbid><Type> UINT64 </Type><Flags> CELL_AND_OTHER_CLIENTS </Flags></raiderDbid>
+	</Properties>
+</root>
