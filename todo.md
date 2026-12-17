@@ -63,6 +63,7 @@ TEST-DEMO-SRC 阶段104（2026-12-18）：修正 `hotReloadRootContext` 歧义�
 TEST-DEMO-SRC 阶段105（2026-12-18）：修正 `traceImport` 相对帧路径断言：生产 trace payload 固定序列化 `/`，测试常量由 Windows `path.join` 生成 `\`，改将预期转换为协议分隔符。该文件 9/9 通过。
 TEST-DEMO-SRC 阶段106（2026-12-18）：修正 `rpcTestMapping.resolveMappedCasePath` 单测的 POSIX 假绝对路径：Windows 的 `path.join('/ws/...')` 返回当前盘符根相对路径，旧断言硬编码 POSIX 绝对路径。夹具改用 `path.resolve` 构造 native cwd，并按平台解析预期；该文件 11/11 通过。
 TEST-DEMO-SRC 阶段107（2026-12-18）：修正 `telnetWiring` XML 解析夹具的配置缓存键不一致：预热用 `path.join`，实际设置解析经 `${workspaceFolder}` 展开，Windows 生成的路径字符串不同，查询时缓存未命中。预热改调用同一 `expandWorkspacePlaceholders` 契约；该文件 24/24 通过。
+TEST-DEMO-SRC 阶段108（2026-12-18）：`idxAuditKR26to29` 的 KR-AUD-26 首项递归冷扫描 demo 的 98 个 Python 文件，Windows 单跑约 23.5s，超出默认 5s 后回归断言本身仍全绿。将此冷扫描用例预算设为 30s；该文件在 30s 门下 5/5 通过。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 
