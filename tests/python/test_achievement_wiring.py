@@ -15,3 +15,9 @@ def test_friend_and_sect_events_are_wired_to_achievement_catalogue():
     avatar = (ROOT / 'base' / 'Avatar.py').read_text(encoding='utf-8')
     assert 'self._achievementEvent("friends", len(self.friendList))' in avatar
     assert 'self._achievementEvent("sect", 1)' in avatar
+
+
+def test_achievement_book_snapshot_includes_social_state():
+    avatar = (ROOT / 'base' / 'Avatar.py').read_text(encoding='utf-8')
+    assert 'len(getattr(self, "friendList", []) or [])' in avatar
+    assert '1 if getattr(self, "sectId", 0) else 0' in avatar

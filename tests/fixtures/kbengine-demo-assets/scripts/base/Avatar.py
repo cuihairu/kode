@@ -4045,7 +4045,9 @@ class Avatar(KBEngine.Proxy):
 		if self.client is not None:
 			self.client.onAchievementBook(achievements.catalogue(
 				getattr(self, "achList", []), self.realm, getattr(self, "killCount", 0),
-				getattr(self, "challengeClears", []), self.titleList))
+				getattr(self, "challengeClears", []), self.titleList,
+				len(getattr(self, "friendList", []) or []),
+				1 if getattr(self, "sectId", 0) else 0))
 
 	def _findChallengeMgr(self):
 		return next((e for e in KBEngine.entities.values()

@@ -18,8 +18,18 @@ def unlocked(owned_ids, event, value):
             if item_id not in owned and row["event"] == event and int(value) >= row["target"]]
 
 
-def catalogue(owned_ids, realm, kills, challenge_clears, titles):
+def catalogue(owned_ids, realm, kills, challenge_clears, titles,
+              friends=0, has_sect=0):
     owned = set(int(item) for item in (owned_ids or []))
+    event_values = {
+        "realm": int(realm),
+        "kills": int(kills),
+        "challenge": len(challenge_clears or []),
+        "title": len(titles or []),
+        "friends": int(friends),
+        "sect": int(bool(has_sect)),
+    }
     return [{"id": item_id, "name": row["name"], "unlocked": item_id in owned,
+             "progress": min(row["target"], max(0, event_values[row["event"]])),
              "target": row["target"], "gold": row["gold"]}
             for item_id, row in sorted(ACHIEVEMENTS.items())]
