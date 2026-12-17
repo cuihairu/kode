@@ -3762,3 +3762,4 @@ TEST-DEMO-SRC 阶段139（2026-12-18）：`processTopologyPerf` 输入性能基�
 TEST-DEMO-SRC 阶段140（2026-12-18）：`covExtensionCommands` 活动 profile 侧激活 hook 在 10s hookTimeout 下遭 worker 调度超时（其余激活与命令断言正常）；该激活链 beforeAll 设 30s 专用预算。三目标文件回归组合 91 passed/1 skipped。
 TEST-DEMO-SRC 阶段141（2026-12-18）：`kodeSignatureHelpParity` 逐 Python 文件重算 golden 的同步深对拍在全量低并发 worker 队列中超过默认 5s；为 CPU/语料批处理用例设 30s 总预算，复算结果与黄金数据判定不变。
 TEST-DEMO-SRC 阶段142（2026-12-18）：`nativeSmokeRetry` 永久超时分支把模拟子进程 spawn timeout 设为 1s，全量队列下 Node 冷启动本身偶发超过该值，导致 driver 在第三次重试前先超时（MARK 仅 cold,warm）。模拟单次上限增至 4s，测试/外层 driver 预算相应设 30s；冷启动恢复与三次耗尽仍覆盖真实 `vsix-staging.mjs` retry 逻辑。
+TEST-DEMO-SRC 阶段143（2026-12-18）：`compositionRootsSwr` 内容变更后立即断言新 Avatar2 根，忽略 roots SWR 输入失效后异步重推的传播窗口；改为等待新根可见（5s 有界），仍断言只重推一次。目标文件含组合回归 72/72 通过。

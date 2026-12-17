@@ -10,7 +10,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Uri } from './fake-vscode/core';
 import { workspace as stubWorkspace } from './fake-vscode/workspaceState';
 import { patternGlob } from './helpers/findPattern';
@@ -122,7 +122,9 @@ describe('IDXRECON-08 合根输入指纹:未变零重算,变了才重推', () =>
       paths['Avatar2.def'] = path.join(dir, 'Avatar2.def');
       fs.writeFileSync(paths['Avatar2.def'], '<root></root>', 'utf8');
       index.invalidate(paths['entities.xml'], 'change');
-      expect(await index.rootsContaining('Avatar2')).toContain('Avatar2');
+      await vi.waitFor(async () => {
+        expect(await index.rootsContaining('Avatar2')).toContain('Avatar2');
+      }, { timeout: 5000, interval: 20 });
       expect(internals.compositionRootsLanded).toBe(2);
     } finally {
       stubWorkspace.findFiles = undefined as unknown as typeof stubWorkspace.findFiles;
