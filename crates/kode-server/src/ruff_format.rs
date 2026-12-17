@@ -299,7 +299,7 @@ mod tests {
              if std::env::args().any(|a| a == \"--version\") { println!(\"ruff 0.0.0-fake\"); return; } \
              std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
-        std::env::set_var("KODE_RUFF_DEADLINE_MS", "300");
+        crate::ruff_lint::set_test_ruff_deadline_ms(300);
         let error = format_content(
             "x=1\n",
             "/w/a.py",

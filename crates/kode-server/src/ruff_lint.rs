@@ -49,10 +49,23 @@ const RUFF_CHECK_DEADLINE: std::time::Duration = std::time::Duration::from_secs(
 /// Wall-clock deadline for the `ruff --version` probe (fast command, 10s extreme headroom).
 const RUFF_PROBE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// Reads `KODE_RUFF_DEADLINE_MS` (test-narrowed window). Under parallel tests only set, never remove:
-/// remove races with other tests' reads and flips someone else's window back to the default (2026-11-19 measured
-/// false red: remove_var read mid-transition by a parallel test, a hung test fell back to the 120s default, one run 120.83s).
+#[cfg(test)]
+thread_local! {
+    static TEST_RUFF_DEADLINE_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn set_test_ruff_deadline_ms(value: u64) {
+    TEST_RUFF_DEADLINE_MS.with(|deadline| deadline.set(Some(value)));
+}
+
+/// Reads `KODE_RUFF_DEADLINE_MS` (test-narrowed window). Unit tests use a thread-local override so one hanging-process
+/// test cannot shorten deadlines for unrelated tests running in parallel.
 pub(crate) fn ruff_deadline(default: std::time::Duration) -> std::time::Duration {
+    #[cfg(test)]
+    if let Some(milliseconds) = TEST_RUFF_DEADLINE_MS.with(std::cell::Cell::get) {
+        return std::time::Duration::from_millis(milliseconds);
+    }
     std::env::var("KODE_RUFF_DEADLINE_MS")
         .ok()
         .and_then(|raw| raw.parse::<u64>().ok())
@@ -325,7 +338,7 @@ mod tests {
             &version_dir,
             "fn main() { std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
-        std::env::set_var("KODE_RUFF_DEADLINE_MS", "300");
+        set_test_ruff_deadline_ms(300);
         // probe-face hang: degrade to None, no infinite wait (wall clock ~300ms scale).
         assert_eq!(
             probe_version(version_stub.to_str().expect("utf8 path")),
