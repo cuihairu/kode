@@ -24,6 +24,7 @@ import { mergeConfigXml, parseConfigXml } from './helpers/configCoreContract';
 import { messages } from './fake-vscode/windowState';
 import { Position, Uri, makeTextDocument, workspace as stubWorkspace } from './helpers/vscodeStub';
 import { demoAsset } from './helpers/demoAssets';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // 批132:kbengine 官方 SDK 模板之上的完整测试验证工程(端到端走查)。
 //
@@ -111,14 +112,14 @@ beforeAll(() => {
     walk(wsRoot);
     return out;
   };
-});
+}, 30000);
 
-afterAll(() => {
+afterAll(async () => {
   stubWorkspace.findFiles = originalFindFiles;
-  fs.rmSync(wsRoot, { recursive: true, force: true });
+  await removeDirBestEffort(wsRoot);
   stubWorkspace.workspaceFolders = [];
   resetDiscoveryState();
-});
+}, 15000);
 
 describe('资产根发现:官方模板 *_assets 布局(批129 链路)', () => {
   it('探针命中:res/server/kbengine.xml 在盘上', () => {

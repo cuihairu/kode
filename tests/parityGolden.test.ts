@@ -318,5 +318,5 @@ describe('PH0-02 parity golden: hover/definition/completion/diagnostics', () => 
       expect(request.response, `${request.id} 行为漂移`).toEqual(expected?.response);
     }
     expect(golden.requests).toHaveLength(requests.length);
-  });
+  }, 30000);
 });

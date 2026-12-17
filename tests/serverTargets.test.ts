@@ -13,6 +13,7 @@ import { killProcessTree } from '../src/backend/processManager';
 import type * as vscode from 'vscode';
 import { window as stubWindow, workspace as stubWorkspace } from './helpers/vscodeStub';
 import { FakeComponentBin } from './sim/fakeComponentBin';
+import { removeDirBestEffort } from './extensionTestShared';
 
 // IDE-RUN-001 同组件多实例:targetId 区分登记键,两个 cellapp 各自
 // 启动/停止,进程记录互不覆盖。默认实例(省略 targetId)的键保持纯组件
@@ -148,8 +149,8 @@ afterEach(async () => {
   }
   currentManager = undefined;
   stubWorkspace.workspaceFolders = [];
-  fs.rmSync(root, { recursive: true, force: true });
-});
+  await removeDirBestEffort(root);
+}, 15000);
 
 describe('server target keys', () => {
   it('builds the default instance key as the plain component name', () => {

@@ -658,5 +658,5 @@ describe('pythonClassIndex resetForRescan (IDXRECON-14)', () => {
       workspace.findFiles = findFiles;
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 });

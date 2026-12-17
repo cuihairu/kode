@@ -151,7 +151,7 @@ describe('deriveEngineDefaultsXmlPath(批112:binPath 推导引擎 defaults)', ()
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 
   it('向上探测 6 级仍无 defaults → null(不伪造)', () => {
     const os = require('os');

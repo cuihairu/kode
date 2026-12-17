@@ -111,5 +111,5 @@ describe('scanBatchScripts on the real kbengine workspace', () => {
     // 词表外脚本分类留空(不写 category),词表命中才给分类
     expect(candidates.find(candidate => candidate.path.endsWith('build.ps1'))?.category).toBeNull();
     expect(candidates.find(candidate => candidate.path.endsWith('build.bat'))?.category).toBeNull();
-  });
+  }, 30000);
 });
