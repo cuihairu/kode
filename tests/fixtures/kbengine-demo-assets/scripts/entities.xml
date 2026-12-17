@@ -14,6 +14,7 @@
 	     (entities.xml face declaration is authoritative at finalise). -->
 	<Monster hasCell="true" hasClient="true"></Monster>
 	<Bounty hasBase="true"></Bounty>
+	<Mercenary hasCell="true"></Mercenary>
 	<RankedMgr hasBase="true"></RankedMgr>
 	<TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
 	<TrainingMonster hasCell="true"></TrainingMonster>

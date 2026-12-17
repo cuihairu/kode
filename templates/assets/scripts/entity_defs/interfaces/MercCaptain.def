@@ -12,15 +12,34 @@
 			<Flags> BASE </Flags>
 			<Persistent> true </Persistent>
 		</mercList>
+		<pendingMercHireId>
+			<Type> UINT16 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingMercHireId>
+		<pendingMercHireToken>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingMercHireToken>
+		<mercHireSeq>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</mercHireSeq>
 		<hiredMercId>
 			<Type> UINT16 </Type>
 			<Flags> BASE_AND_CLIENT </Flags>
 			<Default> 0 </Default>
+			<Persistent> true </Persistent>
 		</hiredMercId>
 	</Properties>
 
 	<BaseMethods>
-		<!-- Mercenaries (DEMO-GAME-062): hire (cost escrow on base),
+		<!-- Mercenaries (DEMO-GAME-062): hire (durable pending token + cell-side gold escrow),
 		     dismiss, summon the hired one to fight alongside. -->
 		<reqHireMerc>
 			<Exposed> true </Exposed>
@@ -33,5 +52,18 @@
 		<reqSummonMerc>
 			<Exposed> true </Exposed>
 		</reqSummonMerc>
+		<onMercHireCostDone>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMercHireCostDone>
+		<onMercSummoned>
+			<Arg> UINT16 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMercSummoned>
 	</BaseMethods>
+	<CellMethods>
+		<mercHireCost><Arg> UINT64 </Arg><Arg> UINT32 </Arg></mercHireCost>
+		<summonMerc><Arg> UINT16 </Arg></summonMerc>
+		<dismissMerc><Arg> UINT16 </Arg></dismissMerc>
+	</CellMethods>
 </root>

@@ -974,6 +974,49 @@ class Avatar(KBEngine.Entity):
 			f"bagGold={self.bag.gold}")
 		INFO_MSG(msg)
 
+	def mercHireCost(self, token, gold):
+		"""Idempotent merc hire debit, with receipt stored beside bag gold."""
+		if getattr(self.bag, "lastMercHireToken", 0) == token:
+			self.base.onMercHireCostDone(token, 1)
+			return
+		if (isinstance(gold, bool) or not isinstance(gold, int)
+				or gold <= 0 or self.bag.gold < gold):
+			self.base.onMercHireCostDone(token, 0)
+			return
+		self.bag.gold -= gold
+		self.bag.lastMercHireToken = token
+		INFO_MSG("Avatar[%i] MERC COST token=%i gold=-%i" % (self.id, token, gold))
+		self.base.onMercHireCostDone(token, 1)
+
+	def summonMerc(self, mercId):
+		"""Create one cell-only ally at this avatar's current location."""
+		from config.GameTables import GAME_MERCENARIES
+		merc = GAME_MERCENARIES.get(mercId)
+		if merc is None:
+			self.base.onMercSummoned(mercId, 0)
+			return
+		for entity in KBEngine.entities.values():
+			if (getattr(entity, "className", "") == "Mercenary"
+					and getattr(entity, "ownerEntityId", 0) == self.id
+					and getattr(entity, "mercId", 0) == mercId
+					and getattr(entity, "spaceID", 0) == self.spaceID):
+				self.base.onMercSummoned(mercId, 1)
+				return
+		position = (self.position.x + 1.0, self.position.y, self.position.z + 1.0)
+		entity = KBEngine.createEntity("Mercenary", self.spaceID, position,
+			(0.0, 0.0, 0.0), {"mercId": mercId, "ownerEntityId": self.id,
+			"hp": merc["hp"], "attack": merc["attack"]})
+		self.base.onMercSummoned(mercId, 1 if entity is not None else 0)
+
+	def dismissMerc(self, mercId):
+		"""Destroy the owner's active cell companion if it matches."""
+		for entity in list(KBEngine.entities.values()):
+			if (getattr(entity, "className", "") == "Mercenary"
+					and getattr(entity, "ownerEntityId", 0) == self.id
+					and getattr(entity, "mercId", 0) == mercId
+					and getattr(entity, "spaceID", 0) == self.spaceID):
+				entity.destroy()
+
 	def bountyEscrow(self, bountyDbid, reward):
 		"""Debit once per durable pending Bounty DBID."""
 		if getattr(self.bag, "lastBountyEscrowId", 0) == bountyDbid:

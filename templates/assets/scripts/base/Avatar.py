@@ -45,7 +45,7 @@ EQUIP_TAG_TEMPER = 6
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
 from DemoConsts import DEMO_DROP_ITEM_ID
-from config.GameTables import GAME_GLOBAL
+from config.GameTables import GAME_GLOBAL, GAME_MERCENARIES
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena
@@ -2416,6 +2416,7 @@ class Avatar(KBEngine.Proxy):
 		self._pushActivityMult()
 		self._syncRideCellSpeed()
 		self._restoreBountyAcceptance()
+		self._restoreMercenary()
 
 	def onLoseCell(self):
 		"""
@@ -2457,6 +2458,7 @@ class Avatar(KBEngine.Proxy):
 					and getattr(bounty, "status", 4) not in (4, 5)):
 				bounty.pushTo(self)
 		self._restoreBountyAcceptance()
+		self._restoreMercenary()
 		# DEMO-GAME-045 friend face: my login flips the online bit in every
 		# loaded friend's roster and refreshes my own rows against live
 		# client handles (a crashed boot leaves stale persisted bits).
@@ -3680,16 +3682,126 @@ class Avatar(KBEngine.Proxy):
 		self.friendList = rows
 
 	def reqDismissMerc(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Dismiss an owned mercenary and recall it if currently summoned."""
+		merc_id = int(a1)
+		if not any(int(row.get("mercId", 0)) == merc_id for row in self.mercList):
+			INFO_MSG("Avatar[%i] MERC DISMISS DENY merc=%i reason=not-hired" % (
+				self.id, merc_id))
+			return
+		if int(getattr(self, "hiredMercId", 0)) == merc_id:
+			if self.cell is not None:
+				self.cell.dismissMerc(merc_id)
+			self.hiredMercId = 0
+		self.mercList = [row for row in self.mercList
+			if int(row.get("mercId", 0)) != merc_id]
+		self.writeToDB()
+		INFO_MSG("Avatar[%i] MERC DISMISSED merc=%i roster=%i" % (
+			self.id, merc_id, len(self.mercList)))
 
 	def reqHireMerc(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Durably reserve a hire, then debit gold with an idempotent token."""
+		merc_id = int(a1)
+		merc = GAME_MERCENARIES.get(merc_id)
+		if merc is None or self.cell is None:
+			INFO_MSG("Avatar[%i] MERC HIRE DENY merc=%i reason=unknown-or-no-cell" % (
+				self.id, merc_id))
+			return
+		if (any(int(row.get("mercId", 0)) == merc_id for row in self.mercList)
+				or getattr(self, "pendingMercHireId", 0)
+				or getattr(self, "_mercHireWritePending", 0)):
+			INFO_MSG("Avatar[%i] MERC HIRE DENY merc=%i reason=already-owned-or-pending" % (
+				self.id, merc_id))
+			return
+		token = int(getattr(self, "mercHireSeq", 0)) + 1
+		if token > 0xFFFFFFFFFFFFFFFF:
+			token = 1
+		self.mercHireSeq = token
+		self.pendingMercHireId = merc_id
+		self.pendingMercHireToken = token
+		self._mercHireWritePending = token
+
+		def onReserved(success, _avatar):
+			self._mercHireWritePending = 0
+			if not success:
+				self.pendingMercHireId = 0
+				self.pendingMercHireToken = 0
+				INFO_MSG("Avatar[%i] MERC HIRE FAIL merc=%i reason=reserve-save" % (
+					self.id, merc_id))
+				return
+			self._resumeMercHire()
+
+		self.writeToDB(onReserved, 1)
+
+	def _resumeMercHire(self):
+		merc_id = int(getattr(self, "pendingMercHireId", 0))
+		token = int(getattr(self, "pendingMercHireToken", 0))
+		merc = GAME_MERCENARIES.get(merc_id)
+		if not merc_id or not token or merc is None or self.cell is None:
+			return
+		if getattr(self, "_mercHireWritePending", 0) or getattr(self, "_mercHireCostPending", 0):
+			return
+		self._mercHireCostPending = token
+		self.cell.mercHireCost(token, int(merc["hireCost"]))
+
+	def onMercHireCostDone(self, token, ok):
+		if (token != getattr(self, "pendingMercHireToken", 0)
+				or token != getattr(self, "_mercHireCostPending", 0)):
+			return
+		self._mercHireCostPending = 0
+		merc_id = int(self.pendingMercHireId)
+		merc = GAME_MERCENARIES.get(merc_id)
+		if not ok or merc is None:
+			self.pendingMercHireId = 0
+			self.pendingMercHireToken = 0
+			self.writeToDB()
+			INFO_MSG("Avatar[%i] MERC HIRE DENY merc=%i reason=gold" % (
+				self.id, merc_id))
+			return
+		self.mercList = list(self.mercList) + [{
+			"mercId": merc_id, "name": merc["name"], "realm": merc["realm"],
+		}]
+		self.pendingMercHireId = 0
+		self.pendingMercHireToken = 0
+
+		def onRosterSaved(success, _avatar):
+			if not success:
+				INFO_MSG("Avatar[%i] MERC HIRE RECOVER merc=%i token=%i" % (
+					self.id, merc_id, token))
+				return
+			INFO_MSG("Avatar[%i] MERC HIRED id=%i name=%s cost=%i roster=%i" % (
+				self.id, merc_id, merc["name"], merc["hireCost"], len(self.mercList)))
+
+		self.writeToDB(onRosterSaved, 1)
+
+	def _restoreMercenary(self):
+		"""Resume an interrupted hire or respawn the persisted active merc."""
+		if self.cell is None:
+			return
+		if getattr(self, "pendingMercHireId", 0):
+			self._resumeMercHire()
+		merc_id = int(getattr(self, "hiredMercId", 0))
+		if merc_id and any(int(row.get("mercId", 0)) == merc_id for row in self.mercList):
+			self.cell.summonMerc(merc_id)
+
+	def reqSummonMerc(self):
+		"""Summon the first owned mercenary; its id is persisted for reconnects."""
+		if self.cell is None:
+			return
+		if self.hiredMercId:
+			INFO_MSG("Avatar[%i] MERC SUMMON DENY reason=already-active id=%i" % (
+				self.id, self.hiredMercId))
+			return
+		if not self.mercList:
+			INFO_MSG("Avatar[%i] MERC SUMMON DENY reason=empty-roster" % self.id)
+			return
+		self.cell.summonMerc(int(self.mercList[0].get("mercId", 0)))
+
+	def onMercSummoned(self, mercId, ok):
+		if not ok:
+			return
+		self.hiredMercId = mercId
+		self.writeToDB()
+		INFO_MSG("Avatar[%i] MERC SUMMONED id=%i" % (self.id, mercId))
 
 	def _findRankedMgr(self):
 		return next((e for e in KBEngine.entities.values()

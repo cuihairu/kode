@@ -66,6 +66,7 @@ def test_game_tables_imports_clean_and_shapes_hold():
     assert set(tables.GAME_ITEMS) == {1, 2, 3, 10, 11, 100, 101, 3001}
     assert set(tables.GAME_MONSTERS) == {1001, 1002, 1003, 1004}
     assert set(tables.GAME_MERCENARIES) == {1, 2, 3}
+    assert {row["realm"] for row in tables.GAME_MERCENARIES.values()} == {1, 2}
     assert set(tables.GAME_TITLES) == {1, 2, 3}
     assert [row["goodsId"] for row in tables.GAME_MALL_GOODS] == [1, 2, 3, 4]
 

@@ -41,9 +41,9 @@ GAME_MONSTERS = {
 
 # mercenaries.xlsx, sheet "mercenaries"
 GAME_MERCENARIES = {
-    1: {'mercId': 1, 'name': 'swordsman', 'quality': 2, 'hp': 120, 'attack': 10, 'hireCost': 100},
-    2: {'mercId': 2, 'name': 'archer', 'quality': 2, 'hp': 90, 'attack': 12, 'hireCost': 120},
-    3: {'mercId': 3, 'name': 'guardian', 'quality': 3, 'hp': 200, 'attack': 8, 'hireCost': 180},
+    1: {'mercId': 1, 'name': 'swordsman', 'quality': 2, 'hp': 120, 'attack': 10, 'hireCost': 100, 'realm': 1},
+    2: {'mercId': 2, 'name': 'archer', 'quality': 2, 'hp': 90, 'attack': 12, 'hireCost': 120, 'realm': 1},
+    3: {'mercId': 3, 'name': 'guardian', 'quality': 3, 'hp': 200, 'attack': 8, 'hireCost': 180, 'realm': 2},
 }
 
 # titles.xlsx, sheet "titles"
