@@ -589,9 +589,22 @@ export async function runInfer(
     const stubDir = resolveStubDir(workspaceRoot, {
       managedDir, setting: readStubDirSetting(), folders: [{ fsPath: workspaceRoot, name: folder.name }]
     }).dir;
+    const paths = pathApiFor(workspaceRoot);
     const cache = context.workspaceState;
     const canCache = cache && deps.listInferenceFiles;
-    const stubTree = canCache && deps.exists(stubDir) ? await canCache(stubDir, /\.pyi$/, true) : [];
+    const generatedRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
+    const stubTree = canCache && deps.exists(stubDir)
+      ? (await canCache(stubDir, /\.pyi$/, true)).filter(([file]) => {
+        // Generated inference output is tracked per source module below. If it
+        // also participates in this environment fingerprint, the first run
+        // changes its own input fingerprint and every subsequent run repeats
+        // stubgen forever. Keep the environment fingerprint to external/copy
+        // stubs; generated signatures have their own module cache keys.
+        const relative = paths.relative(generatedRoot, file);
+        return relative !== '.' && relative !== '' &&
+          (relative === '..' || relative.startsWith(`..${paths.sep}`) || paths.isAbsolute(relative));
+      })
+      : [];
     const scriptRoots = pythonScriptRootCandidates(workspaceRoot, fileSystemScriptRootDeps, configuredAssetsRoot);
     if (scriptRoots.length === 0) {
       // Honest idle line: zero candidates is a diagnosis the user must see,
@@ -610,7 +623,6 @@ export async function runInfer(
       // in the channel (a custom assetsRoot run must name its root, the
       // reported failure was invisible precisely because nothing logged it).
       logInferLine(l10nText('scripts root: {root}', { root: scriptsRoot }));
-      const paths = pathApiFor(workspaceRoot);
       const sourceTree: ReadonlyArray<readonly [string, number, number]> = deps.listInferenceFiles
         ? await deps.listInferenceFiles(scriptsRoot, /\.(?:py|pyi|def|xml|toml)$/)
         : listSourceFiles(scriptsRoot, deps).files.map(file => [paths.join(scriptsRoot, file), 0, 0] as const);
