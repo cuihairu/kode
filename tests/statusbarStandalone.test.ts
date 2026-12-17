@@ -427,7 +427,7 @@ describe('aggregate dispatcher + standalone runners (装配面)', () => {
     try {
       await assembly.execute(CORE_STATUS_QUICK_PICK_COMMAND);
       expect(clipboardWrites).toHaveLength(1);
-      expect(clipboardWrites[0]).toBe("'/x/kode-server' --stdio");
+      expect(clipboardWrites[0]).toBe(buildKodeServerStartCommand('/x/kode-server'));
       expect(messages.info.some(text => text.includes('--stdio'))).toBe(true);
     } finally {
       await restoreQuickPick(qpOriginal);
