@@ -87,8 +87,8 @@ describe('RUST-319 receiver-side rootId/targetId context contract (DEMO-GAME rea
       expect(ambiguous.ok).toBe(false);
       if (!ambiguous.ok) {
         expect(ambiguous.diagnostics[0].code).toBe('ambiguous-root');
-        expect(ambiguous.diagnostics[0].message).toContain(SCRIPTS_ROOT);
-        expect(ambiguous.diagnostics[0].message).toContain(entities);
+        expect(ambiguous.diagnostics[0].message).toContain(SCRIPTS_ROOT.replace(/\\/g, '/'));
+        expect(ambiguous.diagnostics[0].message).toContain(entities.replace(/\\/g, '/'));
       }
       // Cleanup
       rmSync(entities, { recursive: true, force: true });
