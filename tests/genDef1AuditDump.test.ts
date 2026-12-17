@@ -9,17 +9,18 @@ import { buildPythonTypeStubPlan, buildPythonTypeStubLineMap } from '../src/pyth
 import { configurationOverrides, Uri, workspace as stubWorkspace } from './helpers/vscodeStub';
 import { resetScanRootCache } from '../src/scanRoots';
 import { resolveFantasyRoot } from './helpers/fantasyRoot';
+import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 import type { CustomTypeInfo } from '../src/definitionWorkspace';
 import type { EntityMapping } from '../src/entityMapping';
 
 /**
  * GEN-DEF-1 重生成 diff 审计(用户令:现有生成物全量重生成 diff 审计):
- * ① 真实夹具 kbengine-demo-assets;② 真实 fantasydemo 树(KODE_FANTASY_ROOT/
+ * ① 当前 demo 模板+训练 overlay;② 真实 fantasydemo 树(KODE_FANTASY_ROOT/
  * 同级检出,缺树跳过);③ 合成容器夹具(ARRAY/FIXED_DICT 属性,守卫口径
  * 的唯一预期 diff 面)。产物落 GEN_DEF_1_OUT_DIR 供跨提交 diff。
  */
 const OUT_DIR = process.env.GEN_DEF_1_OUT_DIR ?? '/tmp/gen-def-1-audit/current';
-const DEMO_ROOT = join(__dirname, 'fixtures/kbengine-demo-assets');
+const DEMO_ROOT = materializeDemoTrainingWorkspace();
 const FANTASY_ROOT = resolveFantasyRoot();
 
 /** 合成容器夹具:与单测同构——FixedDict 自定义类型 + ARRAY/FIXED_DICT/简单三态实体 */
@@ -173,7 +174,7 @@ describe('GEN-DEF-1 regeneration audit dump', () => {
     mkdirSync(OUT_DIR, { recursive: true });
   });
 
-  it('dumps kbengine-demo-assets regeneration', async () => {
+  it('dumps template plus training overlay regeneration', async () => {
     await withWorkspace(DEMO_ROOT, [
       'Account.def', 'Avatar.def', 'Critical.def', 'EliteMonster.def',
       'Monster.def', 'TrainingAvatar.def', 'TrainingMonster.def'
