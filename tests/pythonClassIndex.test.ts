@@ -533,6 +533,7 @@ describe('扫描面收窄与失败重试', () => {
 describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
   const ROOT = 'D:/workspaces/kbengine';
   const CONTROLLER = path.join(ROOT, 'kbe', 'tools', 'server', 'pycluster', 'cluster_controller.py');
+  const SERVER_ROOT = path.join(ROOT, 'kbe', 'tools', 'server');
   const ORIGINAL = stubWorkspace.findFiles;
 
   const realFindFiles = async (pattern?: string, exclude?: unknown): Promise<Uri[]> => {
@@ -563,7 +564,11 @@ describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
         }
       }
     };
-    walk(ROOT);
+    // This acceptance path only connects pycluster/cluster_controller.py to
+    // pycommon/Machines.py. Walking the entire engine repository (build tools,
+    // samples and unrelated Python packages included) made this focused real
+    // source check depend on a full-engine scan and could exceed two minutes.
+    walk(SERVER_ROOT);
     return out;
   };
 
@@ -573,13 +578,16 @@ describe('provideDefinition 真实 kbengine 跳转(端到端)', () => {
       return;
     }
     stubWorkspace.findFiles = realFindFiles as unknown as typeof stubWorkspace.findFiles;
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(ROOT), name: 'kbengine', index: 0 }];
+    // Pin the test workspace to the source subtree too: otherwise the index's
+    // external-root fallback walks the entire engine repository independently
+    // of the focused findFiles stub above.
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(SERVER_ROOT), name: 'kbengine-server', index: 0 }];
 
     try {
       const manager = new EntityMappingManager({ subscriptions: [] } as never);
       const index = new PythonClassIndex();
-      // These assertions cover repository-wide real KBEngine navigation, so
-      // wait for the fixture corpus to converge before asking for definitions.
+      // Wait for this real KBEngine server-source corpus to converge before
+      // asking for definitions.
       await index.waitForInitialScan();
       const provider = new PythonDefinitionProvider(manager, index);
       const text = fs.readFileSync(CONTROLLER, 'utf8');

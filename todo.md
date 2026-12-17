@@ -3756,3 +3756,4 @@ TEST-DEMO-SRC 阶段133（2026-12-18）：全量负载下 `serverReadiness` 的�
 TEST-DEMO-SRC 阶段134（2026-12-18）：GlobalDataDictIndex 在释放挂起读盘后仅固定等待 20ms 才断言最新快照，调度负载下会先于重新解析完成；两处 latest 断言改为等待目标写入出现（5s 有界）。生命周期目标文件 63/63 通过。
 TEST-DEMO-SRC 阶段135（2026-12-18）：Windows 全量压测时 `cov-debug-process` pip 子进程退出后临时目录仍短暂占用，teardown 改用 `removeDirBestEffort` 有界重试；`run-demo-engine.bat` 启动/清理子进程用例在 5s 默认预算下受 worker 调度影响，改设 30s，并对用例临时目录统一重试清理。两文件 67 passed/2 skipped。
 TEST-DEMO-SRC 阶段136（2026-12-18）：`cov-longtail` 首轮文件监视测试依赖 watchFile 即时轮询与 flushTimer 同步顺序；改为短周期 poll + `vi.waitFor` 等待完整行和末行进入 retained 队列，仍锁定首轮全量读取。目标文件 53 passed/3 skipped。
+TEST-DEMO-SRC 阶段137（2026-12-18）：真实 KBEngine 跳转只需 `kbe/tools/server/pycluster/cluster_controller.py` 与 `pycommon/Machines.py`，但测试把工作区根设为整个引擎仓库，导致 `findFilesAcrossRoots` 的外部根路径仍扫描全仓（无关手写递归已收窄但未触及该扫描腿）。将 workspace root 和真实 findFiles 限定到 `kbe/tools/server`，保持真文件、真定义提供链路；`pythonClassIndex.test.ts` 21/21 在 14s 内通过。
