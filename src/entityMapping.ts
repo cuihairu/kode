@@ -677,8 +677,11 @@ export class EntityMappingManager {
     // code points for determinism;code-point comparison rather than localeCompare (the latter depends on platform locale).
     // Only entity candidates are sorted (interfaces/components are discovered on a separate path,not here).
     entities.sort((left, right) => {
-      const a = normalizeLookupPath(left.fsPath);
-      const b = normalizeLookupPath(right.fsPath);
+      // Keep the filesystem's original letter case for code-point order. The
+      // lookup identity helper folds case on Windows, which otherwise changes
+      // the intended stable order (e.g. `alpha` before `Middle`).
+      const a = left.fsPath.replace(/\\/g, '/');
+      const b = right.fsPath.replace(/\\/g, '/');
       return a < b ? -1 : a > b ? 1 : 0;
     });
     // WARM-VISIBILITY-004 blade B:scan-start progress goes through the unified "KBEngine Index" channel (always on)
