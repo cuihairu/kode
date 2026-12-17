@@ -37,9 +37,14 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     avatar = (root / "base" / "Avatar.py").read_text(encoding="utf-8")
     interface = (root / "entity_defs" / "interfaces" / "ChallengeGoer.def").read_text(
         encoding="utf-8")
+    assert "def _challengeRoster(self, leader):" in manager
+    assert 'getattr(party, "leaderDbid", 0)' in manager
+    assert '"members": [member.id for member in roster]' in manager
+    assert "for member_id in state[\"members\"]:" in manager
     assert "avatar.bag.gold" not in manager
-    assert "avatar.cell.challengeSpendTicket(mode, ticket)" in manager
-    assert "avatar.cell.equipGrantCost(5, reward, 0, 0)" in manager
+    assert 'ticket = pending["ticket"]' in manager
+    assert 'avatar.cell.challengeSpendTicket(pending["mode"], pending["ticket"])' in manager
+    assert "member.cell.equipGrantCost(5, reward, 0, 0)" in manager
     assert "avatar.cell.equipGrantCost(5, state[\"ticket\"], 0, 0)" in manager
     assert "def challengeSpendTicket(self, mode, amount):" in cell_avatar
     assert "self.base.onChallengeTicketDone(mode, 1 if ok else 0)" in cell_avatar

@@ -26,37 +26,89 @@ class ChallengeMgr(KBEngine.Entity):
         avatar = KBEngine.entities.get(entityId)
         return avatar if avatar is not None and getattr(avatar, "className", "") == "Avatar" else None
 
+    def _challengeRoster(self, leader):
+        """Snapshot an online Party roster; only its leader may launch."""
+        party_id = getattr(leader, "_partyId", 0)
+        party = KBEngine.entities.get(party_id) if party_id else None
+        if party is None or getattr(party, "className", "") != "Party":
+            return [leader]
+        if int(getattr(party, "leaderDbid", 0)) != int(leader.databaseID):
+            return None
+        roster = []
+        for row in list(getattr(party, "members", []) or []):
+            member = party._memberAvatar(row.get("dbid", 0))
+            if member is None or member.cell is None:
+                return None
+            roster.append(member)
+        if leader not in roster or not roster:
+            return None
+        return roster
+
     def startChallenge(self, entityId, mode):
         avatar = self._avatar(entityId)
         config = challenges.challenge_mode(mode)
-        if (avatar is None or avatar.cell is None or config is None
-                or entityId in self._active or entityId in self._pendingStarts):
+        roster = self._challengeRoster(avatar) if avatar is not None else None
+        if (avatar is None or config is None or roster is None
+                or any(member.id in self._active or member.id in self._pendingStarts
+                       for member in roster)):
             if avatar is not None and avatar.client is not None:
                 avatar.client.onChallengeResult(max(0, int(mode)), 0, 0, 0)
             return
         ticket = int(config["ticket"])
-        self._pendingStarts[entityId] = {"mode": mode, "config": config,
-                                         "ticket": ticket}
-        avatar.cell.challengeSpendTicket(mode, ticket)
+        pending = {"leader": entityId, "members": [member.id for member in roster],
+                   "mode": mode, "config": config, "ticket": ticket,
+                   "paid": [], "nextTicket": 0}
+        for member in roster:
+            self._pendingStarts[member.id] = pending
+        self._chargeNextMember(pending)
+
+    def _chargeNextMember(self, pending):
+        index = pending["nextTicket"]
+        if index >= len(pending["members"]):
+            self._createChallengeSpace(pending)
+            return
+        avatar = self._avatar(pending["members"][index])
+        if avatar is None or avatar.cell is None:
+            self._failPendingChallenge(pending)
+            return
+        avatar.cell.challengeSpendTicket(pending["mode"], pending["ticket"])
+
+    def _failPendingChallenge(self, pending):
+        for entity_id in pending["members"]:
+            self._pendingStarts.pop(entity_id, None)
+        for entity_id in pending["paid"]:
+            avatar = self._avatar(entity_id)
+            if avatar is not None and avatar.cell is not None:
+                avatar.cell.equipGrantCost(5, pending["ticket"], 0, 0)
+        for entity_id in pending["members"]:
+            avatar = self._avatar(entity_id)
+            if avatar is not None and avatar.client is not None:
+                avatar.client.onChallengeResult(pending["mode"], 0, 0, 0)
 
     def onChallengeTicketDone(self, entityId, mode, ok):
         """Cell-authoritative ticket debit callback (bag is CELL_PUBLIC)."""
-        avatar = self._avatar(entityId)
         pending = self._pendingStarts.get(entityId)
-        if avatar is None or pending is None or pending["mode"] != mode:
+        if (pending is None or pending["mode"] != mode
+                or pending["members"][pending["nextTicket"]] != entityId):
             return
-        self._pendingStarts.pop(entityId, None)
         if not ok:
-            if avatar.client is not None:
-                avatar.client.onChallengeResult(mode, 0, 0, 0)
-            INFO_MSG("CHALLENGE DENY dbid=%i mode=%i reason=insufficient-ticket" % (
-                avatar.databaseID, mode))
+            INFO_MSG("CHALLENGE DENY entity=%i mode=%i reason=insufficient-ticket" % (
+                entityId, mode))
+            self._failPendingChallenge(pending)
             return
-        self._createChallengeSpace(avatar, mode, pending)
+        pending["paid"].append(entityId)
+        pending["nextTicket"] += 1
+        self._chargeNextMember(pending)
 
-    def _createChallengeSpace(self, avatar, mode, pending):
-        entityId = avatar.id
+    def _createChallengeSpace(self, pending):
+        entityId = pending["leader"]
+        avatar = self._avatar(entityId)
+        if avatar is None:
+            self._failPendingChallenge(pending)
+            return
+        mode = pending["mode"]
         config = pending["config"]
+        ticket = pending["ticket"]
         spaces = next((entity for entity in KBEngine.entities.values()
                        if getattr(entity, "className", "") == "Spaces"), None)
         self._nextInstance += 1
@@ -64,22 +116,28 @@ class ChallengeMgr(KBEngine.Entity):
         space = spaces.createSpace(space_index, config["spaceKind"], 0,
                                    avatar.id, mode, config["bossHp"]) if spaces else None
         if space is None:
-            if avatar.cell is not None:
-                avatar.cell.equipGrantCost(5, pending["ticket"], 0, 0)
-            avatar.client.onChallengeResult(mode, 0, 0, 0) if avatar.client is not None else None
+            self._failPendingChallenge(pending)
             return
-        self._active[entityId] = {"mode": mode, "space": space_index,
-                                  "started": challenges.now(), "ticket": pending["ticket"],
-                                  "entered": False, "readyToken": 0}
+        for member_id in pending["members"]:
+            self._pendingStarts.pop(member_id, None)
+        state = {"mode": mode, "space": space_index,
+                 "started": challenges.now(), "ticket": ticket,
+                 "members": list(pending["members"]),
+                 "entered": False, "readyToken": 0}
+        for member_id in state["members"]:
+            self._active[member_id] = state
         self._nextReadyTimeout += 1
         token = TIMER_CHALLENGE_READY_BASE + self._nextReadyTimeout
-        self._active[entityId]["readyToken"] = token
+        state["readyToken"] = token
         self._readyTimeouts[token] = entityId
-        self._active[entityId]["readyTimerId"] = self.addTimer(30.0, 0.0, token)
-        avatar._challengeMode = mode
-        avatar._challengeSpace = space_index
-        INFO_MSG("CHALLENGE ENTER REQUEST dbid=%i mode=%i space=%i ticket=%i" % (
-            avatar.databaseID, mode, space_index, ticket))
+        state["readyTimerId"] = self.addTimer(30.0, 0.0, token)
+        for member_id in state["members"]:
+            member = self._avatar(member_id)
+            if member is not None:
+                member._challengeMode = mode
+                member._challengeSpace = space_index
+                INFO_MSG("CHALLENGE ENTER REQUEST dbid=%i mode=%i space=%i ticket=%i" % (
+                    member.databaseID, mode, space_index, ticket))
 
     def onChallengeSpaceReady(self, avatarId, spaceIndex):
         avatar = self._avatar(avatarId)
@@ -93,11 +151,15 @@ class ChallengeMgr(KBEngine.Entity):
             if timer_id is not None:
                 self.delTimer(timer_id)
         state["entered"] = True
-        avatar._pendingSpaceIndex = spaceIndex
-        avatar._pendingSpaceTries = 0
-        avatar.enterSpace(spaceIndex)
-        if avatar.client is not None:
-            avatar.client.onChallengeStarted(state["mode"], spaceIndex)
+        for member_id in state["members"]:
+            member = self._avatar(member_id)
+            if member is None or member.cell is None:
+                continue
+            member._pendingSpaceIndex = spaceIndex
+            member._pendingSpaceTries = 0
+            member.enterSpace(spaceIndex)
+            if member.client is not None:
+                member.client.onChallengeStarted(state["mode"], spaceIndex)
 
     def completeChallenge(self, entityId, mode):
         avatar = self._avatar(entityId)
@@ -106,40 +168,48 @@ class ChallengeMgr(KBEngine.Entity):
             return
         elapsed = max(0, int(challenges.now() - state["started"]))
         rank = challenges.challenge_rank(elapsed)
-        clears = list(getattr(avatar, "challengeClears", []) or [])
-        first_clear = mode not in clears
-        if first_clear:
-            clears.append(mode)
-            avatar.challengeClears = clears
-        reward = challenges.challenge_reward(mode, elapsed, first_clear)
-        if avatar.cell is not None:
-            avatar.cell.equipGrantCost(5, reward, 0, 0)
-        else:
-            ERROR_MSG("CHALLENGE REWARD DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
-                avatar.databaseID, mode, reward))
-        avatar.writeToDB()
-        self._active.pop(entityId, None)
-        avatar._challengeMode = 0
-        avatar._challengeSpace = 0
-        if avatar.client is not None:
-            avatar.client.onChallengeResult(mode, rank, reward, 1 if first_clear else 0)
-        self._returnToWorld(avatar)
+        for member_id in state["members"]:
+            member = self._avatar(member_id)
+            self._active.pop(member_id, None)
+            if member is None:
+                continue
+            clears = list(getattr(member, "challengeClears", []) or [])
+            first_clear = mode not in clears
+            if first_clear:
+                clears.append(mode)
+                member.challengeClears = clears
+            reward = challenges.challenge_reward(mode, elapsed, first_clear)
+            if member.cell is not None:
+                member.cell.equipGrantCost(5, reward, 0, 0)
+            else:
+                ERROR_MSG("CHALLENGE REWARD DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
+                    member.databaseID, mode, reward))
+            member.writeToDB()
+            member._challengeMode = 0
+            member._challengeSpace = 0
+            if member.client is not None:
+                member.client.onChallengeResult(mode, rank, reward, 1 if first_clear else 0)
+            self._returnToWorld(member)
         self._scheduleCleanup(state["space"])
-        INFO_MSG("CHALLENGE CLEAR dbid=%i mode=%i rank=%i seconds=%i reward=%i first=%i" % (
-            avatar.databaseID, mode, rank, elapsed, reward, 1 if first_clear else 0))
+        INFO_MSG("CHALLENGE CLEAR members=%i mode=%i rank=%i seconds=%i" % (
+            len(state["members"]), mode, rank, elapsed))
 
     def failChallenge(self, entityId, refund=False):
-        state = self._active.pop(entityId, None)
+        state = self._active.get(entityId)
         if state is None:
             return
-        avatar = self._avatar(entityId)
+        for member_id in state["members"]:
+            self._active.pop(member_id, None)
         token = state.get("readyToken", 0)
         if token:
             self._readyTimeouts.pop(token, None)
             timer_id = state.get("readyTimerId")
             if timer_id is not None:
                 self.delTimer(timer_id)
-        if avatar is not None:
+        for member_id in state["members"]:
+            avatar = self._avatar(member_id)
+            if avatar is None:
+                continue
             avatar._challengeMode = 0
             avatar._challengeSpace = 0
             if refund:
@@ -150,6 +220,8 @@ class ChallengeMgr(KBEngine.Entity):
                         avatar.databaseID, state["mode"], state["ticket"]))
             if avatar.client is not None:
                 avatar.client.onChallengeResult(state["mode"], 0, 0, 0)
+            if state.get("entered") and member_id != entityId:
+                self._returnToWorld(avatar)
         self._scheduleCleanup(state["space"])
 
     def _returnToWorld(self, avatar):

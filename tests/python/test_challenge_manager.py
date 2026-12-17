@@ -1,0 +1,171 @@
+# -*- coding: utf-8 -*-
+"""Behavioral tests for solo and Party challenge orchestration."""
+
+import importlib.util
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "templates" / "assets" / "scripts"
+sys.path.insert(0, str(SCRIPTS / "common"))
+import challenges
+
+
+class FakeClient:
+    def __init__(self):
+        self.results = []
+        self.started = []
+
+    def onChallengeResult(self, *args):
+        self.results.append(args)
+
+    def onChallengeStarted(self, *args):
+        self.started.append(args)
+
+
+class FakeAvatar:
+    className = "Avatar"
+
+    def __init__(self, entity_id, dbid, gold, mgr):
+        self.id = entity_id
+        self.databaseID = dbid
+        self.name = "avatar-%s" % entity_id
+        self._partyId = 90
+        self.challengeClears = []
+        self.client = FakeClient()
+        self.entered = []
+        self.writes = 0
+        self.grants = []
+        self.mgr = mgr
+        self.cell = self
+        self.bag = types.SimpleNamespace(gold=gold)
+
+    def challengeSpendTicket(self, mode, amount):
+        ok = self.bag.gold >= amount
+        if ok:
+            self.bag.gold -= amount
+        self.mgr.onChallengeTicketDone(self.id, mode, 1 if ok else 0)
+
+    def equipGrantCost(self, _tag, gold, _item_id, _count):
+        self.bag.gold += gold
+        self.grants.append(gold)
+
+    def writeToDB(self):
+        self.writes += 1
+
+    def enterSpace(self, space_index):
+        self.entered.append(space_index)
+
+
+class FakeParty:
+    className = "Party"
+
+    def __init__(self, leader_dbid, avatars):
+        self.leaderDbid = leader_dbid
+        self.members = [{"dbid": avatar.databaseID} for avatar in avatars]
+        self.by_dbid = {avatar.databaseID: avatar for avatar in avatars}
+
+    def _memberAvatar(self, dbid):
+        return self.by_dbid.get(dbid)
+
+
+class FakeSpaceRegistry:
+    className = "Spaces"
+
+    def __init__(self):
+        self.created = []
+
+    def createSpace(self, *args):
+        self.created.append(args)
+        return types.SimpleNamespace(isDestroyed=False)
+
+
+def make_manager(monkeypatch, gold=(100, 100)):
+    fake_engine = types.ModuleType("KBEngine")
+
+    class Entity:
+        def __init__(self):
+            self.id = 500
+            self._timer = 0
+
+        def addTimer(self, *_args):
+            self._timer += 1
+            return self._timer
+
+        def delTimer(self, _timer_id):
+            pass
+
+    fake_engine.Entity = Entity
+    fake_engine.entities = {}
+    fake_engine.globalData = {}
+    monkeypatch.setitem(sys.modules, "KBEngine", fake_engine)
+    fake_debug = types.ModuleType("KBEDebug")
+    fake_debug.INFO_MSG = lambda *_args: None
+    fake_debug.DEBUG_MSG = lambda *_args: None
+    fake_debug.ERROR_MSG = lambda *_args: None
+    monkeypatch.setitem(sys.modules, "KBEDebug", fake_debug)
+    monkeypatch.setitem(sys.modules, "challenges", challenges)
+    space_registry = types.ModuleType("Spaces")
+    space_registry.spaceByIndex = {}
+    monkeypatch.setitem(sys.modules, "Spaces", space_registry)
+
+    module_name = "test_challenge_mgr_under_test"
+    spec = importlib.util.spec_from_file_location(
+        module_name, SCRIPTS / "base" / "ChallengeMgr.py")
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, module_name, module)
+    spec.loader.exec_module(module)
+    manager = module.ChallengeMgr()
+    avatars = [FakeAvatar(i + 1, i + 101, balance, manager)
+               for i, balance in enumerate(gold)]
+    party = FakeParty(avatars[0].databaseID, avatars)
+    spaces = FakeSpaceRegistry()
+    fake_engine.entities.update({avatar.id: avatar for avatar in avatars})
+    fake_engine.entities.update({90: party, 91: spaces})
+    return manager, avatars, spaces
+
+
+def test_party_challenge_charges_each_member_enters_together_and_settles(monkeypatch):
+    manager, avatars, spaces = make_manager(monkeypatch)
+
+    manager.startChallenge(avatars[0].id, 1)
+
+    state = manager._active[avatars[0].id]
+    assert manager._active[avatars[1].id] is state
+    assert [avatar.bag.gold for avatar in avatars] == [75, 75]
+    assert len(spaces.created) == 1
+    manager.onChallengeSpaceReady(avatars[0].id, state["space"])
+    assert [avatar.entered for avatar in avatars] == [[state["space"]], [state["space"]]]
+
+    manager.completeChallenge(avatars[1].id, 1)
+
+    assert all(1 in avatar.challengeClears for avatar in avatars)
+    assert all(avatar.grants for avatar in avatars)
+    assert all(avatar.entered[-1] == 1 for avatar in avatars)
+    assert all(avatar.id not in manager._active for avatar in avatars)
+
+
+def test_party_challenge_refunds_prior_ticket_when_a_later_member_cannot_pay(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch, gold=(100, 10))
+
+    manager.startChallenge(avatars[0].id, 1)
+
+    assert [avatar.bag.gold for avatar in avatars] == [100, 10]
+    assert not manager._active
+    assert not manager._pendingStarts
+    assert all(avatar.client.results == [(1, 0, 0, 0)] for avatar in avatars)
+    assert avatars[0].grants == [25]
+
+
+def test_only_party_leader_can_start_group_challenge(monkeypatch):
+    manager, avatars, spaces = make_manager(monkeypatch)
+
+    manager.startChallenge(avatars[1].id, 1)
+
+    assert not manager._active
+    assert not spaces.created
+    assert all(avatar.bag.gold == 100 for avatar in avatars)
