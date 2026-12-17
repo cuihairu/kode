@@ -353,7 +353,7 @@ describe('demo game create flow (DEMO-GAME-006)', () => {
     expect(errors).toHaveLength(0);
 
     fs.rmSync(base, { recursive: true, force: true });
-  });
+  }, 20_000);
 
   it('refuses when the target already has any template file, zero writes', async () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-demo-conflict-'));

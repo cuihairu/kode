@@ -148,11 +148,26 @@ afterEach(async () => {
   const running = currentManager?.getRunningServers();
   if (running) {
     for (const server of running.values()) {
+      const child = server.process;
+      const closed = new Promise<void>(resolve => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          resolve();
+        } else {
+          child.once('close', () => resolve());
+        }
+      });
       try {
-        await killProcessTree(server.process.pid ?? 0, 'SIGKILL', server.process);
+        await killProcessTree(child.pid ?? 0, 'SIGKILL', child);
       } catch {
         // 进程已退出
       }
+      await new Promise<void>(resolve => {
+        const timeout = setTimeout(resolve, 2000);
+        void closed.then(() => {
+          clearTimeout(timeout);
+          resolve();
+        });
+      });
     }
     await until(
       () => (currentManager as KBEngineServerManager).getRunningServers().size === 0,

@@ -1155,7 +1155,7 @@ export class DebugConfigManager {
         child_process.execFile(
           command.slice(0, separator),
           command.slice(separator + 1).split(' '),
-          { encoding: 'utf8' },
+          { encoding: 'utf8', timeout: 5000 },
           (error, stdout) => {
             if (error) {
               reject(error);

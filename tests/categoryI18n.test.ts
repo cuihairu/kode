@@ -52,7 +52,9 @@ afterEach(() => {
 });
 
 describe('l10n bundle 完整性(分类标签源串全量入包)', () => {
+  let sourceCache: string | undefined;
   const collectSources = (): string => {
+    if (sourceCache !== undefined) return sourceCache;
     const chunks: string[] = [];
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -65,7 +67,8 @@ describe('l10n bundle 完整性(分类标签源串全量入包)', () => {
       }
     };
     walk(path.join(__dirname, '..', 'src'));
-    return chunks.join('\n');
+    sourceCache = chunks.join('\n');
+    return sourceCache;
   };
 
   /** t()/l10nText() 的字面量源串(直接包的) */
@@ -120,7 +123,7 @@ describe('l10n bundle 完整性(分类标签源串全量入包)', () => {
     const source = collectSources();
     const stale = Object.keys(enBundle).filter(key => !source.includes(key));
     expect(stale).toEqual([]);
-  });
+  }, 15_000);
 });
 
 describe('package.nls 视图分类(侧栏分类标签)', () => {

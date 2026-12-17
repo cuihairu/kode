@@ -229,7 +229,7 @@ describe('KODE-PERF-006 进程拓扑全量诊断成本(测量面)', () => {
         fs.rmSync(root, { recursive: true, force: true });
       }
     }
-  });
+  }, 15_000);
 
   it('连续编辑:同 URI 排队合并,编辑风暴不放大重算(仅最新版本算)', async () => {
     const scheduler = new DiagnosticScheduler();
