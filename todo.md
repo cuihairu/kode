@@ -54,6 +54,7 @@ TEST-DEMO-SRC 阶段95（2026-12-18）：将 `pythonClassIndex` 对真实 KBEngi
 TEST-DEMO-SRC 阶段96（2026-12-18）：修复按需索引导入补载在 80 个模块候选时触及 250ms 查询预算的实测缺口；原每批 8 个需 10 波，Windows 首次查询漏掉第 80 个真实基类。改为最多 64 路并发的有限批次（不截候选列表）；`pythonIndexStageRequestCap` 1/1、`tsc -p . --noEmit`、`git diff --check` 通过。
 TEST-DEMO-SRC 阶段97（2026-12-18）：修复 `extension.misc` 激活期 debug.json 测试的陈旧夹具：项目识别门已要求命中 KBEngine 特征，该测试只创建 `start_server.bat` 且 fake `findFiles` 恒为空；现在显式模拟 `.def` 命中，并等待异步识别/引导完成。`extension.misc` 8/8 通过；不改生产门控行为。
 TEST-DEMO-SRC 阶段98（2026-12-18）：修正 `extensionNoFolderLifecycle` Windows 路径夹具：晚加入工作区的文档和根原来用 POSIX `/late-root`，与生产事件处理的 native `path.sep` 身份比较不符；改用 `path.resolve`/`path.join` 并模拟 VS Code 在事件前更新 workspaceFolders。该文件 4/4 通过。
+TEST-DEMO-SRC 阶段99（2026-12-18）：`gitHistoryDiffGapArms` 的“POSIX 文件名含字面反斜杠”补臂在 Windows 不可表达：`pathApiFor` 会把反斜杠解释为 Win32 分隔符，返回 `a/b.py` 合理；用例仅在 Win32 跳过，POSIX 上仍执行原拒绝断言。该文件 4 passed、1 skipped。
 
 DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修复 walkthrough 对拆分后接口 DEF 的旧锚点（`reqAttack`→`interfaces/Combat.def`、`spiritRoots`→`interfaces/Cultivation.def`）、base/cell 路径比较的盘符大小写，以及真实注册 Pet 时审计反例仍假定 Pet 未注册的问题（改为内存合成裁剪清单）。同时修复 `--walk026` 将 Rust 服务路径硬编码为 `bin/kode-server` 导致 Windows 找不到 `.exe`/构建目录、create-params 诊断无服务而空白；现在按平台从 `bin/`、`target/debug`、`target/release` 选择二进制，缺失时立即报错。`pnpm run compile` 通过，真实 VS Code 扩展宿主 walk026 11/11 通过（包含 create-params）。
 

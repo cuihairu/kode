@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -40,7 +41,7 @@ describe('relativeVersionPath 补臂', () => {
     expect(relativeVersionPath('/repo', '/repo')).toBe('');
   });
 
-  it('文件名含字面反斜杠(非分隔)→ 拒绝(维持逃逸口径)', () => {
+  it.skipIf(path.sep === '\\')('文件名含字面反斜杠(非分隔)→ 拒绝(维持逃逸口径)', () => {
     // 行 70 segments.some(..==='..'||==='.') 与行 71 join('/') 顺带执行;
     // 行 72 posixRel.includes('\\') 真 → null
     expect(relativeVersionPath('/repo', '/repo/a\\b.py')).toBeNull();
