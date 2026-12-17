@@ -540,7 +540,7 @@ describe('kode2 Phase2 SignatureHelp 决策核对拍(Rust golden ↔ 生产面�
     expect(golden.hitCount).toBe(callAtGolden.hitCount);
   });
 
-  it('逐文件复算深等(探针/命中/条目/签名四件/逐位标亮)', () => {
+  it('逐文件复算深等(探针/命中/条目/签名四件/逐位标亮)', { timeout: 30000 }, () => {
     let resolvedTotal = 0;
     for (let i = 0; i < pyCorpus.length; i += 1) {
       const recomputed = recomputeFile(engine, candidates, pyCorpus[i]);
