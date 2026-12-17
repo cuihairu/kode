@@ -48,7 +48,7 @@ fn init_state(dir: &std::path::Path) -> ServerState {
             0,
             "initialize",
             json!({"capabilities": {}, "workspaceFolders": [
-                {"uri": format!("file://{}", dir.display())}
+                {"uri": CanonicalUri::from_path(&dir.to_string_lossy()).to_uri_string()}
             ]}),
         ),
     );
@@ -57,7 +57,7 @@ fn init_state(dir: &std::path::Path) -> ServerState {
 }
 
 fn uri_for(dir: &std::path::Path, name: &str) -> String {
-    format!("file://{}", dir.join(name).display())
+    CanonicalUri::from_path(&dir.join(name).to_string_lossy()).to_uri_string()
 }
 
 /// 索引缺口请求回执(聚合或 per-URI 裁定)。
@@ -249,7 +249,7 @@ fn out_of_root_uri_honest_unindexed_and_fill_noop() {
     let mut state = init_state(&dir);
     // 真·根外:另一个未注册目录(注册根的子目录仍算根内,前缀归属)。
     let other_root = unique_dir("elsewhere");
-    let outside = format!("file://{}", other_root.join("Stray.def").display());
+    let outside = uri_for(&other_root, "Stray.def");
     let verdict = gaps(&mut state, json!({"uri": outside, "fill": true}), 1);
     assert_eq!(verdict.get("gap"), Some(&json!("unindexed")));
     assert_eq!(verdict.get("tracked"), Some(&json!(false)));
@@ -388,11 +388,14 @@ fn fill_enables_definition_hit_on_unopened_corpus_file() {
     pump(&mut state);
     let hit = definition(&mut state, &probe_uri, 4);
     assert_ne!(hit, Some(Value::Null), "fill 后定义命中,得 {hit:?}");
-    // 落点=语料 def 文件首行;语料面 uri 形态=纯路径(definition 既有
-    // 约定,非 file:// scheme)。
+    // 落点=语料 def 文件首行;内部 canonical path 使用正斜杠及 /C:/ 盘符。
     assert_eq!(
         hit.unwrap().get("uri"),
-        Some(&json!(late_path.display().to_string())),
+        Some(&json!(
+            CanonicalUri::from_path(&late_path.to_string_lossy())
+                .as_path()
+                .to_string()
+        )),
         "落点=语料 def 文件首行"
     );
 }
