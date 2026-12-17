@@ -650,4 +650,14 @@ All extension settings (evidence: package.json#contributes.configuration for con
 | `kbengine.protocol.wiresharkPath` | `"wireshark"` | Wireshark GUI executable for protocol tooling detection (absent GUI reported honestly) — `src/protocolTooling.ts` |
 | `kbengine.protocol.cliPath` | `""` | kode-kbengine CLI path override (empty = `target/{debug,release}` auto-discovery, version via `--version`) — `src/protocolTooling.ts` |
 | `kbengine.protocol.schemaAutoBuild` | `true` | Auto-rebuild the protocol schema (globalStorage `kbengine-schema.json`) on protocol definition file changes; off keeps the manual `kbengine.protocol.buildSchema` command only — `src/protocolSchemaSync.ts` |
+| `kbengine.localization.enabled` | `false` | Static game-text lookup; opt-in because project schemas vary. |
+| `kbengine.localization.inlayHints` | `true` | Show configured translations inline in Python. |
+| `kbengine.localization.hover` | `true` | Show configured game-text translations on Hover. |
+| `kbengine.localization.tableName` | `""` | Top-level Python variable containing the language table. |
+| `kbengine.localization.idColumn` | `""` | Language-table field that stores each game-text ID. |
+| `kbengine.localization.languages` | `[]` | Explicit game-language ID to column mapping. |
+| `kbengine.localization.selectedLanguageId` | `""` | Current game-language ID; empty disables lookup. |
+| `kbengine.localization.fallbackLanguageIds` | `[]` | Fallback language IDs tried in order. |
+| `kbengine.localization.constantModules` | `[]` | Workspace-relative allowlist of ID constant modules. |
+| `kbengine.localization.callBindings` | `[]` | Function/receiver/argument positions eligible for hints. |
 

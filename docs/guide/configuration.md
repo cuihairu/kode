@@ -63,9 +63,24 @@ Two boundaries:
 
 ## Overview of `kbengine.*` Settings (by Feature Area)
 
-The 170 settings are grouped by feature — one small table per area (Setting/Type/Default/Purpose), immediately followed by that area's impact of changes and common misconfigurations; no more one 76-row table. To find a setting, locate the feature area first, then the row within it.
+The 207 settings are grouped by feature — one small table per area (Setting/Type/Default/Purpose), immediately followed by that area's impact of changes and common misconfigurations; no more one 76-row table. To find a setting, locate the feature area first, then the row within it.
 
 Every key's tip in the VS Code settings UI is authored as `markdownDescription` — one sentence of purpose, a 「默认值」 (default value) section, and a deep link into this guide. The settings UI renders `markdownDescription` only (markdown inside a bare `description` never renders). `tests/configMarkdownDescription.test.ts` locks package.json against this page: every key must carry `markdownDescription` with a default section, every enum must document every option, and every guide-link anchor must exist as a heading on this page.
+
+### Game Text Localization
+
+| Setting | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `kbengine.localization.enabled` | boolean | `false` | Enables static game-text localization lookup. |
+| `kbengine.localization.inlayHints` | boolean | `true` | Shows resolved game text as Python inlay hints. |
+| `kbengine.localization.hover` | boolean | `true` | Shows the game text ID and configured translations in Hover. |
+| `kbengine.localization.tableName` | string | `""` | Python global variable name of the language table. |
+| `kbengine.localization.idColumn` | string | `""` | Field containing the game text ID in each table row. |
+| `kbengine.localization.languages` | array | `[]` | Maps game language IDs to table columns. |
+| `kbengine.localization.selectedLanguageId` | string or number | `""` | Selected game language ID; empty disables lookup. |
+| `kbengine.localization.fallbackLanguageIds` | array | `[]` | Fallback game language IDs in lookup order. |
+| `kbengine.localization.constantModules` | array | `[]` | Workspace-relative allowlist of Python language-ID constant modules. |
+| `kbengine.localization.callBindings` | array | `[]` | Limits localized text hints to configured calls and argument positions. |
 
 ### Diagnostics
 

@@ -615,3 +615,13 @@
 | `kbengine.protocol.wiresharkPath` | `"wireshark"` | 协议工具链检测使用的 Wireshark GUI 可执行名或路径（GUI 未装如实显示未检出）— `src/protocolTooling.ts` |
 | `kbengine.protocol.cliPath` | `""` | kode-kbengine CLI 路径覆盖（空 = `target/{debug,release}` 自动发现,版本经 `--version` 获取）— `src/protocolTooling.ts` |
 | `kbengine.protocol.schemaAutoBuild` | `true` | 协议定义文件变更后自动重建协议 Schema（globalStorage `kbengine-schema.json`）;关掉则只剩手动 `kbengine.protocol.buildSchema` 命令 — `src/protocolSchemaSync.ts` |
+| `kbengine.localization.enabled` | `false` | 游戏文本静态查询；项目表结构各异，默认关闭。 |
+| `kbengine.localization.inlayHints` | `true` | 在 Python 代码中以内联提示显示译文。 |
+| `kbengine.localization.hover` | `true` | 悬停时显示已配置的游戏文本译文。 |
+| `kbengine.localization.tableName` | `""` | 语言表所在的 Python 顶层变量名。 |
+| `kbengine.localization.idColumn` | `""` | 语言表中保存游戏文本 ID 的字段。 |
+| `kbengine.localization.languages` | `[]` | 游戏语言 ID 到语言表列的显式映射。 |
+| `kbengine.localization.selectedLanguageId` | `""` | 当前游戏语言 ID；空值停用查询。 |
+| `kbengine.localization.fallbackLanguageIds` | `[]` | 按顺序尝试的回退语言 ID。 |
+| `kbengine.localization.constantModules` | `[]` | ID 常量模块的工作区相对路径白名单。 |
+| `kbengine.localization.callBindings` | `[]` | 允许生成提示的函数/接收者/参数位置。 |

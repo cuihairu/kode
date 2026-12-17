@@ -63,9 +63,24 @@ telnet 没有独立一套参数,就是上面三层加一个显式设置层,按�
 
 ## kbengine.* 设置项总览(按功能分区)
 
-170 项设置按功能分区,每区一张小表(配置项/类型/默认值/说明),表后紧接该区的改动影响与常见误配——不再是一张 76 行的大表。找一个设置,先按功能定位分区,再在区内对行。
+207 项设置按功能分区,每区一张小表(配置项/类型/默认值/说明),表后紧接该区的改动影响与常见误配——不再是一张 76 行的大表。找一个设置,先按功能定位分区,再在区内对行。
 
 VS Code 设置界每个键的提示都以 `markdownDescription` 写成:一句话作用 + 「默认值」段 + 跳回本指南的深链。设置 UI 只渲染 `markdownDescription`(裸 `description` 里的 markdown 不渲染)。`tests/configMarkdownDescription.test.ts` 把 package.json 与本页对账锁定:每键必须有含默认值段的 `markdownDescription`、每个 enum 必须逐选项给说明、提示里的指南链接锚点必须真存在于本页标题。
+
+### 游戏文本本地化
+
+| 设置 | 类型 | 默认值 | 用途 |
+| --- | --- | --- | --- |
+| `kbengine.localization.enabled` | 布尔 | `false` | 启用游戏文本静态本地化查询。 |
+| `kbengine.localization.inlayHints` | 布尔 | `true` | 在 Python 行内提示中显示解析出的游戏文本。 |
+| `kbengine.localization.hover` | 布尔 | `true` | 在悬停中显示游戏文本 ID 和已配置译文。 |
+| `kbengine.localization.tableName` | 字符串 | `""` | 语言表的 Python 全局变量名。 |
+| `kbengine.localization.idColumn` | 字符串 | `""` | 语言表每行保存游戏文本 ID 的字段名。 |
+| `kbengine.localization.languages` | 数组 | `[]` | 映射游戏语言 ID 与语言表字段。 |
+| `kbengine.localization.selectedLanguageId` | 字符串或数字 | `""` | 当前游戏语言 ID；空值停用查询。 |
+| `kbengine.localization.fallbackLanguageIds` | 数组 | `[]` | 按查询顺序排列的回退游戏语言 ID。 |
+| `kbengine.localization.constantModules` | 数组 | `[]` | 语言 ID 常量模块的工作区相对路径白名单。 |
+| `kbengine.localization.callBindings` | 数组 | `[]` | 将本地化文本提示限定到已配置调用及参数位置。 |
 
 ### 诊断
 
@@ -762,7 +777,7 @@ AI 面的工作方式:
 
 **三类完全无配置项、纯自动发现的资源**(自批125 起):`types.xml`、`messages_fixed(_defaults).xml`、引擎 `kbengine_defaults.xml`(binPath 推导不出时经引擎源码根锚点兜底再推)。
 
-### 全量配置项对照表(批125 盘点 32 项;此后持续增删,2026-11-23 对账声明配置 173 项,新设置见上面「kbengine.* 设置项总览(按功能分区)」各分区)
+### 全量配置项对照表(批125 盘点 32 项;此后持续增删,新设置见上面「kbengine.* 设置项总览(按功能分区)」各分区)
 
 `现在怎么用` = 当前实际取值方式;`能否自动发现` = 该值是否可以从工作区/环境推导;`处置` = 本轮落地的结论与理由。
 
