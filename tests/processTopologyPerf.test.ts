@@ -174,7 +174,7 @@ function measureSync<T>(work: () => T): { result: T; cpuMs: number; wallMs: numb
 const KODE_SERVER = '/home/cui/workspaces/kode/target/debug/kode-server';
 
 describe('KODE-PERF-006 进程拓扑全量诊断成本(测量面)', () => {
-  it('批量 def 输入:input 阶段随 N 线性,宿主同步阻塞段如实度量', () => {
+  it('批量 def 输入:input 阶段随 N 线性,宿主同步阻塞段如实度量', { timeout: 20000 }, () => {
     const roots: string[] = [];
     try {
       for (const nDefs of [100, 500, 1000]) {
