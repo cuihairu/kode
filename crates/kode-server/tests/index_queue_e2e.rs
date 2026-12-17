@@ -14,6 +14,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use kode_vfs::CanonicalUri;
 
 struct ServerProc {
     child: Child,
@@ -149,8 +150,9 @@ fn index_queue_open_fresh_storm_converges_and_close_replays_disk() {
     std::fs::create_dir_all(dir.join("scripts/entity_defs")).unwrap();
     let def_path = dir.join("scripts/entity_defs/Avatar.def");
     std::fs::write(&def_path, def_with("diskmark")).unwrap();
-    let def_uri = format!("file://{}", def_path.display());
-    let entities_uri = format!("file://{}/scripts/entities.xml", dir.display());
+    let def_uri = CanonicalUri::from_path(&def_path.to_string_lossy()).to_uri_string();
+    let entities_uri = CanonicalUri::from_path(&dir.join("scripts/entities.xml").to_string_lossy())
+        .to_uri_string();
 
     let mut proc = spawn_server();
     send(
@@ -158,7 +160,7 @@ fn index_queue_open_fresh_storm_converges_and_close_replays_disk() {
         &request(
             1,
             "initialize",
-            json!({ "processId": 1, "rootUri": format!("file://{}", dir.display()), "capabilities": {} }),
+            json!({ "processId": 1, "rootUri": CanonicalUri::from_path(&dir.to_string_lossy()).to_uri_string(), "capabilities": {} }),
         ),
     );
     assert!(
@@ -425,7 +427,7 @@ fn index_queue_open_fresh_storm_converges_and_close_replays_disk() {
         .unwrap_or_default()
         .to_string();
     assert!(
-        link_md.contains(&def_path.display().to_string()),
+        link_md.contains(CanonicalUri::from_path(&def_path.to_string_lossy()).as_path()),
         "关闭后盘上语料应回读重蓄(链接面幸存): {link_md}"
     );
 
