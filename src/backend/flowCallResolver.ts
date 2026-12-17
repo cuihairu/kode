@@ -163,9 +163,16 @@ function splitLines(text: string): { lines: string[]; starts: number[] } {
   const lines = text.split(/\r?\n/);
   const starts: number[] = [];
   let offset = 0;
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     starts.push(offset);
-    offset += line.length + 1;
+    offset += line.length;
+    if (index < lines.length - 1) {
+      // The mask is indexed in source code units; CRLF contributes two
+      // units. Assuming one newline unit shifts every later call span and
+      // can make real calls disappear from the flow graph on Windows files.
+      offset += text.startsWith('\r\n', offset) ? 2 : 1;
+    }
   }
   return { lines, starts };
 }

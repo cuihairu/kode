@@ -111,6 +111,21 @@ describe('FLOW-004 self 方法:封闭类方法表,不全局同名匹配', () => 
     expect(targetB?.declaration?.line).toBe(8);
   });
 
+  it('CRLF 文档的后段 self 调用仍按原文偏移命中类方法', () => {
+    const crlfText = [
+      'class Avatar:',
+      '    def reqRadarPing(self):',
+      '        pass',
+      '    def onEnterSpace(self):',
+      '        INFO_MSG("entered")',
+      '        self.reqRadarPing()'
+    ].join('\r\n');
+    const result = resolve({ text: crlfText, filePath: '/ws/scripts/cell/avatar.py', callerFace: 'cell' });
+    const edge = edgesAt(result, 5).find(candidate => candidate.callSite?.character === 13);
+    expect(edge?.messageKind).toBe('local-call');
+    expect(nodeOf(result, edge!.toNodeId)?.fn?.name).toBe('reqRadarPing');
+  });
+
   it('类表缺名 = missing-declaration,不猜其他类的同名方法', () => {
     const text2 = [
       'class A:',
