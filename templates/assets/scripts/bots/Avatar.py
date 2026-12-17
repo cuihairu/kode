@@ -627,3 +627,9 @@ class Avatar(KBEngine.Entity):
 			self.id, tradeId, initiatorName, initiatorDbid))
 		if getattr(self, "base", None) is not None:
 			self.base.reqTradeReply(tradeId, 1)
+
+	def onMazeMatchFound(self, spaceId, players):
+		INFO_MSG("BOT MAZE MATCH FOUND space=%i players=%i" % (spaceId, players))
+
+	def onMazeResult(self, rank, gold):
+		INFO_MSG("BOT MAZE RESULT rank=%i gold=%i" % (rank, gold))

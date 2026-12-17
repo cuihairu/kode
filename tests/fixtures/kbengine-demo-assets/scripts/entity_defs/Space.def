@@ -29,6 +29,8 @@
 		     calls go through the engine EntityCall, so the method must be
 		     declared here (checkDefMethod). -->
 		<setupArena/>
+		<!-- DEMO-GAME-064: player-only maze brawl instance (kind=3). -->
+		<setupMaze/>
 		<!-- DEMO-GAME-049: the Party base arms the dungeon loot rule on the
 		     cell before members enter (same race window as setupArena: the
 		     first kill must not precede the rule). leaderEntityId +

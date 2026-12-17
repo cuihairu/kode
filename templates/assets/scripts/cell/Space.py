@@ -55,6 +55,7 @@ class Space(KBEngine.Entity):
 		self.monsterIds = []
 		self.npcIds = []
 		self.isArena = False
+		self.isMaze = False
 		# DEMO-GAME-049: dungeon loot rule (None = not a dungeon; armed by
 		# setupDungeon before the first member enters).
 		self.dungeonLoot = None
@@ -64,6 +65,12 @@ class Space(KBEngine.Entity):
 		# Hot-reload receiver heartbeat: once all monsters are dead the cellapp has no Python activity and the main loop holds the GIL,
 		# starving the HTTP daemon thread; the persistent Space entity provides a periodic window (KodeHotReload contract)
 		KodeHotReload.ensure_heartbeat(self)
+
+	def setupMaze(self):
+		"""Disable world mobs and NPCs for a player-only brawl instance."""
+		self.isMaze = True
+		INFO_MSG("Space cell[%i] setupMaze: player-only roster armed (spaceID=%i)" % (
+			self.id, self.spaceID))
 
 	def setupArena(self):
 		"""Base->cell (Space.def CellMethods, DEMO-GAME-036): mark this
@@ -120,15 +127,15 @@ class Space(KBEngine.Entity):
 			self._topupMonsters()
 			return
 		if userArg == TIMER_ID_NPC_SPAWN:
-			if self.isArena:
+			if self.isArena or self.isMaze:
 				return
 			self._spawnNpcs()
 			return
 		if userArg != TIMER_ID_SPAWN:
 			return
 		spawned = []
-		roster = ARENA_SPAWNS if self.isArena else DEMO_SPAWNS
-		tag = "arena-boss" if self.isArena else "world"
+		roster = ARENA_SPAWNS if self.isArena else (() if self.isMaze else DEMO_SPAWNS)
+		tag = "arena-boss" if self.isArena else ("maze-brawl" if self.isMaze else "world")
 		for entityType, offset in roster:
 			m = KBEngine.createEntity(entityType, self.spaceID, offset, (0.0, 0.0, 0.0), {})
 			spawned.append(m.id if m is not None else 0)
@@ -155,7 +162,7 @@ class Space(KBEngine.Entity):
 	def _topupMonsters(self):
 		"""Spawn from the spawn-table diff: a slot whose entity has been destroyed respawns at its origin point (023 combat-loop keep-alive)."""
 		respawned = []
-		roster = ARENA_SPAWNS if self.isArena else DEMO_SPAWNS
+		roster = ARENA_SPAWNS if self.isArena else (() if self.isMaze else DEMO_SPAWNS)
 		for idx, (entityType, offset) in enumerate(roster):
 			mid = self.monsterIds[idx] if idx < len(self.monsterIds) else 0
 			if mid and KBEngine.entities.get(mid) is not None:

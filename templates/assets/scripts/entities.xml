@@ -68,6 +68,7 @@
 	     only). -->
 	<RankMgr hasBase="true"></RankMgr>
 	<RankedMgr hasBase="true"></RankedMgr>
+	<MazeMgr hasBase="true"></MazeMgr>
 	<!-- StorageBag / SpatialRing / StorageSpace (DEMO-GAME-038):
 	     container tiers, each an item-family entity (def Parent=Item)
 	     with capacity + contents ARRAY<ITEM_INFO>. The avatar container

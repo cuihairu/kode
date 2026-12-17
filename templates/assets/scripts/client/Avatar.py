@@ -221,3 +221,9 @@ class Avatar(object):
 		self.pendingTradeInvite = {
 			"tradeId": a1, "initiatorName": a2, "initiatorDbid": a3,
 		}
+
+	def onMazeMatchFound(self, spaceId, players):
+		print("MAZE MATCH FOUND space=%i players=%i" % (spaceId, players))
+
+	def onMazeResult(self, rank, gold):
+		print("MAZE RESULT rank=%i gold=%i" % (rank, gold))

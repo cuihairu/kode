@@ -317,6 +317,12 @@ class Avatar(KBEngine.Proxy):
 		DEMO_RESPAWN_DELAY (the cadence the old auto-respawn used, so
 		arena entrants keep their round pace either way).
 		"""
+		maze_match_id = getattr(self, "_mazeMatchId", 0)
+		if maze_match_id:
+			mgr = self._findMazeMgr()
+			if mgr is not None:
+				mgr.onMazeDeath(self.id, attackerId)
+			return
 		match_id = getattr(self, "_rankedMatchId", 0)
 		if match_id:
 			mgr = self._findRankedMgr()
@@ -3884,6 +3890,22 @@ class Avatar(KBEngine.Proxy):
 		self.hiredMercId = mercId
 		self.writeToDB()
 		INFO_MSG("Avatar[%i] MERC SUMMONED id=%i" % (self.id, mercId))
+
+	def _findMazeMgr(self):
+		return next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "MazeMgr"), None)
+
+	def reqJoinMazeQueue(self):
+		mgr = self._findMazeMgr()
+		if mgr is None:
+			INFO_MSG("Avatar[%i] MAZE QUEUE DENY reason=no-manager" % self.id)
+			return
+		mgr.joinQueue(self.id)
+
+	def reqLeaveMazeQueue(self):
+		mgr = self._findMazeMgr()
+		if mgr is not None:
+			mgr.leaveQueue(self.id)
 
 	def _findRankedMgr(self):
 		return next((e for e in KBEngine.entities.values()

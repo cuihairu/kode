@@ -18,6 +18,7 @@
 	<Caravan hasCell="true" hasClient="true"></Caravan>
 	<CaravanWreck hasCell="true" hasClient="true"></CaravanWreck>
 	<RankedMgr hasBase="true"></RankedMgr>
+	<MazeMgr hasBase="true"></MazeMgr>
 	<TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
 	<TrainingMonster hasCell="true"></TrainingMonster>
 	<EliteMonster hasCell="true"></EliteMonster>

@@ -83,6 +83,8 @@
 			<Arg> UINT8 </Arg>
 			<Arg> UINT32 </Arg>
 		</onRankedResult>
+		<onMazeMatchFound><Arg> UINT32 </Arg><Arg> UINT8 </Arg></onMazeMatchFound>
+		<onMazeResult><Arg> UINT8 </Arg><Arg> UINT32 </Arg></onMazeResult>
 	</ClientMethods>
 
 	<BaseMethods>
@@ -110,6 +112,8 @@
 		<reqLeaveRankedQueue>
 			<Exposed> true </Exposed>
 		</reqLeaveRankedQueue>
+		<reqJoinMazeQueue><Exposed> true </Exposed></reqJoinMazeQueue>
+		<reqLeaveMazeQueue><Exposed> true </Exposed></reqLeaveMazeQueue>
 		<!-- Skill learning (DEMO-GAME-039): the learned/slot gates live
 		     on the base face (skillSlots is a BASE property). -->
 		<reqLearnSkill>
