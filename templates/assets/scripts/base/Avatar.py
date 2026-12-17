@@ -4034,10 +4034,16 @@ class Avatar(KBEngine.Proxy):
 			row = achievements.ACHIEVEMENTS[achievement_id]
 			owned.append(achievement_id)
 			self.achList = owned
+			title_id = int(row.get("titleId", 0))
+			new_title = title_id > 0 and title_id not in self.titleList
+			if new_title:
+				self.titleList = list(self.titleList) + [title_id]
 			self.writeToDB()
 			self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD, row["gold"], 0, 0)
 			if self.client is not None:
 				self.client.onAchievementUnlocked(achievement_id)
+				if new_title:
+					self.client.onTitleGained(title_id)
 			INFO_MSG("Avatar[%i] ACHIEVEMENT UNLOCK id=%i event=%s reward=%i" % (
 				self.id, achievement_id, event, row["gold"]))
 

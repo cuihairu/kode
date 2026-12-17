@@ -9,6 +9,9 @@ def test_achievement_rewards_use_cell_authoritative_gold_channel():
     assert 'self.bag.gold' not in event
     assert 'self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD, row["gold"], 0, 0)' in event
     assert 'if self.cell is None:' in event
+    assert 'self.titleList = list(self.titleList) + [title_id]' in event
+    assert 'if new_title:' in event
+    assert 'self.client.onTitleGained(title_id)' in event
 
 
 def test_friend_and_sect_events_are_wired_to_achievement_catalogue():
@@ -27,5 +30,5 @@ def test_client_renders_each_achievement_with_progress_and_reward():
     client = (ROOT / 'client' / 'Avatar.py').read_text(encoding='utf-8')
     callback = client.split('def onAchievementBook(self, rows):', 1)[1].split('\n\tdef ', 1)[0]
     assert 'for row in rows:' in callback
-    assert 'row["progress"], row["target"], row["gold"]' in callback
+    assert 'row["progress"], row["target"], row["gold"], row["titleId"]' in callback
     assert 'state, row["name"]' in callback

@@ -1,7 +1,7 @@
 """Achievement catalogue and event rules (DEMO-GAME-066)."""
 ACHIEVEMENTS = {
-    1: {"key": "realm-1", "name": "踏入修行", "event": "realm", "target": 1, "gold": 50},
-    2: {"key": "realm-3", "name": "筑基有成", "event": "realm", "target": 3, "gold": 100},
+    1: {"key": "realm-1", "name": "踏入修行", "event": "realm", "target": 1, "gold": 50, "titleId": 1},
+    2: {"key": "realm-3", "name": "筑基有成", "event": "realm", "target": 3, "gold": 100, "titleId": 2},
     3: {"key": "kills-10", "name": "初试锋芒", "event": "kills", "target": 10, "gold": 80},
     4: {"key": "kills-100", "name": "百战修士", "event": "kills", "target": 100, "gold": 300},
     5: {"key": "challenge-1", "name": "试炼初胜", "event": "challenge", "target": 1, "gold": 100},
@@ -31,5 +31,6 @@ def catalogue(owned_ids, realm, kills, challenge_clears, titles,
     }
     return [{"id": item_id, "name": row["name"], "unlocked": item_id in owned,
              "progress": min(row["target"], max(0, event_values[row["event"]])),
-             "target": row["target"], "gold": row["gold"]}
+             "target": row["target"], "gold": row["gold"],
+             "titleId": row.get("titleId", 0)}
             for item_id, row in sorted(ACHIEVEMENTS.items())]

@@ -242,8 +242,8 @@ class Avatar(object):
 		print("ACHIEVEMENT BOOK count=%i" % len(rows))
 		for row in rows:
 			state = "x" if row["unlocked"] else " "
-			print("  [%s] %s %i/%i gold=%i" % (
-				state, row["name"], row["progress"], row["target"], row["gold"]))
+			print("  [%s] %s %i/%i gold=%i title=%i" % (
+				state, row["name"], row["progress"], row["target"], row["gold"], row["titleId"]))
 
 	def onFirstRechargeResult(self, ok, gold):
 		print("FIRST RECHARGE ok=%i gold=%i" % (ok, gold))
