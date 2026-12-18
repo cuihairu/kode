@@ -419,6 +419,9 @@ class ChallengeMgr(KBEngine.Entity):
         avatar.challengeRefundSequence = receipt_id
         avatar.pendingChallengeRefundId = receipt_id
         avatar.pendingChallengeRefundGold = int(amount)
+        avatar._challengeRefundRequiresWorld = 1 if waitForWorld else 0
+        if waitForWorld:
+            avatar._challengeRefundCellReadyForPayout = 0
         avatar._challengeRefundSaveInFlight = receipt_id
 
         def onIntentSaved(success, _avatar):
