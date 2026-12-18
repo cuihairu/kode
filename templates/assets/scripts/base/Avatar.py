@@ -4930,6 +4930,9 @@ class Avatar(KBEngine.Proxy):
 		"""Exposed. (DEMO-GAME-053/054 acceptance: grant -> appearance set
 		-> wear -> not-owned deny, all anchors on one base stage machine;
 		same starter/beat split as the other drills.)"""
+		if getattr(self, "_fashionDrillStarted", False):
+			return
+		self._fashionDrillStarted = True
 		INFO_MSG(f"Avatar[{self.id}] FASHION DRILL ARMED owned={list(self.costumeList)}")
 		self._fashionDrillTries = 0
 		self._fashionDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_FASHION_DRILL)

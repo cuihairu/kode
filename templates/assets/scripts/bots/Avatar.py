@@ -114,16 +114,14 @@ class Avatar(KBEngine.Entity):
 		# realm threshold is reached inside the run window.
 		if self.base is not None:
 			self.base.reqPractice()
-			# DEMO-GAME-053/054 fashion drill: arm on every world entry --
-			# fresh boots run grant -> set -> wear -> deny, replayed boots
-			# (DB_RESET=0) skip straight to the deny probe off the
-			# persisted wardrobe, which is itself the persistence anchor.
-			# (The onMailList arm stays as a second path; the one-shot
-			# guard dedupes. The mail window never fires on a DB_RESET
-			# boot -- tbl_Mail exists only once a mail is written and the
-			# mail drill sits at realmUpCount 4, a 2026-12-06 real-machine
-			# finding.)
-			self.base.reqFashionDrill()
+			# DEMO-GAME-053/054 fashion drill: arm once per client entity.
+			# World re-entry can happen after returning from an instance; it
+			# must not start a second periodic timer on the same base Avatar.
+			# The onMailList arm remains a fallback for boots where this
+			# callback arrives later; both paths share this one-shot guard.
+			if not getattr(self, "_fashionDrillFired", False):
+				self._fashionDrillFired = True
+				self.base.reqFashionDrill()
 		# DEMO-GAME-047 mall drill: same onEnterWorld arm (mail-window
 		# drills never fire on a DB_RESET boot, the 2026-12-06 finding) --
 		# seed -> stock before -> buy -> deny probe -> stock after, all
