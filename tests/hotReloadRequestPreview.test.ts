@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeRawLegacyModuleEntries,
   buildRequestPreviewRows,
+  hasConfiguredDualNameScriptRoot,
   LEGACY_MODULE_PLACEHOLDER,
   previewDefaultHotfixModule,
   rewriteRawEntryLegacyModule,
@@ -11,7 +12,7 @@ import type { HttpRequestEntry } from '../src/backend/httpRequests';
 
 // HR-MOD-013 纯核钉:预览=只构造不发送(停用条目如实列出带原因,绝不静默
 // 丢弃)+三名字并列(双名/legacy 同面);迁移=扫描原始条目 ${module} 分布,
-// 建议只在 scriptRoot 已配置时给;改写只动确认条目模板字符串,其余字段与
+// 迁移写入闸接受 scriptRoot 或 scriptRoots;改写只动确认条目模板字符串,其余字段与
 // 其余条目逐字保留(不静默篡改=纯核零写配置,写入只经装配层显式确认)。
 
 const FILE = '/ws/scripts/entities/fight/FightAI.py';
@@ -132,6 +133,13 @@ describe('analyzeRawLegacyModuleEntries(原始条目扫描)', () => {
 });
 
 describe('rewriteRawEntryLegacyModule + spliceMigratedEntry(只动确认条目)', () => {
+  it('迁移安全闸接受单根和有序多根配置,忽略空白/无效值', () => {
+    expect(hasConfiguredDualNameScriptRoot('/ws/scripts', undefined)).toBe(true);
+    expect(hasConfiguredDualNameScriptRoot('', ['/ws/scripts', '  '])).toBe(true);
+    expect(hasConfiguredDualNameScriptRoot('  ', [null, 7, ''])).toBe(false);
+    expect(hasConfiguredDualNameScriptRoot(undefined, undefined)).toBe(false);
+  });
+
   it('改写只换 ${module}→${fullModule};其余字段逐字保留;无占位=原样(changed 空)', () => {
     const raw = {
       name: '热更新',

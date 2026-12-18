@@ -160,6 +160,16 @@ export const LEGACY_MODULE_PLACEHOLDER = '${module}';
 /** Migration target placeholder (HR-MOD-012 dual-name face fullModule) */
 export const TARGET_MODULE_PLACEHOLDER = '${fullModule}';
 
+/** Migration is safe when either the legacy convenience root or an ordered multi-root is configured. */
+export function hasConfiguredDualNameScriptRoot(scriptRoot: unknown, scriptRoots: unknown): boolean {
+  if (typeof scriptRoot === 'string' && scriptRoot.trim().length > 0) {
+    return true;
+  }
+  return Array.isArray(scriptRoots) && scriptRoots.some(
+    root => typeof root === 'string' && root.trim().length > 0
+  );
+}
+
 /** Distribution of ${module} placeholders within one raw entry (url/body/headers values) */
 export interface RawLegacyUsage {
   readonly index: number;

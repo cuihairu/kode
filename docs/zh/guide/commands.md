@@ -1071,7 +1071,7 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
   - 扫描原始已存条目，逐条列出含 `${module}` 的条目与逐字段出现次数（url/请求体/请求头值）
   - 绝不静默改写：先选条目、再显式确认写入；任意一步取消都不改任何配置
   - 改写只动确认条目的模板字符串——其余条目（含解析器不认识的自定义字段）逐字保留
-  - 未配置 `kbengine.hotReload.tempEdit.scriptRoot` 时拒绝迁移并说明原因（`${fullModule}` 会展开空串——先配脚本资源根）
+  - `kbengine.hotReload.tempEdit.scriptRoot` 未配置且 `kbengine.hotReload.tempEdit.scriptRoots` 没有非空项时，拒绝迁移并说明原因（`${fullModule}` 会展开空串——先配脚本资源根）
 
 ### `kbengine.hotReload.tempEdit.run`
 

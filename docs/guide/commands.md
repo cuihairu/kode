@@ -1215,7 +1215,7 @@ The flow graph panel supports:
   - Scans the raw saved entries and lists every entry containing `${module}` with per-field occurrence counts (url / body / header values)
   - Never silently rewrites: you pick an entry, then explicitly confirm the write; cancel at any step and nothing changes
   - The rewrite touches only the confirmed entry's template strings — every other entry (including unknown custom fields) stays byte-for-byte intact
-  - If `kbengine.hotReload.tempEdit.scriptRoot` is not configured the migration refuses and explains why (`${fullModule}` would expand to the empty string — fix the script root first)
+  - If neither `kbengine.hotReload.tempEdit.scriptRoot` nor a non-empty `kbengine.hotReload.tempEdit.scriptRoots` entry is configured, the migration refuses and explains why (`${fullModule}` would expand to the empty string — configure a script root first)
 
 ### `kbengine.hotReload.tempEdit.run`
 

@@ -21,6 +21,7 @@ import { HttpRequestService } from '../backend/httpRequestService';
 import {
   analyzeRawLegacyModuleEntries,
   buildRequestPreviewRows,
+  hasConfiguredDualNameScriptRoot,
   rewriteRawEntryLegacyModule,
   spliceMigratedEntry
 } from '../backend/hotReloadRequestPreview';
@@ -430,9 +431,12 @@ export function activateHttpRequestViews(deps: HttpRequestViewsDeps): HttpReques
       if (!analysis.canSuggest) {
         return;
       }
-      if (!vscode.workspace.getConfiguration('kbengine').get<string>('hotReload.tempEdit.scriptRoot', '')) {
+      if (!hasConfiguredDualNameScriptRoot(
+        configuration.get<unknown>('hotReload.tempEdit.scriptRoot', ''),
+        configuration.get<unknown>('hotReload.tempEdit.scriptRoots', undefined)
+      )) {
         void vscode.window.showWarningMessage(
-          '未配置 kbengine.hotReload.tempEdit.scriptRoot,迁移后 ${fullModule} 会展开空串——先配脚本资源根再迁移'
+          '未配置 kbengine.hotReload.tempEdit.scriptRoot/scriptRoots,迁移后 ${fullModule} 会展开空串——先配脚本资源根再迁移'
         );
         return;
       }

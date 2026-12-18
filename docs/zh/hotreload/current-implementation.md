@@ -18,7 +18,7 @@
 | 激活事件 | 12 条热更命令全部有对应 `onCommand:` 事件（程序化交叉核对：零缺失） | `package.json:36-37,161-176` |
 | 键位绑定 | 热更未注册任何键位 | `package.json` keybindings（仅 telnet） |
 | 视图 | 无热更 TreeView/webview。状态以别的面呈现：全局 FileDecorationProvider + CodeLens + OUTPUT 台账 | `src/activate/hotReload.ts:582,592`；`src/hotReloadStatus.ts:21` |
-| 配置：`kbengine.hotReload.*` | `enabled=true`（默认开）、`actionName=""`、`globs=null`（未设 → 从 `kbengine.assetsRoot` 派生，`src/hotReload.ts:83-95`）、`debounceMs=500`、`tempEdit.enabled=false`、`tempEdit.actionName=""`、`tempEdit.autoRestore=true`、`tempEdit.scriptRoot=""` | `package.json:2058-2098` |
+| 配置：`kbengine.hotReload.*` | `enabled=true`（默认开）、`actionName=""`、`globs=null`（未设 → 从 `kbengine.assetsRoot` 派生，`src/hotReload.ts:83-95`）、`debounceMs=500`、`tempEdit.enabled=false`、`tempEdit.actionName=""`、`tempEdit.autoRestore=true`、`tempEdit.scriptRoot=""`、有序 `tempEdit.scriptRoots=[]` | `package.json:2058-2098` |
 | 配置：通道/档案 | 无 `kbengine.hotReload.channel` 配置键——通道住在部署档案存储（`workspaceState`）里，经 `configureChannel`/`switchChannel` 呈现 | `src/projectProfiles.ts:31,170`；`src/backend/hotReloadChannelConfig.ts:349-425` |
 | 配置：`kbengine.httpRequests` | 数组；默认 = 一条**禁用**的示例 `POST http://127.0.0.1:8090/hotfix?module_name=${module}`，body `module_name=${module}` | `src/backend/httpRequests.ts:53-61`（`BUILTIN_HTTP_REQUEST_EXAMPLE`） |
 | README/docs | README(.zh)/`docs/guide/configuration.md`/features 文档覆盖快速请求 + 零配置自动热更 + 端点形状 | 锚定 SHA 下的各文件 |
@@ -359,9 +359,9 @@
 
 - 新命令 `kbengine.httpRequest.preview`:对活动文件展示「将会发出什么」——全部 kbengine.httpRequests 配置条目(停用条目也列出并带原因,绝不静默丢弃)加零配置默认热更面——只构造不发送。每行带模板替换后的方法/URL/请求头/请求体与三个模块名并列(fullModule/requestModule 双名+legacy `${module}` 语义值),双名与 legacy 的差异逐请求可见。输出进既有「KBEngine HTTP 快捷请求」通道;HR-MOD-008 `allowRootLevelStem` 在默认面行与真实发送逐字同口径。
 - 新命令 `kbengine.httpRequests.migrateLegacyModule`:对仍用旧 `${module}` 占位的已保存 URL 模板做兼容迁移(HR-AUDIT-004 刻意保留其默认语义——迁移是显式选择,绝不自动)。扫描**原始**已存条目(分析面刻意绕开解析器规范化——写回就不可能静默把别的条目补默认),逐条列出逐字段出现次数(url/请求体/请求头值);写入前要求显式选条目+显式二次确认,任意一步取消都不改任何配置。
-- 不静默篡改是结构性的:纯核零配置写入面;改写只动确认条目的模板字符串(`${module}` → `${fullModule}`),其余条目逐字保留(拼接数组里同一引用,未知自定义字段原样),确认两次后才经 `ConfigurationTarget.Workspace` 整体写回。未配置 `kbengine.hotReload.tempEdit.scriptRoot` 时拒绝迁移并点名原因(`${fullModule}` 会展开空串——先配脚本资源根),绝不给一个自己知道会断链的改写建议。
+- 不静默篡改是结构性的:纯核零配置写入面;改写只动确认条目的模板字符串(`${module}` → `${fullModule}`),其余条目逐字保留(拼接数组里同一引用,未知自定义字段原样),确认两次后才经 `ConfigurationTarget.Workspace` 整体写回。非空 `kbengine.hotReload.tempEdit.scriptRoot` 或有序 `scriptRoots` 中至少一项非空才允许迁移;两者都未配置时拒绝并说明 `${fullModule}` 会展开空串。两种形式同时配置时,single-root 仍是优先级最低的便利根。
 - 注册位于 `activateHttpRequestViews`,与既有 HTTP 快捷请求命令同侧;严格命令奇偶闸(每声明 id 必注册,每注册 id 必声明)覆盖装配面,NLS 标题双语言齐。
-- 测试:`tests/hotReloadRequestPreview.test.ts` 7 钉——预览行(替换后形状/三名字并列/停用条目带原因列出)、空文件如实、未配 scriptRoot 双名如实空串而 legacy 值照常、HR-MOD-008 开关进默认面预览、原始条目分析逐字段计数、无占位/未配置如实、改写其余字段逐字保留、拼接保留兄弟条目同一引用。prove-red:迁移改写中和为 no-op 后改写钉转红;默认面开关硬写 `false` 后 HR-MOD-008 预览钉转红——逆向 sed 恢复,7/7 绿。
+- 测试:`tests/hotReloadRequestPreview.test.ts` 覆盖预览行、空文件、未配根时保留 legacy 行为、HR-MOD-008 预览一致、原始字段计数、改写保留字段与兄弟引用，以及单根/多根/缺失/无效配置的迁移资格。原迁移改写和预览开关 prove-red 记录保留在历史记录中。
 
 
 ## 23. HR-EXT-001 版本化生命周期契约（2026-11-22,RUST-405,生命周期插槽）
@@ -646,7 +646,7 @@ RUST-273 四件交付中,两件现可稳定落地并在此呈现——本文即�
 ### 41.4 本节刻意不写的内容
 
 - **版本说明不推进。** `CHANGELOG.md` 停在 0.1.1(2026-10-20)。0.2.0 未发布且 `RUST-275` 门控;为未发布版本写说明会把「已发布」写成「已实现」,违反对账规则。
-- **迁移配置文档暂缓。** `${module}` → `${fullModule}` 迁移已记(`docs/guide/commands.md:1049-1054`,HR-MOD-013),`docs/guide/migration.md` 也在;但 HR-MOD 接线车道(`RUST-432` / `RUST-433`)在途,对着移动面改迁移配置会产 churn。
+- **迁移配置文档随已稳定的 HR-MOD 面维护。** `${module}` → `${fullModule}` 命令文档在中英文版均说明 `scriptRoot` 与有序 `scriptRoots`;命令也接受任一配置。HR-PR-02/03 接线已完成(`RUST-432` / `RUST-433`),目标上下文回环已由 `RUST-319` 验证。`docs/guide/migration.md` 专门介绍扩展 ID 迁移,与此占位符迁移无关。
 - **性能阈值化属 `RUST-414` 批** —— 界表(`tests/perf/hotReloadScaleBounds.ts` 10 面、`hotReloadSegmentBounds.ts` 12 面)仅在 bench 车道门控违规,环境门控故不会 flaky CI。
 
 ## 42. HR-QA-018 资格契约矩阵
