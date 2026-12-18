@@ -465,8 +465,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // shifts both, the DiagnosticsShared interface entry (+1) shifts both too,
   // the second probe re-found at 256 — the block landed after the probes, not between them). Re-probed at HEAD; provenance
   // follows baseline lockstep.
-  ['src/activate/diagnostics.ts', 249, "startLanguageServiceOperation('diagnostics'"],
-  ['src/activate/diagnostics.ts', 262, "startLanguageServiceOperation('diagnostics'"],
+  // 2026-12-18: source anchors re-probed after the diagnostics timing wrappers
+  // changed from direct calls to named `*Timed` closures.
+  ['src/activate/diagnostics.ts', 249, 'const validateDocumentTimed'],
+  ['src/activate/diagnostics.ts', 262, 'const validateEntitiesXmlDocumentTimed'],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的
