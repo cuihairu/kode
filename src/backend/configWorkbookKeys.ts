@@ -6,6 +6,7 @@
  * ZIP/XML input is bounded because workbooks are workspace data.
  */
 import { inflateRawSync } from 'zlib';
+import { isPythonIdentifier } from './pythonIdentifier';
 
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
@@ -14,7 +15,6 @@ const MAX_ZIP_ENTRIES = 20_000;
 const MAX_ROWS = 20_000;
 const MAX_COLUMNS = 512;
 const MAX_CELLS = 250_000;
-const PYTHON_IDENTIFIER = /^[A-Za-z_]\w*$/;
 
 interface ZipEntry {
   readonly method: number;
@@ -264,7 +264,7 @@ function makeKeyMap(rows: readonly WorkbookCell[][]): Record<string, string> | n
   if (keyColumn >= 0 && valueColumn >= 0 && keyColumn !== valueColumn) {
     for (const row of rows.slice(rows.indexOf(header) + 1)) {
       const name = row[keyColumn]?.text.trim() ?? '';
-      if (PYTHON_IDENTIFIER.test(name)) {
+      if (isPythonIdentifier(name)) {
         keys[name] = pythonType([row[valueColumn]]);
       }
     }
@@ -272,7 +272,7 @@ function makeKeyMap(rows: readonly WorkbookCell[][]): Record<string, string> | n
     const headerIndex = rows.indexOf(header);
     for (let column = 0; column < header.length && column < MAX_COLUMNS; column += 1) {
       const name = headerNames[column];
-      if (!PYTHON_IDENTIFIER.test(name)) {
+      if (!isPythonIdentifier(name)) {
         continue;
       }
       keys[name] = pythonType(rows.slice(headerIndex + 1).map(row => row[column]));

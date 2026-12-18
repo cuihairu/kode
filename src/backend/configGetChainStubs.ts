@@ -1,3 +1,5 @@
+import { isPythonIdentifier } from './pythonIdentifier';
+
 /**
  * CFG-GETCHAIN-003 declarative config.get* type completion — pure core
  * (zero IO / zero disk writes): the usage style is `config.getXXX()` /
@@ -37,8 +39,6 @@ export interface ConfigGetChainDeclaration {
   source?: string;
 }
 
-const IDENT = /^[A-Za-z_]\w*$/;
-
 function hasControlCharacters(value: string): boolean {
   return Array.from(value).some(character => {
     const code = character.charCodeAt(0);
@@ -61,7 +61,7 @@ export function parseConfigGetChainDeclarations(raw: unknown): ConfigGetChainDec
   }
   const out: ConfigGetChainDeclaration[] = [];
   for (const [manager, body] of Object.entries(raw as Record<string, unknown>)) {
-    if (!IDENT.test(manager) || typeof body !== 'object' || body === null) {
+    if (!isPythonIdentifier(manager) || typeof body !== 'object' || body === null) {
       continue;
     }
     const { keys, source } = body as { keys?: unknown; source?: unknown };
@@ -75,7 +75,7 @@ export function parseConfigGetChainDeclarations(raw: unknown): ConfigGetChainDec
     }
     const parsedKeys: ConfigGetChainKey[] = [];
     for (const [key, type] of Object.entries((keys ?? {}) as Record<string, unknown>)) {
-      if (!IDENT.test(key) || typeof type !== 'string') {
+      if (!isPythonIdentifier(key) || typeof type !== 'string') {
         continue;
       }
       const trimmed = type.trim();
