@@ -1,7 +1,7 @@
 /**
  * DEMO-GAME-042 server-merge planner (scripts/lib/merge-server-db.py): the
- * pure plan derivation runs here on two-group fixtures with no MySQL (the
- * live wrapper scripts/merge-server-db.py only dumps, plans and applies it).
+ * plan derivation and generated SQL contract run on two-group fixtures with no
+ * MySQL (the wrapper's live dump/apply/verification still requires real DBs).
  */
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-merge-plan-'));
 const plannerPath = path.join(TEMP, 'merge-server-db.py');
 fs.copyFileSync(path.join(__dirname, '..', 'scripts', 'lib', 'merge-server-db.py'), plannerPath);
+const wrapperPath = path.join(__dirname, '..', 'scripts', 'merge-server-db.py');
 const python = process.platform === 'win32' ? 'python' : 'python3';
 const ID_STRIDE = 100_000_000;
 
@@ -77,6 +78,47 @@ function runPlan(groups: Record<string, unknown>, tags: string[], mode: 'plan' |
 }
 
 describe('merge-server-db planner (DEMO-GAME-042)', () => {
+  it('renders AUTO_INCREMENT changes before the atomic DML transaction', () => {
+    const script = [
+      'import json, runpy, sys',
+      `module = runpy.run_path(${JSON.stringify(wrapperPath)})`,
+      'data = json.loads(sys.stdin.read())',
+      'print(module["render"](data["plan"], data["schemas"], data["dest"]))'
+    ].join('\n');
+    const input = {
+      dest: 'merged',
+      plan: {
+        statements: [{ table: 'tbl_Avatar', args: [100000007, 0, 'Hero'] }],
+        autoIncrement: { tbl_Avatar: 100000008 },
+        clear: ['kbe_serverlog'],
+        serverlog: { id: 1, serverGroupID: 4, isShareDB: 0, heartbeatTime: 123 }
+      },
+      schemas: {
+        tbl_Avatar: { columns: ['id', 'sm_autoLoad', 'name'] },
+        kbe_serverlog: { columns: ['id', 'serverGroupID', 'isShareDB', 'heartbeatTime'] }
+      }
+    };
+    const result = spawnSync(python, ['-c', script], {
+      input: JSON.stringify(input),
+      encoding: 'utf8',
+      timeout: 60000
+    });
+    expect(result.error, String(result.error)).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
+    const sql = result.stdout;
+    const counter = sql.indexOf('ALTER TABLE `merged`.`tbl_Avatar` AUTO_INCREMENT = 100000008;');
+    const begin = sql.indexOf('START TRANSACTION;');
+    const clear = sql.indexOf('DELETE FROM `merged`.`tbl_Avatar`;');
+    const insert = sql.indexOf('INSERT INTO `merged`.`tbl_Avatar`');
+    const commit = sql.lastIndexOf('COMMIT;');
+    expect(counter).toBeGreaterThanOrEqual(0);
+    expect(counter).toBeLessThan(begin);
+    expect(begin).toBeLessThan(clear);
+    expect(clear).toBeLessThan(insert);
+    expect(insert).toBeLessThan(commit);
+    expect(commit).toBe(sql.trimEnd().length - 'COMMIT;'.length);
+  });
+
   it('bands the second group ids, merges a duplicate account name, keeps one serverlog row', () => {
     const plan = runPlan({
       kode_demo: group(101, 7, 'HeroA', 'alice'),
