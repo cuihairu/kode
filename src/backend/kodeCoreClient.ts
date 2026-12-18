@@ -205,7 +205,9 @@ export class KodeCoreTransportError extends Error {
       | 'TIMEOUT'
       | 'REQUEST_CANCELLED'
       | 'SERVER_ERROR'
-      | 'PROTOCOL_VERSION_MISMATCH'
+      | 'PROTOCOL_VERSION_MISMATCH',
+    /** Original OS error code for spawn failures (for example ENOENT). */
+    public readonly causeCode?: string
   ) {
     super(message);
     this.name = 'KodeCoreTransportError';
@@ -455,7 +457,11 @@ export class KodeCoreClient {
     // CORE-015/016 restart semantics are unchanged.
     child.stdin!.on('error', () => undefined);
     child.on('error', error => {
-      const failure = new KodeCoreTransportError(`spawn failed: ${error.message}`, 'EXITED');
+      const failure = new KodeCoreTransportError(
+        `spawn failed: ${error.message}`,
+        'EXITED',
+        (error as NodeJS.ErrnoException).code
+      );
       if (this.clearProcess(child, failure)) {
         this.recordStderrLine(failure.message);
         this.emitLifecycle(failure.message);

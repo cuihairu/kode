@@ -256,13 +256,15 @@ const CANCEL_POLL_MS = 50;
  */
 /**
  * Rust interactive-leg circuit breaker (user report 2026-11-23, "def hover
- * always 2s loading"): when kode-server will not come up (missing binary /
- * architecture mismatch / handshake stuck), rustPromise stays pending and
+ * always 2s loading"): when kode-server will not come up (architecture
+ * mismatch / handshake stuck), rustPromise stays pending and
  * every request burns the full budget before falling back to TS -- showing
  * up as a fixed 2s loading on each hover that never self-heals. Circuit rules:
- * a transport-level hard failure (spawn failure / process exit / handshake
- * timeout) trips immediately; accumulating INTERACTIVE_TRIP_THRESHOLD budget
- * timeouts in a row (with no success at all) also trips it. The trip only
+ * a transport-level hard failure (process exit / handshake rejection) trips
+ * immediately; a missing executable (ENOENT) stays retryable because the path
+ * may be populated without changing settings. Accumulating
+ * INTERACTIVE_TRIP_THRESHOLD budget timeouts in a row (with no success at all)
+ * also trips it. The trip only
  * affects the current extension host session; a new restart window
  * (restartGeneration change) resets it automatically.
  */
@@ -305,19 +307,31 @@ export function resetInteractiveCircuitForManualRestart(): void {
 
 /**
  * P1-4: Rust serve-track startup failure (spawn / handshake rejection) is
- * recorded faithfully into the circuit. Previously serveInRust converted a
- * startup exception into a normal fallback, and this face counted that
- * attempt as a success under the budget wrapper -- repeated startup failures
- * never tripped the circuit and the interactive leg wasted the full budget on
- * every request.
+ * recorded faithfully into the circuit. ENOENT is excluded: retrying a missing
+ * path is cheap and allows a binary installed at the configured path to work
+ * on the next request without a host restart.
  */
-export function noteInteractiveStartupFailure(): void {
-  recordInteractiveFailure('hard');
+export function noteInteractiveStartupFailure(error?: unknown): void {
+  recordInteractiveFailure('hard', error);
 }
 
-function recordInteractiveFailure(kind: 'hard' | 'timeout'): void {
+function isMissingExecutable(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const candidate = error as { code?: unknown; causeCode?: unknown };
+  return candidate.code === 'EXITED' && candidate.causeCode === 'ENOENT';
+}
+
+function recordInteractiveFailure(kind: 'hard' | 'timeout', error?: unknown): void {
   if (kind === 'hard') {
-    // A transport-level hard failure trips the circuit this very time: spawn errors / process exit do not improve with retries.
+    // ENOENT is a path-not-present condition, not a wedged process. Keep it
+    // retryable so installing/restoring the binary at the configured path is
+    // picked up on the next semantic request without requiring a host restart.
+    if (isMissingExecutable(error)) {
+      return;
+    }
+    // Other transport-level hard failures trip immediately.
     interactiveCircuitOpen = true;
   } else {
     interactiveTimeoutStreak += 1;
@@ -352,10 +366,12 @@ export async function awaitWithInteractiveBudget<T>(
       if (!settled) recordInteractiveSuccess();
     },
     err => {
-      // A hard failure (spawn/transport/handshake) trips the circuit this very time; budget timeouts are counted in the budget branch.
-      if (!settled) recordInteractiveFailure('hard');
+      // A hard failure (except retryable spawn ENOENT) trips the circuit this
+      // very time; budget timeouts are counted in the budget branch.
+      if (!settled) recordInteractiveFailure('hard', err);
       if (err instanceof Error) {
-        err.message = `[kode-server interactive leg hard-failed, circuit opened] ${err.message}`;
+        const recovery = isMissingExecutable(err) ? 'retryable ENOENT' : 'circuit opened';
+        err.message = `[kode-server interactive leg hard-failed, ${recovery}] ${err.message}`;
       }
     }
   );

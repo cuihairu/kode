@@ -696,7 +696,7 @@ export class KodeCoreGate {
       // unconditionally would open the new session's circuit and make the next
       // interaction pass straight through as null.
       if (this.client === client) {
-        noteInteractiveStartupFailure();
+        noteInteractiveStartupFailure(error);
         this.noticeOnce(`rust 服务启动失败(${method}): ${(error as Error).message},回落 ts`);
       }
       return fallback;

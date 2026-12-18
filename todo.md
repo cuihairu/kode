@@ -3346,6 +3346,7 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [x] .def 在途解析合并吞变更:合并命中分支内容代核对(mtimeMs+size 快照→落定复比→变了 forceReparse 再排一轮,该臂恒不合并故不递归)+回归钉(首航班读旧内容→合并挂上→窗口内写入→落定检测真重解)。与 watcher 失效路径(handleDefFileChanged→清在途账→排新航班)正交互补;证据=tests/entityMappingParseCoalesce.test.ts 第三例(prove-red 咬合验过)。定向门 entityMappingParseCoalesce 3/3 绿(prove-red 咬合验过)。
 - [x] watcher 范围:已闭合(2026-11-23 索引收窄批,零新代码)——watchers 挂 scope.roots=getIndexScanRoots()={assets}/scripts 含外部根;queueChange 事件面 scope?.includes 门;scanRoots.test.ts:44-65 两半已钉死。
 - [ ] 可点火:缺失二进制 respawn 缺陷(用户对照实验:用缺失的 .exe,首次立即报 ENOENT,第二次没有重新拉起进程,最后变成握手超时)——ensureClient 对 spawn ENOENT 的失败账似被记成「已尝试」,二连请求不再走 start 臂;需现场确认内网机同形。相关既有候选:二进制平台魔数守门(错格式视为缺失不 spawn+如实上报)。增:2026-11-25 复现实验证伪 client 层推测——child.on('error')→clearProcess 置空后第二次 start() 走 `this.child ?? this.spawnProcess()` 正常 respawn(tests/kodeCoreClientRespawn.test.ts 回归钉:两连 'spawn failed' 各计 1);「失败账记成已尝试」未复现,gate 层待现场,保持未勾(回归钉载体 **a865e68a**)。
+  - 2026-12-18 源码复核已定位 gate 原因：`serveInRust` 捕获启动失败后调用 `noteInteractiveStartupFailure`，对 ENOENT 立即打开全局交互熔断，后续请求由 `awaitWithInteractiveBudget` 直接回落，客户端层虽可 respawn 但 gate 不再调用它。现已保留 spawn 的 OS `causeCode`，只对 `EXITED + ENOENT` 不打开永久熔断，其他启动/传输错误仍熔断；恢复行为待下一次请求及真实内网机确认，本项未勾。未运行测试。
 - [x] Windows 包核验:三 .exe 全 PE32+ x64、校验值匹配、真机握手 187ms(打包面无恙,与 2026-11-24 地面真值核验一致)。
 
 ## 2026-11-24 def↔py 一致性误报:父类已实现仍报警(用户报告「提了无数次依然没有修复」——最高优先)
