@@ -415,8 +415,20 @@
 
 	<!-- Achievement catalogue snapshot (DEMO-GAME-066). -->
 	<ACHIEVEMENT_ROW>
-		<FIXED_DICT><Properties><id><Type> UINT16 </Type></id><name><Type> STRING </Type></name><unlocked><Type> UINT8 </Type></unlocked><progress><Type> UINT32 </Type></progress><target><Type> UINT32 </Type></target><gold><Type> UINT32 </Type></gold><titleId><Type> UINT16 </Type></titleId></Properties></FIXED_DICT>
+		FIXED_DICT
+		<Properties>
+			<id><Type> UINT16 </Type></id>
+			<name><Type> STRING </Type></name>
+			<unlocked><Type> UINT8 </Type></unlocked>
+			<progress><Type> UINT32 </Type></progress>
+			<target><Type> UINT32 </Type></target>
+			<gold><Type> UINT32 </Type></gold>
+			<titleId><Type> UINT16 </Type></titleId>
+		</Properties>
 	</ACHIEVEMENT_ROW>
-	<ACHIEVEMENT_BOOK><ARRAY><of> ACHIEVEMENT_ROW </of></ARRAY></ACHIEVEMENT_BOOK>
+	<ACHIEVEMENT_BOOK>
+		ARRAY
+		<of> ACHIEVEMENT_ROW </of>
+	</ACHIEVEMENT_BOOK>
 
 </root>
