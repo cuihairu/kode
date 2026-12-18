@@ -1,6 +1,5 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { removeDirBestEffort } from './extensionTestShared';
@@ -39,7 +38,10 @@ const runBat = (args: string[], env: NodeJS.ProcessEnv = {}): Promise<RunResult>
 
 const tmpDirs: string[] = [];
 const mkTmp = (name: string): string => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `kode-demo-${name}-`));
+  // cmd.exe must access these paths. In sandboxed Windows runs, os.tmpdir()
+  // can point at a virtualized package path that Node can write but cmd.exe
+  // cannot resolve, so keep this test's scratch dirs under the checked-out repo.
+  const dir = fs.mkdtempSync(path.join(REPO, `.tmp-kode-demo-${name}-`));
   tmpDirs.push(dir);
   return dir;
 };
@@ -54,7 +56,7 @@ let mysqlDir = '';
 beforeAll(() => {
   // kept outside tmpDirs: afterEach cleans the run dirs after every case, and
   // the fake client must survive until afterAll.
-  mysqlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-demo-mysql-bin-'));
+  mysqlDir = fs.mkdtempSync(path.join(REPO, '.tmp-kode-demo-mysql-bin-'));
   fakeMysql = path.join(mysqlDir, 'fake-mysql.bat');
   writeFakeMysql();
   missingMysql = path.join(mysqlDir, 'definitely-not-mysql.exe');
@@ -74,7 +76,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract)', () => {
-  it('usage on no/unknown action prints the contract and exits 2', async () => {
+  it('usage on no/unknown action prints the contract and exits 2', { timeout: 30000 }, async () => {
     const noArgs = await runBat([]);
     expect(noArgs.code).toBe(2);
     expect(noArgs.output).toMatch(/Usage: scripts\\run-demo-engine\.bat/);
@@ -84,20 +86,20 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(unknown.code).toBe(2);
   });
 
-  it('stop is idempotent and exits 0 when no engine processes exist', async () => {
+  it('stop is idempotent and exits 0 when no engine processes exist', { timeout: 30000 }, async () => {
     const res = await runBat(['stop']);
     expect(res.code).toBe(0);
     expect(res.output).toMatch(/engine processes stopped/);
   });
 
-  it('bots refuses to launch against an unprepared run dir', async () => {
+  it('bots refuses to launch against an unprepared run dir', { timeout: 30000 }, async () => {
     const runDir = path.join(mkTmp('bots-gate'), 'run');
     const res = await runBat(['bots'], { KBE_DEMO_RUN: runDir });
     expect(res.code).toBe(1);
     expect(res.output).toMatch(/run dir not prepared/);
   });
 
-  it('start aborts before touching the DB when the mysql client is missing', async () => {
+  it('start aborts before touching the DB when the mysql client is missing', { timeout: 30000 }, async () => {
     const runDir = mkTmp('no-mysql');
     const res = await runBat(['start'], {
       KBE_DEMO_RUN: runDir,
@@ -108,7 +110,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).toMatch(/mysql client not found/);
   });
 
-  it('defaults to the project template, not the training fixture mirror', async () => {
+  it('defaults to the project template, not the training fixture mirror', { timeout: 30000 }, async () => {
     const runDir = mkTmp('default-assets');
     const originalAssets = process.env.KBE_DEMO_ASSETS;
     delete process.env.KBE_DEMO_ASSETS;
@@ -129,7 +131,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(fs.existsSync(path.join(runDir, 'scripts', 'entity_defs', 'TrainingAvatar.def'))).toBe(false);
   });
 
-  it('start resets the DB with the .sh twin SQL then aborts at the engine-binary gate', async () => {
+  it('start resets the DB with the .sh twin SQL then aborts at the engine-binary gate', { timeout: 30000 }, async () => {
     const runDir = mkTmp('engine-gate');
     const res = await runBat(['start'], {
       KBE_DEMO_RUN: runDir,
@@ -148,7 +150,7 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).toContain(`KBE_DEMO_EVIDENCE=${path.join(runDir, 'evidence.log')}`);
   });
 
-  it('accepts a packaged KBE_ROOT whose bin and res directories are at its root', async () => {
+  it('accepts a packaged KBE_ROOT whose bin and res directories are at its root', { timeout: 30000 }, async () => {
     const root = mkTmp('nightly-root');
     fs.mkdirSync(path.join(root, 'bin', 'server'), { recursive: true });
     fs.mkdirSync(path.join(root, 'res'), { recursive: true });

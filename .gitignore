@@ -52,6 +52,7 @@ coverage/
 
 # Scratch (vitest TMPDIR, downloaded engine samples)
 .vtmp/
+/.tmp-kode-demo-*/
 
 # PR1 perf asset generator output (regenerate via scripts/generate-perf-assets.mjs)
 .perf-assets/
