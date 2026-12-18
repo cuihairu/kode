@@ -131,6 +131,22 @@ class DemoHotReloadTest(unittest.TestCase):
         self.assertEqual(self.call(port, payload)[0]['status'], 'failed')
         self.assertEqual(self.call(port, path='/status')['revision'], 0)
 
+    def test_digest_and_receipt_follow_canonical_path(self):
+        port = self.start()
+        payload = self.payload()
+        path = Path(payload['files'][0])
+        alias = str(path.parent) + os.sep + '..' + os.sep + 'base' + os.sep + path.name
+        digest = payload['sender_digests'].pop(payload['files'][0])
+        payload['files'] = [alias]
+        payload['sender_digests'][alias] = digest
+        receipt = self.call(port, payload)[0]
+        self.assertEqual(receipt['status'], 'applied', receipt)
+        self.assertEqual(receipt['file'], str(path.resolve()))
+
+        payload['sender_digests'][alias] = 'stale'
+        self.assertEqual(self.call(port, payload)[0]['status'], 'failed')
+        self.assertEqual(self.call(port, path='/status')['revision'], 1)
+
     def test_syntax_error_and_unloaded_module_fail(self):
         port = self.start()
         path = self.root / 'base/DemoValue.py'

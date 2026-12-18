@@ -153,7 +153,9 @@ class ReloadServer:
         if not isinstance(payload.get("sender_digests", {}), dict):
             raise ValueError("sender_digests must be an object")
         receipts = []
-        local, remote = [], []
+        local, remote, canonical_files = [], [], []
+        sender_digests = payload.get("sender_digests", {})
+        canonical_digests = {}
         for file in files:
             try:
                 resolved = Path(file).resolve()
@@ -169,18 +171,25 @@ class ReloadServer:
                     remote.append(str(resolved))
                 if self.role == "cell" and section == "base":
                     raise ValueError("base script sent to cell endpoint")
+                canonical = str(resolved)
+                canonical_files.append(canonical)
+                if file in sender_digests:
+                    canonical_digests[canonical] = sender_digests[file]
+                elif canonical in sender_digests:
+                    canonical_digests[canonical] = sender_digests[canonical]
             except ValueError as error:
                 receipts.extend(self.failed(dict(payload, files=[file]), str(error)))
         # Validate routing before any execution.
         if receipts:
             return self.failed(payload, "batch rejected: " + receipts[0]["reason"])
-        local_results = self.local_request(dict(payload, files=local)) if local else []
+        routed_payload = dict(payload, sender_digests=canonical_digests)
+        local_results = self.local_request(dict(routed_payload, files=local)) if local else []
         remote_results = []
         if remote:
             try:
                 request = urllib.request.Request(
                     "http://127.0.0.1:%s/hotfix" % self.peer_port,
-                    data=json.dumps(dict(payload, files=remote)).encode(),
+                    data=json.dumps(dict(routed_payload, files=remote)).encode(),
                     headers={"Content-Type": "application/json"}, method="POST")
                 with urllib.request.urlopen(request, timeout=10) as response:
                     remote_results = json.load(response)
@@ -188,8 +197,8 @@ class ReloadServer:
                     raise ValueError("invalid cell receipt")
             except Exception as error:
                 remote_results = self.failed(dict(payload, files=remote), "cell endpoint: " + str(error))
-        for file in files:
-            parts = [r for r in local_results + remote_results if r.get("file") == file]
+        for file, canonical in zip(files, canonical_files):
+            parts = [r for r in local_results + remote_results if r.get("file") == canonical]
             failure = next((r for r in parts if r.get("status") == "failed"), None)
             if failure:
                 receipts.append(failure)
