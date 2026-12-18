@@ -132,6 +132,7 @@ DAO_BIND_TIMEOUT_SECS = 15.0
 # relay raced the registry and members sat in pending limbo forever).
 TIMER_PENDING_SPACE = 14
 TIMER_WORLD_BOSS_REWARD = 24
+TIMER_CHALLENGE_SETTLEMENT_RETRY = 25
 
 # Social drill poll cadence (DEMO-GAME-044/045/049): same shape as the
 # quest/mail drill pollers (leg ticks + honest give-up cap).
@@ -405,6 +406,11 @@ class Avatar(KBEngine.Proxy):
 		"""
 		if userArg == TIMER_WORLD_BOSS_REWARD:
 			self._claimWorldBossReward()
+			return
+		if userArg == TIMER_CHALLENGE_SETTLEMENT_RETRY:
+			self._challengeSettlementRetryTimer = None
+			self._tryPendingChallengeRefund()
+			self._tryPendingChallengeReward()
 			return
 		if userArg == TIMER_FORMATION_PLACE:
 			self._flushPendingFormations()
@@ -2600,6 +2606,7 @@ class Avatar(KBEngine.Proxy):
 				else:
 					ERROR_MSG("CHALLENGE REFUND INTENT SAVE FAILED dbid=%i receipt=%i" % (
 						self.databaseID, receipt_id))
+					self._scheduleChallengeSettlementRetry()
 
 			self.writeToDB(onIntentSaved, 1)
 			return
@@ -2607,6 +2614,12 @@ class Avatar(KBEngine.Proxy):
 			return
 		self._challengeRefundInFlight = receipt_id
 		self.cell.challengeRefund(receipt_id, amount)
+
+	def _scheduleChallengeSettlementRetry(self):
+		if getattr(self, "_challengeSettlementRetryTimer", None) is not None:
+			return
+		self._challengeSettlementRetryTimer = self.addTimer(
+			5.0, 0, TIMER_CHALLENGE_SETTLEMENT_RETRY)
 
 	def onChallengeRefundDone(self, receiptId, ok):
 		"""Cell receipt acknowledgment for a persisted challenge refund."""
@@ -2618,6 +2631,7 @@ class Avatar(KBEngine.Proxy):
 		if not ok:
 			ERROR_MSG("CHALLENGE REFUND APPLY FAILED dbid=%i receipt=%i" % (
 				self.databaseID, receipt_id))
+			self._scheduleChallengeSettlementRetry()
 			return
 		self.pendingChallengeRefundId = 0
 		self.pendingChallengeRefundGold = 0
@@ -2646,6 +2660,7 @@ class Avatar(KBEngine.Proxy):
 				else:
 					ERROR_MSG("CHALLENGE REWARD INTENT SAVE FAILED dbid=%i receipt=%i" % (
 						self.databaseID, receipt_id))
+					self._scheduleChallengeSettlementRetry()
 
 			self.writeToDB(onIntentSaved, 1)
 			return
@@ -2663,6 +2678,7 @@ class Avatar(KBEngine.Proxy):
 		if not ok:
 			ERROR_MSG("CHALLENGE REWARD APPLY FAILED dbid=%i receipt=%i" % (
 				self.databaseID, receipt_id))
+			self._scheduleChallengeSettlementRetry()
 			return
 		self.pendingChallengeRewardId = 0
 		self.pendingChallengeRewardGold = 0
