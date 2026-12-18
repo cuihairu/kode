@@ -26,6 +26,18 @@
 			<Default> 0 </Default>
 			<Persistent> true </Persistent>
 		</challengeRefundSequence>
+		<challengeAttemptDay>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</challengeAttemptDay>
+		<challengeAttemptCounts>
+			<Type> ARRAY <of> UINT8 </of> </Type>
+			<Flags> BASE </Flags>
+			<Default> [] </Default>
+			<Persistent> true </Persistent>
+		</challengeAttemptCounts>
 		<pendingChallengeRefundGold>
 			<Type> UINT32 </Type>
 			<Flags> BASE </Flags>

@@ -14,6 +14,17 @@ def test_four_challenge_modes_scale_space_ticket_hp_and_reward():
     assert [mode["bossHp"] for mode in modes] == [300, 600, 900, 1200]
     assert [mode["reward"] for mode in modes] == [180, 360, 540, 720]
     assert challenges.challenge_mode(0) is None
+    assert challenges.challenge_mode(True) is None
+
+
+def test_daily_challenge_attempts_are_per_mode_and_day():
+    assert challenges.CHALLENGE_DAILY_ATTEMPTS == 3
+    assert challenges.challenge_daily_counts(10, 9, [3, 2]) == [0, 0, 0, 0]
+    assert challenges.challenge_daily_counts(10, 10, [3, 2]) == [3, 2, 0, 0]
+    assert not challenges.challenge_attempt_available(1, 10, 10, [3, 0, 0, 0])
+    assert challenges.challenge_attempt_available(2, 10, 10, [3, 0, 0, 0])
+    assert challenges.challenge_record_attempt(2, 10, 10, [3, 0, 0, 0]) == [3, 1, 0, 0]
+    assert challenges.challenge_record_attempt(1, 10, 10, [3, 0, 0, 0]) is None
 
 
 def test_clear_grade_and_first_clear_bonus():
@@ -85,6 +96,11 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "self.pendingChallengeRefundId = 0" in refund_callback
     assert "<challengeRefund>" in interface
     assert "<onChallengeRefundDone>" in interface
+    assert "challenge_attempt_available" in manager
+    assert "challengeAttemptCounts = updated" in manager
+    assert "_rollbackChallengeAttempts" in manager
+    assert "challengeAttemptDay" in interface
+    assert "challengeAttemptCounts" in interface
     assert "<challengeSpendTicket>" in interface
     assert "<worldBossGrant>" in interface
     assert "<onChallengeTicketDone>" in interface

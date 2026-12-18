@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import KBEngine
 from KBEDebug import *
+import activities
 import challenges
 from Spaces import spaceByIndex
 
@@ -51,14 +52,20 @@ class ChallengeMgr(KBEngine.Entity):
         if (avatar is None or config is None or roster is None
                 or any(member.id in self._active or member.id in self._pendingStarts
                        or getattr(member, "pendingChallengeRefundId", 0)
-                       for member in roster)):
+                       for member in roster)
+                or (roster is not None and any(not challenges.challenge_attempt_available(
+                    mode, activities.day_index(int(challenges.now())),
+                    getattr(member, "challengeAttemptDay", 0),
+                    getattr(member, "challengeAttemptCounts", []))
+                    for member in roster))):
             if avatar is not None and avatar.client is not None:
                 avatar.client.onChallengeResult(max(0, int(mode)), 0, 0, 0)
             return
         ticket = int(config["ticket"])
         pending = {"leader": entityId, "members": [member.id for member in roster],
                    "mode": mode, "config": config, "ticket": ticket,
-                   "paid": [], "nextTicket": 0}
+                   "paid": [], "nextTicket": 0,
+                   "attemptDay": activities.day_index(int(challenges.now()))}
         for member in roster:
             self._pendingStarts[member.id] = pending
         self._chargeNextMember(pending)
@@ -66,7 +73,7 @@ class ChallengeMgr(KBEngine.Entity):
     def _chargeNextMember(self, pending):
         index = pending["nextTicket"]
         if index >= len(pending["members"]):
-            self._createChallengeSpace(pending)
+            self._reserveChallengeAttempts(pending)
             return
         avatar = self._avatar(pending["members"][index])
         if avatar is None or avatar.cell is None:
@@ -124,7 +131,7 @@ class ChallengeMgr(KBEngine.Entity):
         entityId = pending["leader"]
         avatar = self._avatar(entityId)
         if avatar is None:
-            self._failPendingChallenge(pending)
+            self._rollbackChallengeAttempts(pending, lambda: self._failPendingChallenge(pending))
             return
         mode = pending["mode"]
         config = pending["config"]
@@ -136,13 +143,14 @@ class ChallengeMgr(KBEngine.Entity):
         space = spaces.createSpace(space_index, config["spaceKind"], 0,
                                    avatar.id, mode, config["bossHp"]) if spaces else None
         if space is None:
-            self._failPendingChallenge(pending)
+            self._rollbackChallengeAttempts(pending, lambda: self._failPendingChallenge(pending))
             return
         for member_id in pending["members"]:
             self._pendingStarts.pop(member_id, None)
         state = {"mode": mode, "space": space_index,
                  "started": challenges.now(), "ticket": ticket,
                  "members": list(pending["members"]),
+                 "attemptDay": pending["attemptDay"],
                  "entered": False, "enteredMembers": [],
                  "spaceReady": False, "readyToken": 0}
         for member_id in state["members"]:
@@ -159,6 +167,74 @@ class ChallengeMgr(KBEngine.Entity):
                 member._challengeSpace = space_index
                 INFO_MSG("CHALLENGE ENTER REQUEST dbid=%i mode=%i space=%i ticket=%i" % (
                     member.databaseID, mode, space_index, ticket))
+
+    def _reserveChallengeAttempts(self, pending):
+        snapshots = {}
+        pending["attemptSnapshots"] = snapshots
+        members = []
+        for member_id in pending["members"]:
+            avatar = self._avatar(member_id)
+            if avatar is None:
+                self._rollbackChallengeAttempts(
+                    pending, lambda: self._failPendingChallenge(pending))
+                return
+            old_day = int(getattr(avatar, "challengeAttemptDay", 0) or 0)
+            old_counts = list(getattr(avatar, "challengeAttemptCounts", []) or [])
+            updated = challenges.challenge_record_attempt(
+                pending["mode"], pending["attemptDay"], old_day, old_counts)
+            if updated is None:
+                self._rollbackChallengeAttempts(pending, lambda: self._failPendingChallenge(pending))
+                return
+            snapshots[member_id] = (old_day, old_counts)
+            avatar.challengeAttemptDay = pending["attemptDay"]
+            avatar.challengeAttemptCounts = updated
+            members.append(avatar)
+        pending["attemptSnapshots"] = snapshots
+        pending["attemptSaveRemaining"] = len(members)
+        pending["attemptSaveFailed"] = False
+        for avatar in members:
+            def onAttemptSaved(success, _avatar, entity_id=avatar.id):
+                if not success:
+                    pending["attemptSaveFailed"] = True
+                pending["attemptSaveRemaining"] -= 1
+                if pending["attemptSaveRemaining"]:
+                    return
+                if pending["attemptSaveFailed"]:
+                    self._rollbackChallengeAttempts(
+                        pending, lambda: self._failPendingChallenge(pending))
+                else:
+                    self._createChallengeSpace(pending)
+
+            avatar.writeToDB(onAttemptSaved, 1)
+
+    def _rollbackChallengeAttempts(self, pending, callback):
+        snapshots = pending.get("attemptSnapshots", {})
+        if not snapshots:
+            callback()
+            return
+        remaining = [0]
+        for member_id, (old_day, old_counts) in snapshots.items():
+            avatar = self._avatar(member_id)
+            if avatar is None:
+                continue
+            avatar.challengeAttemptDay = old_day
+            avatar.challengeAttemptCounts = old_counts
+            remaining[0] += 1
+        if not remaining[0]:
+            pending["attemptSnapshots"] = {}
+            callback()
+            return
+
+        def onRollbackSaved(_success, _avatar):
+            remaining[0] -= 1
+            if not remaining[0]:
+                pending["attemptSnapshots"] = {}
+                callback()
+
+        for member_id in snapshots:
+            avatar = self._avatar(member_id)
+            if avatar is not None:
+                avatar.writeToDB(onRollbackSaved, 1)
 
     def onChallengeSpaceReady(self, avatarId, spaceIndex):
         avatar = self._avatar(avatarId)

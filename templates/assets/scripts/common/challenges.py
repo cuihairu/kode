@@ -8,12 +8,44 @@ CHALLENGE_MODES = {
     4: {"name": "trial", "spaceKind": 7, "ticket": 100, "bossHp": 1200, "reward": 720},
 }
 CHALLENGE_SPACE_INDEX_BASE = 8000
+CHALLENGE_DAILY_ATTEMPTS = 3
 WORLD_BOSS_MODE = 0
 WORLD_BOSS_REWARDS = (1000, 500, 250)
 
 
 def challenge_mode(mode):
+    if isinstance(mode, bool) or not isinstance(mode, int):
+        return None
     return CHALLENGE_MODES.get(mode)
+
+
+def challenge_daily_counts(day, stored_day, counts):
+    """Return four safe per-mode counters for the requested server day."""
+    if int(day) != int(stored_day):
+        return [0, 0, 0, 0]
+    source = list(counts or [])
+    result = []
+    for index in range(len(CHALLENGE_MODES)):
+        value = source[index] if index < len(source) else 0
+        if isinstance(value, bool) or not isinstance(value, int):
+            value = 0
+        result.append(max(0, min(255, value)))
+    return result
+
+
+def challenge_attempt_available(mode, day, stored_day, counts):
+    if challenge_mode(mode) is None:
+        return False
+    current = challenge_daily_counts(day, stored_day, counts)
+    return current[mode - 1] < CHALLENGE_DAILY_ATTEMPTS
+
+
+def challenge_record_attempt(mode, day, stored_day, counts):
+    if not challenge_attempt_available(mode, day, stored_day, counts):
+        return None
+    updated = challenge_daily_counts(day, stored_day, counts)
+    updated[mode - 1] += 1
+    return updated
 
 
 def challenge_rank(elapsed_seconds):

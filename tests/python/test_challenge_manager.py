@@ -45,6 +45,8 @@ class FakeAvatar:
         self.pendingChallengeRefundGold = 0
         self._challengeRefundInFlight = 0
         self.challenge_refunds = []
+        self.challengeAttemptDay = 0
+        self.challengeAttemptCounts = []
         self.mgr = mgr
         self.cell = self
         self.bag = types.SimpleNamespace(gold=gold)
@@ -105,6 +107,8 @@ class FakeSpaceRegistry:
 
     def createSpace(self, *args):
         self.created.append(args)
+        if getattr(self, "fail", False):
+            return None
         return types.SimpleNamespace(isDestroyed=False)
 
 
@@ -161,7 +165,7 @@ def test_party_challenge_charges_each_member_enters_together_and_settles(monkeyp
     state = manager._active[avatars[0].id]
     assert manager._active[avatars[1].id] is state
     assert [avatar.bag.gold for avatar in avatars] == [75, 75]
-    assert [avatar.writes for avatar in avatars] == [1, 1]
+    assert [avatar.writes for avatar in avatars] == [2, 2]
     assert len(spaces.created) == 1
     manager.onChallengeSpaceReady(avatars[0].id, state["space"])
     assert [avatar.entered for avatar in avatars] == [[state["space"]], [state["space"]]]
@@ -252,6 +256,45 @@ def test_challenge_refund_waits_for_cell_recovery_and_is_receipted(monkeypatch):
     assert len(stranded.challenge_refunds) == 1
     assert stranded.bag.gold == 100
     assert stranded.pendingChallengeRefundId == 0
+
+
+def test_challenge_attempts_are_limited_per_mode_and_reset_by_server_day(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch, gold=(500,))
+    avatar = avatars[0]
+    avatar._partyId = 0
+
+    for _ in range(challenges.CHALLENGE_DAILY_ATTEMPTS):
+        manager.startChallenge(avatar.id, 1)
+        state = manager._active[avatar.id]
+        manager.onChallengeSpaceReady(avatar.id, state["space"])
+        manager.onChallengeAvatarEntered(avatar.id, state["space"])
+        manager.completeChallenge(avatar.id, 1)
+
+    assert avatar.challengeAttemptCounts == [3, 0, 0, 0]
+    before = avatar.bag.gold
+    manager.startChallenge(avatar.id, 1)
+    assert avatar.bag.gold == before
+    assert avatar.client.results[-1] == (1, 0, 0, 0)
+
+    avatar.challengeAttemptDay -= 1
+    manager.startChallenge(avatar.id, 1)
+    assert avatar.challengeAttemptDay == manager._active[avatar.id]["attemptDay"]
+    assert avatar.challengeAttemptCounts == [1, 0, 0, 0]
+
+
+def test_challenge_space_creation_failure_rolls_back_attempt_and_ticket(monkeypatch):
+    manager, avatars, spaces = make_manager(monkeypatch, gold=(100,))
+    avatars[0]._partyId = 0
+    spaces.fail = True
+
+    manager.startChallenge(avatars[0].id, 1)
+
+    avatar = avatars[0]
+    assert avatar.bag.gold == 100
+    assert avatar.challengeAttemptDay == 0
+    assert avatar.challengeAttemptCounts == []
+    assert not manager._pendingStarts
+    assert avatar.client.results == [(1, 0, 0, 0)]
 
 
 def test_only_party_leader_can_start_group_challenge(monkeypatch):
