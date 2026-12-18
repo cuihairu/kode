@@ -66,3 +66,15 @@ fixture 腿证据=各面实现批门禁（unit 全量 + xvfb demo editor 25 RC=0
 - KBE-002..012、KBE-016..018、UI-003..008、UI-010..012：真机逐面走查（各面在真实引擎工程上触发
   并核对 parity）。
 - 完整服务器生命周期（启动/热更/关闭）：场景 5 之外的端到端——真实引擎启停 + 热更 + 状态回执。
+
+## 2026-12-18 引擎启动进展
+
+先前记录的 `SignalHandlers` 未实例化导致服务启动即断言失败，已由引擎仓库提交 `f92d64551`
+（`fix: construct SignalHandlers singleton before installSignals uses it`）修复；当前代码在
+`ServerApp::installSignals()` 首次使用前构造函数内静态实例。该提交已包含在本机引擎源码中。
+
+Windows x64 验收构建使用 vcpkg manifest 安装依赖并完成 CMake 配置，随后 10 个服务目标均成功链接；
+`machine.exe` 前台运行约 4 秒，监听 UDP 65085 和 TCP 20099，之后已正常停止。构建目录和日志位于
+`D:\workspaces\kbengine\build\presets\acceptance-win`。这证明 Windows 下引擎构建及 machine 启动面
+已推进，但不等于完整集群生命周期验收：当前机器没有 MySQL/MariaDB，未启动完整服务组，也未走完真引擎
+UI 的剩余面。因此 RUST-267 继续保持未勾；24 个真引擎 UI 面和完整生命周期仍待验。
