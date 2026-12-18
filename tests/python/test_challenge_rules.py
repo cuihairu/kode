@@ -77,3 +77,13 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "<worldBossGrant>" in interface
     assert "<onChallengeTicketDone>" in interface
     assert "<onWorldBossRewardDone>" in interface
+
+
+def test_challenge_boss_has_the_base_module_required_by_entity_loading():
+    root = Path(__file__).parents[2] / "templates" / "assets" / "scripts"
+    base_boss = (root / "base" / "ChallengeBoss.py").read_text(encoding="utf-8")
+    cell_boss = (root / "cell" / "ChallengeBoss.py").read_text(encoding="utf-8")
+    definition = (root / "entity_defs" / "ChallengeBoss.def").read_text(encoding="utf-8")
+    assert "class ChallengeBoss(Monster):" in base_boss
+    assert "class ChallengeBoss(Monster):" in cell_boss
+    assert "<Parent> Monster </Parent>" in definition
