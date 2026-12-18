@@ -5,7 +5,7 @@
 			<Flags> CELL_PUBLIC </Flags>
 			<Persistent> true </Persistent>
 		</gold>
-		<!-- DEMO-GAME-013: stacks of ITEM_INFO{itemId,count}; merging
+		<!-- DEMO-GAME-013: stacks of ITEM_INFO{uuid,itemId,count}; merging
 		     rules live in cultivation.merge_stack (STACK_MAX 99). -->
 		<items>
 			<Type>

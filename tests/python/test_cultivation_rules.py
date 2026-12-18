@@ -82,9 +82,12 @@ class RollTests(unittest.TestCase):
 
 class StackTests(unittest.TestCase):
     def test_merge_into_existing_stack(self):
-        stacks, added = XX.merge_stack([{"itemId": 7, "count": 90}], 7, 20, 10)
+        stacks, added = XX.merge_stack([{"uuid": 17, "itemId": 7, "count": 90}], 7, 20, 10)
         self.assertEqual(added, 20)
-        self.assertEqual(stacks, [{"itemId": 7, "count": 99}, {"itemId": 7, "count": 11}])
+        self.assertEqual([(s["itemId"], s["count"]) for s in stacks], [(7, 99), (7, 11)])
+        self.assertEqual(stacks[0]["uuid"], 17)
+        self.assertGreater(stacks[1]["uuid"], 0)
+        self.assertNotEqual(stacks[0]["uuid"], stacks[1]["uuid"])
 
     def test_capacity_and_overflow(self):
         full = [{"itemId": i, "count": 99} for i in range(10)]
@@ -101,6 +104,15 @@ class StackTests(unittest.TestCase):
         stacks, added = XX.merge_stack([], 5, 300, 3)
         self.assertEqual(added, 297)  # 3 slots * 99
         self.assertEqual(len(stacks), 3)
+        self.assertTrue(all(s["uuid"] > 0 for s in stacks))
+        self.assertEqual(len({s["uuid"] for s in stacks}), len(stacks))
+
+    def test_item_info_uuid_factory_and_partial_take_preserve_stack_identity(self):
+        info = XX.make_item_info(9, 5, lambda: 1234)
+        self.assertEqual(info, {"uuid": 1234, "itemId": 9, "count": 5})
+        stacks, removed = XX.take_stacks([info], 9, 3)
+        self.assertEqual(removed, 3)
+        self.assertEqual(stacks, [{"uuid": 1234, "itemId": 9, "count": 2}])
 
 
 class EquipTests(unittest.TestCase):

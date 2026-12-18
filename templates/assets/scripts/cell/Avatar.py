@@ -762,7 +762,8 @@ class Avatar(KBEngine.Entity):
 			return
 		plan = trading.plan_exchange(
 			self.bag.items, acceptor.bag.items,
-			initiatorOffers, acceptorOffers, DEMO_BAG_CAPACITY)
+			initiatorOffers, acceptorOffers, DEMO_BAG_CAPACITY,
+			KBEngine.genUUID64)
 		if plan is None:
 			INFO_MSG("Avatar[%i] TRADE SETTLE DENY id=%i reason=inventory-or-capacity" % (self.id, tradeId))
 			self.base.onTradeSettled(tradeId, 0)
@@ -799,7 +800,8 @@ class Avatar(KBEngine.Entity):
 		simulated = list(self.bag.items)
 		for itemId, count in plan:
 			simulated, room = cultivation.merge_stack(
-				simulated, itemId, count, DEMO_BAG_CAPACITY
+				simulated, itemId, count, DEMO_BAG_CAPACITY,
+				KBEngine.genUUID64
 			)
 			if room < count:
 				msg = (f"Avatar[{self.id}] MAIL GRANT DENY dbid={mailDbid} "
@@ -940,7 +942,8 @@ class Avatar(KBEngine.Entity):
 		convention); gold has no cap and always lands."""
 		if count > 0:
 			simulated, room = cultivation.merge_stack(
-				list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY)
+				list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY,
+				KBEngine.genUUID64)
 			if room < count:
 				msg = (f"Avatar[{self.id}] EQUIP GRANT DENY tag={tag} "
 					f"itemId={itemId} asked={count} room={room}")
@@ -1008,7 +1011,8 @@ class Avatar(KBEngine.Entity):
 			self.base.onMallBuyDone(goodsId, 0)
 			return
 		simulated, room = cultivation.merge_stack(
-			list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY)
+			list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY,
+			KBEngine.genUUID64)
 		if room < count:
 			msg = (f"Avatar[{self.id}] MALL SPEND DENY goodsId={goodsId} "
 				f"itemId={itemId} asked={count} room={room}")

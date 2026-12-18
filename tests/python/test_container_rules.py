@@ -25,31 +25,37 @@ class TakeStacksTests(unittest.TestCase):
 
     def test_take_across_multiple_stacks(self):
         stacks = [
-            {"itemId": 1, "count": 2},
-            {"itemId": 2, "count": 5},
-            {"itemId": 1, "count": 3},
+            {"uuid": 11, "itemId": 1, "count": 2},
+            {"uuid": 12, "itemId": 2, "count": 5},
+            {"uuid": 13, "itemId": 1, "count": 3},
         ]
         result, removed = take_stacks(stacks, 1, 4)
         assert removed == 4
-        assert result == [{"itemId": 2, "count": 5}, {"itemId": 1, "count": 1}]
+        assert result == [
+            {"uuid": 12, "itemId": 2, "count": 5},
+            {"uuid": 13, "itemId": 1, "count": 1},
+        ]
 
     def test_take_caps_at_available(self):
-        stacks = [{"itemId": 1, "count": 2}]
+        stacks = [{"uuid": 11, "itemId": 1, "count": 2}]
         result, removed = take_stacks(stacks, 1, 9)
         assert removed == 2
         assert result == []
 
     def test_take_missing_item_keeps_all(self):
-        stacks = [{"itemId": 2, "count": 5}]
+        stacks = [{"uuid": 12, "itemId": 2, "count": 5}]
         result, removed = take_stacks(stacks, 1, 3)
         assert removed == 0
-        assert result == [{"itemId": 2, "count": 5}]
+        assert result == [{"uuid": 12, "itemId": 2, "count": 5}]
 
     def test_take_partial_from_first_matching(self):
-        stacks = [{"itemId": 1, "count": 5}, {"itemId": 1, "count": 5}]
+        stacks = [{"uuid": 11, "itemId": 1, "count": 5}, {"uuid": 12, "itemId": 1, "count": 5}]
         result, removed = take_stacks(stacks, 1, 3)
         assert removed == 3
-        assert result == [{"itemId": 1, "count": 2}, {"itemId": 1, "count": 5}]
+        assert result == [
+            {"uuid": 11, "itemId": 1, "count": 2},
+            {"uuid": 12, "itemId": 1, "count": 5},
+        ]
 
 
 class ContainerTierTests(unittest.TestCase):
@@ -104,14 +110,16 @@ class ContainerStoreTests(unittest.TestCase):
         ok, reason = containers.can_store("ring", [], 7, 3)
         assert ok is True and reason == ""
         merged = containers.store_merge("ring", [], 7, 3)
-        assert merged == [{"itemId": 7, "count": 3}]
+        assert [(s["itemId"], s["count"]) for s in merged] == [(7, 3)]
+        assert merged[0]["uuid"] > 0
 
     def test_store_merges_into_existing_stack(self):
         contents = [{"itemId": 7, "count": 2}]
         ok, _ = containers.can_store("ring", contents, 7, 5)
         assert ok is True
         merged = containers.store_merge("ring", contents, 7, 5)
-        assert merged == [{"itemId": 7, "count": 7}]
+        assert [(s["itemId"], s["count"]) for s in merged] == [(7, 7)]
+        assert merged[0]["uuid"] > 0
         assert len(merged) == 1  # no slot consumed
 
     def test_store_split_across_stack_cap_and_slots(self):
@@ -119,7 +127,8 @@ class ContainerStoreTests(unittest.TestCase):
         merged = containers.store_merge("bag", contents, 7, 5)
         assert merged[0]["count"] == STACK_MAX
         assert len(merged) == 2  # overflow opened a second slot
-        assert merged[1] == {"itemId": 7, "count": 4}
+        assert (merged[1]["itemId"], merged[1]["count"]) == (7, 4)
+        assert merged[0]["uuid"] != merged[1]["uuid"]
 
     def test_ring_capacity_deny_anchor(self):
         # the drill's deny anchor: a 5th distinct stack does not fit the
@@ -203,16 +212,17 @@ class ContainerRoundTripTests(unittest.TestCase):
         ok, _ = containers.can_store("space", contents, 42, 60)
         assert ok is True
         contents = containers.store_merge("space", contents, 42, 60)
+        stack_uuid = contents[0]["uuid"]
         ok, _ = containers.can_take("space", contents, 0, 60)
         assert ok is True
         contents, removed = containers.take_split(contents, 0, 60)
-        assert removed == {"itemId": 42, "count": 60}
+        assert removed == {"uuid": stack_uuid, "itemId": 42, "count": 60}
         assert contents == []
 
     def test_contents_stay_jsonable_item_info_dicts(self):
-        # the ARRAY<ITEM_INFO> wire shape: only itemId/count keys
+        # the ARRAY<ITEM_INFO> wire shape: uuid, itemId, and count
         merged = containers.store_merge("bag", [], 3, 1)
-        assert set(merged[0].keys()) == {"itemId", "count"}
+        assert set(merged[0].keys()) == {"uuid", "itemId", "count"}
 
 
 if __name__ == "__main__":

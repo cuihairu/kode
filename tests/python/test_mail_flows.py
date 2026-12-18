@@ -37,6 +37,11 @@ SCRIPTS = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "..", "templates", "assets", "scripts"))
 COMMON = os.path.join(SCRIPTS, "common")
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+DATA = os.path.join(SCRIPTS, "data")
+if DATA not in sys.path:
+    sys.path.insert(0, DATA)
 if COMMON not in sys.path:
     sys.path.insert(0, COMMON)
 
@@ -134,8 +139,14 @@ class FakeEngine(types.ModuleType):
         self.loaded = []       # createEntityFromDBID (type, dbid, cb)
         self.mails = []        # every FakeMail the factory built
         self.nextDbid = 6000
+        self.nextItemUuid = 7000
+        self.genUUID64 = self._genUUID64
         self.mailWriteFails = False
         self.db = None
+
+    def _genUUID64(self):
+        self.nextItemUuid += 1
+        return self.nextItemUuid
 
     def createEntityLocally(self, entityType, props):
         self.created.append((entityType, dict(props)))
@@ -470,7 +481,11 @@ class MailSendFlowTests(HarnessTestCase):
         self.assertEqual(len(h.engine.created), 1)
         entityType, props = h.engine.created[0]
         self.assertEqual(entityType, "Mail")
-        self.assertEqual(props["attachments"], [{"itemId": ITEM, "count": 1}])
+        self.assertEqual(
+            [(a["itemId"], a["count"]) for a in props["attachments"]],
+            [(ITEM, 1)],
+        )
+        self.assertGreater(props["attachments"][0]["uuid"], 0)
         self.assertEqual(props["recipientDbid"], 22)
         self.assertEqual(props["mailState"], mail.MAIL_STATE_UNREAD)
         self.assertEqual(h.client.results, [])  # no SENT before the row is durable
@@ -1068,6 +1083,14 @@ class AccountSelectFlowTests(HarnessTestCase):
         self.account.reqSelectAvatar("alice")
         self.assertEqual(self.h.db.log, [])
         self.assertEqual([(t, d) for t, d, _cb in self.h.engine.loaded], [("Avatar", 55)])
+
+
+class MailItemInfoWireTests(unittest.TestCase):
+    def test_base_mail_array_boundaries_include_item_info_uuid(self):
+        with open(os.path.join(SCRIPTS, "base", "Avatar.py"), encoding="utf-8") as f:
+            source = f.read()
+        self.assertGreaterEqual(source.count("cultivation.make_item_info("), 4)
+        self.assertIn("KBEngine.genUUID64", source)
 
 
 if __name__ == "__main__":

@@ -8,16 +8,18 @@ import trading
 
 class TradeExchangeTests(unittest.TestCase):
     def test_exchange_is_atomic_and_does_not_mutate_source_bags(self):
-        left = [{'itemId': 1, 'count': 5}]
-        right = [{'itemId': 2, 'count': 3}]
+        left = [{'uuid': 101, 'itemId': 1, 'count': 5}]
+        right = [{'uuid': 202, 'itemId': 2, 'count': 3}]
+        next_uuid = iter((303, 404))
         result = trading.plan_exchange(left, right,
-            [{'itemId': 1, 'count': 2}], [{'itemId': 2, 'count': 1}], 20)
+            [{'itemId': 1, 'count': 2}], [{'itemId': 2, 'count': 1}], 20,
+            lambda: next(next_uuid))
         self.assertEqual(result, (
-            [{'itemId': 1, 'count': 3}, {'itemId': 2, 'count': 1}],
-            [{'itemId': 2, 'count': 2}, {'itemId': 1, 'count': 2}],
+            [{'uuid': 101, 'itemId': 1, 'count': 3}, {'uuid': 303, 'itemId': 2, 'count': 1}],
+            [{'uuid': 202, 'itemId': 2, 'count': 2}, {'uuid': 404, 'itemId': 1, 'count': 2}],
         ))
-        self.assertEqual(left, [{'itemId': 1, 'count': 5}])
-        self.assertEqual(right, [{'itemId': 2, 'count': 3}])
+        self.assertEqual(left, [{'uuid': 101, 'itemId': 1, 'count': 5}])
+        self.assertEqual(right, [{'uuid': 202, 'itemId': 2, 'count': 3}])
 
     def test_missing_offer_or_capacity_failure_rejects_both_sides(self):
         left = [{'itemId': 1, 'count': 1}]

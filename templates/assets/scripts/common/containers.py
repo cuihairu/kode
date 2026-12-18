@@ -76,10 +76,10 @@ def can_store(tier, contents, item_id, count):
     return True, ""
 
 
-def store_merge(tier, contents, item_id, count):
+def store_merge(tier, contents, item_id, count, uuid_factory=None):
     """Merged contents after storing; caller passed can_store first."""
     capacity = tier_capacity(tier)
-    merged, _ = merge_stack(contents, item_id, count, capacity)
+    merged, _ = merge_stack(contents, item_id, count, capacity, uuid_factory)
     return merged
 
 

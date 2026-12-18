@@ -32,7 +32,7 @@ def normalize_offers(offers):
 		for item_id in sorted(counts)]
 
 
-def _copy_inventory(items, capacity):
+def _copy_inventory(items, capacity, uuid_factory=None):
 	if (isinstance(capacity, bool) or not isinstance(capacity, int)
 			or capacity <= 0 or not isinstance(items, (list, tuple))
 			or len(items) > capacity):
@@ -47,38 +47,38 @@ def _copy_inventory(items, capacity):
 				or isinstance(count, bool) or not isinstance(count, int)
 				or count <= 0 or count > cultivation.STACK_MAX):
 			return None
-		result.append({"itemId": item_id, "count": count})
+		result.append(cultivation.normalize_item_info(slot, uuid_factory))
 	return result
 
 
 def plan_exchange(initiator_items, acceptor_items,
-		initiator_offers, acceptor_offers, capacity):
+		initiator_offers, acceptor_offers, capacity, uuid_factory=None):
 	"""Plan both final bags without mutating inputs; None means reject all."""
 	left_offers = normalize_offers(initiator_offers)
 	right_offers = normalize_offers(acceptor_offers)
-	left = _copy_inventory(initiator_items, capacity)
-	right = _copy_inventory(acceptor_items, capacity)
+	left = _copy_inventory(initiator_items, capacity, uuid_factory)
+	right = _copy_inventory(acceptor_items, capacity, uuid_factory)
 	if (left_offers is None or right_offers is None
 			or left is None or right is None):
 		return None
 	for offer in left_offers:
 		left, removed = cultivation.take_stacks(
-			left, offer["itemId"], offer["count"])
+			left, offer["itemId"], offer["count"], uuid_factory)
 		if removed != offer["count"]:
 			return None
 	for offer in right_offers:
 		right, removed = cultivation.take_stacks(
-			right, offer["itemId"], offer["count"])
+			right, offer["itemId"], offer["count"], uuid_factory)
 		if removed != offer["count"]:
 			return None
 	for offer in right_offers:
 		left, added = cultivation.merge_stack(
-			left, offer["itemId"], offer["count"], capacity)
+			left, offer["itemId"], offer["count"], capacity, uuid_factory)
 		if added != offer["count"]:
 			return None
 	for offer in left_offers:
 		right, added = cultivation.merge_stack(
-			right, offer["itemId"], offer["count"], capacity)
+			right, offer["itemId"], offer["count"], capacity, uuid_factory)
 		if added != offer["count"]:
 			return None
 	return left, right

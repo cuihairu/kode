@@ -1474,7 +1474,7 @@ class Avatar(KBEngine.Proxy):
 			   f"to={payload['recipientName']} items={payload['attachments']}")
 		INFO_MSG(msg)
 		self.cell.mailTakeItems(token, [
-			{"itemId": itemId, "count": count}
+			cultivation.make_item_info(itemId, count, KBEngine.genUUID64)
 			for itemId, count in payload["attachments"]
 		])
 
@@ -1512,7 +1512,7 @@ class Avatar(KBEngine.Proxy):
 			"title": payload["title"],
 			"body": payload["body"],
 			"attachments": [
-				{"itemId": itemId, "count": count}
+				cultivation.make_item_info(itemId, count, KBEngine.genUUID64)
 				for itemId, count in payload["attachments"]
 			],
 			"mailState": mail.MAIL_STATE_UNREAD,
@@ -1536,7 +1536,9 @@ class Avatar(KBEngine.Proxy):
 			msg = f"Avatar[{self.id}] MAIL SEND REFUND skipped: no cell (stacks lost) items={attachments}"
 			ERROR_MSG(msg)
 			return
-		props = [{"itemId": int(a["itemId"]), "count": int(a["count"])}
+		props = [cultivation.make_item_info(
+			int(a["itemId"]), int(a["count"]), KBEngine.genUUID64
+		)
 				 for a in attachments]
 		msg = f"Avatar[{self.id}] MAIL SEND REFUND items={props}"
 		INFO_MSG(msg)
@@ -1709,7 +1711,8 @@ class Avatar(KBEngine.Proxy):
 		if not atts:
 			self._releaseClaim(mailDbid, "bad-attach")
 			return
-		props = [{"itemId": itemId, "count": count} for itemId, count in atts]
+		props = [cultivation.make_item_info(itemId, count, KBEngine.genUUID64)
+			 for itemId, count in atts]
 		msg = f"Avatar[{self.id}] MAIL CLAIM dbid={mailDbid} -> cell grant {props}"
 		INFO_MSG(msg)
 		self.cell.mailGrantItems(mailDbid, props)
@@ -2141,7 +2144,7 @@ class Avatar(KBEngine.Proxy):
 			self._containerDeny(CONTAINER_OP_STORED, tier, "no-container")
 			return
 		box.contents = containers.store_merge(
-			tier, list(box.contents), itemId, count)
+			tier, list(box.contents), itemId, count, KBEngine.genUUID64)
 
 		def onSaved(success, saved):
 			if not success:

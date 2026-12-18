@@ -24,7 +24,7 @@ class Inventory(KBEngine.EntityComponent):
 		Monster drops and quest grants call killer.bag.addItem(...) directly within the same cellapp.
 		"""
 		merged, added = cultivation.merge_stack(
-			list(self.items), itemId, count, DEMO_BAG_CAPACITY
+			list(self.items), itemId, count, DEMO_BAG_CAPACITY, KBEngine.genUUID64
 		)
 		if added <= 0:
 			WARNING_MSG("Inventory::addItem: bag full, drop itemId=%i count=%i" % (itemId, count))
@@ -34,7 +34,9 @@ class Inventory(KBEngine.EntityComponent):
 			itemId, count, added, len(self.items),
 		)
 		INFO_MSG(msg)
-		self.onItemGained({"itemId": itemId, "count": added})
+		self.onItemGained(cultivation.make_item_info(
+			itemId, added, KBEngine.genUUID64
+		))
 		return added
 
 	def takeItem(self, itemId, count):

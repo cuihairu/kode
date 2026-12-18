@@ -8,6 +8,7 @@ these results. Keep this module importable on any Python 3 without deps.
 """
 
 import math
+import uuid
 
 # ---- Realms (cultivation stages) ----
 
@@ -140,16 +141,41 @@ def creation_props(name, rng):
 STACK_MAX = 99
 
 
-def merge_stack(stacks, item_id, count, capacity):
+def _new_item_uuid(uuid_factory=None):
+    value = int(uuid_factory()) if uuid_factory is not None else uuid.uuid4().int & 0xFFFFFFFFFFFFFFFF
+    return value or 1
+
+
+def make_item_info(item_id, count, uuid_factory=None):
+    """Build an engine-compatible ITEM_INFO record with its required uuid."""
+    return {
+        "uuid": _new_item_uuid(uuid_factory),
+        "itemId": int(item_id),
+        "count": int(count),
+    }
+
+
+def normalize_item_info(slot, uuid_factory=None):
+    copied = dict(slot)
+    try:
+        item_uuid = int(copied.get("uuid", 0))
+    except (TypeError, ValueError):
+        item_uuid = 0
+    if item_uuid <= 0:
+        copied["uuid"] = _new_item_uuid(uuid_factory)
+    return copied
+
+
+def merge_stack(stacks, item_id, count, capacity, uuid_factory=None):
     """Merge count of item_id into a stack list; returns (stacks, added).
 
-    stacks is a list of {"itemId": int, "count": int} dicts (ITEM_INFO
-    FIXED_DICT shape). Existing same-id stacks fill to STACK_MAX first, then
-    a new slot opens if capacity allows. Overflow beyond capacity/STACK_MAX
-    is dropped and reported through `added`.
+    stacks is a list of ITEM_INFO FIXED_DICTs (uuid, itemId, count).
+    Existing same-id stacks fill to STACK_MAX first, then a new slot opens
+    if capacity allows. Overflow beyond capacity/STACK_MAX is dropped and
+    reported through `added`.
     """
     added = 0
-    result = [dict(s) for s in stacks]
+    result = [normalize_item_info(s, uuid_factory) for s in stacks]
     for slot in result:
         if added >= count:
             break
@@ -159,12 +185,12 @@ def merge_stack(stacks, item_id, count, capacity):
             added += take
     while added < count and len(result) < capacity:
         take = min(count - added, STACK_MAX)
-        result.append({"itemId": item_id, "count": take})
+        result.append(make_item_info(item_id, take, uuid_factory))
         added += take
     return (result, added)
 
 
-def take_stacks(stacks, item_id, count):
+def take_stacks(stacks, item_id, count, uuid_factory=None):
     """Remove up to count of item_id from a stack list; returns (stacks,
     removed).
 
@@ -173,14 +199,17 @@ def take_stacks(stacks, item_id, count):
     later slots are kept as-is once the ask is covered."""
     removed = 0
     result = []
-    for slot in stacks:
+    for raw_slot in stacks:
+        slot = normalize_item_info(raw_slot, uuid_factory)
         have = slot.get("itemId")
         if have == item_id and removed < count:
             take = min(count - removed, slot.get("count", 0))
             left = slot.get("count", 0) - take
             removed += take
             if left > 0:
-                result.append({"itemId": item_id, "count": left})
+                remaining = dict(slot)
+                remaining["count"] = left
+                result.append(remaining)
         else:
             result.append(dict(slot))
     return (result, removed)
