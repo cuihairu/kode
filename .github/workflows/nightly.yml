@@ -398,12 +398,15 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://2.na.dl.wireshark.org/win64/all-versions/Wireshark-4.6.4-x64.exe'
+          $url = 'https://www.wireshark.org/download/win64/all-versions/Wireshark-4.6.4-x64.exe'
           Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\ws-installer.exe"
-          # MZ 头校验:站点对缺失文件返回 200+HTML 404 页,不校验会把 HTML
-          # 当安装器静默装失败(首跑实犯,判例)。
+          # Fail closed if a mirror/CDN returns an HTML error page or substitutes
+          # a different installer. Digest is from Wireshark's signed 4.6.4 release list.
           $bytes = [System.IO.File]::ReadAllBytes("$env:RUNNER_TEMP\ws-installer.exe")[0..1]
           if ([System.Text.Encoding]::ASCII.GetString($bytes) -ne 'MZ') { Write-Host 'downloaded file is not a PE binary'; exit 1 }
+          $expectedSha256 = '102017d8e99a75b57895cd2144e6a61dc335a8ff14c7a25bd83a55f8ea9ad77b'
+          $actualSha256 = (Get-FileHash "$env:RUNNER_TEMP\ws-installer.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) { Write-Host "Wireshark installer SHA256 mismatch: $actualSha256"; exit 1 }
           Start-Process -Wait -FilePath "$env:RUNNER_TEMP\ws-installer.exe" -ArgumentList '/S'
           & 'C:\Program Files\Wireshark\tshark.exe' -v | Select-Object -First 1
           if (-not (& 'C:\Program Files\Wireshark\tshark.exe' -v | Select-String 'Wireshark\) 4\.6\.')) { Write-Host 'expected Wireshark 4.6 line on runner'; exit 1 }
