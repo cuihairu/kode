@@ -255,6 +255,17 @@ impl HoverEngine {
                 // implementation); the Components section lands at the tail of the TS
                 // provider chain which returns null, no landing produced (no
                 // one-sided enhancement).
+                // Resolve interface references before the declaration self-jump
+                // guard below: the generic record extractor also sees the
+                // `<interface> Name </interface>` value as a record, which
+                // would otherwise suppress this cross-file landing.
+                if gate {
+                    if let Some(pos) =
+                        self.interfaces_segment_landing(text, path, line0, character, word)
+                    {
+                        return Some(pos);
+                    }
+                }
                 let (records, _) = extract_records(key, &ParsedUnit::Def(parse_def(text)));
                 if records.iter().any(|r| r.name == word && r.line == line1) {
                     return None;
@@ -263,13 +274,6 @@ impl HoverEngine {
                 // (RUST-137 batch 1; gate domain).
                 if gate {
                     if let Some(pos) = self.arg_value_landing(key, text, line0, character, word) {
-                        return Some(pos);
-                    }
-                    // (6) a word inside the `<Interfaces>` section → first line of the
-                    // interfaces-directory def (RUST-137 batch 1; gate domain).
-                    if let Some(pos) =
-                        self.interfaces_segment_landing(text, path, line0, character, word)
-                    {
                         return Some(pos);
                     }
                 }
