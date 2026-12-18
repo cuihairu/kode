@@ -231,6 +231,9 @@ do_start() {
 	reset_database
 	eval "$(engine_env)"
 	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE KBE_DEMO_GROUP
+	if [ -d "$ENGINE_ROOT/lib" ]; then
+		export LD_LIBRARY_PATH="$ENGINE_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+	fi
 	export KBE_DEMO_ARENA_DRILL="${KBE_DEMO_ARENA_DRILL:-0}"
 	# group2-only env (UUID / hot-reload ports) is emitted by engine_env
 	# but export needs the conditional form: an exported-but-empty UUID
@@ -281,6 +284,9 @@ do_start() {
 do_bots() {
 	eval "$(engine_env)"
 	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE KBE_DEMO_GROUP
+	if [ -d "$ENGINE_ROOT/lib" ]; then
+		export LD_LIBRARY_PATH="$ENGINE_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+	fi
 	if [ "$GROUP" = "2" ]; then
 		export UUID=1002 KODE_HOT_RELOAD_BASE_PORT=8190 KODE_HOT_RELOAD_CELL_PORT=8191 KBE_DEMO_INTERFACES_POLL_PORT=31040
 	fi

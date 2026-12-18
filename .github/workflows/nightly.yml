@@ -20,11 +20,24 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.repository == 'cuihairu/kode'
     outputs:
       skip: ${{ steps.stagnation.outputs.skip }}
+      package_date: ${{ steps.package_date.outputs.value }}
+      engine_commit: ${{ steps.engine_source.outputs.commit }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # 需要完整历史做 48h 判断与 commit 信息
+
+      - name: Set shared UTC package date
+        id: package_date
+        run: echo "value=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Pin KBEngine source revision for both platforms
+        id: engine_source
+        run: |
+          commit=$(git ls-remote https://github.com/cuihairu/kbengine.git HEAD | awk 'NR == 1 { print $1 }')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "Could not resolve KBEngine HEAD" >&2; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
       # 48h 停滞门：仅对 schedule 生效；workflow_dispatch 跳过检查必建
       - name: Stagnation gate (48h no new commits on default branch → skip)
@@ -186,6 +199,155 @@ jobs:
     permissions:
       contents: read
 
+  engine-binaries:
+    name: KBEngine server (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-24.04
+          - os: windows
+            runner: windows-2022
+    runs-on: ${{ matrix.runner }}
+    env:
+      ENGINE_PACKAGE_DATE: ${{ needs.plan.outputs.package_date }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Checkout KBEngine source
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: cuihairu/kbengine
+          ref: ${{ needs.plan.outputs.engine_commit }}
+          path: kbengine-source
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf autoconf-archive automake build-essential cmake libtool ninja-build pkg-config zip unzip tar curl
+
+      - name: Setup MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1.13.0
+
+      - name: Setup Ninja
+        if: runner.os == 'Windows'
+        uses: seanmiddleditch/gha-setup-ninja@v6
+
+      - name: Setup vcpkg
+        id: setup_vcpkg
+        uses: ./kbengine-source/.github/actions/setup-vcpkg
+        with:
+          baseline: cb2981c4e03d421fa03b9bb5044cd1986180e7e4
+          cache-key: ${{ runner.os }}-kbengine-vcpkg-${{ hashFiles('kbengine-source/vcpkg.json', 'kbengine-source/vcpkg-configuration.json', 'kbengine-source/vcpkg-ports/**') }}
+          cache-restore-key: ${{ runner.os }}-kbengine-vcpkg-
+
+      - name: Install vcpkg dependencies (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 45
+        working-directory: kbengine-source
+        run: ${{ steps.setup_vcpkg.outputs.vcpkg_executable }} install
+
+      - name: Install vcpkg dependencies (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 45
+        working-directory: kbengine-source
+        run: '& "${{ steps.setup_vcpkg.outputs.vcpkg_executable }}" install'
+
+      - name: Configure Release build
+        working-directory: kbengine-source
+        run: cmake --preset vcpkg -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build server components
+        timeout-minutes: 35
+        working-directory: kbengine-source
+        run: >
+          cmake --build --preset vcpkg --parallel
+          --target kbe_machine kbe_baseappmgr kbe_baseapp kbe_cellappmgr
+          kbe_cellapp kbe_dbmgr kbe_interfaces kbe_logger kbe_kbcmd
+          kbe_loginapp kbe_bots
+
+      - name: Package Linux server and demo runtime
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/kbengine-source"
+          stage="$RUNNER_TEMP/kbe-package"
+          mkdir -p "$stage/kbe/bin/server" "$stage/kbe/lib" "$stage/kbe/res" "$stage/demo"
+          test -x "$root/kbe/bin/server/machine"
+          test -x "$root/kbe/bin/server/dbmgr"
+          cp -a "$root/kbe/bin/server/." "$stage/kbe/bin/server/"
+          cp -a "$root/kbe/res/." "$stage/kbe/res/"
+          cp -a templates/assets/. "$stage/demo/"
+          if [ -d "$root/kbe/src/libs" ]; then
+            find "$root/kbe/src/libs" -maxdepth 1 -type f -name '*.so*' -exec cp -a {} "$stage/kbe/lib/" \;
+          fi
+          if [ -d "$root/vcpkg_installed/x64-linux/lib" ]; then
+            find "$root/vcpkg_installed/x64-linux/lib" -maxdepth 1 -type f -name '*.so*' -exec cp -a {} "$stage/kbe/lib/" \;
+          fi
+          cat > "$stage/kbe/start_server.sh" <<'EOF'
+          #!/bin/sh
+          set -eu
+          KBE_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+          export KBE_ROOT
+          export KBE_RES_PATH="$KBE_ROOT/kbe/res/:$KBE_ROOT/demo/res/:$KBE_ROOT/demo/scripts/:$KBE_ROOT/demo/"
+          export KBE_BIN_PATH="$KBE_ROOT/kbe/bin/server/"
+          export LD_LIBRARY_PATH="$KBE_ROOT/kbe/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          cd "$KBE_ROOT/demo"
+          exec ./start_server.sh "$@"
+          EOF
+          chmod +x "$stage/kbe/start_server.sh"
+          printf 'repository=cuihairu/kbengine\ncommit=%s\nplatform=linux-x64\n' "$(git -C "$root" rev-parse HEAD)" > "$stage/kbe/BUILD-INFO"
+          mkdir -p dist/engine
+          tar -czf "dist/engine/kbe-linux-server-${ENGINE_PACKAGE_DATE}.tar.gz" -C "$stage" .
+
+      - name: Package Windows server and demo runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'kbengine-source'
+          $stage = Join-Path $env:RUNNER_TEMP 'kbe-package'
+          $bin = Join-Path $root 'kbe/bin/server'
+          $engineLibs = Join-Path $root 'kbe/src/libs'
+          $deps = Join-Path $root 'vcpkg_installed/x64-windows/bin'
+          $serverOut = Join-Path $stage 'kbe/bin/server'
+          New-Item -ItemType Directory -Force -Path $serverOut, (Join-Path $stage 'kbe/lib'), (Join-Path $stage 'kbe/res'), (Join-Path $stage 'demo') | Out-Null
+          if (-not (Test-Path (Join-Path $bin 'machine.exe')) -or -not (Test-Path (Join-Path $bin 'dbmgr.exe'))) { throw 'KBEngine server executable set is incomplete' }
+          Copy-Item (Join-Path $bin '*') $serverOut -Recurse -Force
+          if (Test-Path $deps) { Get-ChildItem $deps -Filter '*.dll' -File | Copy-Item -Destination $serverOut -Force }
+          if (Test-Path $engineLibs) { Get-ChildItem $engineLibs -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $stage 'kbe/lib') -Force }
+          Copy-Item -Path (Join-Path $root 'kbe/res/*') -Destination (Join-Path $stage 'kbe/res') -Recurse -Force
+          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE 'templates/assets/*') -Destination (Join-Path $stage 'demo') -Recurse -Force
+          @'
+          @echo off
+          set "KBE_ROOT=%~dp0.."
+          for %%i in ("%KBE_ROOT%") do set "KBE_ROOT=%%~fi"
+          set "KBE_RES_PATH=%KBE_ROOT%\kbe\res;%KBE_ROOT%\demo\res;%KBE_ROOT%\demo\scripts;%KBE_ROOT%\demo"
+          set "KBE_BIN_PATH=%KBE_ROOT%\kbe\bin\server\"
+          set "PATH=%KBE_BIN_PATH%;%KBE_ROOT%\kbe\lib;%PATH%"
+          cd /d "%KBE_ROOT%\demo"
+          call start_server.bat %*
+          '@ | Set-Content -LiteralPath (Join-Path $stage 'kbe/start_server.bat') -Encoding ascii
+          $engineCommit = git -C $root rev-parse HEAD
+          "repository=cuihairu/kbengine`ncommit=$engineCommit`nplatform=windows-x64" | Set-Content -LiteralPath (Join-Path $stage 'kbe/BUILD-INFO') -Encoding ascii
+          $archive = Join-Path $env:GITHUB_WORKSPACE "dist/engine/kbe-windows-server-$env:ENGINE_PACKAGE_DATE.tar.gz"
+          New-Item -ItemType Directory -Force -Path (Split-Path $archive) | Out-Null
+          tar -czf $archive -C $stage .
+
+      - name: Upload engine package artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: kbe-engine-${{ matrix.os }}
+          path: dist/engine/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   # PA-006 Wireshark 插件(GPL-3.0-or-later,独立于 Apache VSIX 分发面,
   # 许可边界见 plugins/wireshark-kbengine/Cargo.toml)。设计文档跨系统矩阵:
   # 「构建矩阵=OS×Wireshark 版本,nightly 每日构建面覆盖主版本线即可」——
@@ -300,16 +462,20 @@ jobs:
           retention-days: 90
 
   build-and-release:
-    name: Publish nightly after all seven packages pass
+    name: Publish nightly after platform and engine packages pass
     # needs 含 wireshark-plugin 只为读 needs.*.result 控制插件资产面;
-    # if 用 always() + 两主面显式 success:插件腿红不卡七包滚动发布,
+    # if 用 always() + 主面显式 success:插件腿红不卡滚动发布,
     # 插件资产如实缺位并在 release 说明注明(2026-11-25 用户拍板形态)。
-    needs: [validate, packages, wireshark-plugin]
+    needs: [plan, validate, packages, engine-binaries, wireshark-plugin]
     if: >-
       always() &&
       needs.validate.result == 'success' &&
-      needs.packages.result == 'success'
+      needs.packages.result == 'success' &&
+      needs.engine-binaries.result == 'success'
     runs-on: ubuntu-22.04
+    env:
+      ENGINE_PACKAGE_DATE: ${{ needs.plan.outputs.package_date }}
+      ENGINE_SOURCE_COMMIT: ${{ needs.plan.outputs.engine_commit }}
     permissions:
       contents: write
     steps:
@@ -322,6 +488,12 @@ jobs:
         with:
           pattern: platform-vsix-*
           path: dist
+          merge-multiple: true
+      - name: Download Linux and Windows KBEngine server packages
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: kbe-engine-*
+          path: dist/engine
           merge-multiple: true
       # 插件资产挂进 nightly release(2026-11-25 用户拍板):腿绿(含装→验→
       # 删验收门 6/6)才下载打包上传;腿红则缺位并在 release 说明注明,不卡
@@ -348,8 +520,10 @@ jobs:
             (cd dist/plugin-stage && zip -qr "../plugin-zip/wireshark-kbengine-plugin-$os.zip" "wireshark-kbengine-plugin-$os")
           done
           ls -l dist/plugin-zip/
-      - name: Verify all seven packages and generate checksums
-        run: node scripts/verify-platform-set.mjs dist
+      - name: Verify platform and engine package sets and generate checksums
+        run: |
+          test -d dist/engine
+          node scripts/verify-platform-set.mjs dist
 
       # RUST-060 第二增量:发布二进制的 CycloneDX 1.5 SBOM(依赖闭包全清单,
       # 含 crate 名/版本/purl/SPDX license),与 SHA256SUMS 同面进滚动 release
@@ -370,6 +544,7 @@ jobs:
         id: meta
         run: |
           BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          BUILD_DATE="$ENGINE_PACKAGE_DATE"
           COMMIT_SHA=$(git rev-parse --short HEAD)
           COMMIT_MSG=$(git log -1 --pretty=%s)
           COMMIT_URL="https://github.com/cuihairu/kode/commit/$(git rev-parse HEAD)"
@@ -393,17 +568,19 @@ jobs:
           | kode-*-darwin-x64.vsix / darwin-arm64.vsix | macOS Intel / Apple Silicon | 含 Rust 后台与协议 CLI |
           | kode-*-linux-x64.vsix / linux-arm64.vsix | Linux x64 / ARM64 | musl 静态目标，含 Rust 后台与协议 CLI |
           | kode-*-pure-ts.vsix | 通用纯 TS | 无二进制，默认 TS 后端；Rust 独有工具能力受限 |
+          | kbe-linux-server-${BUILD_DATE}.tar.gz / kbe-windows-server-${BUILD_DATE}.tar.gz | Linux x64 / Windows x64 | KBEngine 服务端、资源、demo 资产与 kbe/start_server 启动入口；源码 commit `${ENGINE_SOURCE_COMMIT}`，包内 kbe/BUILD-INFO |
           | SHA256SUMS | 全平台 | 下载完整性校验 |
           | sbom/*.cdx.json | Rust 二进制 | kode-server/kode-kbengine/kode-mcp 的 CycloneDX 1.5 依赖清单（RUST-060 来源审计） |
           ${PLUGIN_ROWS}
 
           每个平台均通过原生 Rust 单元测试、CLI 集成测试、二进制发现测试，
           并从最终 VSIX 解出二进制完成 LSP 生命周期与 CLI 启动验证。
-          六个平台和纯 TS 包全部成功才更新 nightly。VS Code 最低版本以包内 engines.vscode 为准。
+          六个平台、纯 TS 包和 Linux/Windows 引擎包全部成功才更新 nightly。VS Code 最低版本以包内 engines.vscode 为准。
 
           > ⚠️ 此为滚动 nightly 发布，**tag 恒为 \`nightly\`**，每次构建替换上一版资产与说明。仓库不带版本 tag，不发布到 Marketplace。
           EOF
           echo "body_path=release-body.md" >> "$GITHUB_OUTPUT"
+          echo "build_date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
 
       # Rolling release: if the release exists, replace assets in place
       # with --clobber; if not, create it with assets and notes in one call
@@ -423,7 +600,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ASSETS=(dist/*.vsix dist/SHA256SUMS dist/sbom/*.cdx.json)
+          ASSETS=(dist/*.vsix dist/SHA256SUMS dist/sbom/*.cdx.json dist/engine/*.tar.gz)
           for plugin_zip in dist/plugin-zip/*.zip; do
             if [ -e "$plugin_zip" ]; then ASSETS+=("$plugin_zip"); fi
           done
@@ -461,6 +638,9 @@ jobs:
           while IFS= read -r asset; do
             [ -n "$asset" ] || continue
             if [[ "$asset" == kode-*.vsix ]] && [ ! -f "dist/$asset" ]; then
+              gh release delete-asset nightly "$asset" --repo cuihairu/kode --yes
+            fi
+            if [[ "$asset" == kbe-*-server-*.tar.gz ]] && [ ! -f "dist/engine/$asset" ]; then
               gh release delete-asset nightly "$asset" --repo cuihairu/kode --yes
             fi
             # 插件 zip 缺位夜(腿红)要撤上一夜的旧插件 zip:release 资产集
