@@ -62,7 +62,6 @@ export function pythonTypeFingerprints(source: string): PythonTypeFingerprints {
   const interesting = new Set(['FunctionDefinition', 'ClassDefinition', 'AssignStatement', 'ReturnStatement', 'ImportStatement', 'ImportFromStatement']);
   const walk = (node: SyntaxNode): void => {
     if (interesting.has(node.name)) {
-      const raw = nodeText(source, node);
       const pieces = children(node);
       if (node.name === 'AssignStatement') {
         const annotation = pieces.find(child => child.name === 'TypeDef');
