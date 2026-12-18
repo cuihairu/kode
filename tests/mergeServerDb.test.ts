@@ -38,8 +38,8 @@ function group(serverGroupId: number, avatarId: number, name: string, account: s
     kbe_serverlog: [{ id: '1', serverGroupID: String(serverGroupId) }],
     kbe_accountinfos: [{ accountName: hex(account), password: hex('pw'), email: hex(`${account}@demo`), entityDBID: '1' }],
     tbl_Account: [{ id: '1', accountName: hex(account) }],
-    tbl_Avatar: [{ id: String(avatarId), sm_autoLoad: '1', sm_ownerDbid: '1', name: hex(name) }],
-    tbl_Item_pets: [{ id: String(avatarId), parentID: String(avatarId), sm_ownerDbid: '1' }]
+    tbl_Avatar: [{ id: String(avatarId), sm_autoLoad: '1', sm_ownerDbid: String(avatarId), name: hex(name) }],
+    tbl_Item_pets: [{ id: String(avatarId), parentID: String(avatarId), sm_ownerDbid: String(avatarId) }]
   };
 }
 
@@ -130,8 +130,8 @@ describe('merge-server-db planner (DEMO-GAME-042)', () => {
     const avatarIds = merged.statements.filter(statement => statement.table === 'tbl_Avatar')
       .map(statement => [statement.tag, ...statement.args]);
     expect(avatarIds).toEqual([
-      ['kode_demo', String((ID_STRIDE * 1) + 7), '0', 1, 'HeroA'],
-      ['kode_demo_join', String(2 * (ID_STRIDE * 1) + 7), '0', 1, 'HeroB']
+      ['kode_demo', String((ID_STRIDE * 1) + 7), '0', String(ID_STRIDE + 7), 'HeroA'],
+      ['kode_demo_join', String(2 * (ID_STRIDE * 1) + 7), '0', String(2 * ID_STRIDE + 7), 'HeroB']
     ]);
     // identical account names are one login: the destination's row wins
     expect(merged.checks.some(([kind]) => kind === 'account_duplicate')).toBe(true);
@@ -147,7 +147,7 @@ describe('merge-server-db planner (DEMO-GAME-042)', () => {
     const result = runPlan({ a: { ...group(1, 1, 'A', 'a'), tbl_Item_pets: [{ id: '5', parentID: '1', sm_ownerDbid: '1' }] } }, ['a']);
     expect(typeof result, String(result)).toBe('object');
     const pets = (result as Plan).statements.filter(statement => statement.table === 'tbl_Item_pets');
-    expect(pets.map(statement => statement.args)).toEqual([[String(ID_STRIDE + 5), 1, 1]]);
+    expect(pets.map(statement => statement.args)).toEqual([[String(ID_STRIDE + 5), 1, String(ID_STRIDE + 1)]]);
   });
 
   it('refuses a third group: the id bands cover two groups', () => {
