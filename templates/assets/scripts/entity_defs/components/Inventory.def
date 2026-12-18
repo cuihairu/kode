@@ -42,6 +42,13 @@
 			<Persistent> true </Persistent>
 			<Default> 0 </Default>
 		</lastWorldBossReceiptId>
+		<!-- Cell-side idempotency receipt for a deferred challenge refund. -->
+		<lastChallengeRefundId>
+			<Type> UINT64 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</lastChallengeRefundId>
 	</Properties>
 
 	<CellMethods>

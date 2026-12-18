@@ -12,6 +12,26 @@
 			<Default> [] </Default>
 			<Persistent> true </Persistent>
 		</challengeClears>
+		<!-- Durable two-phase refund intent; the Cell Inventory stores the
+		     matching receipt so reconnects/restarts cannot double grant. -->
+		<pendingChallengeRefundId>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingChallengeRefundId>
+		<challengeRefundSequence>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</challengeRefundSequence>
+		<pendingChallengeRefundGold>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingChallengeRefundGold>
 	</Properties>
 	<ClientMethods>
 		<onChallengeStarted><Arg> UINT8 </Arg><Arg> UINT32 </Arg></onChallengeStarted>
@@ -22,12 +42,14 @@
 		<onChallengeSpaceReady><Arg> UINT32 </Arg></onChallengeSpaceReady>
 		<onChallengeBossKilled><Arg> UINT8 </Arg></onChallengeBossKilled>
 		<onChallengeTicketDone><Arg> UINT8 </Arg><Arg> UINT8 </Arg></onChallengeTicketDone>
+		<onChallengeRefundDone><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onChallengeRefundDone>
 		<onWorldBossRewardDone><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onWorldBossRewardDone>
 		<onWorldBossDamage><Arg> UINT32 </Arg></onWorldBossDamage>
 		<onWorldBossDefeated/>
 	</BaseMethods>
 	<CellMethods>
 		<challengeSpendTicket><Arg> UINT8 </Arg><Arg> UINT32 </Arg></challengeSpendTicket>
+		<challengeRefund><Arg> UINT64 </Arg><Arg> UINT32 </Arg></challengeRefund>
 		<worldBossGrant><Arg> UINT64 </Arg><Arg> UINT32 </Arg></worldBossGrant>
 	</CellMethods>
 </root>

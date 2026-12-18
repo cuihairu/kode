@@ -40,6 +40,11 @@ class FakeAvatar:
         self.entered = []
         self.writes = 0
         self.grants = []
+        self.pendingChallengeRefundId = 0
+        self.challengeRefundSequence = 0
+        self.pendingChallengeRefundGold = 0
+        self._challengeRefundInFlight = 0
+        self.challenge_refunds = []
         self.mgr = mgr
         self.cell = self
         self.bag = types.SimpleNamespace(gold=gold)
@@ -53,6 +58,23 @@ class FakeAvatar:
     def equipGrantCost(self, _tag, gold, _item_id, _count):
         self.bag.gold += gold
         self.grants.append(gold)
+
+    def _tryPendingChallengeRefund(self):
+        receipt = self.pendingChallengeRefundId
+        if receipt and self.cell is not None and self._challengeRefundInFlight != receipt:
+            self._challengeRefundInFlight = receipt
+            self.cell.challengeRefund(receipt, self.pendingChallengeRefundGold)
+
+    def challengeRefund(self, receipt, amount):
+        self.challenge_refunds.append((receipt, amount))
+        self.bag.gold += amount
+        self.onChallengeRefundDone(receipt, 1)
+
+    def onChallengeRefundDone(self, receipt, ok):
+        if ok and receipt == self.pendingChallengeRefundId:
+            self.pendingChallengeRefundId = 0
+            self.pendingChallengeRefundGold = 0
+            self._challengeRefundInFlight = 0
 
     def writeToDB(self, callback=None, *_args):
         self.writes += 1
@@ -167,7 +189,8 @@ def test_party_challenge_refunds_prior_ticket_when_a_later_member_cannot_pay(mon
     assert not manager._active
     assert not manager._pendingStarts
     assert all(avatar.client.results == [(1, 0, 0, 0)] for avatar in avatars)
-    assert avatars[0].grants == [25]
+    assert avatars[0].challenge_refunds == [(1, 25)]
+    assert avatars[0].bag.gold == 100
 
 
 def test_challenge_waits_for_cell_entry_and_retries_members_without_a_cell(monkeypatch):
@@ -204,7 +227,31 @@ def test_challenge_start_timeout_returns_an_entered_avatar_and_stranded_member(m
 
     assert avatars[0].entered[-1] == 1
     assert avatars[1].entered[-1] == 1
+    assert not avatars[0].pendingChallengeRefundId
+    assert avatars[0].challenge_refunds
+    assert avatars[1].pendingChallengeRefundId
     assert not manager._active
+
+
+def test_challenge_refund_waits_for_cell_recovery_and_is_receipted(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch)
+    manager.startChallenge(avatars[0].id, 1)
+    state = manager._active[avatars[0].id]
+    avatars[1].cell = None
+
+    manager._failChallenge(avatars[0].id, refund=True)
+
+    stranded = avatars[1]
+    assert stranded.pendingChallengeRefundId > 0
+    assert stranded.pendingChallengeRefundGold == state["ticket"]
+    assert not stranded.challenge_refunds
+    assert stranded.entered[-1] == 1
+
+    stranded.cell = stranded
+    stranded._tryPendingChallengeRefund()
+    assert len(stranded.challenge_refunds) == 1
+    assert stranded.bag.gold == 100
+    assert stranded.pendingChallengeRefundId == 0
 
 
 def test_only_party_leader_can_start_group_challenge(monkeypatch):

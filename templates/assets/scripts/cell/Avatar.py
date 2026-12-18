@@ -970,6 +970,22 @@ class Avatar(KBEngine.Entity):
 				self.id, mode, amount, self.bag.gold))
 		self.base.onChallengeTicketDone(mode, 1 if ok else 0)
 
+	def challengeRefund(self, receiptId, amount):
+		"""Apply a retryable, cell-authoritative challenge refund once."""
+		if (isinstance(receiptId, bool) or int(receiptId) <= 0
+				or isinstance(amount, bool) or int(amount) <= 0):
+			self.base.onChallengeRefundDone(receiptId, 0)
+			return
+		receipt_id = int(receiptId)
+		if receipt_id <= int(getattr(self.bag, "lastChallengeRefundId", 0)):
+			self.base.onChallengeRefundDone(receipt_id, 1)
+			return
+		self.bag.gold += int(amount)
+		self.bag.lastChallengeRefundId = receipt_id
+		INFO_MSG("Avatar[%i] CHALLENGE REFUND receipt=%i gold=+%i" % (
+			self.id, receipt_id, amount))
+		self.base.onChallengeRefundDone(receipt_id, 1)
+
 	def worldBossGrant(self, receiptId, amount):
 		"""Idempotent cell-side payout for a delayed world-boss receipt."""
 		if (isinstance(receiptId, bool) or int(receiptId) <= 0

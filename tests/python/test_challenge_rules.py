@@ -51,6 +51,10 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
         encoding="utf-8")
     inventory = (root / "entity_defs" / "components" / "Inventory.def").read_text(
         encoding="utf-8")
+    challenge_refund = manager.split("def _queueChallengeRefund", 1)[1].split(
+        "def _returnToWorld", 1)[0]
+    refund_callback = avatar.split("def onChallengeRefundDone", 1)[1].split(
+        "def onLoseCell", 1)[0]
     world_boss_claim = avatar.split("def onWorldBossRewardDone", 1)[1].split(
         "def _findMazeMgr", 1)[0]
     monthly_card_buy = avatar.split("def reqBuyMonthlyCard", 1)[1].split(
@@ -63,7 +67,6 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert 'ticket = pending["ticket"]' in manager
     assert 'avatar.cell.challengeSpendTicket(pending["mode"], pending["ticket"])' in manager
     assert "member.cell.equipGrantCost(5, reward, 0, 0)" in manager
-    assert "avatar.cell.equipGrantCost(5, state[\"ticket\"], 0, 0)" in manager
     assert "def challengeSpendTicket(self, mode, amount):" in cell_avatar
     assert "self.base.onChallengeTicketDone(mode, 1 if ok else 0)" in cell_avatar
     assert "def onChallengeTicketDone(self, mode, ok):" in avatar
@@ -73,6 +76,15 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "def worldBossGrant(self, receiptId, amount):" in cell_avatar
     assert "lastWorldBossReceiptId" in cell_avatar
     assert "lastWorldBossReceiptId" in inventory
+    assert "def challengeRefund(self, receiptId, amount):" in cell_avatar
+    assert "lastChallengeRefundId" in cell_avatar
+    assert "lastChallengeRefundId" in inventory
+    assert "avatar.pendingChallengeRefundId = receipt_id" in challenge_refund
+    assert "avatar.writeToDB(onIntentSaved, 1)" in challenge_refund
+    assert "self.cell.challengeRefund(receipt_id, amount)" in avatar
+    assert "self.pendingChallengeRefundId = 0" in refund_callback
+    assert "<challengeRefund>" in interface
+    assert "<onChallengeRefundDone>" in interface
     assert "<challengeSpendTicket>" in interface
     assert "<worldBossGrant>" in interface
     assert "<onChallengeTicketDone>" in interface

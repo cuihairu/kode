@@ -50,6 +50,7 @@ class ChallengeMgr(KBEngine.Entity):
         roster = self._challengeRoster(avatar) if avatar is not None else None
         if (avatar is None or config is None or roster is None
                 or any(member.id in self._active or member.id in self._pendingStarts
+                       or getattr(member, "pendingChallengeRefundId", 0)
                        for member in roster)):
             if avatar is not None and avatar.client is not None:
                 avatar.client.onChallengeResult(max(0, int(mode)), 0, 0, 0)
@@ -78,9 +79,8 @@ class ChallengeMgr(KBEngine.Entity):
             self._pendingStarts.pop(entity_id, None)
         for entity_id in pending["paid"]:
             avatar = self._avatar(entity_id)
-            if avatar is not None and avatar.cell is not None:
-                avatar.cell.equipGrantCost(5, pending["ticket"], 0, 0)
-                avatar.writeToDB()
+            if avatar is not None:
+                self._queueChallengeRefund(avatar, pending["ticket"], 0)
         for entity_id in pending["members"]:
             avatar = self._avatar(entity_id)
             if avatar is not None and avatar.client is not None:
@@ -260,12 +260,7 @@ class ChallengeMgr(KBEngine.Entity):
             avatar._challengeMode = 0
             avatar._challengeSpace = 0
             if refund:
-                if avatar.cell is not None:
-                    avatar.cell.equipGrantCost(5, state["ticket"], 0, 0)
-                    avatar.writeToDB()
-                else:
-                    ERROR_MSG("CHALLENGE REFUND DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
-                        avatar.databaseID, state["mode"], state["ticket"]))
+                self._queueChallengeRefund(avatar, state["ticket"], state["space"])
             if avatar.client is not None:
                 avatar.client.onChallengeResult(state["mode"], 0, 0, 0)
             if (refund and (member_id in state.get("enteredMembers", [])
@@ -275,6 +270,33 @@ class ChallengeMgr(KBEngine.Entity):
                     and member_id in state.get("enteredMembers", [])):
                 self._returnToWorld(avatar)
         self._scheduleCleanup(state["space"])
+
+    def _queueChallengeRefund(self, avatar, amount, spaceIndex):
+        """Persist a refund intent before asking the Cell to apply it.
+
+        The Inventory receipt makes retries safe if either side restarts
+        between the bag update and clearing the Base-side pending intent.
+        """
+        if getattr(avatar, "pendingChallengeRefundId", 0):
+            return
+        receipt_id = int(getattr(avatar, "challengeRefundSequence", 0) or 0) + 1
+        avatar.challengeRefundSequence = receipt_id
+        avatar.pendingChallengeRefundId = receipt_id
+        avatar.pendingChallengeRefundGold = int(amount)
+        avatar._challengeRefundSaveInFlight = receipt_id
+
+        def onIntentSaved(success, _avatar):
+            avatar._challengeRefundSaveInFlight = 0
+            if success:
+                avatar._challengeRefundIntentSaved = receipt_id
+                avatar._tryPendingChallengeRefund()
+            else:
+                ERROR_MSG("CHALLENGE REFUND INTENT SAVE FAILED dbid=%i receipt=%i" % (
+                    avatar.databaseID, receipt_id))
+
+        avatar.writeToDB(onIntentSaved, 1)
+        INFO_MSG("CHALLENGE REFUND QUEUED dbid=%i space=%i receipt=%i gold=%i" % (
+            avatar.databaseID, spaceIndex, receipt_id, amount))
 
     def _returnToWorld(self, avatar):
         avatar._pendingSpaceIndex = 1

@@ -2577,6 +2577,51 @@ class Avatar(KBEngine.Proxy):
 			mgr = self._findChallengeMgr()
 			if mgr is not None:
 				mgr.onChallengeAvatarEntered(self.id, challenge_space)
+		self._tryPendingChallengeRefund()
+
+	def _tryPendingChallengeRefund(self):
+		"""Retry a persisted challenge refund whenever the Avatar has a Cell."""
+		receipt_id = int(getattr(self, "pendingChallengeRefundId", 0) or 0)
+		amount = int(getattr(self, "pendingChallengeRefundGold", 0) or 0)
+		if receipt_id <= 0 or amount <= 0 or self.cell is None:
+			return
+		if getattr(self, "_challengeRefundIntentSaved", 0) != receipt_id:
+			if getattr(self, "_challengeRefundSaveInFlight", 0) == receipt_id:
+				return
+			self._challengeRefundSaveInFlight = receipt_id
+
+			def onIntentSaved(success, _avatar):
+				self._challengeRefundSaveInFlight = 0
+				if success:
+					self._challengeRefundIntentSaved = receipt_id
+					self._tryPendingChallengeRefund()
+				else:
+					ERROR_MSG("CHALLENGE REFUND INTENT SAVE FAILED dbid=%i receipt=%i" % (
+						self.databaseID, receipt_id))
+
+			self.writeToDB(onIntentSaved, 1)
+			return
+		if getattr(self, "_challengeRefundInFlight", 0) == receipt_id:
+			return
+		self._challengeRefundInFlight = receipt_id
+		self.cell.challengeRefund(receipt_id, amount)
+
+	def onChallengeRefundDone(self, receiptId, ok):
+		"""Cell receipt acknowledgment for a persisted challenge refund."""
+		receipt_id = int(receiptId)
+		if receipt_id != int(getattr(self, "pendingChallengeRefundId", 0) or 0):
+			return
+		self._challengeRefundInFlight = 0
+		if not ok:
+			ERROR_MSG("CHALLENGE REFUND APPLY FAILED dbid=%i receipt=%i" % (
+				self.databaseID, receipt_id))
+			return
+		self.pendingChallengeRefundId = 0
+		self.pendingChallengeRefundGold = 0
+		self._challengeRefundIntentSaved = 0
+		self.writeToDB()
+		INFO_MSG("CHALLENGE REFUND SETTLED dbid=%i receipt=%i" % (
+			self.databaseID, receipt_id))
 
 	def onLoseCell(self):
 		"""
