@@ -824,6 +824,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const workbookWatchScope = new ConfigSourceWatchScope<vscode.Disposable>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let workbookExportTimer: ReturnType<typeof setTimeout> | undefined;
+    let workbookWatchSignature = '';
     let running: Promise<void> | undefined;
     let disposed = false;
     let needsDiscovery = true;
@@ -896,11 +897,22 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }
       workbookExportTimer = setTimeout(() => {
         workbookExportTimer = undefined;
+        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (!root || !hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root))) {
+          return;
+        }
         void exportConfigGetChainStubs(undefined, { silent: true });
       }, 250);
     };
     const watchConfigWorkbookSources = (root: string | undefined): void => {
       if (!root) {
+        if (workbookWatchSignature) {
+          if (workbookExportTimer !== undefined) {
+            clearTimeout(workbookExportTimer);
+            workbookExportTimer = undefined;
+          }
+          workbookWatchSignature = '';
+        }
         workbookWatchScope.replace(() => []);
         return;
       }
@@ -920,6 +932,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           continue;
         }
         sources.add(relative.replace(/\\/g, '/'));
+      }
+      const signature = JSON.stringify([path.resolve(root), ...[...sources].sort()]);
+      if (signature !== workbookWatchSignature) {
+        if (workbookExportTimer !== undefined) {
+          clearTimeout(workbookExportTimer);
+          workbookExportTimer = undefined;
+        }
+        workbookWatchSignature = signature;
       }
       workbookWatchScope.replace(() => [...sources].flatMap(source => {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, source));
