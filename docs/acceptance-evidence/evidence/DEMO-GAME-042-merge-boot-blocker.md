@@ -20,4 +20,8 @@ The merge database accepted a TCP client query before engine startup. The nine-p
 
 The process logs are in the external scratch directory `acceptance-challenge-run/engine-run-merge-accept/logs-proc/`; the database used for the attempt was a separate clone, and that MariaDB process was shut down afterwards. No existing engine process was stopped or modified.
 
-The Windows runner's simultaneous-launch race was fixed later in commit `796a41db` by delaying the remaining components one second after `machine.exe`. This attempt predates that fix and does not verify it. A clean engine boot and login still require a host without the conflicting machine/poller ports or component registrations; DEMO-GAME-042 remains open.
+## Follow-up after the Windows startup fix
+
+Commit `796a41db` added a one-second delay after `machine.exe`, but the first implementation used `timeout`, which prints `Input redirection is not supported` and exits immediately when the batch runs with redirected stdin. Commit `65cebc2e` replaced it with `powershell.exe -NoProfile -NonInteractive -Command "Start-Sleep -Milliseconds 1000"`; that command returned 0 under the same non-interactive launcher.
+
+The isolated engine attempt was repeated after `65cebc2e`, with the Interfaces poller moved to port 31041. The startup redirection error and poller bind error were absent, but `machine.exe` still failed on UDP `10.147.19.97:20086` and the components still discovered duplicate registrations at `192.168.160.1`. The cluster exited before bots could start. This distinguishes the corrected local startup race from the remaining host-level port/component conflict; it does not constitute login acceptance. DEMO-GAME-042 remains open.
