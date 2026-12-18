@@ -2586,6 +2586,7 @@ class Avatar(KBEngine.Proxy):
 		amount = int(getattr(self, "pendingChallengeRefundGold", 0) or 0)
 		if receipt_id <= 0 or amount <= 0 or self.cell is None:
 			return
+		self._challengeRefundCellReadyForPayout = 1
 		if getattr(self, "_challengeRefundIntentSaved", 0) != receipt_id:
 			if getattr(self, "_challengeRefundSaveInFlight", 0) == receipt_id:
 				return
@@ -2613,6 +2614,7 @@ class Avatar(KBEngine.Proxy):
 		if receipt_id != int(getattr(self, "pendingChallengeRefundId", 0) or 0):
 			return
 		self._challengeRefundInFlight = 0
+		self._challengeRefundCellReadyForPayout = 0
 		if not ok:
 			ERROR_MSG("CHALLENGE REFUND APPLY FAILED dbid=%i receipt=%i" % (
 				self.databaseID, receipt_id))

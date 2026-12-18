@@ -66,6 +66,8 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
         "def _returnToWorld", 1)[0]
     refund_callback = avatar.split("def onChallengeRefundDone", 1)[1].split(
         "def onLoseCell", 1)[0]
+    on_get_cell = avatar.split("def onGetCell", 1)[1].split(
+        "def _tryPendingChallengeRefund", 1)[0]
     world_boss_claim = avatar.split("def onWorldBossRewardDone", 1)[1].split(
         "def _findMazeMgr", 1)[0]
     monthly_card_buy = avatar.split("def reqBuyMonthlyCard", 1)[1].split(
@@ -91,6 +93,8 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "lastChallengeRefundId" in inventory
     assert "avatar.pendingChallengeRefundId = receipt_id" in challenge_refund
     assert "avatar.writeToDB(onIntentSaved, 1)" in challenge_refund
+    assert "waitForWorld=True" in manager
+    assert "self._tryPendingChallengeRefund()" in on_get_cell
     assert "self.cell.challengeRefund(receipt_id, amount)" in avatar
     assert "self.pendingChallengeRefundId = 0" in refund_callback
     assert "<challengeRefund>" in interface

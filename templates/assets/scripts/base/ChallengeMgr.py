@@ -349,18 +349,18 @@ class ChallengeMgr(KBEngine.Entity):
             avatar._challengeMode = 0
             avatar._challengeSpace = 0
             if refund:
-                self._queueChallengeRefund(avatar, state["ticket"], state["space"])
+                self._queueChallengeRefund(
+                    avatar, state["ticket"], state["space"], waitForWorld=True)
             if avatar.client is not None:
                 avatar.client.onChallengeResult(state["mode"], 0, 0, 0)
-            if (refund and (member_id in state.get("enteredMembers", [])
-                            or avatar.cell is None)):
+            if refund:
                 self._returnToWorld(avatar)
             elif (not refund and member_id != entityId
                     and member_id in state.get("enteredMembers", [])):
                 self._returnToWorld(avatar)
         self._scheduleCleanup(state["space"])
 
-    def _queueChallengeRefund(self, avatar, amount, spaceIndex):
+    def _queueChallengeRefund(self, avatar, amount, spaceIndex, waitForWorld=False):
         """Persist a refund intent before asking the Cell to apply it.
 
         The Inventory receipt makes retries safe if either side restarts
@@ -378,7 +378,9 @@ class ChallengeMgr(KBEngine.Entity):
             avatar._challengeRefundSaveInFlight = 0
             if success:
                 avatar._challengeRefundIntentSaved = receipt_id
-                avatar._tryPendingChallengeRefund()
+                if (not waitForWorld
+                        or getattr(avatar, "_challengeRefundCellReadyForPayout", 0)):
+                    avatar._tryPendingChallengeRefund()
             else:
                 ERROR_MSG("CHALLENGE REFUND INTENT SAVE FAILED dbid=%i receipt=%i" % (
                     avatar.databaseID, receipt_id))

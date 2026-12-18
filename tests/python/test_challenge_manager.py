@@ -44,6 +44,8 @@ class FakeAvatar:
         self.challengeRefundSequence = 0
         self.pendingChallengeRefundGold = 0
         self._challengeRefundInFlight = 0
+        self._challengeRefundIntentSaved = 0
+        self._challengeRefundCellReadyForPayout = 0
         self.challenge_refunds = []
         self.challengeAttemptDay = 0
         self.challengeAttemptCounts = []
@@ -72,7 +74,10 @@ class FakeAvatar:
 
     def _tryPendingChallengeRefund(self):
         receipt = self.pendingChallengeRefundId
-        if receipt and self.cell is not None and self._challengeRefundInFlight != receipt:
+        if (receipt and self.cell is not None
+                and self._challengeRefundIntentSaved == receipt
+                and self._challengeRefundInFlight != receipt):
+            self._challengeRefundCellReadyForPayout = 1
             self._challengeRefundInFlight = receipt
             self.cell.challengeRefund(receipt, self.pendingChallengeRefundGold)
 
@@ -86,6 +91,7 @@ class FakeAvatar:
             self.pendingChallengeRefundId = 0
             self.pendingChallengeRefundGold = 0
             self._challengeRefundInFlight = 0
+            self._challengeRefundCellReadyForPayout = 0
 
     def _tryPendingChallengeReward(self):
         receipt = self.pendingChallengeRewardId
@@ -118,6 +124,7 @@ class FakeAvatar:
     def enterSpace(self, space_index):
         self.entered.append(space_index)
         if space_index == 1 and self.cell is not None:
+            self._tryPendingChallengeRefund()
             self._tryPendingChallengeReward()
 
 
