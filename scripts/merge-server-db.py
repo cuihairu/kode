@@ -85,23 +85,34 @@ class Mysql:
     def tables(self, database):
         return [row[0] for row in self.query("SHOW TABLES", database)]
 
-    def table_schema(self, database, table):
-        rows = self.query(f"SHOW CREATE TABLE `{table}`", database)
-        create = "\t".join(rows[0][1:]) if rows else ""
-        table_hex = table.encode("utf-8").hex()
-        engines = self.query("SELECT ENGINE FROM information_schema.TABLES "
-                             f"WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=0x{table_hex}", database)
-        # SHOW FULL COLUMNS opens the table directly (one per-table
-        # information_schema.COLUMNS lookup is cached only after minutes on a
-        # loaded server)
-        columns = [[c[0], c[1], c[2], c[4], c[5], c[7]]
-                   for c in self.query(f"SHOW FULL COLUMNS FROM `{table}`", database)]
-        return {"create": create, "engine": engines[0][0] if engines else None,
-                "columns": [c[0] for c in columns],
-                "types": {c[0]: c[1] for c in columns},
-                # the caller rewrites nextId per source tag (load_snapshot)
-                "nextId": {database: self.next_id(database, table)},
-                "columnSpec": columns}
+    def table_schemas(self, database):
+        """Read every table's engine, counter, and ordered columns in two queries."""
+        table_rows = self.query(
+            "SELECT TABLE_NAME, ENGINE, AUTO_INCREMENT FROM information_schema.TABLES "
+            "WHERE TABLE_SCHEMA=DATABASE()", database)
+        schemas = {}
+        for table, engine, next_id in table_rows:
+            schemas[table] = {
+                "create": "",
+                "engine": engine if engine != "NULL" else None,
+                "columns": [],
+                "types": {},
+                "nextId": {database: int(next_id) if next_id not in ("NULL", "") else 0},
+                "columnSpec": [],
+            }
+        column_rows = self.query(
+            "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLLATION_NAME, IS_NULLABLE, "
+            "COLUMN_KEY, COLUMN_DEFAULT, EXTRA FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION", database)
+        for table, name, column_type, collation, nullable, key, default, extra in column_rows:
+            schema = schemas.get(table)
+            if schema is None:
+                continue
+            schema["columns"].append(name)
+            schema["types"][name] = column_type
+            schema["columnSpec"].append(
+                [name, column_type, collation, nullable, key, default, extra])
+        return schemas
 
     def dump(self, database, table, schema):
         # every column comes back as an X'..' hex literal (NULL stays "NULL"):
@@ -130,11 +141,14 @@ class Mysql:
 
 def compare_schema(mysql, dest, sources):
     """The destination schema must equal every source's, column by column."""
-    dest_tables = set(mysql.tables(dest))
+    dest_schema = mysql.table_schemas(dest)
+    dest_tables = set(dest_schema)
     problems = []
-    schemas = {}
+    source_schemas = {}
     for tag in sources:
-        tables = set(mysql.tables(tag))
+        tag_schema = mysql.table_schemas(tag)
+        source_schemas[tag] = tag_schema
+        tables = set(tag_schema)
         for missing in sorted(dest_tables - tables):
             problems.append(f"{tag}: missing table {missing}")
         for extra in sorted(tables - dest_tables - SKIPPED_TABLES):
@@ -142,8 +156,8 @@ def compare_schema(mysql, dest, sources):
         for table in sorted(dest_tables & tables):
             if table in SKIPPED_TABLES:
                 continue
-            a = mysql.table_schema(dest, table)
-            b = mysql.table_schema(tag, table)
+            a = dest_schema[table]
+            b = tag_schema[table]
             if a["engine"] != "InnoDB" or b["engine"] != "InnoDB":
                 problems.append(f"{table}: merge requires InnoDB tables for transaction rollback "
                                 f"(destination={a['engine']}, {tag}={b['engine']})")
@@ -151,10 +165,11 @@ def compare_schema(mysql, dest, sources):
                 problems.append(f"{tag}.{table}: column layout differs from {dest}.{table}")
     if problems:
         raise SystemExit("schema parity FAILED (dbmgr create-table face differs):\n  " + "\n  ".join(problems))
+    schemas = {}
     for table in sorted(dest_tables):
         if table in SKIPPED_TABLES:
             continue
-        schemas[table] = dict(mysql.table_schema(dest, table), table=table)
+        schemas[table] = dict(dest_schema[table], table=table)
     return schemas
 
 
@@ -185,6 +200,11 @@ def sql_literal(value):
 
 def sql_name(name):
     return "`" + name.replace("`", "``") + "`"
+
+
+def find_table(tables, expected):
+    folded = expected.casefold()
+    return next((table for table in tables if table.casefold() == folded), None)
 
 
 def render(plan, schemas, dest):
@@ -221,8 +241,9 @@ def render(plan, schemas, dest):
                      f"({', '.join(sql_name(c) for c in columns)}) VALUES ({values});")
     # autoLoad is 0 on every merged row: a non-zero count fails the script
     # (the transaction then rolls back instead of a silent half merge)
-    if "tbl_Avatar" in schemas and "sm_autoLoad" in schemas["tbl_Avatar"]["columns"]:
-        lines.append(f"SELECT EXISTS (SELECT 1 FROM {sql_name(dest)}.`tbl_Avatar` "
+    avatar_table = find_table(schemas, "tbl_Avatar")
+    if avatar_table is not None and "sm_autoLoad" in schemas[avatar_table]["columns"]:
+        lines.append(f"SELECT EXISTS (SELECT 1 FROM {sql_name(dest)}.{sql_name(avatar_table)} "
                      "WHERE sm_autoLoad <> 0) AS autoload_rows;")
     lines.append("COMMIT;")
     return "\n".join(lines)
@@ -254,6 +275,11 @@ def backup_sql(mysql, database, path, mysqldump_bin):
 def verify(mysql, dest, plan):
     problems = []
     checked = []
+    table_names = plan["schema_columns"]
+    account_entity_table = find_table(table_names, "tbl_Account")
+    avatar_table = find_table(table_names, "tbl_Avatar")
+    if account_entity_table is None or avatar_table is None:
+        return ["schema is missing tbl_Account or tbl_Avatar"], {}
     for table, info in plan["stats"].items():
         rows = mysql.query(f"SELECT COUNT(*) FROM `{table}`", dest)
         count = int(rows[0][0]) if rows else 0
@@ -264,8 +290,13 @@ def verify(mysql, dest, plan):
             dup = mysql.query(f"SELECT CAST(id AS CHAR) FROM `{table}` GROUP BY id HAVING COUNT(*) > 1", dest)
             if dup:
                 problems.append(f"{table}: duplicate ids {dup[:5]}")
-    accounts = mysql.query("SELECT accountName, entityDBID FROM kbe_accountinfos", dest)
-    avatars = {row[0] for row in mysql.query("SELECT CAST(id AS CHAR) FROM tbl_Account", dest)}
+    account_info_table = find_table(table_names, planner.ACCOUNT_TABLE)
+    if account_info_table is None:
+        return ["schema is missing kbe_accountinfos"], {}
+    accounts = mysql.query(
+        f"SELECT accountName, entityDBID FROM {sql_name(account_info_table)}", dest)
+    avatars = {row[0] for row in mysql.query(
+        f"SELECT CAST(id AS CHAR) FROM {sql_name(account_entity_table)}", dest)}
     for name, target in accounts:
         if target not in avatars:
             problems.append(f"kbe_accountinfos {name} -> entity {target} does not exist")
@@ -274,12 +305,14 @@ def verify(mysql, dest, plan):
         problems.append(f"kbe_serverlog holds {len(log)} rows (must be exactly one group)")
     for table in plan["clear"]:
         # the singleton tables are "clear" per extra group but still hold the destination's rows
-        if table in plan["stats"]:
+        # kbe_serverlog is also retained as the destination's one group marker.
+        if table in plan["stats"] or table.casefold() == planner.SERVERLOG_TABLE.casefold():
             continue
         count = mysql.query(f"SELECT COUNT(*) FROM `{table}`", dest)[0][0]
         if count != "0":
             problems.append(f"{table} holds {count} rows after merge (must be empty)")
-    autoload = mysql.query("SELECT COUNT(*) FROM tbl_Avatar WHERE sm_autoLoad <> 0", dest)[0][0]
+    autoload = mysql.query(
+        f"SELECT COUNT(*) FROM {sql_name(avatar_table)} WHERE sm_autoLoad <> 0", dest)[0][0]
     if autoload != "0":
         problems.append(f"{autoload} merged avatars still auto-load")
     for table, info in plan["stats"].items():
@@ -287,10 +320,12 @@ def verify(mysql, dest, plan):
         if not isinstance(role, dict):
             continue
         parents = {row[0] for row in mysql.query(f"SELECT DISTINCT parentID FROM `{table}`", dest)}
-        base = {row[0] for row in mysql.query(f"SELECT CAST(id AS CHAR) FROM `{role['base']}`", dest)}
+        parent_table = role.get("parent", role["base"])
+        base = {row[0] for row in mysql.query(
+            f"SELECT CAST(id AS CHAR) FROM {sql_name(parent_table)}", dest)}
         dangling = sorted(parents - base)
         if dangling:
-            problems.append(f"{table}: parentID {dangling[:5]} has no {role['base']} row")
+            problems.append(f"{table}: parentID {dangling[:5]} has no {parent_table} row")
     return problems, {"tables": checked, "accounts": len(accounts), "serverlog": log,
                       "autoload": autoload}
 
@@ -299,8 +334,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--dest", required=True, help="destination database (rewritten in place)")
     parser.add_argument("--source", action="append", required=True,
-                        help="source database, destination FIRST (repeatable). The first "
-                             "source keeps its ids (destination); the next get fresh id bands")
+                        help="source database, destination FIRST (repeatable); every source "
+                             "gets an ordinal ID band")
     parser.add_argument("--singleton", action="append", default=[],
                         help="world row table each non-first group would duplicate "
                              "(tbl_Activity); its aggregate rows are copied once, from the "
@@ -337,7 +372,7 @@ def main():
     planner.check_fresh_ids(plan, plan["roles"])
     plan["schema_columns"] = {table: info["columns"] for table, info in schemas.items()}
     for ordinal, spec in enumerate(plan["sources"], 1):
-        band = "kept in place" if ordinal == 1 else f"ids -> {planner.world_id(ordinal, 0)}+local id"
+        band = f"ids -> {planner.world_id(ordinal, 0)}+local id"
         print(f"source {spec['tag']}: ordinal {ordinal}, {band}")
     for _kind, check in plan["checks"]:
         print(f"  note: {check}")

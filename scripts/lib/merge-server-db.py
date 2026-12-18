@@ -26,8 +26,8 @@ Engine facts the policy is built on (probed against $KBE_ROOT/kbe/src):
     copy once (the destination's row wins).
 Policy:
   - every id becomes a world id = group ordinal * ID_STRIDE + group-local id
-    (<= ENTITY_ID): the destination (ordinal 1) keeps its ids, the next group
-    lands in its own band. An id shared by two groups cannot collide.
+    (<= ENTITY_ID): every group, including the destination, lands in its own
+    band. An id shared by two groups cannot collide.
   - owner references (sm_ownerDbid / sm_ownerId) are remapped with their
     owner's group band. Name-only cache columns (sm_ownerName, sm_sectId,
     sm_dbid...) stay as stored; a cached dbid from another group can then
@@ -149,9 +149,16 @@ def source(tag, label=None, singleton_tables=None):
     return {"tag": tag, "label": label or tag, "singleton_tables": singleton_tables}
 
 
+def _table_named(tables, expected):
+    """Find a table by MySQL identifier semantics, preserving its stored name."""
+    folded = expected.casefold()
+    return next((table for table in tables if table.casefold() == folded), None)
+
+
 def _child_base(schema, table):
     """Deepest schema table `table` is a child of (tbl_A_b_c -> tbl_A_b)."""
-    bases = [t for t in schema if table.startswith(t + "_")]
+    folded = table.casefold()
+    bases = [t for t in schema if folded.startswith(t.casefold() + "_")]
     return max(bases, key=len) if bases else None
 
 
@@ -159,18 +166,20 @@ def classify(schema, singleton_tables=None):
     """table -> role. Unknown id-keyed tables raise: an entity table with no
     merge role would keep colliding ids after the merge."""
     singleton_tables = SINGLETON_TABLES if singleton_tables is None else singleton_tables
+    singletons = {table.casefold() for table in singleton_tables}
     roles = {}
     for table in schema:
         columns = set(schema[table]["columns"])
-        if table == SERVERLOG_TABLE:
+        folded = table.casefold()
+        if folded == SERVERLOG_TABLE.casefold():
             roles[table] = "serverlog"
-        elif table in (ENTITYLOG_TABLE, EMAIL_VERIFICATION_TABLE):
+        elif folded in {ENTITYLOG_TABLE.casefold(), EMAIL_VERIFICATION_TABLE.casefold()}:
             roles[table] = "drop"
-        elif table in singleton_tables:
+        elif folded in singletons:
             roles[table] = "singleton"
-        elif table == ACCOUNT_TABLE:
+        elif folded == ACCOUNT_TABLE.casefold():
             roles[table] = "account"
-        elif table in DEFAULT_ENTITY_TABLES:
+        elif folded in {name.casefold() for name in DEFAULT_ENTITY_TABLES}:
             roles[table] = "entity"
         elif _child_base(schema, table) is not None:
             roles[table] = "child"
@@ -189,14 +198,15 @@ def classify(schema, singleton_tables=None):
     for table, role in roles.items():
         if role == "child":
             # a child of a child sits under the deepest id-keyed ancestor
-            base = _child_base(schema, table)
+            parent = _child_base(schema, table)
+            base = parent
             while roles[base] in ("plain", "drop"):
                 base = _child_base(schema, base)
                 if base is None:
                     raise MergeError(f"{table}: child of a table without ids")
             while isinstance(roles[base], dict):
                 base = roles[base]["base"]
-            roles[table] = {"table": "child", "base": base}
+            roles[table] = {"table": "child", "base": base, "parent": parent}
     return roles
 
 
@@ -280,11 +290,16 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     roles = classify(schema, singletons)
     order = [destination] + [t for t in tags if t != destination]
     if sources[0]["tag"] != destination:
-        raise MergeError("the destination must be the first source (its ordinal keeps its ids)")
+        raise MergeError("the destination must be the first source (ordinal 1)")
+    avatar_table = _table_named(schema, "tbl_Avatar")
+    account_entity_table = _table_named(schema, "tbl_Account")
+    account_info_table = _table_named(schema, ACCOUNT_TABLE)
+    if avatar_table is None or account_entity_table is None or account_info_table is None:
+        raise MergeError("schema must contain tbl_Avatar, tbl_Account and kbe_accountinfos")
     # One world id = <group ordinal * ID_STRIDE> + <group-local id>: entities
     # and owner-scoped rows share it, so a display-only sm_ownerDbid stays
     # resolvable while the server-side sm_ownerId (UINT64 on both sides)
-    # carries the same world id. The destination's ordinal (1) keeps its ids.
+    # carries the same world id. The destination also moves into ordinal 1's band.
     group_ordinal = {spec["tag"]: i + 1 for i, spec in enumerate(sources)}
     if len(sources) > ID_STRIDE_GROUPS:
         raise MergeError(f"at most {ID_STRIDE_GROUPS} groups per merged realm")
@@ -341,10 +356,10 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
 
     # avatar world ids per group: the owner reference rewrite.
     avatar_of = {}
-    avatar_type = column_types.get("tbl_Avatar", {}).get("id")
+    avatar_type = column_types.get(avatar_table, {}).get("id")
     avatars = {tag: {id_value(a["id"], avatar_type):
-                     remaps["tbl_Avatar"][(tag, id_value(a["id"], avatar_type))]
-                     for a in rows[tag].get("tbl_Avatar", [])} for tag in order}
+                     remaps[avatar_table][(tag, id_value(a["id"], avatar_type))]
+                     for a in rows[tag].get(avatar_table, [])} for tag in order}
     for tag in order:
         for old, new in avatars[tag].items():
             avatar_of[(tag, old)] = new
@@ -352,12 +367,14 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     # -- child ids + orphans ------------------------------------------------
     child_remaps = {}
     orphans = []
-    for table in schema:
-        if _role(roles, table) != "child":
-            continue
+    child_tables = sorted((table for table in schema if _role(roles, table) == "child"),
+                          key=lambda table: (table.count("_"), table.casefold()))
+    for table in child_tables:
         base = roles[table]["base"]
+        parent = roles[table].get("parent", base)
         child_types = column_types.get(table, {})
-        if _role(roles, base) not in ("entity", "linked"):
+        parent_role = _role(roles, parent)
+        if parent_role not in ("entity", "linked", "scoped", "child"):
             # children of a world row (tbl_Activity_participants): the parent
             # is copied once, so only the destination's children are, with
             # their ids untouched. A world row is not copied from its own
@@ -366,14 +383,15 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                                    id_value(row["id"], child_types.get("id"))
                                    for row in rows[destination].get(table, [])}
             continue
-        base_map = remaps[base]
+        base_map = (child_remaps[parent] if parent_role == "child" else remaps[parent])
         if any(id_value(r["id"], child_types.get("id")) > MAX_ENTITY_ID
                for r in rows[destination].get(table, [])):
             raise MergeError(f"{destination}.{table}: child id above ENTITY_ID")
         child_remaps[table] = {}
         for tag in order:
             for row in rows[tag].get(table, []):
-                if id_value(row["parentID"], child_types.get("parentID")) not in base_map.get(tag, {}):
+                parent_id = id_value(row["parentID"], child_types.get("parentID"))
+                if (tag, parent_id) not in base_map:
                     orphans.append(f"{tag}.{table} id={row['id']} parentID={row['parentID']} "
                                    f"({base} row not merged: another group's child)")
                     continue
@@ -396,16 +414,16 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
     # destination's row, so the other group's copy is not carried over
     kept = {t: [[] for _ in order] for t in schema}
     autoload_reset = 0
-    if ACCOUNT_TABLE in schema:
+    if account_info_table in schema:
         for tag in order:
-            for row in rows[tag].get(ACCOUNT_TABLE, []):
+            for row in rows[tag].get(account_info_table, []):
                 entry = dict(row)
                 old_target = id_value(entry["entityDBID"],
                                       column_types.get(ACCOUNT_TABLE, {}).get("entityDBID"))
-                if (tag, old_target) not in remaps["tbl_Account"]:
+                if (tag, old_target) not in remaps[account_entity_table]:
                     raise MergeError(f"{tag}.{ACCOUNT_TABLE} {entry['accountName']} points at "
                                      f"entity {old_target} absent from that group's tbl_Account")
-                entry["entityDBID"] = str(remaps["tbl_Account"][(tag, old_target)])
+                entry["entityDBID"] = str(remaps[account_entity_table][(tag, old_target)])
                 name = entry["accountName"]
                 if name in name_owner:
                     checks.append(("account_duplicate", f"{tag}.{ACCOUNT_TABLE} {name}: duplicate "
@@ -425,7 +443,7 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                     checks.append(("email_renamed", f"{tag}.{ACCOUNT_TABLE} {name}: email {email} "
                                    f"-> {new_email} (email is UNIQUE)"))
                     entry["email"] = new_email
-                kept[ACCOUNT_TABLE][order.index(tag)].append((tag, entry))
+                kept[account_info_table][order.index(tag)].append((tag, entry))
 
     for table in schema:
         role = _role(roles, table)
@@ -451,15 +469,40 @@ def plan_merge(schema, rows, destination, sources=None, column_types=None):
                         # parent not merged: skipped (reported above)
                         continue
                     new_row["id"] = str(child_remaps[table][(tag, old_id)])
+                    parent = roles[table].get("parent", roles[table]["base"])
+                    old_parent = id_value(row["parentID"], row_types.get("parentID"))
+                    parent_role = _role(roles, parent)
+                    if parent_role == "child":
+                        parent_id_map = child_remaps[parent]
+                    elif parent_role in ("entity", "linked", "scoped"):
+                        parent_id_map = remaps[parent]
+                    else:
+                        parent_id_map = None
+                    if parent_id_map is not None:
+                        new_row["parentID"] = str(parent_id_map[(tag, old_parent)])
+                for column in ("sm_ownerDbid", "sm_ownerId"):
+                    if column not in new_row or new_row[column] in (None, "", "0"):
+                        continue
+                    old_owner = id_value(new_row[column], row_types.get(column))
+                    if old_owner == 0:
+                        continue
+                    mapped_owner = avatar_of.get((tag, old_owner))
+                    if mapped_owner is None:
+                        raise MergeError(
+                            f"{tag}.{table}.{column}={new_row[column]} names no Avatar row "
+                            "from the same group")
+                    new_row[column] = str(mapped_owner)
                 for column in REFERENCE_COLUMNS:
                     if column not in new_row:
                         continue
                     base = REFERENCE_COLUMNS[column]
+                    base_table = _table_named(remaps, base)
                     value = new_row[column]
-                    if value in (None, "", "0") or base not in remaps:
+                    if value in (None, "", "0") or base_table is None:
                         continue
                     ref_type = column_types.get(table, {}).get(column)
-                    mapped = avatar_of.get((tag, id_value(value, ref_type))) if base == "tbl_Avatar" else None
+                    mapped = (avatar_of.get((tag, id_value(value, ref_type)))
+                              if base_table == avatar_table else None)
                     if mapped is None:
                         raise MergeError(
                             f"{tag}.{table}.{column} {column}={value} names no {base} row of the "
