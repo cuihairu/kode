@@ -302,6 +302,10 @@ for %%e in (machine.exe logger.exe interfaces.exe dbmgr.exe baseappmgr.exe cella
     )
 )
 call :launch machine.exe 2129652375332859700 1
+rem machine owns UDP 20086 (component discovery). Starting the remaining
+rem components immediately can let one of them bind first and make machine
+rem abort with WSA 10048; mirror the one-second stagger in the POSIX runner.
+timeout /t 1 /nobreak >nul
 call :launch logger.exe 1129653375331859700 2
 call :launch interfaces.exe 1129652375332859700 3
 call :launch dbmgr.exe 3129652375332859700 4
