@@ -409,6 +409,13 @@ describe('monitoring 与 git 历史命令面(覆盖补测)', () => {
     expect(panelRegistry.panels.some(panel => panel.viewType === 'kbengine.eventProfile')).toBe(true);
   });
 
+  it('cProfile.show: command palette opens the cprofile hotspot view', async () => {
+    expect(commandRegistry.registeredCommandIds()).toContain('kbengine.cProfile.show');
+    await commands.executeCommand('kbengine.cProfile.show');
+    await settle(120);
+    expect(panelRegistry.panels.some(panel => panel.viewType === 'kbengine.cProfile')).toBe(true);
+  });
+
   it('liveObservation.openExceptionSource:无参/原始串解析失败如实保留原文', async () => {
     await commands.executeCommand('kbengine.liveObservation.openExceptionSource');
     expect(messages.warning[messages.warning.length - 1]).toContain('无原始信息');

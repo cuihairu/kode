@@ -123,6 +123,7 @@
   "kbengine.command.watcherTree.show.title": "Show Watcher Tree Browser",
   "kbengine.command.networkProfile.show.title": "Show Network Bandwidth Ranking",
   "kbengine.command.eventProfile.show.title": "Show Event Traffic Profile",
+  "kbengine.command.cProfile.show.title": "Show C Profile Hotspots",
   "kbengine.command.liveObservation.openExceptionSource.title": "Open Exception Source Location",
   "kbengine.command.spaces.query.title": "Query Spaces",
   "kbengine.command.compatibility.check.title": "Check Engine Compatibility",

@@ -244,6 +244,13 @@ const zh = {
     noComponents: '未发现可查询的 KBEngine 组件。', noResponse: '采样窗内未收到 eventprofile 数据。',
     failed: (message: string) => `事件采样失败:${message}`, duration: '采样时长 {0} 秒'
   },
+  cProfile: {
+    title: 'C Profile 热点与运行曲线', refresh: '刷新组件', component: '目标组件', window: '采样窗(秒)',
+    start: '开始采样', stop: '停止采样', topTitle: '函数 TopN(采样窗内)',
+    topNote: '按包含耗时排序；引擎回包没有调用栈边，因此这里显示热点排行，不伪造火焰图层级。嵌套函数的包含耗时会重叠，百分比不是 CPU 占比。',
+    builtInTitle: '引擎内置热点曲线', noComponents: '未发现可查询的 KBEngine 组件。',
+    noResponse: '采样窗内未收到 cprofile 数据。', failed: (message: string) => `C profile 采样失败:${message}`
+  },
   entityDependency: {
     title: '实体依赖关系',
     nodes: '节点',
@@ -794,6 +801,13 @@ const en: typeof zh = {
     details: 'Event details', type: 'Event type', name: 'Event name', count: 'Count', bytes: 'Bytes', averageBytes: 'Mean bytes / event',
     noComponents: 'No queryable KBEngine components found.', noResponse: 'No eventprofile data arrived within the sampling window.',
     failed: (message: string) => `Event sampling failed: ${message}`, duration: 'Sample duration {0} s'
+  },
+  cProfile: {
+    title: 'C Profile Hotspots and Runtime Curves', refresh: 'Refresh components', component: 'Target component', window: 'Sampling window (s)',
+    start: 'Start sampling', stop: 'Stop sampling', topTitle: 'Function Top N (sample window)',
+    topNote: 'Ranked by inclusive time. The engine response has no call-stack edges, so this is a hotspot ranking, not a fabricated flame graph. Nested inclusive times overlap; percentages are not CPU shares.',
+    builtInTitle: 'Built-in engine profile curves', noComponents: 'No queryable KBEngine components found.',
+    noResponse: 'No cprofile data arrived within the sampling window.', failed: (message: string) => `C profile sampling failed: ${message}`
   },
   entityDependency: {
     title: 'Entity Dependencies',
