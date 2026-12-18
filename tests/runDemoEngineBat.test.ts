@@ -218,6 +218,17 @@ describe.skipIf(SKIP)('DEMO-GAME-072 scripts/run-demo-engine.bat (win32 contract
     expect(res.output).not.toMatch(/fake-mysql/);
   });
 
+  it('stagger-starts the Windows component discovery owner before other services', () => {
+    const source = fs.readFileSync(SCRIPT, 'utf8');
+    const machineLaunch = source.indexOf('call :launch machine.exe');
+    const sleep = source.indexOf('Start-Sleep -Milliseconds 1000');
+    const loggerLaunch = source.indexOf('call :launch logger.exe');
+    expect(machineLaunch).toBeGreaterThanOrEqual(0);
+    expect(sleep).toBeGreaterThan(machineLaunch);
+    expect(loggerLaunch).toBeGreaterThan(sleep);
+    expect(source).not.toMatch(/timeout\s+\/t|ping\s+-n/i);
+  });
+
   it('clean removes the run dir', { timeout: 30000 }, async () => {
     const runDir = mkTmp('clean');
     fs.mkdirSync(path.join(runDir, 'res', 'server'), { recursive: true });
