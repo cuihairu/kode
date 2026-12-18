@@ -96,3 +96,20 @@ def test_challenge_manager_base_method_matches_its_def_arity():
     assert "<failChallenge><Arg> UINT32 </Arg></failChallenge>" in definition
     assert "def failChallenge(self, entityId):" in manager
     assert "def _failChallenge(self, entityId, refund):" in manager
+
+
+def test_challenge_entry_waits_for_each_avatar_cell_callback():
+    root = Path(__file__).parents[2] / "templates" / "assets" / "scripts"
+    manager = (root / "base" / "ChallengeMgr.py").read_text(encoding="utf-8")
+    avatar = (root / "base" / "Avatar.py").read_text(encoding="utf-8")
+    space_ready = manager.split("def onChallengeSpaceReady", 1)[1].split(
+        "def onChallengeAvatarEntered", 1)[0]
+    entered = manager.split("def onChallengeAvatarEntered", 1)[1].split(
+        "def completeChallenge", 1)[0]
+    on_get_cell = avatar.split("def onGetCell", 1)[1].split(
+        "def onLoseCell", 1)[0]
+    assert "member.enterSpace(spaceIndex)" in space_ready
+    assert "member.cell is None" not in space_ready
+    assert 'state["entered"] = True' not in space_ready
+    assert 'len(entered) != len(state["members"])' in entered
+    assert "mgr.onChallengeAvatarEntered(self.id, challenge_space)" in on_get_cell

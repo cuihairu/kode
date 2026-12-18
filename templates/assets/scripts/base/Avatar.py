@@ -2572,6 +2572,11 @@ class Avatar(KBEngine.Proxy):
 		self._achievementEvent("title", len(getattr(self, "titleList", []) or []))
 		self._achievementEvent("friends", len(getattr(self, "friendList", []) or []))
 		self._achievementEvent("sect", 1 if getattr(self, "sectId", 0) else 0)
+		challenge_space = int(getattr(self, "_challengeSpace", 0) or 0)
+		if getattr(self, "_challengeMode", 0) and challenge_space:
+			mgr = self._findChallengeMgr()
+			if mgr is not None:
+				mgr.onChallengeAvatarEntered(self.id, challenge_space)
 
 	def onLoseCell(self):
 		"""

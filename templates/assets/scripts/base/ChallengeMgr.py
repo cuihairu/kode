@@ -143,7 +143,8 @@ class ChallengeMgr(KBEngine.Entity):
         state = {"mode": mode, "space": space_index,
                  "started": challenges.now(), "ticket": ticket,
                  "members": list(pending["members"]),
-                 "entered": False, "readyToken": 0}
+                 "entered": False, "enteredMembers": [],
+                 "spaceReady": False, "readyToken": 0}
         for member_id in state["members"]:
             self._active[member_id] = state
         self._nextReadyTimeout += 1
@@ -164,21 +165,43 @@ class ChallengeMgr(KBEngine.Entity):
         state = self._active.get(avatarId)
         if avatar is None or state is None or state["space"] != spaceIndex:
             return
+        if state.get("spaceReady"):
+            return
+        state["spaceReady"] = True
+        for member_id in state["members"]:
+            member = self._avatar(member_id)
+            if member is None:
+                self._failChallenge(avatarId, refund=True)
+                return
+            member._pendingSpaceIndex = spaceIndex
+            member._pendingSpaceTries = 0
+            member.enterSpace(spaceIndex)
+
+    def onChallengeAvatarEntered(self, avatarId, spaceIndex):
+        """Complete the ready handshake only after every member owns its Cell."""
+        state = self._active.get(avatarId)
+        if (state is None or not state.get("spaceReady")
+                or state["space"] != spaceIndex):
+            return
+        avatar = self._avatar(avatarId)
+        if (avatar is None or avatar.cell is None
+                or getattr(avatar, "_challengeSpace", 0) != spaceIndex):
+            return
+        entered = state["enteredMembers"]
+        if avatarId not in entered:
+            entered.append(avatarId)
+        if len(entered) != len(state["members"]):
+            return
+        state["entered"] = True
         token = state.get("readyToken", 0)
         if token:
             self._readyTimeouts.pop(token, None)
             timer_id = state.get("readyTimerId")
             if timer_id is not None:
                 self.delTimer(timer_id)
-        state["entered"] = True
         for member_id in state["members"]:
             member = self._avatar(member_id)
-            if member is None or member.cell is None:
-                continue
-            member._pendingSpaceIndex = spaceIndex
-            member._pendingSpaceTries = 0
-            member.enterSpace(spaceIndex)
-            if member.client is not None:
+            if member is not None and member.client is not None:
                 member.client.onChallengeStarted(state["mode"], spaceIndex)
 
     def completeChallenge(self, entityId, mode):
@@ -245,7 +268,11 @@ class ChallengeMgr(KBEngine.Entity):
                         avatar.databaseID, state["mode"], state["ticket"]))
             if avatar.client is not None:
                 avatar.client.onChallengeResult(state["mode"], 0, 0, 0)
-            if state.get("entered") and member_id != entityId:
+            if (refund and (member_id in state.get("enteredMembers", [])
+                            or avatar.cell is None)):
+                self._returnToWorld(avatar)
+            elif (not refund and member_id != entityId
+                    and member_id in state.get("enteredMembers", [])):
                 self._returnToWorld(avatar)
         self._scheduleCleanup(state["space"])
 

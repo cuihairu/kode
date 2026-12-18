@@ -143,6 +143,12 @@ def test_party_challenge_charges_each_member_enters_together_and_settles(monkeyp
     assert len(spaces.created) == 1
     manager.onChallengeSpaceReady(avatars[0].id, state["space"])
     assert [avatar.entered for avatar in avatars] == [[state["space"]], [state["space"]]]
+    assert not state["entered"]
+    assert all(not avatar.client.started for avatar in avatars)
+    for avatar in avatars:
+        manager.onChallengeAvatarEntered(avatar.id, state["space"])
+    assert state["entered"]
+    assert all(avatar.client.started == [(1, state["space"])] for avatar in avatars)
 
     manager.completeChallenge(avatars[1].id, 1)
 
@@ -162,6 +168,43 @@ def test_party_challenge_refunds_prior_ticket_when_a_later_member_cannot_pay(mon
     assert not manager._pendingStarts
     assert all(avatar.client.results == [(1, 0, 0, 0)] for avatar in avatars)
     assert avatars[0].grants == [25]
+
+
+def test_challenge_waits_for_cell_entry_and_retries_members_without_a_cell(monkeypatch):
+    manager, avatars, spaces = make_manager(monkeypatch)
+    manager.startChallenge(avatars[0].id, 1)
+    state = manager._active[avatars[0].id]
+    avatars[1].cell = None
+    manager.onChallengeSpaceReady(avatars[0].id, state["space"])
+
+    assert len(spaces.created) == 1
+    assert avatars[1].entered == [state["space"]]
+    assert not state["entered"]
+    assert state["readyToken"] in manager._readyTimeouts
+    assert not avatars[0].client.started
+
+    avatars[1].cell = avatars[1]
+    for avatar in avatars:
+        manager.onChallengeAvatarEntered(avatar.id, state["space"])
+
+    assert state["entered"]
+    assert state["readyToken"] not in manager._readyTimeouts
+    assert all(avatar.client.started == [(1, state["space"])] for avatar in avatars)
+
+
+def test_challenge_start_timeout_returns_an_entered_avatar_and_stranded_member(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch)
+    manager.startChallenge(avatars[0].id, 1)
+    state = manager._active[avatars[0].id]
+    manager.onChallengeSpaceReady(avatars[0].id, state["space"])
+    manager.onChallengeAvatarEntered(avatars[0].id, state["space"])
+    avatars[1].cell = None
+
+    manager._failChallenge(avatars[0].id, refund=True)
+
+    assert avatars[0].entered[-1] == 1
+    assert avatars[1].entered[-1] == 1
+    assert not manager._active
 
 
 def test_only_party_leader_can_start_group_challenge(monkeypatch):
