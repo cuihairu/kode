@@ -83,10 +83,6 @@ function tablesNamed(snapshot: PythonConfigValueSnapshot, name: string): string[
   return lookupFor(snapshot).tablesByName.get(name) ?? [];
 }
 
-function rowFacts(snapshot: PythonConfigValueSnapshot, table: string): PythonConfigValueFact[] {
-  return lookupFor(snapshot).rowsByTable.get(table) ?? [];
-}
-
 function fields(snapshot: PythonConfigValueSnapshot, table: string, rowKey: PythonConfigPrimaryKey,
   field: string): PythonConfigValueFact[] {
   return lookupFor(snapshot).fieldsByRowAndName.get(`${tableRowKey(table, rowKey)}\0${field}`) ?? [];
