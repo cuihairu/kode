@@ -23,16 +23,19 @@
  *   `.py` sources are watched), so writing our own artifact cannot
  *   self-sustain a write / watch / invalidate / rewrite loop.
  *
- * Difference from the TypedDict lane: the content is driven purely by the
- * declaration setting, never by scanned config sources — so the declaration
- * alone decides whether a file lands (no source snapshot to keep in sync).
+ * Difference from the TypedDict lane: the manager names and binding are driven
+ * by the declaration setting. An entry may explicitly point at one XLSX source
+ * to obtain its keys; this is a bounded, direct read, not config-directory
+ * inference or a scan of arbitrary project files.
  */
 import * as vscode from 'vscode';
+import * as path from 'path';
 import {
   generateConfigGetChainStubPyi,
   parseConfigGetChainDeclarations,
   type ConfigGetChainDeclaration
 } from './backend/configGetChainStubs';
+import { extractConfigWorkbookKeys } from './backend/configWorkbookKeys';
 import {
   fileSystemStubExportDeps,
   readManagedDirSetting,
@@ -70,7 +73,7 @@ export interface ConfigGetChainStubPlan {
 export function buildConfigGetChainStubContent(
   rawDeclarations: unknown
 ): ConfigGetChainStubPlan {
-  const declarations = parseConfigGetChainDeclarations(rawDeclarations);
+  const declarations = parseConfigGetChainDeclarations(rawDeclarations).filter(declaration => declaration.keys.length > 0);
   if (declarations.length === 0) {
     return { content: null, declarations: [] };
   }
@@ -98,6 +101,7 @@ export async function exportConfigGetChainStubs(
   options: {
     silent?: boolean;
     schemas?: unknown;
+    readWorkbook?: (absolutePath: string) => Promise<Uint8Array>;
   } = {}
 ): Promise<string[]> {
   const enabled = vscode.workspace
@@ -112,13 +116,52 @@ export async function exportConfigGetChainStubs(
     return [];
   }
   const raw = options.schemas === undefined ? readConfigGetChainSchemas() : options.schemas;
-  const plan = buildConfigGetChainStubContent(raw);
-  if (plan.content === null) {
+  const declarations = parseConfigGetChainDeclarations(raw);
+  if (declarations.length === 0) {
     return [];
   }
   const folders = vscode.workspace.workspaceFolders ?? [];
   const written: string[] = [];
   for (const folder of folders) {
+    const workspaceRoot = path.resolve(folder.uri.fsPath);
+    const resolvedDeclarations = await Promise.all(declarations.map(async declaration => {
+      if (declaration.keys.length > 0 || !declaration.source) {
+        return declaration;
+      }
+      const separator = declaration.source.lastIndexOf('#');
+      const workbookSource = separator >= 0 ? declaration.source.slice(0, separator) : declaration.source;
+      const sheetName = separator >= 0 ? declaration.source.slice(separator + 1) : undefined;
+      if (!/\.xlsx$/i.test(workbookSource) || path.isAbsolute(workbookSource)) {
+        return null;
+      }
+      const absoluteSource = path.resolve(workspaceRoot, workbookSource);
+      const relativeSource = path.relative(workspaceRoot, absoluteSource);
+      if (relativeSource === '..' || relativeSource.startsWith(`..${path.sep}`) || path.isAbsolute(relativeSource)) {
+        return null;
+      }
+      try {
+        const bytes = options.readWorkbook
+          ? await options.readWorkbook(absoluteSource)
+          : await vscode.workspace.fs.readFile(vscode.Uri.file(absoluteSource));
+        const workbookKeys = extractConfigWorkbookKeys(bytes, sheetName);
+        if (!workbookKeys) {
+          return null;
+        }
+        return {
+          ...declaration,
+          keys: Object.entries(workbookKeys).map(([key, type]) => ({ key, type }))
+        };
+      } catch {
+        return null;
+      }
+    }));
+    const usableDeclarations = resolvedDeclarations.filter(
+      (declaration): declaration is ConfigGetChainDeclaration => declaration !== null && declaration.keys.length > 0
+    );
+    if (usableDeclarations.length === 0) {
+      continue;
+    }
+    const content = generateConfigGetChainStubPyi(usableDeclarations);
     const resolved = resolveStubDir(folder.uri.fsPath, {
       setting: readStubDirSetting(),
       managedDir: resolveManagedDirName(readManagedDirSetting()).name,
@@ -132,7 +175,7 @@ export async function exportConfigGetChainStubs(
     }
     let unchanged = false;
     try {
-      unchanged = deps.exists(target) && deps.readFile(target) === plan.content;
+      unchanged = deps.exists(target) && deps.readFile(target) === content;
     } catch {
       unchanged = false;
     }
@@ -141,7 +184,7 @@ export async function exportConfigGetChainStubs(
     }
     try {
       deps.mkdir(resolved.dir);
-      deps.writeFile(target, plan.content);
+      deps.writeFile(target, content);
       written.push(folder.name);
     } catch {
       // unwritable dir: skip this folder, do not block the rest

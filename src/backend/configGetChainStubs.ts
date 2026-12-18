@@ -1,9 +1,10 @@
 /**
  * CFG-GETCHAIN-003 declarative config.get* type completion — pure core
- * (zero IO / zero disk writes): user projects have no Excel-based big literal
- * modules, the usage style is `config.getXXX()` / `config[k]`, and the
- * runtime is a dict so static inference has no answer — hints rely on
- * **declaration**, not inference: the workspace declares
+ * (zero IO / zero disk writes): the usage style is `config.getXXX()` /
+ * `config[k]`, and the runtime object is a dict, so Python static inference
+ * has no answer — hints rely on a workspace **declaration**, with optional
+ * keys extracted from an explicitly named workbook by the write face. The
+ * workspace declares
  * "manager object → set of table keys (key → type)", and kode generates a
  * .pyi stub (Literal overloads for get/__getitem__/direct properties), which
  * Pylance consumes natively.
@@ -38,11 +39,19 @@ export interface ConfigGetChainDeclaration {
 
 const IDENT = /^[A-Za-z_]\w*$/;
 
+function hasControlCharacters(value: string): boolean {
+  return Array.from(value).some(character => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+}
+
 /**
  * Parse the settings declarations (`{ "config": { "keys": { "hp": "int" }, "source": "…" } }`)
  * → a declaration table per manager. Bad shapes are skipped one by one without
  * throwing (settings are user-written JSON, so the tolerance surface is wide)
- * — non-object / manager name not an identifier / keys missing or empty / key
+ * — non-object / manager name not an identifier / keys missing or empty (unless
+ * an explicit .xlsx source enables auto extraction) / key
  * name not an identifier / type text containing control characters or quotes
  * (stub text safety) — the whole entry is dropped, the rest are accepted as-is.
  */
@@ -56,11 +65,16 @@ export function parseConfigGetChainDeclarations(raw: unknown): ConfigGetChainDec
       continue;
     }
     const { keys, source } = body as { keys?: unknown; source?: unknown };
-    if (typeof keys !== 'object' || keys === null) {
+    const sourceText = typeof source === 'string' ? source.trim() : '';
+    if (hasControlCharacters(sourceText)) {
+      continue;
+    }
+    const workbookSource = /\.xlsx(?:#[^/\\]+)?$/i.test(sourceText);
+    if ((typeof keys !== 'object' || keys === null) && !workbookSource) {
       continue;
     }
     const parsedKeys: ConfigGetChainKey[] = [];
-    for (const [key, type] of Object.entries(keys as Record<string, unknown>)) {
+    for (const [key, type] of Object.entries((keys ?? {}) as Record<string, unknown>)) {
       if (!IDENT.test(key) || typeof type !== 'string') {
         continue;
       }
@@ -71,12 +85,12 @@ export function parseConfigGetChainDeclarations(raw: unknown): ConfigGetChainDec
       }
       parsedKeys.push({ key, type: trimmed });
     }
-    if (parsedKeys.length === 0) {
+    if (parsedKeys.length === 0 && !workbookSource) {
       continue;
     }
     const decl: ConfigGetChainDeclaration = { manager, keys: parsedKeys };
-    if (typeof source === 'string' && source.trim()) {
-      decl.source = source.trim();
+    if (sourceText) {
+      decl.source = sourceText;
     }
     out.push(decl);
   }

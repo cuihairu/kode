@@ -860,20 +860,20 @@ A project that reads config through a manager object (`config.getXXX()`, `config
 {
   "kbengine.configData.schemas": {
     "config": {
-      "keys": { "hp": "int", "name": "str", "skills": "list[str]" },
-      "source": "configs/skills.xlsx"
+      "keys": {},
+      "source": "config_tables/items.xlsx#items"
     }
   }
 }
 ```
 
-Every key must be a Python identifier and every value a plain annotation text (`int`, `str`, `list[str]`, …) — no quotes, newlines or backslashes. `source` is optional provenance metadata (an Excel table path or a config class name) and is never parsed as a declaration. Malformed entries are skipped one by one, never fatal: one bad declaration cannot blank the whole stub.
+For automatic keys, leave `keys` empty and point `source` at a workspace-relative `.xlsx` file; append `#SheetName` to select a sheet, or omit it to use the first sheet. An ordinary data sheet uses its first non-empty row as field names and infers each field's value type from its data rows. A two-column (or wider) `key`/`value` sheet uses the key column's rows as names and infers the corresponding value types. Mixed values become a `Union`, and blank cells add `None`; unsupported or unreadable workbooks simply skip that manager. Table/key names must be Python identifiers. For a hand-authored schema, put explicit `key: annotation` entries in `keys`; `source` is then optional provenance metadata. Annotation text must be plain (`int`, `str`, `list[str]`, …), with no quotes, newlines or backslashes. Malformed entries are skipped one by one, never fatal: one bad declaration cannot blank the whole stub.
 
 Generated stub shape: each declared manager becomes a table class with one `@overload` per key on `get`/`__getitem__` (key literal + declared type), an object fallback overload, direct attribute annotations and a `@dataclass`-style class, plus a module-level binding for the manager name — so `config.get("hp")`, `config["hp"]` and `config.hp` all carry the declared type under Pylance/pyright.
 
-Landing the declaration: the extension materializes it into a generated stub `config_gen.pyi` inside the resolved stub directory (the kode-managed default `.kbengine/stubs`, or your `kbengine.python.stubDir`), through the same lane as the KBEngine stub package and the config TypedDict module. The write face honors the `kbengine.python.stubExport` master switch, rewrites only when the content drifts (identical content → zero write, so the artifact cannot re-trigger its own watcher), and never touches an existing same-named file in a user-owned stub directory — that file stays yours. An empty or entirely malformed declaration set lands no file at all. Editing the declaration re-materializes the stub (the workspace config watcher covers `kbengine.configData.schemas`, `kbengine.python.stubDir` and `kbengine.python.stubExport`).
+Landing the declaration: the extension materializes it into a generated stub `config_gen.pyi` inside the resolved stub directory (the kode-managed default `.kbengine/stubs`, or your `kbengine.python.stubDir`), through the same lane as the KBEngine stub package and the config TypedDict module. The write face honors the `kbengine.python.stubExport` master switch, rewrites only when the content drifts (identical content → zero write, so the artifact cannot re-trigger its own watcher), and never touches an existing same-named file in a user-owned stub directory — that file stays yours. An empty or entirely malformed declaration set lands no file at all. Editing the declaration re-materializes the stub (the workspace config watcher covers `kbengine.configData.schemas`, `kbengine.python.stubDir` and `kbengine.python.stubExport`); saving the declared workbook refreshes its inferred keys.
 
-Honest boundary: the stub only changes what the type checker and Pylance see — runtime behaviour is untouched, and the declared keys are not verified against the real table. A declaration that is emptied out leaves the previously generated file in place until the next drift write (this lane does not delete its own artifacts, same as the TypedDict lane) — delete the file by hand if you want those hints gone.
+Honest boundary: the stub only changes what the type checker and Pylance see — runtime behaviour is untouched. Automatic keys reflect the selected workbook at export time; they do not verify that the manager is bound to that workbook at runtime. A declaration that is emptied out leaves the previously generated file in place (this lane does not delete its own artifacts, same as the TypedDict lane) — delete the file by hand if you want those hints gone.
 
 ## FAQ
 

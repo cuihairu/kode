@@ -28,7 +28,8 @@ import {
   type ConfigSourceInput
 } from '../configDataMutation';
 import { ConfigSchemaHoverProvider } from '../configSchemaHover';
-import { exportConfigGetChainStubs } from '../exportConfigGetChainStubs';
+import { exportConfigGetChainStubs, readConfigGetChainSchemas } from '../exportConfigGetChainStubs';
+import { parseConfigGetChainDeclarations } from '../backend/configGetChainStubs';
 import { exportConfigTypedDictStubs, partitionConfigSources } from '../exportConfigTypedDictStubs';
 import { RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT, receiverNoneDiagnosticItemsAsync, type ReceiverDiagnosticItem } from '../backend/receiverNoneDiagnostics';
 import { buildReceiverNoneItemsWithRust } from '../backend/receiverNoneRust';
@@ -820,7 +821,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     const watchScope = new ConfigSourceWatchScope<vscode.Disposable>();
+    const workbookWatchScope = new ConfigSourceWatchScope<vscode.Disposable>();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let workbookExportTimer: ReturnType<typeof setTimeout> | undefined;
     let running: Promise<void> | undefined;
     let disposed = false;
     let needsDiscovery = true;
@@ -887,6 +890,47 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         ];
       }));
     };
+    const scheduleWorkbookExport = (): void => {
+      if (workbookExportTimer !== undefined) {
+        clearTimeout(workbookExportTimer);
+      }
+      workbookExportTimer = setTimeout(() => {
+        workbookExportTimer = undefined;
+        void exportConfigGetChainStubs(undefined, { silent: true });
+      }, 250);
+    };
+    const watchConfigWorkbookSources = (root: string | undefined): void => {
+      if (!root) {
+        workbookWatchScope.replace(() => []);
+        return;
+      }
+      const sources = new Set<string>();
+      for (const declaration of parseConfigGetChainDeclarations(readConfigGetChainSchemas())) {
+        if (declaration.keys.length > 0 || !declaration.source) {
+          continue;
+        }
+        const marker = declaration.source.lastIndexOf('#');
+        const source = marker >= 0 ? declaration.source.slice(0, marker) : declaration.source;
+        if (!/\.xlsx$/i.test(source) || path.isAbsolute(source)) {
+          continue;
+        }
+        const absolute = path.resolve(root, source);
+        const relative = path.relative(root, absolute);
+        if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+          continue;
+        }
+        sources.add(relative.replace(/\\/g, '/'));
+      }
+      workbookWatchScope.replace(() => [...sources].flatMap(source => {
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, source));
+        return [
+          watcher,
+          watcher.onDidChange(scheduleWorkbookExport),
+          watcher.onDidCreate(scheduleWorkbookExport),
+          watcher.onDidDelete(scheduleWorkbookExport)
+        ];
+      }));
+    };
 
     const runConfigDataUpdate = async (): Promise<void> => {
       if (disposed) { return; }
@@ -901,6 +945,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         if (!hasKbEngineProject) {
           scope = undefined;
           watchRoots([]);
+          watchConfigWorkbookSources(undefined);
           index = undefined;
           projectReady = false;
           configSourceDiscovery.clear();
@@ -911,6 +956,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           });
           return;
         }
+        watchConfigWorkbookSources(root);
         discover ||= !projectReady;
         if (discover) {
           const settings = readConfigDataSettings();
@@ -1052,6 +1098,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       generation += 1;
       needsDiscovery = true;
       resetScanRootCache();
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const isKbengineProject = Boolean(root && hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root)));
+      watchConfigWorkbookSources(isKbengineProject ? root : undefined);
       void updateConfigData();
     };
     const hover = new ConfigSchemaHoverProvider(() => schema, readConfigDataSettings);
@@ -1086,7 +1135,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       { dispose: () => {
         disposed = true;
         if (timer !== undefined) { clearTimeout(timer); }
+        if (workbookExportTimer !== undefined) { clearTimeout(workbookExportTimer); }
         watchScope.dispose();
+        workbookWatchScope.dispose();
       } }
     );
     void updateConfigData();

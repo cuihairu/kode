@@ -851,20 +851,20 @@ Excel 生成的配置表/配置类(dict 绑定与 `*Config`/`*Data` 类)是只�
 {
   "kbengine.configData.schemas": {
     "config": {
-      "keys": { "hp": "int", "name": "str", "skills": "list[str]" },
-      "source": "configs/skills.xlsx"
+      "keys": {},
+      "source": "config_tables/items.xlsx#items"
     }
   }
 }
 ```
 
-每个键须是 Python 标识符,每个值须是纯注解文本(`int`、`str`、`list[str]`、……)——不带引号、换行、反斜杠。`source` 是可选项来源信息(Excel 表路径或配置类名),从不被当作声明解析。畸形条目逐条跳过,不致命:一条坏声明不会让整份存根空白。
+自动提键时把 `keys` 留空,并将 `source` 指向工作区相对 `.xlsx` 文件;可追加 `#工作表名` 指定工作表,省略时取第一张表。普通数据表取首个非空行作为字段名,按数据行推导每列的值类型。两列(或更多列)的 `key`/`value` 表则把 key 列的数据行作为键名,推导对应 value 类型。混合值会合并为 `Union`,空单元格会加入 `None`;不支持或无法读取的工作簿只跳过该管理器。表名/键名必须是 Python 标识符。手写 schema 时,在 `keys` 中填 `键: 注解`;此时 `source` 可选,仅作为来源信息。注解须为纯文本(`int`、`str`、`list[str]`、……),不带引号、换行、反斜杠。畸形条目逐条跳过,不致命:一条坏声明不会让整份存根空白。
 
 生成存根的形状:每个声明的管理器出一个表类——`get`/`__getitem__` 每键一个 `@overload`(键字面量 + 声明类型)、object 兜底 overload、直读属性注解与 `@dataclass` 式属性类,外加管理器名的模块级绑定——于是 `config.get("hp")`、`config["hp"]`、`config.hp` 在 Pylance/pyright 下都带声明类型。
 
-声明落地:扩展把声明物化成生成存根 `config_gen.pyi`,落在解析出的存根目录里(kode 管理默认 `.kbengine/stubs`,或你自己的 `kbengine.python.stubDir`),走与 KBEngine 存根包、配置 TypedDict 模块同一条车道。写盘面受 `kbengine.python.stubExport` 主开关约束,只在内容漂移时重写(内容一致→零写,产物不会再次触发自己的 watcher),**永不覆盖**用户自有目录里的同名文件(那个文件归你)。声明为空或整体畸形时,一条文件都不落。改声明即重新物化(工作区配置监听覆盖 `kbengine.configData.schemas`、`kbengine.python.stubDir`、`kbengine.python.stubExport`)。
+声明落地:扩展把声明物化成生成存根 `config_gen.pyi`,落在解析出的存根目录里(kode 管理默认 `.kbengine/stubs`,或你自己的 `kbengine.python.stubDir`),走与 KBEngine 存根包、配置 TypedDict 模块同一条车道。写盘面受 `kbengine.python.stubExport` 主开关约束,只在内容漂移时重写(内容一致→零写,产物不会再次触发自己的 watcher),**永不覆盖**用户自有目录里的同名文件(那个文件归你)。声明为空或整体畸形时,一条文件都不落。改声明即重新物化(工作区配置监听覆盖 `kbengine.configData.schemas`、`kbengine.python.stubDir`、`kbengine.python.stubExport`);保存声明的工作簿会刷新自动推导的键。
 
-诚实边界:存根只改类型检查器与 Pylance 看到的东西,运行期行为不变,声明的键也不对真实表做校验。声明被清空后,上一次生成的文件会留到下次漂移写之前(本车道不删自己产物,与 TypedDict 车道一致),想彻底去掉提示请手动删该文件。
+诚实边界:存根只改类型检查器与 Pylance 看到的东西,运行期行为不变。自动键反映导出时选定工作簿的内容,不会验证管理器在运行时是否真的绑定到该工作簿。声明被清空后,上一次生成的文件会保留(本车道不删自己产物,与 TypedDict 车道一致),想彻底去掉提示请手动删该文件。
 
 ## 常见问题
 
