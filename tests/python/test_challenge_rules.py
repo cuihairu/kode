@@ -87,3 +87,12 @@ def test_challenge_boss_has_the_base_module_required_by_entity_loading():
     assert "class ChallengeBoss(Monster):" in base_boss
     assert "class ChallengeBoss(Monster):" in cell_boss
     assert "<Parent> Monster </Parent>" in definition
+
+
+def test_challenge_manager_base_method_matches_its_def_arity():
+    root = Path(__file__).parents[2] / "templates" / "assets" / "scripts"
+    manager = (root / "base" / "ChallengeMgr.py").read_text(encoding="utf-8")
+    definition = (root / "entity_defs" / "ChallengeMgr.def").read_text(encoding="utf-8")
+    assert "<failChallenge><Arg> UINT32 </Arg></failChallenge>" in definition
+    assert "def failChallenge(self, entityId):" in manager
+    assert "def _failChallenge(self, entityId, refund):" in manager

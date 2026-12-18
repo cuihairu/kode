@@ -214,7 +214,11 @@ class ChallengeMgr(KBEngine.Entity):
         INFO_MSG("CHALLENGE CLEAR members=%i mode=%i rank=%i seconds=%i" % (
             len(state["members"]), mode, rank, elapsed))
 
-    def failChallenge(self, entityId, refund=False):
+    def failChallenge(self, entityId):
+        """BaseMethod exposed to other entities; keep its .def arity exact."""
+        self._failChallenge(entityId, refund=False)
+
+    def _failChallenge(self, entityId, refund):
         state = self._active.get(entityId)
         if state is None:
             return
@@ -290,7 +294,7 @@ class ChallengeMgr(KBEngine.Entity):
             if state is not None:
                 state["readyTimerId"] = None
             ERROR_MSG("CHALLENGE SPACE TIMEOUT entity=%i" % entity_id)
-            self.failChallenge(entity_id, refund=True)
+            self._failChallenge(entity_id, refund=True)
             return
         space_index = userArg - TIMER_CHALLENGE_CLEANUP_BASE
         if space_index not in self._cleanup:
