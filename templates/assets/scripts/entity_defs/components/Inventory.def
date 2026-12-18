@@ -49,6 +49,12 @@
 			<Persistent> true </Persistent>
 			<Default> 0 </Default>
 		</lastChallengeRefundId>
+		<lastChallengeRewardId>
+			<Type> UINT64 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</lastChallengeRewardId>
 	</Properties>
 
 	<CellMethods>

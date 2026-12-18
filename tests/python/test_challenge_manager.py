@@ -47,6 +47,15 @@ class FakeAvatar:
         self.challenge_refunds = []
         self.challengeAttemptDay = 0
         self.challengeAttemptCounts = []
+        self.challengeRewardSequence = 0
+        self.pendingChallengeRewardId = 0
+        self.pendingChallengeRewardGold = 0
+        self._challengeRewardIntentSaved = 0
+        self._challengeRewardSaveInFlight = 0
+        self._challengeRewardInFlight = 0
+        self._challengeRewardCellReadyForPayout = 0
+        self.challenge_rewards = []
+        self.last_challenge_reward_id = 0
         self.mgr = mgr
         self.cell = self
         self.bag = types.SimpleNamespace(gold=gold)
@@ -78,6 +87,29 @@ class FakeAvatar:
             self.pendingChallengeRefundGold = 0
             self._challengeRefundInFlight = 0
 
+    def _tryPendingChallengeReward(self):
+        receipt = self.pendingChallengeRewardId
+        self._challengeRewardCellReadyForPayout = 1
+        if (receipt and self.cell is not None
+                and self._challengeRewardIntentSaved == receipt
+                and self._challengeRewardInFlight != receipt):
+            self._challengeRewardInFlight = receipt
+            self.cell.challengeRewardGrant(receipt, self.pendingChallengeRewardGold)
+
+    def challengeRewardGrant(self, receipt, amount):
+        self.challenge_rewards.append((receipt, amount))
+        if receipt > self.last_challenge_reward_id:
+            self.bag.gold += amount
+            self.last_challenge_reward_id = receipt
+        self.onChallengeRewardDone(receipt, 1)
+
+    def onChallengeRewardDone(self, receipt, ok):
+        if ok and receipt == self.pendingChallengeRewardId:
+            self.pendingChallengeRewardId = 0
+            self.pendingChallengeRewardGold = 0
+            self._challengeRewardIntentSaved = 0
+            self._challengeRewardInFlight = 0
+
     def writeToDB(self, callback=None, *_args):
         self.writes += 1
         if callback is not None:
@@ -85,6 +117,8 @@ class FakeAvatar:
 
     def enterSpace(self, space_index):
         self.entered.append(space_index)
+        if space_index == 1 and self.cell is not None:
+            self._tryPendingChallengeReward()
 
 
 class FakeParty:
@@ -179,7 +213,7 @@ def test_party_challenge_charges_each_member_enters_together_and_settles(monkeyp
     manager.completeChallenge(avatars[1].id, 1)
 
     assert all(1 in avatar.challengeClears for avatar in avatars)
-    assert all(avatar.grants for avatar in avatars)
+    assert all(avatar.challenge_rewards for avatar in avatars)
     assert all(avatar.entered[-1] == 1 for avatar in avatars)
     assert all(avatar.id not in manager._active for avatar in avatars)
 
@@ -295,6 +329,32 @@ def test_challenge_space_creation_failure_rolls_back_attempt_and_ticket(monkeypa
     assert avatar.challengeAttemptCounts == []
     assert not manager._pendingStarts
     assert avatar.client.results == [(1, 0, 0, 0)]
+
+
+def test_challenge_reward_waits_for_cell_recovery_and_is_receipted(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch, gold=(100,))
+    avatar = avatars[0]
+    avatar._partyId = 0
+    manager.startChallenge(avatar.id, 1)
+    state = manager._active[avatar.id]
+    manager.onChallengeSpaceReady(avatar.id, state["space"])
+    manager.onChallengeAvatarEntered(avatar.id, state["space"])
+    avatar.cell = None
+
+    manager.completeChallenge(avatar.id, 1)
+
+    receipt = avatar.pendingChallengeRewardId
+    reward = avatar.pendingChallengeRewardGold
+    assert receipt > 0
+    assert reward > 0
+    assert not avatar.challenge_rewards
+
+    avatar.cell = avatar
+    avatar._tryPendingChallengeReward()
+    assert avatar.bag.gold == 75 + reward
+    assert avatar.pendingChallengeRewardId == 0
+    avatar.challengeRewardGrant(receipt, reward)
+    assert avatar.bag.gold == 75 + reward
 
 
 def test_only_party_leader_can_start_group_challenge(monkeypatch):

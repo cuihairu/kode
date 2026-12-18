@@ -77,7 +77,6 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "avatar.bag.gold" not in manager
     assert 'ticket = pending["ticket"]' in manager
     assert 'avatar.cell.challengeSpendTicket(pending["mode"], pending["ticket"])' in manager
-    assert "member.cell.equipGrantCost(5, reward, 0, 0)" in manager
     assert "def challengeSpendTicket(self, mode, amount):" in cell_avatar
     assert "self.base.onChallengeTicketDone(mode, 1 if ok else 0)" in cell_avatar
     assert "def onChallengeTicketDone(self, mode, ok):" in avatar
@@ -96,11 +95,21 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "self.pendingChallengeRefundId = 0" in refund_callback
     assert "<challengeRefund>" in interface
     assert "<onChallengeRefundDone>" in interface
+    assert "<challengeRewardGrant>" in interface
+    assert "<onChallengeRewardDone>" in interface
     assert "challenge_attempt_available" in manager
     assert "challengeAttemptCounts = updated" in manager
     assert "_rollbackChallengeAttempts" in manager
     assert "challengeAttemptDay" in interface
     assert "challengeAttemptCounts" in interface
+    complete = manager.split("def completeChallenge", 1)[1].split(
+        "def failChallenge", 1)[0]
+    assert "pendingChallengeRewardId = receipt_id" in complete
+    assert "avatar._tryPendingChallengeReward()" in complete
+    assert "member.cell.equipGrantCost" not in complete
+    assert "lastChallengeRewardId" in cell_avatar
+    assert "lastChallengeRewardId" in inventory
+    assert "self.cell.challengeRewardGrant(receipt_id, amount)" in avatar
     assert "<challengeSpendTicket>" in interface
     assert "<worldBossGrant>" in interface
     assert "<onChallengeTicketDone>" in interface

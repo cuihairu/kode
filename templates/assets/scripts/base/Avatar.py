@@ -2578,6 +2578,7 @@ class Avatar(KBEngine.Proxy):
 			if mgr is not None:
 				mgr.onChallengeAvatarEntered(self.id, challenge_space)
 		self._tryPendingChallengeRefund()
+		self._tryPendingChallengeReward()
 
 	def _tryPendingChallengeRefund(self):
 		"""Retry a persisted challenge refund whenever the Avatar has a Cell."""
@@ -2621,6 +2622,52 @@ class Avatar(KBEngine.Proxy):
 		self._challengeRefundIntentSaved = 0
 		self.writeToDB()
 		INFO_MSG("CHALLENGE REFUND SETTLED dbid=%i receipt=%i" % (
+			self.databaseID, receipt_id))
+
+	def _tryPendingChallengeReward(self):
+		"""Retry a persisted challenge reward whenever the Avatar has a Cell."""
+		receipt_id = int(getattr(self, "pendingChallengeRewardId", 0) or 0)
+		amount = int(getattr(self, "pendingChallengeRewardGold", 0) or 0)
+		if receipt_id <= 0 or amount <= 0 or self.cell is None:
+			return
+		self._challengeRewardCellReadyForPayout = 1
+		if getattr(self, "_challengeRewardIntentSaved", 0) != receipt_id:
+			if getattr(self, "_challengeRewardSaveInFlight", 0) == receipt_id:
+				return
+			self._challengeRewardSaveInFlight = receipt_id
+
+			def onIntentSaved(success, _avatar):
+				self._challengeRewardSaveInFlight = 0
+				if success:
+					self._challengeRewardIntentSaved = receipt_id
+					self._tryPendingChallengeReward()
+				else:
+					ERROR_MSG("CHALLENGE REWARD INTENT SAVE FAILED dbid=%i receipt=%i" % (
+						self.databaseID, receipt_id))
+
+			self.writeToDB(onIntentSaved, 1)
+			return
+		if getattr(self, "_challengeRewardInFlight", 0) == receipt_id:
+			return
+		self._challengeRewardInFlight = receipt_id
+		self.cell.challengeRewardGrant(receipt_id, amount)
+
+	def onChallengeRewardDone(self, receiptId, ok):
+		"""Cell receipt acknowledgment for a persisted challenge reward."""
+		receipt_id = int(receiptId)
+		if receipt_id != int(getattr(self, "pendingChallengeRewardId", 0) or 0):
+			return
+		self._challengeRewardInFlight = 0
+		if not ok:
+			ERROR_MSG("CHALLENGE REWARD APPLY FAILED dbid=%i receipt=%i" % (
+				self.databaseID, receipt_id))
+			return
+		self.pendingChallengeRewardId = 0
+		self.pendingChallengeRewardGold = 0
+		self._challengeRewardIntentSaved = 0
+		self._challengeRewardCellReadyForPayout = 0
+		self.writeToDB()
+		INFO_MSG("CHALLENGE REWARD SETTLED dbid=%i receipt=%i" % (
 			self.databaseID, receipt_id))
 
 	def onLoseCell(self):

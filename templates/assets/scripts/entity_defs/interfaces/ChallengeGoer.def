@@ -38,6 +38,24 @@
 			<Default> [] </Default>
 			<Persistent> true </Persistent>
 		</challengeAttemptCounts>
+		<pendingChallengeRewardId>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingChallengeRewardId>
+		<challengeRewardSequence>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</challengeRewardSequence>
+		<pendingChallengeRewardGold>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</pendingChallengeRewardGold>
 		<pendingChallengeRefundGold>
 			<Type> UINT32 </Type>
 			<Flags> BASE </Flags>
@@ -55,6 +73,7 @@
 		<onChallengeBossKilled><Arg> UINT8 </Arg></onChallengeBossKilled>
 		<onChallengeTicketDone><Arg> UINT8 </Arg><Arg> UINT8 </Arg></onChallengeTicketDone>
 		<onChallengeRefundDone><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onChallengeRefundDone>
+		<onChallengeRewardDone><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onChallengeRewardDone>
 		<onWorldBossRewardDone><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onWorldBossRewardDone>
 		<onWorldBossDamage><Arg> UINT32 </Arg></onWorldBossDamage>
 		<onWorldBossDefeated/>
@@ -62,6 +81,7 @@
 	<CellMethods>
 		<challengeSpendTicket><Arg> UINT8 </Arg><Arg> UINT32 </Arg></challengeSpendTicket>
 		<challengeRefund><Arg> UINT64 </Arg><Arg> UINT32 </Arg></challengeRefund>
+		<challengeRewardGrant><Arg> UINT64 </Arg><Arg> UINT32 </Arg></challengeRewardGrant>
 		<worldBossGrant><Arg> UINT64 </Arg><Arg> UINT32 </Arg></worldBossGrant>
 	</CellMethods>
 </root>

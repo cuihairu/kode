@@ -298,14 +298,27 @@ class ChallengeMgr(KBEngine.Entity):
                 clears.append(mode)
                 member.challengeClears = clears
             reward = challenges.challenge_reward(mode, elapsed, first_clear)
-            if member.cell is not None:
-                member.cell.equipGrantCost(5, reward, 0, 0)
-            else:
-                ERROR_MSG("CHALLENGE REWARD DEFERRED dbid=%i mode=%i gold=%i reason=no-cell" % (
-                    member.databaseID, mode, reward))
-            member.writeToDB()
+            member.challengeRewardSequence = int(
+                getattr(member, "challengeRewardSequence", 0) or 0) + 1
+            receipt_id = member.challengeRewardSequence
+            member.pendingChallengeRewardId = receipt_id
+            member.pendingChallengeRewardGold = reward
+            member._challengeRewardCellReadyForPayout = 0
             member._challengeMode = 0
             member._challengeSpace = 0
+
+            def onRewardIntentSaved(success, _member, avatar=member, receipt=receipt_id):
+                avatar._challengeRewardSaveInFlight = 0
+                if success:
+                    avatar._challengeRewardIntentSaved = receipt
+                    if getattr(avatar, "_challengeRewardCellReadyForPayout", 0):
+                        avatar._tryPendingChallengeReward()
+                else:
+                    ERROR_MSG("CHALLENGE REWARD INTENT SAVE FAILED dbid=%i receipt=%i" % (
+                        avatar.databaseID, receipt))
+
+            member._challengeRewardSaveInFlight = receipt_id
+            member.writeToDB(onRewardIntentSaved, 1)
             if member.client is not None:
                 member.client.onChallengeResult(mode, rank, reward, 1 if first_clear else 0)
             self._returnToWorld(member)
