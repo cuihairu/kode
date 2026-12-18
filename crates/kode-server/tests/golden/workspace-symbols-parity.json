@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 38,
-  "symbolCount": 470,
-  "probeCount": 544,
-  "hitCount": 3835,
-  "universeCount": 1254,
+  "symbolCount": 483,
+  "probeCount": 557,
+  "hitCount": 3964,
+  "universeCount": 1296,
   "probes": [
     {
       "prefix": "",
@@ -304,7 +304,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "appearance",
@@ -406,6 +406,24 @@
           "line": 95
         },
         {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "challengeClears",
           "kind": "property",
           "section": null,
@@ -415,13 +433,49 @@
           "line": 9
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "containerBar",
@@ -685,6 +739,24 @@
           "line": 19
         },
         {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
           "symbolName": "lastMercHireToken",
           "kind": "property",
           "section": null,
@@ -946,22 +1018,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -979,7 +1042,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -1015,7 +1078,16 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -1024,7 +1096,16 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -1033,7 +1114,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -1042,7 +1123,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -1051,7 +1132,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -1276,7 +1357,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -1816,7 +1897,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -1825,7 +1906,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -1834,7 +1915,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "partnerDbid",
@@ -1862,6 +1943,42 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 30
+        },
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
         },
         {
           "symbolName": "pendingMercHireId",
@@ -2896,7 +3013,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -3363,6 +3480,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 46
         },
@@ -3409,7 +3535,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -3616,7 +3742,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "aiState",
@@ -3727,6 +3853,24 @@
           "line": 95
         },
         {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "challengeClears",
           "kind": "property",
           "section": null,
@@ -3745,13 +3889,49 @@
           "line": 5
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "containerBar",
@@ -3995,6 +4175,24 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
           "line": 19
+        },
+        {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
         },
         {
           "symbolName": "lastMercHireToken",
@@ -4267,22 +4465,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "ChallengeBoss",
-          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -4300,7 +4489,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -4327,7 +4516,16 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -4336,7 +4534,16 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -4345,7 +4552,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -4354,7 +4561,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -4363,7 +4570,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -4597,7 +4804,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -5119,7 +5326,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -5128,7 +5335,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -5137,7 +5344,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "partnerDbid",
@@ -5165,6 +5372,42 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 30
+        },
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
         },
         {
           "symbolName": "pendingMercHireId",
@@ -6199,7 +6442,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -6648,6 +6891,15 @@
           "section": null,
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 46
         },
@@ -6694,7 +6946,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -7180,7 +7432,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "aiState",
@@ -7291,6 +7543,24 @@
           "line": 95
         },
         {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "challengeClears",
           "kind": "property",
           "section": null,
@@ -7300,13 +7570,49 @@
           "line": 9
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "containerBar",
@@ -7579,6 +7885,24 @@
           "line": 19
         },
         {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
           "symbolName": "lastMercHireToken",
           "kind": "property",
           "section": null,
@@ -7849,22 +8173,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -7882,7 +8197,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -7918,7 +8233,16 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -7927,7 +8251,16 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -7936,7 +8269,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -7945,7 +8278,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -7954,7 +8287,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -8188,7 +8521,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -8737,7 +9070,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -8746,7 +9079,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -8755,7 +9088,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "partnerDbid",
@@ -8783,6 +9116,42 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 30
+        },
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
         },
         {
           "symbolName": "pendingMercHireId",
@@ -9817,7 +10186,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -10284,6 +10653,15 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 46
         },
@@ -10330,7 +10708,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -11699,7 +12077,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addItem",
@@ -11708,7 +12086,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "add",
@@ -11726,7 +12104,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addProgress",
@@ -11758,7 +12136,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addItem",
@@ -11767,7 +12145,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "add",
@@ -11785,7 +12163,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addProgress",
@@ -11808,7 +12186,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addItem",
@@ -11817,7 +12195,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         },
         {
           "symbolName": "addItem",
@@ -11826,7 +12204,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 53
+          "line": 66
         }
       ]
     },
@@ -12891,6 +13269,24 @@
       "prefix": "ch",
       "hits": [
         {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "challengeClears",
           "kind": "property",
           "section": null,
@@ -12900,13 +13296,67 @@
           "line": 9
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
+        },
+        {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
         },
         {
           "symbolName": "challengeClears",
@@ -12927,13 +13377,67 @@
           "line": 5
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
+        },
+        {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
         },
         {
           "symbolName": "challengeClears",
@@ -12945,13 +13449,49 @@
           "line": 9
         },
         {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
           "symbolName": "challengeSpendTicket",
           "kind": "method",
           "section": "CellMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "challengeBossHp",
@@ -12988,6 +13528,70 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Talisman.def",
           "defFile": "templates/assets/scripts/entity_defs/Talisman.def",
           "line": 8
+        }
+      ]
+    },
+    {
+      "prefix": "challengeAttemptCounts",
+      "hits": [
+        {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "challengeAttemptCounts",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "prefix": "challengeAttemptDay",
+      "hits": [
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
+        },
+        {
+          "symbolName": "challengeAttemptDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 29
         }
       ]
     },
@@ -13075,6 +13679,161 @@
       ]
     },
     {
+      "prefix": "challengeRefund",
+      "hits": [
+        {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRefund",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 83
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "prefix": "challengeRefundSequence",
+      "hits": [
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        },
+        {
+          "symbolName": "challengeRefundSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "prefix": "challengeRewardGrant",
+      "hits": [
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        },
+        {
+          "symbolName": "challengeRewardGrant",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 84
+        }
+      ]
+    },
+    {
+      "prefix": "challengeRewardSequence",
+      "hits": [
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "challengeRewardSequence",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 47
+        }
+      ]
+    },
+    {
       "prefix": "challengeSpendTicket",
       "hits": [
         {
@@ -13084,7 +13843,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "challengeSpendTicket",
@@ -13093,7 +13852,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         },
         {
           "symbolName": "challengeSpendTicket",
@@ -13102,7 +13861,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 30
+          "line": 82
         }
       ]
     },
@@ -15698,6 +16457,24 @@
           "line": 19
         },
         {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
           "symbolName": "lastMercHireToken",
           "kind": "property",
           "section": null,
@@ -15734,6 +16511,24 @@
           "line": 19
         },
         {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
           "symbolName": "lastMercHireToken",
           "kind": "property",
           "section": null,
@@ -15768,6 +16563,24 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
           "line": 19
+        },
+        {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
         },
         {
           "symbolName": "lastMercHireToken",
@@ -15850,6 +16663,70 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
           "line": 19
+        }
+      ]
+    },
+    {
+      "prefix": "lastChallengeRefundId",
+      "hits": [
+        {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        },
+        {
+          "symbolName": "lastChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "prefix": "lastChallengeRewardId",
+      "hits": [
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
+        },
+        {
+          "symbolName": "lastChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
+          "line": 52
         }
       ]
     },
@@ -17297,22 +18174,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -17330,7 +18198,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -17366,7 +18234,16 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -17375,7 +18252,16 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -17384,7 +18270,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -17393,7 +18279,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -17402,7 +18288,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -17627,7 +18513,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -18167,7 +19053,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -18176,7 +19062,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -18185,7 +19071,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "onBountyKill",
@@ -18350,22 +19236,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "ChallengeBoss",
-          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -18383,7 +19260,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -18410,7 +19287,16 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -18419,7 +19305,16 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -18428,7 +19323,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -18437,7 +19332,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -18446,7 +19341,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -18680,7 +19575,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -19202,7 +20097,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -19211,7 +20106,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -19220,7 +20115,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -19430,22 +20325,13 @@
           "line": 11
         },
         {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
           "symbolName": "onCaravanLost",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanProgress",
@@ -19463,7 +20349,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanResult",
@@ -19499,7 +20385,16 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         },
         {
           "symbolName": "onChallengeResult",
@@ -19508,7 +20403,16 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -19517,7 +20421,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeStarted",
@@ -19526,7 +20430,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -19535,7 +20439,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChatMessage",
@@ -19769,7 +20673,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onLevelUp",
@@ -20318,7 +21222,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -20327,7 +21231,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -20336,7 +21240,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "onOfferRequest",
@@ -20979,38 +21883,6 @@
       ]
     },
     {
-      "prefix": "onCaravanDelivered",
-      "hits": [
-        {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "ChallengeBoss",
-          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        },
-        {
-          "symbolName": "onCaravanDelivered",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
-          "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 106
-        }
-      ]
-    },
-    {
       "prefix": "onCaravanLost",
       "hits": [
         {
@@ -21020,7 +21892,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanLost",
@@ -21029,7 +21901,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         },
         {
           "symbolName": "onCaravanLost",
@@ -21038,7 +21910,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 107
+          "line": 106
         }
       ]
     },
@@ -21084,7 +21956,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanRaided",
@@ -21093,7 +21965,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         },
         {
           "symbolName": "onCaravanRaided",
@@ -21102,7 +21974,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/QuestTaker.def",
-          "line": 108
+          "line": 107
         }
       ]
     },
@@ -21203,7 +22075,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
         },
         {
           "symbolName": "onChallengeBossKilled",
@@ -21212,7 +22084,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
         },
         {
           "symbolName": "onChallengeBossKilled",
@@ -21221,7 +22093,39 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 23
+          "line": 73
+        }
+      ]
+    },
+    {
+      "prefix": "onChallengeRefundDone",
+      "hits": [
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onChallengeRefundDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 75
         }
       ]
     },
@@ -21235,7 +22139,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
         },
         {
           "symbolName": "onChallengeResult",
@@ -21244,7 +22148,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
         },
         {
           "symbolName": "onChallengeResult",
@@ -21253,7 +22157,39 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 18
+          "line": 68
+        }
+      ]
+    },
+    {
+      "prefix": "onChallengeRewardDone",
+      "hits": [
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
+        },
+        {
+          "symbolName": "onChallengeRewardDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 76
         }
       ]
     },
@@ -21267,7 +22203,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -21276,7 +22212,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         },
         {
           "symbolName": "onChallengeSpaceReady",
@@ -21294,7 +22230,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 22
+          "line": 72
         }
       ]
     },
@@ -21308,7 +22244,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeStarted",
@@ -21317,7 +22253,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         },
         {
           "symbolName": "onChallengeStarted",
@@ -21326,7 +22262,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 17
+          "line": 67
         }
       ]
     },
@@ -21340,7 +22276,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -21349,7 +22285,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         },
         {
           "symbolName": "onChallengeTicketDone",
@@ -21367,7 +22303,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 24
+          "line": 74
         }
       ]
     },
@@ -22307,7 +23243,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onItemGained",
@@ -22316,7 +23252,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         },
         {
           "symbolName": "onItemGained",
@@ -22325,7 +23261,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/components/Inventory.def",
-          "line": 48
+          "line": 61
         }
       ]
     },
@@ -24669,7 +25605,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDamage",
@@ -24678,7 +25614,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         },
         {
           "symbolName": "onWorldBossDamage",
@@ -24696,7 +25632,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 26
+          "line": 78
         }
       ]
     },
@@ -24710,7 +25646,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -24719,7 +25655,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         },
         {
           "symbolName": "onWorldBossDefeated",
@@ -24737,7 +25673,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 27
+          "line": 79
         }
       ]
     },
@@ -24751,7 +25687,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -24760,7 +25696,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         },
         {
           "symbolName": "onWorldBossRewardDone",
@@ -24769,7 +25705,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 25
+          "line": 77
         }
       ]
     },
@@ -25305,6 +26241,42 @@
       "prefix": "pe",
       "hits": [
         {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
+        },
+        {
           "symbolName": "pendingMercHireId",
           "kind": "property",
           "section": null,
@@ -25359,6 +26331,42 @@
           "line": 8
         },
         {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
+        },
+        {
           "symbolName": "pendingMercHireId",
           "kind": "property",
           "section": null,
@@ -25413,6 +26421,42 @@
           "line": 8
         },
         {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
+        },
+        {
           "symbolName": "pendingMercHireId",
           "kind": "property",
           "section": null,
@@ -25465,6 +26509,134 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/PetKeeper.def",
           "line": 8
+        }
+      ]
+    },
+    {
+      "prefix": "pendingChallengeRefundGold",
+      "hits": [
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "pendingChallengeRefundGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "prefix": "pendingChallengeRefundId",
+      "hits": [
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        },
+        {
+          "symbolName": "pendingChallengeRefundId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "prefix": "pendingChallengeRewardGold",
+      "hits": [
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        },
+        {
+          "symbolName": "pendingChallengeRewardGold",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "prefix": "pendingChallengeRewardId",
+      "hits": [
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
+        },
+        {
+          "symbolName": "pendingChallengeRewardId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 41
         }
       ]
     },
@@ -27177,7 +28349,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -28320,7 +29492,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -29481,7 +30653,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStrengthenEquip",
@@ -33498,7 +34670,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStartChallenge",
@@ -33507,7 +34679,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         },
         {
           "symbolName": "reqStartChallenge",
@@ -33516,7 +34688,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 21
+          "line": 71
         }
       ]
     },
@@ -36154,6 +37326,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 46
         },
@@ -36255,6 +37436,15 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 27
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
         },
         {
           "symbolName": "value",
@@ -36399,6 +37589,15 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 27
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
         },
         {
           "symbolName": "value",
@@ -36591,6 +37790,15 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 46
         },
@@ -36692,6 +37900,15 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 27
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "ChallengeBoss",
+          "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
         },
         {
           "symbolName": "value",
@@ -36836,6 +38053,15 @@
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 27
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
+          "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+          "line": 35
         },
         {
           "symbolName": "value",
@@ -37099,7 +38325,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -37117,7 +38343,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -37135,7 +38361,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossReceiptId",
@@ -37167,7 +38393,7 @@
           "rootName": "Avatar",
           "rootDefFile": "templates/assets/scripts/entity_defs/Avatar.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossGrant",
@@ -37176,7 +38402,7 @@
           "rootName": "ChallengeBoss",
           "rootDefFile": "templates/assets/scripts/entity_defs/ChallengeBoss.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         },
         {
           "symbolName": "worldBossGrant",
@@ -37185,7 +38411,7 @@
           "rootName": "Monster",
           "rootDefFile": "templates/assets/scripts/entity_defs/Monster.def",
           "defFile": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-          "line": 31
+          "line": 85
         }
       ]
     },

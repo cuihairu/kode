@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 119,
-  "probeCount": 689055,
-  "hitCount": 41402,
-  "resolvedCount": 6782,
+  "fileCount": 120,
+  "probeCount": 709633,
+  "hitCount": 42663,
+  "resolvedCount": 6886,
   "files": [
     {
       "file": "templates/assets/scripts/base/Account.py",
@@ -351,11 +351,11 @@
     },
     {
       "file": "templates/assets/scripts/base/Avatar.py",
-      "probeCount": 249536,
-      "hitCount": 19412,
+      "probeCount": 254512,
+      "hitCount": 19626,
       "entries": [
         {
-          "line": 251,
+          "line": 252,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -432,7 +432,7 @@
           ]
         },
         {
-          "line": 261,
+          "line": 262,
           "call": {
             "methodName": "onTitleGained",
             "section": "ClientMethods"
@@ -499,7 +499,7 @@
           ]
         },
         {
-          "line": 366,
+          "line": 367,
           "call": {
             "methodName": "onReincarnateStart",
             "section": "ClientMethods"
@@ -546,7 +546,7 @@
           ]
         },
         {
-          "line": 530,
+          "line": 536,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -629,7 +629,7 @@
           ]
         },
         {
-          "line": 673,
+          "line": 679,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -681,7 +681,7 @@
           ]
         },
         {
-          "line": 691,
+          "line": 697,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -733,7 +733,7 @@
           ]
         },
         {
-          "line": 705,
+          "line": 711,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -785,7 +785,7 @@
           ]
         },
         {
-          "line": 960,
+          "line": 966,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -928,7 +928,7 @@
           ]
         },
         {
-          "line": 963,
+          "line": 969,
           "call": {
             "methodName": "onCaravanSpawned",
             "section": null
@@ -1051,7 +1051,7 @@
           ]
         },
         {
-          "line": 965,
+          "line": 971,
           "call": {
             "methodName": "startCaravan",
             "section": "CellMethods"
@@ -1234,7 +1234,7 @@
           ]
         },
         {
-          "line": 1049,
+          "line": 1055,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -1336,7 +1336,7 @@
           ]
         },
         {
-          "line": 1051,
+          "line": 1057,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -1575,7 +1575,7 @@
           ]
         },
         {
-          "line": 1063,
+          "line": 1069,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1921,7 +1921,7 @@
           ]
         },
         {
-          "line": 1075,
+          "line": 1081,
           "call": {
             "methodName": "startCaravan",
             "section": "CellMethods"
@@ -2104,7 +2104,7 @@
           ]
         },
         {
-          "line": 1088,
+          "line": 1094,
           "call": {
             "methodName": "onCaravanResult",
             "section": "ClientMethods"
@@ -2192,7 +2192,7 @@
           ]
         },
         {
-          "line": 1098,
+          "line": 1104,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -2421,7 +2421,7 @@
           ]
         },
         {
-          "line": 1114,
+          "line": 1120,
           "call": {
             "methodName": "onCaravanResult",
             "section": "ClientMethods"
@@ -2509,7 +2509,7 @@
           ]
         },
         {
-          "line": 1125,
+          "line": 1131,
           "call": {
             "methodName": "onCaravanResult",
             "section": "ClientMethods"
@@ -2597,7 +2597,7 @@
           ]
         },
         {
-          "line": 1133,
+          "line": 1139,
           "call": {
             "methodName": "onCaravanResult",
             "section": "ClientMethods"
@@ -2685,7 +2685,7 @@
           ]
         },
         {
-          "line": 1149,
+          "line": 1155,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -2949,7 +2949,7 @@
           ]
         },
         {
-          "line": 1159,
+          "line": 1165,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -3213,7 +3213,7 @@
           ]
         },
         {
-          "line": 1205,
+          "line": 1211,
           "call": {
             "methodName": "reqAcceptQuest",
             "section": null
@@ -3335,7 +3335,7 @@
           ]
         },
         {
-          "line": 1212,
+          "line": 1218,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -3447,7 +3447,7 @@
           ]
         },
         {
-          "line": 1244,
+          "line": 1250,
           "call": {
             "methodName": "onNpcSeen",
             "section": "ClientMethods"
@@ -3535,7 +3535,7 @@
           ]
         },
         {
-          "line": 1258,
+          "line": 1264,
           "call": {
             "methodName": "onNpcTalk",
             "section": "ClientMethods"
@@ -3623,7 +3623,7 @@
           ]
         },
         {
-          "line": 1332,
+          "line": 1338,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -3680,7 +3680,7 @@
           ]
         },
         {
-          "line": 1336,
+          "line": 1342,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -3737,7 +3737,7 @@
           ]
         },
         {
-          "line": 1346,
+          "line": 1352,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -3910,7 +3910,7 @@
           ]
         },
         {
-          "line": 1357,
+          "line": 1363,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -4078,7 +4078,7 @@
           ]
         },
         {
-          "line": 1362,
+          "line": 1368,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -4210,7 +4210,7 @@
           ]
         },
         {
-          "line": 1397,
+          "line": 1403,
           "call": {
             "methodName": "onMailResult",
             "section": "ClientMethods"
@@ -4425,7 +4425,7 @@
           ]
         },
         {
-          "line": 1476,
+          "line": 1482,
           "call": {
             "methodName": "mailTakeItems",
             "section": "CellMethods"
@@ -4498,7 +4498,7 @@
           ]
         },
         {
-          "line": 1543,
+          "line": 1551,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -4571,7 +4571,7 @@
           ]
         },
         {
-          "line": 1600,
+          "line": 1608,
           "call": {
             "methodName": "onMailHeader",
             "section": "ClientMethods"
@@ -4762,7 +4762,7 @@
           ]
         },
         {
-          "line": 1605,
+          "line": 1613,
           "call": {
             "methodName": "onMailList",
             "section": "ClientMethods"
@@ -4895,7 +4895,7 @@
           ]
         },
         {
-          "line": 1715,
+          "line": 1724,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -5003,7 +5003,7 @@
           ]
         },
         {
-          "line": 1872,
+          "line": 1881,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -5085,7 +5085,7 @@
           ]
         },
         {
-          "line": 1881,
+          "line": 1890,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -5318,7 +5318,7 @@
           ]
         },
         {
-          "line": 1884,
+          "line": 1893,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -5609,7 +5609,7 @@
           ]
         },
         {
-          "line": 1889,
+          "line": 1898,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -5945,7 +5945,7 @@
           ]
         },
         {
-          "line": 1903,
+          "line": 1912,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -5975,7 +5975,7 @@
           ]
         },
         {
-          "line": 1919,
+          "line": 1928,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -6027,7 +6027,7 @@
           ]
         },
         {
-          "line": 1924,
+          "line": 1933,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -6057,7 +6057,7 @@
           ]
         },
         {
-          "line": 1928,
+          "line": 1937,
           "call": {
             "methodName": "reqDeleteMail",
             "section": null
@@ -6184,7 +6184,7 @@
           ]
         },
         {
-          "line": 1933,
+          "line": 1942,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -6214,7 +6214,7 @@
           ]
         },
         {
-          "line": 1946,
+          "line": 1955,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -6244,7 +6244,7 @@
           ]
         },
         {
-          "line": 2049,
+          "line": 2058,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -6374,7 +6374,7 @@
           ]
         },
         {
-          "line": 2060,
+          "line": 2069,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -6632,7 +6632,7 @@
           ]
         },
         {
-          "line": 2083,
+          "line": 2092,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -6667,7 +6667,7 @@
           ]
         },
         {
-          "line": 2108,
+          "line": 2117,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -6702,7 +6702,7 @@
           ]
         },
         {
-          "line": 2130,
+          "line": 2139,
           "call": {
             "methodName": "containerTakeFromBag",
             "section": "CellMethods"
@@ -6831,7 +6831,7 @@
           ]
         },
         {
-          "line": 2158,
+          "line": 2167,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -7026,7 +7026,7 @@
           ]
         },
         {
-          "line": 2179,
+          "line": 2188,
           "call": {
             "methodName": "containerGrantItems",
             "section": "CellMethods"
@@ -7170,7 +7170,7 @@
           ]
         },
         {
-          "line": 2208,
+          "line": 2217,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -7360,7 +7360,7 @@
           ]
         },
         {
-          "line": 2286,
+          "line": 2295,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7549,7 +7549,7 @@
           ]
         },
         {
-          "line": 2304,
+          "line": 2313,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7733,7 +7733,7 @@
           ]
         },
         {
-          "line": 2310,
+          "line": 2319,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7922,7 +7922,7 @@
           ]
         },
         {
-          "line": 2327,
+          "line": 2336,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -7989,7 +7989,7 @@
           ]
         },
         {
-          "line": 2342,
+          "line": 2351,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -8168,7 +8168,7 @@
           ]
         },
         {
-          "line": 2347,
+          "line": 2356,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -8342,7 +8342,7 @@
           ]
         },
         {
-          "line": 2353,
+          "line": 2362,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -8521,7 +8521,7 @@
           ]
         },
         {
-          "line": 2357,
+          "line": 2366,
           "call": {
             "methodName": "reqContainerTake",
             "section": null
@@ -8615,7 +8615,7 @@
           ]
         },
         {
-          "line": 2361,
+          "line": 2370,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -8677,7 +8677,7 @@
           ]
         },
         {
-          "line": 2378,
+          "line": 2387,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -8739,7 +8739,7 @@
           ]
         },
         {
-          "line": 2533,
+          "line": 2542,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -8811,7 +8811,7 @@
           ]
         },
         {
-          "line": 2538,
+          "line": 2547,
           "call": {
             "methodName": "reqRankSubmit",
             "section": null
@@ -8841,7 +8841,7 @@
           ]
         },
         {
-          "line": 2549,
+          "line": 2558,
           "call": {
             "methodName": "reqArenaEnter",
             "section": null
@@ -8871,7 +8871,7 @@
           ]
         },
         {
-          "line": 2561,
+          "line": 2570,
           "call": {
             "methodName": "setupMazePlayer",
             "section": "CellMethods"
@@ -9003,7 +9003,253 @@
           ]
         },
         {
-          "line": 2609,
+          "line": 2619,
+          "call": {
+            "methodName": "challengeRefund",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def challengeRefund(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 83,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 2674,
+          "call": {
+            "methodName": "challengeRewardGrant",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def challengeRewardGrant(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 84,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 2731,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -9033,7 +9279,7 @@
           ]
         },
         {
-          "line": 2650,
+          "line": 2772,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -9147,7 +9393,7 @@
           ]
         },
         {
-          "line": 2660,
+          "line": 2782,
           "call": {
             "methodName": "reqGoto",
             "section": "CellMethods"
@@ -9177,7 +9423,7 @@
           ]
         },
         {
-          "line": 2661,
+          "line": 2783,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -9259,7 +9505,7 @@
           ]
         },
         {
-          "line": 2700,
+          "line": 2822,
           "call": {
             "methodName": "castSkill",
             "section": "CellMethods"
@@ -9326,7 +9572,7 @@
           ]
         },
         {
-          "line": 2732,
+          "line": 2854,
           "call": {
             "methodName": "applyPassiveSkill",
             "section": "CellMethods"
@@ -9393,7 +9639,7 @@
           ]
         },
         {
-          "line": 2802,
+          "line": 2924,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -9430,7 +9676,7 @@
           ]
         },
         {
-          "line": 2807,
+          "line": 2929,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -9467,7 +9713,7 @@
           ]
         },
         {
-          "line": 2816,
+          "line": 2938,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -9504,7 +9750,7 @@
           ]
         },
         {
-          "line": 2821,
+          "line": 2943,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -9541,7 +9787,7 @@
           ]
         },
         {
-          "line": 2833,
+          "line": 2955,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -9578,7 +9824,7 @@
           ]
         },
         {
-          "line": 2872,
+          "line": 2994,
           "call": {
             "methodName": "activityMultChanged",
             "section": null
@@ -9706,7 +9952,7 @@
           ]
         },
         {
-          "line": 2942,
+          "line": 3064,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -9884,7 +10130,7 @@
           ]
         },
         {
-          "line": 2943,
+          "line": 3065,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -10046,7 +10292,7 @@
           ]
         },
         {
-          "line": 2945,
+          "line": 3067,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -10224,7 +10470,7 @@
           ]
         },
         {
-          "line": 2954,
+          "line": 3076,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -10397,7 +10643,7 @@
           ]
         },
         {
-          "line": 2955,
+          "line": 3077,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -10554,7 +10800,7 @@
           ]
         },
         {
-          "line": 2957,
+          "line": 3079,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -10727,7 +10973,7 @@
           ]
         },
         {
-          "line": 3052,
+          "line": 3174,
           "call": {
             "methodName": "onRankBoard",
             "section": "ClientMethods"
@@ -10891,7 +11137,7 @@
           ]
         },
         {
-          "line": 3061,
+          "line": 3183,
           "call": {
             "methodName": "onRankSelf",
             "section": "ClientMethods"
@@ -11091,7 +11337,7 @@
           ]
         },
         {
-          "line": 3091,
+          "line": 3213,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -11301,7 +11547,7 @@
           ]
         },
         {
-          "line": 3115,
+          "line": 3237,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -11566,7 +11812,7 @@
           ]
         },
         {
-          "line": 3264,
+          "line": 3386,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -11766,7 +12012,7 @@
           ]
         },
         {
-          "line": 3303,
+          "line": 3425,
           "call": {
             "methodName": "onMonthlyCardResult",
             "section": "ClientMethods"
@@ -11984,7 +12230,7 @@
           ]
         },
         {
-          "line": 3312,
+          "line": 3434,
           "call": {
             "methodName": "onMonthlyRewardResult",
             "section": "ClientMethods"
@@ -12212,7 +12458,7 @@
           ]
         },
         {
-          "line": 3322,
+          "line": 3444,
           "call": {
             "methodName": "onFirstRechargeResult",
             "section": "ClientMethods"
@@ -12420,7 +12666,7 @@
           ]
         },
         {
-          "line": 3347,
+          "line": 3469,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -12630,7 +12876,7 @@
           ]
         },
         {
-          "line": 3405,
+          "line": 3527,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -12865,7 +13111,7 @@
           ]
         },
         {
-          "line": 3448,
+          "line": 3570,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -13058,7 +13304,7 @@
           ]
         },
         {
-          "line": 3477,
+          "line": 3599,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -13185,7 +13431,7 @@
           ]
         },
         {
-          "line": 3497,
+          "line": 3619,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -13287,7 +13533,7 @@
           ]
         },
         {
-          "line": 3724,
+          "line": 3846,
           "call": {
             "methodName": "onChatMessage",
             "section": null
@@ -13334,7 +13580,7 @@
           ]
         },
         {
-          "line": 3770,
+          "line": 3892,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -13624,7 +13870,7 @@
           ]
         },
         {
-          "line": 3778,
+          "line": 3900,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -13894,7 +14140,7 @@
           ]
         },
         {
-          "line": 3797,
+          "line": 3919,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -14204,7 +14450,7 @@
           ]
         },
         {
-          "line": 3823,
+          "line": 3945,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -14389,7 +14635,7 @@
           ]
         },
         {
-          "line": 3914,
+          "line": 4036,
           "call": {
             "methodName": "dismissMerc",
             "section": "CellMethods"
@@ -14456,7 +14702,7 @@
           ]
         },
         {
-          "line": 3965,
+          "line": 4087,
           "call": {
             "methodName": "mercHireCost",
             "section": "CellMethods"
@@ -14629,7 +14875,7 @@
           ]
         },
         {
-          "line": 4005,
+          "line": 4127,
           "call": {
             "methodName": "summonMerc",
             "section": "CellMethods"
@@ -14696,7 +14942,7 @@
           ]
         },
         {
-          "line": 4018,
+          "line": 4140,
           "call": {
             "methodName": "summonMerc",
             "section": "CellMethods"
@@ -14918,7 +15164,7 @@
           ]
         },
         {
-          "line": 4042,
+          "line": 4164,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -15138,7 +15384,7 @@
           ]
         },
         {
-          "line": 4044,
+          "line": 4166,
           "call": {
             "methodName": "onAchievementUnlocked",
             "section": "ClientMethods"
@@ -15240,7 +15486,7 @@
           ]
         },
         {
-          "line": 4046,
+          "line": 4168,
           "call": {
             "methodName": "onTitleGained",
             "section": "ClientMethods"
@@ -15312,7 +15558,7 @@
           ]
         },
         {
-          "line": 4052,
+          "line": 4174,
           "call": {
             "methodName": "onAchievementBook",
             "section": "ClientMethods"
@@ -15449,7 +15695,7 @@
           ]
         },
         {
-          "line": 4070,
+          "line": 4192,
           "call": {
             "methodName": "onChallengeSpaceReady",
             "section": null
@@ -15462,7 +15708,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 22,
+              "line": 72,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -15576,7 +15822,7 @@
           ]
         },
         {
-          "line": 4075,
+          "line": 4197,
           "call": {
             "methodName": "onChallengeTicketDone",
             "section": null
@@ -15590,7 +15836,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 24,
+              "line": 74,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -15694,7 +15940,7 @@
           ]
         },
         {
-          "line": 4085,
+          "line": 4207,
           "call": {
             "methodName": "onWorldBossDamage",
             "section": null
@@ -15707,7 +15953,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 26,
+              "line": 78,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -15841,7 +16087,7 @@
           ]
         },
         {
-          "line": 4090,
+          "line": 4212,
           "call": {
             "methodName": "onWorldBossDefeated",
             "section": null
@@ -15852,7 +16098,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 27,
+              "line": 79,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -15871,7 +16117,7 @@
           ]
         },
         {
-          "line": 4129,
+          "line": 4256,
           "call": {
             "methodName": "onChallengeResult",
             "section": "ClientMethods"
@@ -15887,7 +16133,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 18,
+              "line": 68,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -16126,7 +16372,7 @@
           ]
         },
         {
-          "line": 4159,
+          "line": 4285,
           "call": {
             "methodName": "worldBossGrant",
             "section": "CellMethods"
@@ -16140,7 +16386,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 31,
+              "line": 85,
               "section": "CellMethods",
               "exposed": false
             }
@@ -16319,7 +16565,7 @@
           ]
         },
         {
-          "line": 4223,
+          "line": 4349,
           "call": {
             "methodName": "onPartyInvite",
             "section": null
@@ -16533,7 +16779,7 @@
           ]
         },
         {
-          "line": 4280,
+          "line": 4406,
           "call": {
             "methodName": "onPartyStartVote",
             "section": null
@@ -16605,7 +16851,7 @@
           ]
         },
         {
-          "line": 4327,
+          "line": 4453,
           "call": {
             "methodName": "bountyEscrow",
             "section": "CellMethods"
@@ -16808,7 +17054,7 @@
           ]
         },
         {
-          "line": 4333,
+          "line": 4459,
           "call": {
             "methodName": "onBountyResult",
             "section": "ClientMethods"
@@ -16931,7 +17177,7 @@
           ]
         },
         {
-          "line": 4350,
+          "line": 4476,
           "call": {
             "methodName": "bountyEscrow",
             "section": "CellMethods"
@@ -17184,7 +17430,7 @@
           ]
         },
         {
-          "line": 4406,
+          "line": 4532,
           "call": {
             "methodName": "onBountyKill",
             "section": null
@@ -17289,7 +17535,7 @@
           ]
         },
         {
-          "line": 4415,
+          "line": 4541,
           "call": {
             "methodName": "onBountyPaid",
             "section": null
@@ -17387,7 +17633,7 @@
           ]
         },
         {
-          "line": 4417,
+          "line": 4543,
           "call": {
             "methodName": "bountyPay",
             "section": "CellMethods"
@@ -17565,7 +17811,7 @@
           ]
         },
         {
-          "line": 4426,
+          "line": 4552,
           "call": {
             "methodName": "onBountyPaid",
             "section": null
@@ -17688,7 +17934,7 @@
           ]
         },
         {
-          "line": 4436,
+          "line": 4562,
           "call": {
             "methodName": "onBountyPaid",
             "section": null
@@ -17901,7 +18147,7 @@
           ]
         },
         {
-          "line": 4457,
+          "line": 4583,
           "call": {
             "methodName": "setFlySpeed",
             "section": "CellMethods"
@@ -17958,7 +18204,7 @@
           ]
         },
         {
-          "line": 4600,
+          "line": 4726,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -18291,7 +18537,7 @@
           ]
         },
         {
-          "line": 4612,
+          "line": 4738,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -18439,7 +18685,7 @@
           ]
         },
         {
-          "line": 4617,
+          "line": 4743,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -18732,7 +18978,7 @@
           ]
         },
         {
-          "line": 4619,
+          "line": 4745,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -19055,7 +19301,7 @@
           ]
         },
         {
-          "line": 4623,
+          "line": 4749,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -19388,7 +19634,7 @@
           ]
         },
         {
-          "line": 4660,
+          "line": 4786,
           "call": {
             "methodName": "equipSeedItems",
             "section": "CellMethods"
@@ -19521,7 +19767,7 @@
           ]
         },
         {
-          "line": 4661,
+          "line": 4787,
           "call": {
             "methodName": "equipSeedItems",
             "section": "CellMethods"
@@ -19699,7 +19945,7 @@
           ]
         },
         {
-          "line": 4666,
+          "line": 4792,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -19884,7 +20130,7 @@
           ]
         },
         {
-          "line": 4671,
+          "line": 4797,
           "call": {
             "methodName": "reqDepotDeposit",
             "section": null
@@ -20017,7 +20263,7 @@
           ]
         },
         {
-          "line": 4679,
+          "line": 4805,
           "call": {
             "methodName": "reqDepotWithdraw",
             "section": null
@@ -20214,7 +20460,7 @@
           ]
         },
         {
-          "line": 4685,
+          "line": 4811,
           "call": {
             "methodName": "reqForgeEquip",
             "section": null
@@ -20312,7 +20558,7 @@
           ]
         },
         {
-          "line": 4699,
+          "line": 4825,
           "call": {
             "methodName": "reqEquipWear",
             "section": null
@@ -20525,7 +20771,7 @@
           ]
         },
         {
-          "line": 4711,
+          "line": 4837,
           "call": {
             "methodName": "reqStrengthenEquip",
             "section": null
@@ -20677,7 +20923,7 @@
           ]
         },
         {
-          "line": 4724,
+          "line": 4850,
           "call": {
             "methodName": "reqStrengthenEquip",
             "section": null
@@ -20829,7 +21075,7 @@
           ]
         },
         {
-          "line": 4735,
+          "line": 4861,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -21002,7 +21248,7 @@
           ]
         },
         {
-          "line": 4743,
+          "line": 4869,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -21175,7 +21421,7 @@
           ]
         },
         {
-          "line": 4756,
+          "line": 4882,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -21348,7 +21594,7 @@
           ]
         },
         {
-          "line": 4765,
+          "line": 4891,
           "call": {
             "methodName": "reqUnsocketGem",
             "section": null
@@ -21516,7 +21762,7 @@
           ]
         },
         {
-          "line": 4795,
+          "line": 4921,
           "call": {
             "methodName": "reqPractice",
             "section": null
@@ -21546,7 +21792,7 @@
           ]
         },
         {
-          "line": 4798,
+          "line": 4924,
           "call": {
             "methodName": "reqWearTitle",
             "section": null
@@ -21583,7 +21829,7 @@
           ]
         },
         {
-          "line": 4837,
+          "line": 4966,
           "call": {
             "methodName": "reqSetAppearance",
             "section": null
@@ -21765,7 +22011,7 @@
           ]
         },
         {
-          "line": 4840,
+          "line": 4969,
           "call": {
             "methodName": "reqWearCostume",
             "section": null
@@ -21802,7 +22048,7 @@
           ]
         },
         {
-          "line": 4842,
+          "line": 4971,
           "call": {
             "methodName": "reqWearCostume",
             "section": null
@@ -21839,7 +22085,7 @@
           ]
         },
         {
-          "line": 4879,
+          "line": 5008,
           "call": {
             "methodName": "onBuyResult",
             "section": "ClientMethods"
@@ -21922,7 +22168,7 @@
           ]
         },
         {
-          "line": 4892,
+          "line": 5021,
           "call": {
             "methodName": "mallBuy",
             "section": "CellMethods"
@@ -22172,7 +22418,7 @@
           ]
         },
         {
-          "line": 4908,
+          "line": 5037,
           "call": {
             "methodName": "onMallGoods",
             "section": "ClientMethods"
@@ -22311,7 +22557,7 @@
           ]
         },
         {
-          "line": 4936,
+          "line": 5065,
           "call": {
             "methodName": "onBuyResult",
             "section": "ClientMethods"
@@ -22459,7 +22705,7 @@
           ]
         },
         {
-          "line": 4987,
+          "line": 5116,
           "call": {
             "methodName": "mallSeedGold",
             "section": "CellMethods"
@@ -22591,7 +22837,7 @@
           ]
         },
         {
-          "line": 4990,
+          "line": 5119,
           "call": {
             "methodName": "reqMallGoods",
             "section": null
@@ -22708,7 +22954,7 @@
           ]
         },
         {
-          "line": 5001,
+          "line": 5130,
           "call": {
             "methodName": "mallSeedGold",
             "section": "CellMethods"
@@ -22840,7 +23086,7 @@
           ]
         },
         {
-          "line": 5004,
+          "line": 5133,
           "call": {
             "methodName": "reqBuyGoods",
             "section": null
@@ -22957,7 +23203,7 @@
           ]
         },
         {
-          "line": 5007,
+          "line": 5136,
           "call": {
             "methodName": "reqBuyGoods",
             "section": null
@@ -23074,7 +23320,7 @@
           ]
         },
         {
-          "line": 5010,
+          "line": 5139,
           "call": {
             "methodName": "reqMallGoods",
             "section": null
@@ -23191,7 +23437,7 @@
           ]
         },
         {
-          "line": 5042,
+          "line": 5171,
           "call": {
             "methodName": "reqAddFriend",
             "section": null
@@ -23273,7 +23519,7 @@
           ]
         },
         {
-          "line": 5083,
+          "line": 5212,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -23303,7 +23549,7 @@
           ]
         },
         {
-          "line": 5088,
+          "line": 5217,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -23333,7 +23579,7 @@
           ]
         },
         {
-          "line": 5109,
+          "line": 5238,
           "call": {
             "methodName": "reqPartyInvite",
             "section": null
@@ -23425,7 +23671,7 @@
           ]
         },
         {
-          "line": 5114,
+          "line": 5243,
           "call": {
             "methodName": "reqSetLootMode",
             "section": null
@@ -23592,7 +23838,7 @@
           ]
         },
         {
-          "line": 5115,
+          "line": 5244,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -23925,7 +24171,7 @@
           ]
         },
         {
-          "line": 5116,
+          "line": 5245,
           "call": {
             "methodName": "reqPartyStart",
             "section": null
@@ -23955,7 +24201,7 @@
           ]
         },
         {
-          "line": 5140,
+          "line": 5269,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -24150,7 +24396,7 @@
           ]
         },
         {
-          "line": 5151,
+          "line": 5280,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -24243,7 +24489,7 @@
           ]
         },
         {
-          "line": 5159,
+          "line": 5288,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -24383,7 +24629,7 @@
           ]
         },
         {
-          "line": 5174,
+          "line": 5303,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -24476,7 +24722,7 @@
           ]
         },
         {
-          "line": 5180,
+          "line": 5309,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -24569,7 +24815,7 @@
           ]
         },
         {
-          "line": 5217,
+          "line": 5346,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -24744,7 +24990,7 @@
           ]
         },
         {
-          "line": 5284,
+          "line": 5413,
           "call": {
             "methodName": "reqChoosePath",
             "section": null
@@ -24866,7 +25112,7 @@
           ]
         },
         {
-          "line": 5334,
+          "line": 5463,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -24996,7 +25242,7 @@
           ]
         },
         {
-          "line": 5345,
+          "line": 5474,
           "call": {
             "methodName": "reqTemperBody",
             "section": null
@@ -25026,7 +25272,7 @@
           ]
         },
         {
-          "line": 5350,
+          "line": 5479,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -25156,7 +25402,7 @@
           ]
         },
         {
-          "line": 5356,
+          "line": 5485,
           "call": {
             "methodName": "reqTemperBody",
             "section": null
@@ -25186,7 +25432,7 @@
           ]
         },
         {
-          "line": 5398,
+          "line": 5527,
           "call": {
             "methodName": "receiveDamage",
             "section": "CellMethods"
@@ -25354,7 +25600,7 @@
           ]
         },
         {
-          "line": 5456,
+          "line": 5585,
           "call": {
             "methodName": "reqSeizeBody",
             "section": "CellMethods"
@@ -25421,7 +25667,7 @@
           ]
         },
         {
-          "line": 5458,
+          "line": 5587,
           "call": {
             "methodName": "reqSeizeBodyRelay",
             "section": "CellMethods"
@@ -25661,7 +25907,7 @@
           ]
         },
         {
-          "line": 5467,
+          "line": 5596,
           "call": {
             "methodName": "reqSeizeBodyRelay",
             "section": "CellMethods"
@@ -25881,7 +26127,7 @@
           ]
         },
         {
-          "line": 5478,
+          "line": 5607,
           "call": {
             "methodName": "seizeVerdictRelay",
             "section": "CellMethods"
@@ -26009,7 +26255,7 @@
           ]
         },
         {
-          "line": 5485,
+          "line": 5614,
           "call": {
             "methodName": "onBodySeized",
             "section": "ClientMethods"
@@ -26172,7 +26418,7 @@
           ]
         },
         {
-          "line": 5487,
+          "line": 5616,
           "call": {
             "methodName": "seizeVerdictRelay",
             "section": "CellMethods"
@@ -26300,7 +26546,7 @@
           ]
         },
         {
-          "line": 5502,
+          "line": 5631,
           "call": {
             "methodName": "onSeizeResult",
             "section": "ClientMethods"
@@ -26337,7 +26583,7 @@
           ]
         },
         {
-          "line": 5509,
+          "line": 5638,
           "call": {
             "methodName": "onSeizeResult",
             "section": "ClientMethods"
@@ -26374,7 +26620,7 @@
           ]
         },
         {
-          "line": 5584,
+          "line": 5713,
           "call": {
             "methodName": "reqDaoProposalGate",
             "section": "CellMethods"
@@ -26532,7 +26778,7 @@
           ]
         },
         {
-          "line": 5589,
+          "line": 5718,
           "call": {
             "methodName": "reqDaoProposalRelay",
             "section": "CellMethods"
@@ -26723,7 +26969,7 @@
           ]
         },
         {
-          "line": 5613,
+          "line": 5742,
           "call": {
             "methodName": "onDaoPartnerReply",
             "section": null
@@ -26901,7 +27147,7 @@
           ]
         },
         {
-          "line": 5697,
+          "line": 5826,
           "call": {
             "methodName": "reqDaoProposalRelay",
             "section": "CellMethods"
@@ -27117,7 +27363,7 @@
           ]
         },
         {
-          "line": 5739,
+          "line": 5868,
           "call": {
             "methodName": "onDaoProposal",
             "section": null
@@ -27391,7 +27637,7 @@
           ]
         },
         {
-          "line": 5946,
+          "line": 6075,
           "call": {
             "methodName": "reqDaoProposal",
             "section": "CellMethods"
@@ -27483,7 +27729,7 @@
           ]
         },
         {
-          "line": 6082,
+          "line": 6211,
           "call": {
             "methodName": "onTradeInvite",
             "section": null
@@ -27697,7 +27943,7 @@
           ]
         },
         {
-          "line": 6090,
+          "line": 6219,
           "call": {
             "methodName": "onTradeSettled",
             "section": null
@@ -27825,7 +28071,7 @@
           ]
         },
         {
-          "line": 6118,
+          "line": 6247,
           "call": {
             "methodName": "bountyPay",
             "section": "CellMethods"
@@ -28028,7 +28274,7 @@
           ]
         },
         {
-          "line": 6149,
+          "line": 6278,
           "call": {
             "methodName": "onCostumeGained",
             "section": "ClientMethods"
@@ -28113,153 +28359,16 @@
       "entries": []
     },
     {
+      "file": "templates/assets/scripts/base/ChallengeBoss.py",
+      "probeCount": 247,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
       "file": "templates/assets/scripts/base/ChallengeMgr.py",
-      "probeCount": 13283,
-      "hitCount": 1295,
-      "entries": [
-        {
-          "line": 293,
-          "call": {
-            "methodName": "failChallenge",
-            "section": null
-          },
-          "help": {
-            "label": "def failChallenge(self, arg1: int)",
-            "parameters": [
-              "arg1: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
-            "definition": {
-              "file": "templates/assets/scripts/entity_defs/ChallengeMgr.def",
-              "line": 7,
-              "section": "BaseMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 30,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 31,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 32,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 33,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 34,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 35,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 36,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 37,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 38,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 43,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 44,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 45,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 46,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 47,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 48,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 49,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 50,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 51,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 52,
-              "activeArgument": 1,
-              "activeParameter": 0
-            },
-            {
-              "character": 53,
-              "activeArgument": 1,
-              "activeParameter": 0
-            }
-          ]
-        }
-      ]
+      "probeCount": 22993,
+      "hitCount": 2122,
+      "entries": []
     },
     {
       "file": "templates/assets/scripts/base/Equipment.py",
@@ -29323,7 +29432,7 @@
     },
     {
       "file": "templates/assets/scripts/bots/Avatar.py",
-      "probeCount": 28828,
+      "probeCount": 28727,
       "hitCount": 453,
       "entries": [
         {
@@ -29494,7 +29603,7 @@
           ]
         },
         {
-          "line": 126,
+          "line": 124,
           "call": {
             "methodName": "reqFashionDrill",
             "section": "BaseMethods"
@@ -29512,19 +29621,19 @@
           },
           "activations": [
             {
-              "character": 28,
+              "character": 29,
               "activeArgument": 0,
               "activeParameter": 0
             },
             {
-              "character": 29,
+              "character": 30,
               "activeArgument": 0,
               "activeParameter": 0
             }
           ]
         },
         {
-          "line": 134,
+          "line": 132,
           "call": {
             "methodName": "reqMallDrill",
             "section": "BaseMethods"
@@ -29554,7 +29663,7 @@
           ]
         },
         {
-          "line": 142,
+          "line": 140,
           "call": {
             "methodName": "reqPathDrill",
             "section": "BaseMethods"
@@ -29584,7 +29693,7 @@
           ]
         },
         {
-          "line": 150,
+          "line": 148,
           "call": {
             "methodName": "reqReincarnateDrill",
             "section": "BaseMethods"
@@ -29614,7 +29723,7 @@
           ]
         },
         {
-          "line": 158,
+          "line": 156,
           "call": {
             "methodName": "reqSeizeBodyDrill",
             "section": "BaseMethods"
@@ -29644,7 +29753,7 @@
           ]
         },
         {
-          "line": 166,
+          "line": 164,
           "call": {
             "methodName": "reqDaoPartnerDrill",
             "section": "BaseMethods"
@@ -29674,7 +29783,7 @@
           ]
         },
         {
-          "line": 178,
+          "line": 176,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -29791,7 +29900,7 @@
           ]
         },
         {
-          "line": 199,
+          "line": 197,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -29821,7 +29930,7 @@
           ]
         },
         {
-          "line": 201,
+          "line": 199,
           "call": {
             "methodName": "reqQuestDrill",
             "section": "BaseMethods"
@@ -29851,7 +29960,7 @@
           ]
         },
         {
-          "line": 204,
+          "line": 202,
           "call": {
             "methodName": "reqNpcDrill",
             "section": "BaseMethods"
@@ -29881,7 +29990,7 @@
           ]
         },
         {
-          "line": 217,
+          "line": 215,
           "call": {
             "methodName": "reqPlaceFormation",
             "section": "BaseMethods"
@@ -30125,7 +30234,7 @@
           ]
         },
         {
-          "line": 223,
+          "line": 221,
           "call": {
             "methodName": "reqSectChat",
             "section": "BaseMethods"
@@ -30352,7 +30461,7 @@
           ]
         },
         {
-          "line": 229,
+          "line": 227,
           "call": {
             "methodName": "reqSectRankDrill",
             "section": "BaseMethods"
@@ -30382,7 +30491,7 @@
           ]
         },
         {
-          "line": 234,
+          "line": 232,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -30412,7 +30521,7 @@
           ]
         },
         {
-          "line": 246,
+          "line": 244,
           "call": {
             "methodName": "reqAdoptPet",
             "section": "BaseMethods"
@@ -30639,7 +30748,7 @@
           ]
         },
         {
-          "line": 247,
+          "line": 245,
           "call": {
             "methodName": "reqForgeTalisman",
             "section": "BaseMethods"
@@ -30669,7 +30778,7 @@
           ]
         },
         {
-          "line": 255,
+          "line": 253,
           "call": {
             "methodName": "reqJoinSectByName",
             "section": "BaseMethods"
@@ -30756,7 +30865,7 @@
           ]
         },
         {
-          "line": 266,
+          "line": 264,
           "call": {
             "methodName": "reqSummonPet",
             "section": "BaseMethods"
@@ -30823,7 +30932,7 @@
           ]
         },
         {
-          "line": 277,
+          "line": 275,
           "call": {
             "methodName": "reqUseTalisman",
             "section": "BaseMethods"
@@ -30915,7 +31024,7 @@
           ]
         },
         {
-          "line": 287,
+          "line": 285,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -30945,7 +31054,7 @@
           ]
         },
         {
-          "line": 290,
+          "line": 288,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -31062,7 +31171,7 @@
           ]
         },
         {
-          "line": 335,
+          "line": 333,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -31119,7 +31228,7 @@
           ]
         },
         {
-          "line": 363,
+          "line": 361,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -31149,7 +31258,7 @@
           ]
         },
         {
-          "line": 366,
+          "line": 364,
           "call": {
             "methodName": "reqContainerDrill",
             "section": "BaseMethods"
@@ -31179,7 +31288,7 @@
           ]
         },
         {
-          "line": 372,
+          "line": 370,
           "call": {
             "methodName": "reqSkillDrill",
             "section": "BaseMethods"
@@ -31209,7 +31318,7 @@
           ]
         },
         {
-          "line": 378,
+          "line": 376,
           "call": {
             "methodName": "reqActivityDrill",
             "section": "BaseMethods"
@@ -31239,7 +31348,7 @@
           ]
         },
         {
-          "line": 384,
+          "line": 382,
           "call": {
             "methodName": "reqChatDrill",
             "section": "BaseMethods"
@@ -31269,7 +31378,7 @@
           ]
         },
         {
-          "line": 387,
+          "line": 385,
           "call": {
             "methodName": "reqFriendDrill",
             "section": "BaseMethods"
@@ -31299,7 +31408,7 @@
           ]
         },
         {
-          "line": 390,
+          "line": 388,
           "call": {
             "methodName": "reqPartyDrill",
             "section": "BaseMethods"
@@ -31329,7 +31438,7 @@
           ]
         },
         {
-          "line": 396,
+          "line": 394,
           "call": {
             "methodName": "reqEquipDrill",
             "section": "BaseMethods"
@@ -31359,7 +31468,7 @@
           ]
         },
         {
-          "line": 402,
+          "line": 400,
           "call": {
             "methodName": "reqTitleDrill",
             "section": "BaseMethods"
@@ -31389,7 +31498,7 @@
           ]
         },
         {
-          "line": 409,
+          "line": 407,
           "call": {
             "methodName": "reqFashionDrill",
             "section": "BaseMethods"
@@ -31419,7 +31528,7 @@
           ]
         },
         {
-          "line": 415,
+          "line": 413,
           "call": {
             "methodName": "reqRankDrill",
             "section": "BaseMethods"
@@ -31449,7 +31558,7 @@
           ]
         },
         {
-          "line": 539,
+          "line": 537,
           "call": {
             "methodName": "reqDaoPartnerReply",
             "section": "BaseMethods"
@@ -31547,7 +31656,7 @@
           ]
         },
         {
-          "line": 555,
+          "line": 553,
           "call": {
             "methodName": "reqPartyReply",
             "section": "BaseMethods"
@@ -31630,7 +31739,7 @@
           ]
         },
         {
-          "line": 570,
+          "line": 568,
           "call": {
             "methodName": "reqPartyStartReply",
             "section": "BaseMethods"
@@ -31713,7 +31822,7 @@
           ]
         },
         {
-          "line": 588,
+          "line": 586,
           "call": {
             "methodName": "reqReincarnate",
             "section": "BaseMethods"
@@ -31743,7 +31852,7 @@
           ]
         },
         {
-          "line": 629,
+          "line": 627,
           "call": {
             "methodName": "reqTradeReply",
             "section": "BaseMethods"
@@ -31865,8 +31974,8 @@
     },
     {
       "file": "templates/assets/scripts/cell/Avatar.py",
-      "probeCount": 50913,
-      "hitCount": 2733,
+      "probeCount": 52356,
+      "hitCount": 2821,
       "entries": [
         {
           "line": 117,
@@ -32730,7 +32839,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -35863,7 +35972,7 @@
           ]
         },
         {
-          "line": 768,
+          "line": 769,
           "call": {
             "methodName": "onTradeSettled",
             "section": "BaseMethods"
@@ -35946,7 +36055,7 @@
           ]
         },
         {
-          "line": 774,
+          "line": 775,
           "call": {
             "methodName": "onTradeSettled",
             "section": "BaseMethods"
@@ -36029,7 +36138,7 @@
           ]
         },
         {
-          "line": 796,
+          "line": 797,
           "call": {
             "methodName": "onMailItemsGranted",
             "section": "BaseMethods"
@@ -36117,7 +36226,7 @@
           ]
         },
         {
-          "line": 808,
+          "line": 810,
           "call": {
             "methodName": "onMailItemsGranted",
             "section": "BaseMethods"
@@ -36205,7 +36314,7 @@
           ]
         },
         {
-          "line": 813,
+          "line": 815,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -36219,7 +36328,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -36303,7 +36412,7 @@
           ]
         },
         {
-          "line": 817,
+          "line": 819,
           "call": {
             "methodName": "onMailItemsGranted",
             "section": "BaseMethods"
@@ -36391,7 +36500,7 @@
           ]
         },
         {
-          "line": 835,
+          "line": 837,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -36464,7 +36573,7 @@
           ]
         },
         {
-          "line": 843,
+          "line": 845,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -36478,7 +36587,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -36572,7 +36681,7 @@
           ]
         },
         {
-          "line": 845,
+          "line": 847,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -36586,7 +36695,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -36700,7 +36809,7 @@
           ]
         },
         {
-          "line": 850,
+          "line": 852,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -36773,7 +36882,7 @@
           ]
         },
         {
-          "line": 855,
+          "line": 857,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -36846,7 +36955,7 @@
           ]
         },
         {
-          "line": 867,
+          "line": 869,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -36860,7 +36969,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -36954,7 +37063,7 @@
           ]
         },
         {
-          "line": 872,
+          "line": 874,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -37063,7 +37172,7 @@
           ]
         },
         {
-          "line": 877,
+          "line": 879,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -37192,7 +37301,7 @@
           ]
         },
         {
-          "line": 884,
+          "line": 886,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -37206,7 +37315,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -37290,7 +37399,7 @@
           ]
         },
         {
-          "line": 888,
+          "line": 890,
           "call": {
             "methodName": "onContainerItemsGranted",
             "section": "BaseMethods"
@@ -37419,7 +37528,7 @@
           ]
         },
         {
-          "line": 896,
+          "line": 898,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -37433,7 +37542,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -37517,7 +37626,7 @@
           ]
         },
         {
-          "line": 913,
+          "line": 915,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -37531,7 +37640,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -37625,7 +37734,7 @@
           ]
         },
         {
-          "line": 918,
+          "line": 920,
           "call": {
             "methodName": "onEquipCostDone",
             "section": "BaseMethods"
@@ -37688,7 +37797,7 @@
           ]
         },
         {
-          "line": 923,
+          "line": 925,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -37702,7 +37811,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -37786,7 +37895,7 @@
           ]
         },
         {
-          "line": 927,
+          "line": 929,
           "call": {
             "methodName": "onEquipCostDone",
             "section": "BaseMethods"
@@ -37849,7 +37958,7 @@
           ]
         },
         {
-          "line": 933,
+          "line": 935,
           "call": {
             "methodName": "onEquipCostDone",
             "section": "BaseMethods"
@@ -37912,7 +38021,7 @@
           ]
         },
         {
-          "line": 948,
+          "line": 951,
           "call": {
             "methodName": "onEquipCostDone",
             "section": "BaseMethods"
@@ -37975,7 +38084,7 @@
           ]
         },
         {
-          "line": 955,
+          "line": 958,
           "call": {
             "methodName": "onEquipCostDone",
             "section": "BaseMethods"
@@ -38038,7 +38147,7 @@
           ]
         },
         {
-          "line": 968,
+          "line": 971,
           "call": {
             "methodName": "onChallengeTicketDone",
             "section": "BaseMethods"
@@ -38052,7 +38161,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 24,
+              "line": 74,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -38171,106 +38280,13 @@
           ]
         },
         {
-          "line": 974,
-          "call": {
-            "methodName": "onWorldBossRewardDone",
-            "section": "BaseMethods"
-          },
-          "help": {
-            "label": "def onWorldBossRewardDone(self, arg1: int, arg2: int)",
-            "parameters": [
-              "arg1: int",
-              "arg2: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
-            "definition": {
-              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 25,
-              "section": "BaseMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 34,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 35,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 36,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 37,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 38,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 43,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 44,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 45,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 46,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 47,
-              "activeArgument": 1,
-              "activeParameter": 1
-            }
-          ]
-        },
-        {
           "line": 977,
           "call": {
-            "methodName": "onWorldBossRewardDone",
+            "methodName": "onChallengeRefundDone",
             "section": "BaseMethods"
           },
           "help": {
-            "label": "def onWorldBossRewardDone(self, arg1: int, arg2: int)",
+            "label": "def onChallengeRefundDone(self, arg1: int, arg2: int)",
             "parameters": [
               "arg1: int",
               "arg2: int"
@@ -38278,7 +38294,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 25,
+              "line": 75,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -38357,7 +38373,492 @@
           ]
         },
         {
-          "line": 983,
+          "line": 981,
+          "call": {
+            "methodName": "onChallengeRefundDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onChallengeRefundDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 75,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 987,
+          "call": {
+            "methodName": "onChallengeRefundDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onChallengeRefundDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 75,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 993,
+          "call": {
+            "methodName": "onChallengeRewardDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onChallengeRewardDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 76,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 997,
+          "call": {
+            "methodName": "onChallengeRewardDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onChallengeRewardDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 76,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 1003,
+          "call": {
+            "methodName": "onChallengeRewardDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onChallengeRewardDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 76,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 1009,
           "call": {
             "methodName": "onWorldBossRewardDone",
             "section": "BaseMethods"
@@ -38371,7 +38872,193 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 25,
+              "line": 77,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 1012,
+          "call": {
+            "methodName": "onWorldBossRewardDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onWorldBossRewardDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 77,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 1018,
+          "call": {
+            "methodName": "onWorldBossRewardDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onWorldBossRewardDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
+              "line": 77,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -38450,7 +39137,7 @@
           ]
         },
         {
-          "line": 990,
+          "line": 1025,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -38464,7 +39151,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -38548,7 +39235,7 @@
           ]
         },
         {
-          "line": 1008,
+          "line": 1043,
           "call": {
             "methodName": "onMallBuyDone",
             "section": "BaseMethods"
@@ -38631,7 +39318,7 @@
           ]
         },
         {
-          "line": 1016,
+          "line": 1052,
           "call": {
             "methodName": "onMallBuyDone",
             "section": "BaseMethods"
@@ -38714,7 +39401,7 @@
           ]
         },
         {
-          "line": 1024,
+          "line": 1060,
           "call": {
             "methodName": "onMallBuyDone",
             "section": "BaseMethods"
@@ -38797,7 +39484,7 @@
           ]
         },
         {
-          "line": 1044,
+          "line": 1080,
           "call": {
             "methodName": "onCaravanSpawned",
             "section": "BaseMethods"
@@ -38885,7 +39572,7 @@
           ]
         },
         {
-          "line": 1051,
+          "line": 1087,
           "call": {
             "methodName": "onCaravanSpawned",
             "section": "BaseMethods"
@@ -38973,7 +39660,7 @@
           ]
         },
         {
-          "line": 1057,
+          "line": 1093,
           "call": {
             "methodName": "onCaravanSpawned",
             "section": "BaseMethods"
@@ -39061,7 +39748,7 @@
           ]
         },
         {
-          "line": 1064,
+          "line": 1100,
           "call": {
             "methodName": "onCaravanSpawned",
             "section": "BaseMethods"
@@ -39294,7 +39981,7 @@
           ]
         },
         {
-          "line": 1069,
+          "line": 1105,
           "call": {
             "methodName": "onMercHireCostDone",
             "section": "BaseMethods"
@@ -39367,7 +40054,7 @@
           ]
         },
         {
-          "line": 1073,
+          "line": 1109,
           "call": {
             "methodName": "onMercHireCostDone",
             "section": "BaseMethods"
@@ -39440,7 +40127,7 @@
           ]
         },
         {
-          "line": 1078,
+          "line": 1114,
           "call": {
             "methodName": "onMercHireCostDone",
             "section": "BaseMethods"
@@ -39513,7 +40200,7 @@
           ]
         },
         {
-          "line": 1085,
+          "line": 1121,
           "call": {
             "methodName": "onMercSummoned",
             "section": "BaseMethods"
@@ -39591,7 +40278,7 @@
           ]
         },
         {
-          "line": 1092,
+          "line": 1128,
           "call": {
             "methodName": "onMercSummoned",
             "section": "BaseMethods"
@@ -39669,7 +40356,7 @@
           ]
         },
         {
-          "line": 1098,
+          "line": 1134,
           "call": {
             "methodName": "onMercSummoned",
             "section": "BaseMethods"
@@ -39892,7 +40579,7 @@
           ]
         },
         {
-          "line": 1112,
+          "line": 1148,
           "call": {
             "methodName": "onBountyEscrowDone",
             "section": "BaseMethods"
@@ -39990,7 +40677,7 @@
           ]
         },
         {
-          "line": 1116,
+          "line": 1152,
           "call": {
             "methodName": "onBountyEscrowDone",
             "section": "BaseMethods"
@@ -40088,7 +40775,7 @@
           ]
         },
         {
-          "line": 1122,
+          "line": 1158,
           "call": {
             "methodName": "onBountyEscrowDone",
             "section": "BaseMethods"
@@ -40186,7 +40873,7 @@
           ]
         },
         {
-          "line": 1127,
+          "line": 1163,
           "call": {
             "methodName": "onBountyPaid",
             "section": "BaseMethods"
@@ -40284,7 +40971,7 @@
           ]
         },
         {
-          "line": 1131,
+          "line": 1167,
           "call": {
             "methodName": "onBountyPaid",
             "section": "BaseMethods"
@@ -40382,7 +41069,7 @@
           ]
         },
         {
-          "line": 1137,
+          "line": 1173,
           "call": {
             "methodName": "onBountyPaid",
             "section": "BaseMethods"
@@ -40480,7 +41167,7 @@
           ]
         },
         {
-          "line": 1193,
+          "line": 1229,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -40588,7 +41275,7 @@
           ]
         },
         {
-          "line": 1200,
+          "line": 1236,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -40696,7 +41383,7 @@
           ]
         },
         {
-          "line": 1240,
+          "line": 1276,
           "call": {
             "methodName": "onSkillEvent",
             "section": null
@@ -40872,7 +41559,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 26,
+              "line": 78,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -40932,7 +41619,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 27,
+              "line": 79,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -40964,7 +41651,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/interfaces/ChallengeGoer.def",
-              "line": 23,
+              "line": 73,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -41210,8 +41897,8 @@
     },
     {
       "file": "templates/assets/scripts/cell/Inventory.py",
-      "probeCount": 2234,
-      "hitCount": 148,
+      "probeCount": 2288,
+      "hitCount": 141,
       "entries": []
     },
     {
@@ -41697,7 +42384,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "templates/assets/scripts/entity_defs/components/Inventory.def",
-              "line": 53,
+              "line": 66,
               "section": "CellMethods",
               "exposed": false
             }
@@ -42282,8 +42969,8 @@
     },
     {
       "file": "templates/assets/scripts/common/KodeHotReload.py",
-      "probeCount": 18687,
-      "hitCount": 1852,
+      "probeCount": 19257,
+      "hitCount": 1899,
       "entries": []
     },
     {
@@ -42318,8 +43005,8 @@
     },
     {
       "file": "templates/assets/scripts/common/challenges.py",
-      "probeCount": 2298,
-      "hitCount": 64,
+      "probeCount": 4908,
+      "hitCount": 143,
       "entries": []
     },
     {
@@ -42330,14 +43017,14 @@
     },
     {
       "file": "templates/assets/scripts/common/containers.py",
-      "probeCount": 4349,
+      "probeCount": 4382,
       "hitCount": 45,
       "entries": []
     },
     {
       "file": "templates/assets/scripts/common/cultivation.py",
-      "probeCount": 21503,
-      "hitCount": 480,
+      "probeCount": 22401,
+      "hitCount": 477,
       "entries": []
     },
     {
@@ -42414,8 +43101,8 @@
     },
     {
       "file": "templates/assets/scripts/common/trading.py",
-      "probeCount": 2836,
-      "hitCount": 95,
+      "probeCount": 2974,
+      "hitCount": 111,
       "entries": []
     },
     {
