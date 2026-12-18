@@ -11,6 +11,8 @@ CHALLENGE_SPACE_INDEX_BASE = 8000
 CHALLENGE_DAILY_ATTEMPTS = 3
 WORLD_BOSS_MODE = 0
 WORLD_BOSS_REWARDS = (1000, 500, 250)
+WORLD_BOSS_DAMAGE_PREFIX = "demoWorldBossDamage:"
+WORLD_BOSS_REWARD_PREFIX = "demoWorldBossReward:"
 
 
 def challenge_mode(mode):
@@ -65,6 +67,46 @@ def challenge_reward(mode, elapsed_seconds, first_clear):
 def world_boss_ranking(damage_by_dbid):
     return sorted(((int(dbid), max(0, int(damage))) for dbid, damage in damage_by_dbid.items()),
                   key=lambda row: (-row[1], row[0]))
+
+
+def world_boss_damage_key(round_id, manager_id):
+    return "%s%i:%i" % (WORLD_BOSS_DAMAGE_PREFIX, int(round_id), int(manager_id))
+
+
+def world_boss_reward_key(dbid):
+    return "%s%i" % (WORLD_BOSS_REWARD_PREFIX, int(dbid))
+
+
+def world_boss_damage_totals(global_data, round_id):
+    """Merge per-manager damage shards without cross-BaseApp write collisions."""
+    prefix = "%s%i:" % (WORLD_BOSS_DAMAGE_PREFIX, int(round_id))
+    totals = {}
+    for key in list(global_data.keys()):
+        if not isinstance(key, str) or not key.startswith(prefix):
+            continue
+        shard = global_data.get(key)
+        if not isinstance(shard, dict):
+            continue
+        for dbid, damage in shard.items():
+            try:
+                numeric_dbid = int(dbid)
+                numeric_damage = int(damage)
+            except (TypeError, ValueError):
+                continue
+            if numeric_dbid > 0 and numeric_damage > 0:
+                dbid_key = str(numeric_dbid)
+                totals[dbid_key] = totals.get(dbid_key, 0) + numeric_damage
+    return totals
+
+
+def merge_world_boss_reward(previous, rank, gold, damage, receipt_id):
+    previous = dict(previous or {})
+    return {
+        "rank": int(rank),
+        "gold": int(previous.get("gold", 0)) + int(gold),
+        "damage": int(previous.get("damage", 0)) + int(damage),
+        "receiptId": int(receipt_id),
+    }
 
 
 def consume_world_boss_claim(rewards, dbid, receipt_id, claimed_gold):

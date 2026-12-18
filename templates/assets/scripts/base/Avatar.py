@@ -4195,9 +4195,9 @@ class Avatar(KBEngine.Proxy):
 		pending = getattr(self, "_worldBossClaimPending", 0)
 		if not pending or int(pending) != int(receiptId):
 			return
-		rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
 		key = str(int(self.databaseID))
-		receipt = rewards.get(key)
+		reward_key = challenges.world_boss_reward_key(self.databaseID)
+		receipt = KBEngine.globalData.get(reward_key)
 		if receipt is None or int(receipt.get("receiptId", 0)) < int(receiptId):
 			self._worldBossClaimPending = 0
 			self._worldBossClaimDetails = None
@@ -4224,9 +4224,14 @@ class Avatar(KBEngine.Proxy):
 				ERROR_MSG("Avatar[%i] WORLD BOSS receipt save failed receipt=%i" % (
 					self.id, receiptId))
 				return
-			current = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
-			KBEngine.globalData["demoWorldBossRewards"] = challenges.consume_world_boss_claim(
-				current, self.databaseID, receiptId, claim["gold"])
+			current = KBEngine.globalData.get(reward_key)
+			updated = challenges.consume_world_boss_claim(
+				{key: current} if current is not None else {},
+				self.databaseID, receiptId, claim["gold"])
+			if key in updated:
+				KBEngine.globalData[reward_key] = updated[key]
+			elif reward_key in KBEngine.globalData:
+				del KBEngine.globalData[reward_key]
 			if self.client is not None:
 				self.client.onChallengeResult(0, int(claim["rank"]), int(claim["gold"]), 0)
 			INFO_MSG("Avatar[%i] WORLD BOSS REWARD rank=%i damage=%i gold=%i receipt=%i" % (
@@ -4239,17 +4244,16 @@ class Avatar(KBEngine.Proxy):
 			return
 		if self.cell is None or getattr(self, "_worldBossClaimPending", 0):
 			return
-		rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
 		key = str(int(self.databaseID))
-		receipt = rewards.get(key)
+		reward_key = challenges.world_boss_reward_key(self.databaseID)
+		receipt = KBEngine.globalData.get(reward_key)
 		if receipt is None:
 			return
 		receipt_id = int(receipt.get("receiptId", 0))
 		if receipt_id <= int(getattr(self, "worldBossReceiptId", 0)):
 			# The DB receipt proves an earlier write completed before a crash;
 			# only then is it safe to remove this globalData replay row.
-			rewards.pop(key, None)
-			KBEngine.globalData["demoWorldBossRewards"] = rewards
+			del KBEngine.globalData[reward_key]
 			return
 		self._worldBossClaimDetails = {
 			"receiptId": receipt_id,

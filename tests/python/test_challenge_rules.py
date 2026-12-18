@@ -41,6 +41,23 @@ def test_world_boss_damage_board_is_stable_for_ties():
     assert challenges.WORLD_BOSS_REWARDS == (1000, 500, 250)
 
 
+def test_world_boss_damage_shards_merge_without_key_collisions():
+    shared = {
+        challenges.world_boss_damage_key(4, 100): {"8": 10, "3": 5},
+        challenges.world_boss_damage_key(4, 200): {"8": 7, "5": 9},
+        challenges.world_boss_damage_key(3, 100): {"8": 99},
+    }
+    assert challenges.world_boss_damage_totals(shared, 4) == {
+        "8": 17, "3": 5, "5": 9}
+    assert challenges.world_boss_reward_key(8) != challenges.world_boss_reward_key(3)
+
+
+def test_world_boss_reward_accumulates_by_player_key():
+    assert challenges.merge_world_boss_reward(
+        {"gold": 25, "damage": 100, "receiptId": 1}, 2, 500, 40, 2) == {
+        "rank": 2, "gold": 525, "damage": 140, "receiptId": 2}
+
+
 def test_world_boss_claim_consumes_its_receipt():
     rewards = {"42": {"receiptId": 7, "gold": 100, "rank": 1}}
     assert challenges.consume_world_boss_claim(rewards, 42, 7, 100) == {}
@@ -88,6 +105,13 @@ def test_challenge_ticket_and_rewards_use_cell_authoritative_bag_channel():
     assert "def worldBossGrant(self, receiptId, amount):" in cell_avatar
     assert "lastWorldBossReceiptId" in cell_avatar
     assert "lastWorldBossReceiptId" in inventory
+    assert "world_boss_damage_key(round_id, self.id)" in manager
+    assert "world_boss_damage_totals(KBEngine.globalData, round_id)" in manager
+    assert "WORLD_BOSS_SETTLE_DELAY" in manager
+    assert "world_boss_reward_key(dbid)" in manager
+    assert "demoWorldBossRewards" not in manager
+    assert "challenges.world_boss_reward_key(self.databaseID)" in avatar
+    assert "demoWorldBossRewards" not in avatar
     assert "def challengeRefund(self, receiptId, amount):" in cell_avatar
     assert "lastChallengeRefundId" in cell_avatar
     assert "lastChallengeRefundId" in inventory

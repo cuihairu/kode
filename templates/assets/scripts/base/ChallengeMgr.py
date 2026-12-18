@@ -7,6 +7,8 @@ from Spaces import spaceByIndex
 
 TIMER_CHALLENGE_CLEANUP_BASE = 20000
 TIMER_CHALLENGE_READY_BASE = 30000
+TIMER_WORLD_BOSS_SETTLE = 40000
+WORLD_BOSS_SETTLE_DELAY = 0.25
 
 
 class ChallengeMgr(KBEngine.Entity):
@@ -21,6 +23,8 @@ class ChallengeMgr(KBEngine.Entity):
         self._cleanup = {}
         self._readyTimeouts = {}
         self._nextReadyTimeout = 0
+        self._worldBossSettlePending = False
+        self._worldBossSettleRound = 0
         INFO_MSG("ChallengeMgr[%i] created" % self.id)
 
     def _avatar(self, entityId):
@@ -397,37 +401,54 @@ class ChallengeMgr(KBEngine.Entity):
     def onWorldBossDamage(self, dbid, damage):
         if dbid <= 0 or damage <= 0:
             return
-        ledger = dict(KBEngine.globalData.get("demoWorldBossDamage") or {})
+        round_id = int(KBEngine.globalData.get("demoWorldBossRound") or 0)
+        shard_key = challenges.world_boss_damage_key(round_id, self.id)
+        ledger = dict(KBEngine.globalData.get(shard_key) or {})
         key = str(int(dbid))
         ledger[key] = int(ledger.get(key, 0)) + int(damage)
-        KBEngine.globalData["demoWorldBossDamage"] = ledger
+        KBEngine.globalData[shard_key] = ledger
 
     def onWorldBossDefeated(self):
-        ledger = dict(KBEngine.globalData.get("demoWorldBossDamage") or {})
+        if self._worldBossSettlePending:
+            return
+        self._worldBossSettlePending = True
+        self._worldBossSettleRound = int(KBEngine.globalData.get("demoWorldBossRound") or 0)
+        self.addTimer(WORLD_BOSS_SETTLE_DELAY, 0.0, TIMER_WORLD_BOSS_SETTLE)
+
+    def _settleWorldBossDefeated(self):
+        round_id = self._worldBossSettleRound
+        if int(KBEngine.globalData.get("demoWorldBossRound") or 0) != round_id:
+            self._worldBossSettlePending = False
+            return
+        ledger = challenges.world_boss_damage_totals(KBEngine.globalData, round_id)
         ranking = challenges.world_boss_ranking(ledger)
-        rewards = dict(KBEngine.globalData.get("demoWorldBossRewards") or {})
-        receipt_id = int(KBEngine.globalData.get("demoWorldBossRound") or 0) + 1
+        receipt_id = round_id + 1
         KBEngine.globalData["demoWorldBossRound"] = receipt_id
         for rank, (dbid, damage) in enumerate(ranking[:len(challenges.WORLD_BOSS_REWARDS)], 1):
-            key = str(dbid)
-            previous = rewards.get(key, {})
-            rewards[key] = {"rank": rank,
-                            "gold": int(previous.get("gold", 0)) + challenges.WORLD_BOSS_REWARDS[rank - 1],
-                            "damage": int(previous.get("damage", 0)) + damage,
-                            "receiptId": receipt_id}
-        KBEngine.globalData["demoWorldBossDamage"] = {}
-        KBEngine.globalData["demoWorldBossRewards"] = rewards
+            reward_key = challenges.world_boss_reward_key(dbid)
+            previous = KBEngine.globalData.get(reward_key) or {}
+            KBEngine.globalData[reward_key] = challenges.merge_world_boss_reward(
+                previous, rank, challenges.WORLD_BOSS_REWARDS[rank - 1],
+                damage, receipt_id)
+        for shard_key in list(KBEngine.globalData.keys()):
+            if isinstance(shard_key, str) and shard_key.startswith("%s%i:" % (
+                    challenges.WORLD_BOSS_DAMAGE_PREFIX, round_id)):
+                del KBEngine.globalData[shard_key]
         # Rewards are held in dbmgr-synchronized globalData until each
         # participant's owning baseapp loads the Avatar and claims it.
         for avatar in list(KBEngine.entities.values()):
             if getattr(avatar, "className", "") == "Avatar":
                 avatar._claimWorldBossReward()
+        self._worldBossSettlePending = False
 
     def _scheduleCleanup(self, spaceIndex):
         self._cleanup[spaceIndex] = spaceIndex
         self.addTimer(3.0, 0.0, TIMER_CHALLENGE_CLEANUP_BASE + spaceIndex)
 
     def onTimer(self, timerID, userArg):
+        if userArg == TIMER_WORLD_BOSS_SETTLE:
+            self._settleWorldBossDefeated()
+            return
         entity_id = self._readyTimeouts.pop(userArg, None)
         if entity_id is not None:
             state = self._active.get(entity_id)

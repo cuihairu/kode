@@ -127,6 +127,9 @@ class FakeAvatar:
             self._tryPendingChallengeRefund()
             self._tryPendingChallengeReward()
 
+    def _claimWorldBossReward(self):
+        self.world_boss_claim_requested = True
+
 
 class FakeParty:
     className = "Party"
@@ -362,6 +365,25 @@ def test_challenge_reward_waits_for_cell_recovery_and_is_receipted(monkeypatch):
     assert avatar.pendingChallengeRewardId == 0
     avatar.challengeRewardGrant(receipt, reward)
     assert avatar.bag.gold == 75 + reward
+
+
+def test_world_boss_aggregates_shards_then_publishes_independent_rewards(monkeypatch):
+    manager, avatars, _spaces = make_manager(monkeypatch)
+    manager.onWorldBossDamage(avatars[0].databaseID, 40)
+    manager.onWorldBossDamage(avatars[1].databaseID, 20)
+
+    manager.onWorldBossDefeated()
+    assert "demoWorldBossRound" not in sys.modules["KBEngine"].globalData
+    manager.onTimer(0, 40000)
+
+    data = sys.modules["KBEngine"].globalData
+    assert data["demoWorldBossRound"] == 1
+    assert data[challenges.world_boss_reward_key(avatars[0].databaseID)] == {
+        "rank": 1, "gold": 1000, "damage": 40, "receiptId": 1}
+    assert data[challenges.world_boss_reward_key(avatars[1].databaseID)] == {
+        "rank": 2, "gold": 500, "damage": 20, "receiptId": 1}
+    assert not any(key.startswith(challenges.WORLD_BOSS_DAMAGE_PREFIX) for key in data)
+    assert all(getattr(avatar, "world_boss_claim_requested", False) for avatar in avatars)
 
 
 def test_only_party_leader_can_start_group_challenge(monkeypatch):
