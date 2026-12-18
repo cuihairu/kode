@@ -2185,3 +2185,19 @@ All six commands are registered at runtime only when the AI face is available â€
   - The report opens as a read-only virtual document preview (`markdown.showPreview`) â€” zero disk changes; the prompt forbids inventing relations beyond the digest (ambiguous ones must be reported as uncertain)
   - No open workspace, or a workspace without an analyzable def layout, reports honestly instead of guessing
 
+### `kbengine.eventProfile.show`
+
+- Purpose: display the event traffic profile collected by the engine's event profile stream.
+- Behavior:
+  - Ranks events by reported count and aggregate bytes, with a weighted packet-size histogram derived from aggregate bytes/count.
+  - The engine stream does not include packet-level samples, so histogram buckets are estimates rather than exact packet-size measurements.
+  - Requires event profiling data from a running KBEngine process; empty or unavailable data is reported without inventing rows.
+
+### `kbengine.cProfile.show`
+
+- Purpose: display C profile hotspots and the engine's built-in profile series.
+- Behavior:
+  - Ranks sampled functions by inclusive window cost (TopN) and plots `scriptCall`, `onMove`, `onNavigate`, `clientUpdate`, and `onTimer` over recent samples.
+  - The available engine protocol exposes aggregate profile values but no call-stack parent/child edges, so this view is TopN rather than a flame graph.
+  - Sampling is bounded to recent windows; unavailable profile data is reported as such.
+

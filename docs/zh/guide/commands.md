@@ -1987,3 +1987,19 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
   - 报告以只读虚拟文档预览打开(`markdown.showPreview`)——零落盘;prompt 禁止编造摘要之外的关系(模糊的必须报不确定)
   - 无打开工作区、或工作区没有可分析的 def 布局,诚实提示不硬猜
 
+### `kbengine.eventProfile.show`
+
+- 用途：展示引擎事件流量 profile。
+- 行为：
+  - 按事件上报的次数与累计字节数排序，并根据累计字节数/次数推算加权包大小直方图。
+  - 引擎流没有提供逐包样本，因此直方图是估算值，不代表精确的逐包大小统计。
+  - 需要运行中的 KBEngine 进程提供事件 profile；数据为空或不可用时如实展示状态，不虚构条目。
+
+### `kbengine.cProfile.show`
+
+- 用途：展示 C profile 热点和引擎内置 profile 序列。
+- 行为：
+  - 按采样窗口内的函数累计耗时排序（TopN），并绘制最近采样中的 `scriptCall`、`onMove`、`onNavigate`、`clientUpdate`、`onTimer`。
+  - 引擎协议只提供聚合 profile 数值，没有调用栈父子边，因此此视图是 TopN，不是火焰图。
+  - 采样只保留最近的有限窗口；profile 数据不可用时会如实说明。
+
