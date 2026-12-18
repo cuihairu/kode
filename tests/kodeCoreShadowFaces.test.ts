@@ -22,6 +22,8 @@ import {
   serveRenameFromRust,
   serveSignatureHelpFromRust,
   serveWorkspaceSymbolsFromRust,
+  interactiveCircuitState,
+  resetInteractiveCircuitForManualRestart,
   setKodeCoreShadowGate,
   shadowCompareDefinition,
   shadowMirrorCorpusDocument,
@@ -459,6 +461,36 @@ describe('shadowReleaseCorpusDocument 关文档清理腿(E-4)', () => {
 });
 
 describe('serveDefinitionFromRust 服务面(2026-11-08 用户令「直接切」)', () => {
+  it('缺失 server 可执行文件不熔断 Rust serving,后续请求继续尝试启动', async () => {
+    resetInteractiveCircuitForManualRestart();
+    try {
+      const { client } = makeStubClient();
+      const startError = Object.assign(new Error('spawn /missing/kode-server ENOENT'), {
+        code: 'EXITED',
+        causeCode: 'ENOENT'
+      });
+      const start = vi.fn(async () => { throw startError; });
+      client.start = start;
+      const { gate } = makeGate(client, 'rust');
+      setKodeCoreShadowGate(gate);
+
+      await expect(
+        serveDefinitionFromRust(makeDocument() as never, { line: 1, character: 0 })
+      ).resolves.toBeNull();
+      expect(interactiveCircuitState().open).toBe(false);
+      await expect(
+        serveDefinitionFromRust(makeDocument() as never, { line: 1, character: 0 })
+      ).resolves.toBeNull();
+
+      // Each request tries start once while mirroring and once before serving;
+      // an open circuit would skip the second request entirely.
+      expect(start).toHaveBeenCalledTimes(4);
+      expect(interactiveCircuitState().open).toBe(false);
+    } finally {
+      resetInteractiveCircuitForManualRestart();
+    }
+  });
+
   it('rust 轨道:镜像语料 + 请求定义,返回 Rust 落点(Rust 优先于 TS)', async () => {
     const { client, responses } = makeStubClient();
     responses.set('textDocument/definition', {
