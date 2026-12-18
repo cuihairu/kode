@@ -14,7 +14,8 @@ Steps (all loud on failure, nothing is guessed):
      distinct from ''.
   3. plan: plan_merge() -- id remaps, collisions, account/email rules, byte
      strings to hex, sm_autoLoad reset.
-  4. apply: one transaction -- delete every row of every merged table,
+  4. apply: set AUTO_INCREMENT before the data transaction, then atomically
+     delete every row of every merged table and insert the planned rows,
      insert the planned rows with explicit ids, keep the destination's
      kbe_serverlog row only, drop kbe_entitylog / kbe_email_verification
      rows and re-point AUTO_INCREMENT above the highest id.
@@ -87,12 +88,16 @@ class Mysql:
     def table_schema(self, database, table):
         rows = self.query(f"SHOW CREATE TABLE `{table}`", database)
         create = "\t".join(rows[0][1:]) if rows else ""
+        table_hex = table.encode("utf-8").hex()
+        engines = self.query("SELECT ENGINE FROM information_schema.TABLES "
+                             f"WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=0x{table_hex}", database)
         # SHOW FULL COLUMNS opens the table directly (one per-table
         # information_schema.COLUMNS lookup is cached only after minutes on a
         # loaded server)
         columns = [[c[0], c[1], c[2], c[4], c[5], c[7]]
                    for c in self.query(f"SHOW FULL COLUMNS FROM `{table}`", database)]
-        return {"create": create, "columns": [c[0] for c in columns],
+        return {"create": create, "engine": engines[0][0] if engines else None,
+                "columns": [c[0] for c in columns],
                 "types": {c[0]: c[1] for c in columns},
                 # the caller rewrites nextId per source tag (load_snapshot)
                 "nextId": {database: self.next_id(database, table)},
@@ -139,6 +144,9 @@ def compare_schema(mysql, dest, sources):
                 continue
             a = mysql.table_schema(dest, table)
             b = mysql.table_schema(tag, table)
+            if a["engine"] != "InnoDB" or b["engine"] != "InnoDB":
+                problems.append(f"{table}: merge requires InnoDB tables for transaction rollback "
+                                f"(destination={a['engine']}, {tag}={b['engine']})")
             if a["columnSpec"] != b["columnSpec"]:
                 problems.append(f"{tag}.{table}: column layout differs from {dest}.{table}")
     if problems:
@@ -186,7 +194,14 @@ def render(plan, schemas, dest):
     by_table = {}
     for statement in plan["statements"]:
         by_table.setdefault(statement["table"], []).append(statement["args"])
-    lines = ["SET NAMES utf8mb4;", "START TRANSACTION;"]
+    lines = ["SET NAMES utf8mb4;"]
+    # ALTER TABLE implicitly commits in MySQL/MariaDB. Raise all counters
+    # before the data transaction so a later DML failure cannot commit a
+    # partially cleared/rebuilt database. Counter gaps after rollback are safe.
+    for table in sorted(plan["autoIncrement"]):
+        lines.append(f"ALTER TABLE {sql_name(dest)}.{sql_name(table)} AUTO_INCREMENT = "
+                     f"{plan['autoIncrement'][table]};")
+    lines.append("START TRANSACTION;")
     for table in sorted(set(by_table) | set(plan["clear"])):
         lines.append(f"DELETE FROM {sql_name(dest)}.{sql_name(table)};")
     for table in sorted(by_table):
@@ -195,13 +210,6 @@ def render(plan, schemas, dest):
             values = ", ".join(sql_literal(v) for v in args)
             lines.append(f"INSERT INTO {sql_name(dest)}.{sql_name(table)} "
                          f"({', '.join(sql_name(c) for c in columns)}) VALUES ({values});")
-        if "id" in columns:
-            types = schemas[table].get("types", {})
-            highest = max((planner.id_value(a[columns.index("id")],
-                                            planner.column_type(types.get("id", "")))
-                           for a in by_table[table]), default=0)
-            lines.append(f"ALTER TABLE {sql_name(dest)}.{sql_name(table)} AUTO_INCREMENT = "
-                         f"{max(highest + 1, plan['autoIncrement'][table])};")
     # heartbeat 0: an old non-zero heartbeat would let a live old group look
     # fresh; with reset=0 dbmgr re-writes this single row on boot.
     log = plan["serverlog"]
