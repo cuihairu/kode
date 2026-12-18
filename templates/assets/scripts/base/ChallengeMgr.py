@@ -8,6 +8,7 @@ from Spaces import spaceByIndex
 TIMER_CHALLENGE_CLEANUP_BASE = 20000
 TIMER_CHALLENGE_READY_BASE = 30000
 TIMER_WORLD_BOSS_SETTLE = 40000
+TIMER_CHALLENGE_ATTEMPT_ROLLBACK_BASE = 50000
 WORLD_BOSS_SETTLE_DELAY = 0.25
 
 
@@ -23,6 +24,8 @@ class ChallengeMgr(KBEngine.Entity):
         self._cleanup = {}
         self._readyTimeouts = {}
         self._nextReadyTimeout = 0
+        self._nextAttemptRollback = 0
+        self._attemptRollbacks = {}
         self._worldBossSettlePending = False
         self._worldBossSettleRound = 0
         INFO_MSG("ChallengeMgr[%i] created" % self.id)
@@ -216,29 +219,69 @@ class ChallengeMgr(KBEngine.Entity):
         if not snapshots:
             callback()
             return
+        if pending.get("attemptRollbackInFlight"):
+            return
+        pending["attemptRollbackCallback"] = callback
+        pending["attemptRollbackFailed"] = False
         remaining = [0]
         for member_id, (old_day, old_counts) in snapshots.items():
             avatar = self._avatar(member_id)
             if avatar is None:
+                pending["attemptRollbackFailed"] = True
                 continue
             avatar.challengeAttemptDay = old_day
             avatar.challengeAttemptCounts = old_counts
             remaining[0] += 1
-        if not remaining[0]:
-            pending["attemptSnapshots"] = {}
-            callback()
+        if pending["attemptRollbackFailed"]:
+            self._scheduleAttemptRollback(pending)
             return
+        if not remaining[0]:
+            self._finishAttemptRollback(pending)
+            return
+        pending["attemptRollbackInFlight"] = True
 
-        def onRollbackSaved(_success, _avatar):
+        def onRollbackSaved(success, _avatar):
+            if not success:
+                pending["attemptRollbackFailed"] = True
             remaining[0] -= 1
             if not remaining[0]:
-                pending["attemptSnapshots"] = {}
-                callback()
+                pending["attemptRollbackInFlight"] = False
+                if pending["attemptRollbackFailed"]:
+                    ERROR_MSG("CHALLENGE ATTEMPT ROLLBACK SAVE FAILED; retrying")
+                    self._scheduleAttemptRollback(pending)
+                else:
+                    self._finishAttemptRollback(pending)
 
         for member_id in snapshots:
             avatar = self._avatar(member_id)
             if avatar is not None:
                 avatar.writeToDB(onRollbackSaved, 1)
+
+    def _scheduleAttemptRollback(self, pending):
+        if pending.get("attemptRollbackTimer") is not None:
+            return
+        self._nextAttemptRollback += 1
+        token = TIMER_CHALLENGE_ATTEMPT_ROLLBACK_BASE + self._nextAttemptRollback
+        pending["attemptRollbackTimer"] = token
+        self._attemptRollbacks[token] = pending
+        pending["attemptRollbackTimerId"] = self.addTimer(5.0, 0.0, token)
+
+    def _finishAttemptRollback(self, pending):
+        pending["attemptSnapshots"] = {}
+        callback = pending.pop("attemptRollbackCallback", None)
+        pending.pop("attemptRollbackInFlight", None)
+        pending.pop("attemptRollbackFailed", None)
+        if callback is not None:
+            callback()
+
+    def _retryAttemptRollback(self, token):
+        pending = self._attemptRollbacks.pop(token, None)
+        if pending is None:
+            return
+        pending["attemptRollbackTimer"] = None
+        pending["attemptRollbackTimerId"] = None
+        self._rollbackChallengeAttempts(
+            pending, pending.get("attemptRollbackCallback", lambda: None))
 
     def onChallengeSpaceReady(self, avatarId, spaceIndex):
         avatar = self._avatar(avatarId)
@@ -448,6 +491,9 @@ class ChallengeMgr(KBEngine.Entity):
     def onTimer(self, timerID, userArg):
         if userArg == TIMER_WORLD_BOSS_SETTLE:
             self._settleWorldBossDefeated()
+            return
+        if userArg in self._attemptRollbacks:
+            self._retryAttemptRollback(userArg)
             return
         entity_id = self._readyTimeouts.pop(userArg, None)
         if entity_id is not None:

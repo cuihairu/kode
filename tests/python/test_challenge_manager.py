@@ -39,6 +39,7 @@ class FakeAvatar:
         self.client = FakeClient()
         self.entered = []
         self.writes = 0
+        self.write_successes = []
         self.grants = []
         self.pendingChallengeRefundId = 0
         self.challengeRefundSequence = 0
@@ -119,7 +120,8 @@ class FakeAvatar:
     def writeToDB(self, callback=None, *_args):
         self.writes += 1
         if callback is not None:
-            callback(True, self)
+            success = self.write_successes.pop(0) if self.write_successes else True
+            callback(success, self)
 
     def enterSpace(self, space_index):
         self.entered.append(space_index)
@@ -339,6 +341,29 @@ def test_challenge_space_creation_failure_rolls_back_attempt_and_ticket(monkeypa
     assert avatar.challengeAttemptCounts == []
     assert not manager._pendingStarts
     assert avatar.client.results == [(1, 0, 0, 0)]
+
+
+def test_challenge_attempt_rollback_retries_failed_database_save(monkeypatch):
+    manager, avatars, spaces = make_manager(monkeypatch)
+    avatars[0]._partyId = 0
+    avatars[0].write_successes = [True, True, False, True]
+    spaces.fail = True
+
+    manager.startChallenge(avatars[0].id, 1)
+
+    avatar = avatars[0]
+    assert avatar.challengeAttemptDay == 0
+    assert avatar.challengeAttemptCounts == []
+    assert avatar.bag.gold == 75
+    assert avatar.client.results == []
+    assert len(manager._attemptRollbacks) == 1
+
+    token = next(iter(manager._attemptRollbacks))
+    manager.onTimer(0, token)
+
+    assert avatar.bag.gold == 100
+    assert avatar.client.results == [(1, 0, 0, 0)]
+    assert not manager._attemptRollbacks
 
 
 def test_challenge_reward_waits_for_cell_recovery_and_is_receipted(monkeypatch):
