@@ -45,7 +45,9 @@ class CaravanRaidTests(unittest.TestCase):
 class CaravanIntegrationTests(unittest.TestCase):
     def test_caravan_completion_uses_existing_persisted_ready_callback(self):
         source = (SCRIPTS / "cell" / "Caravan.py").read_text(encoding="utf-8")
+        quest_taker_def = (SCRIPTS / "entity_defs" / "interfaces" / "QuestTaker.def").read_text(encoding="utf-8")
         self.assertNotIn("onCaravanDelivered", source)
+        self.assertNotIn("onCaravanDelivered", quest_taker_def)
         self.assertIn("owner.base.onCaravanReady(self.taskDbid)", source)
         self.assertIn("setCaravanProgress", source)
 

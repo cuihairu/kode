@@ -103,7 +103,6 @@
 		</questAddKill>
 		<onCaravanSpawned><Arg> UINT64 </Arg><Arg> UINT8 </Arg></onCaravanSpawned>
 		<onCaravanProgress><Arg> UINT64 </Arg><Arg> UINT32 </Arg></onCaravanProgress>
-		<onCaravanDelivered><Arg> UINT64 </Arg></onCaravanDelivered>
 		<onCaravanLost><Arg> UINT64 </Arg><Arg> UINT64 </Arg></onCaravanLost>
 		<onCaravanRaided><Arg> UINT64 </Arg><Arg> UINT64 </Arg></onCaravanRaided>
 	</BaseMethods>
