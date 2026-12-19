@@ -3323,7 +3323,8 @@
     "test:demo:field": "pnpm run compile && tsc -p tsconfig.mocha.json && node out/test/electron/runTest.js --field",
     "test:smoke:vsix": "pnpm run compile && tsc -p tsconfig.mocha.json && node out/test/electron/runTest.js --vsix",
     "test:navburst": "node tests/perf/realNavBurst.runner.cjs",
-    "package": "pnpm exec vsce package --no-dependencies",
+    "package": "node scripts/pack-vsix.mjs",
+    "package:vsce": "pnpm exec vsce package --no-dependencies",
     "publish": "pnpm exec vsce publish --no-dependencies"
   },
   "devDependencies": {

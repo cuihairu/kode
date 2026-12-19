@@ -9,6 +9,11 @@ _winrun/
 .spec-workflow/
 .vtmp/
 .gitignore
+# VCS 数据库与历史包（284MB，含 ~100MB 临时 pack）绝不该进包。
+# vsce 内置默认已忽略 **/.git，但仍显式声明，避免 collect 扫描与误打包。
+.git/
+# 平台 release VSIX 等发布产物（每个 ~14MB），按需从别处分发，不进扩展包
+dist/
 .npmrc
 .npmignore
 .nvmrc

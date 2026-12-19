@@ -579,10 +579,19 @@ export function resolveArgTypeAnnotation(
   customTypes: readonly CustomTypeInfo[]
 ): string {
   const normalized = raw.replace(/\s+/g, ' ').trim();
-  if (/^ARRAY\b/.test(normalized)) {
+  // Case-insensitive ARRAY detection (the doc comment has always claimed /i; a lowercase
+  // `array <of>…` raw text previously missed this branch and the whole text went to name
+  // resolution, landing on Any with the container lost).
+  if (/^ARRAY\b/i.test(normalized)) {
     const context = buildResolutionContext(customTypes);
     const ofText = normalized.replace(/^ARRAY\s*/i, '');
-    const element = ofText.replace(/^<of>\s*/i, '').replace(/\s*<\/of>\s*$/i, '').trim();
+    // Element text strips <of>…</of> tags OR a bare "of" separator word (raw text serialized
+    // without tags, e.g. `ARRAY of DBID`); either way the remainder is the element type.
+    const element = ofText
+      .replace(/^<of>\s*/i, '')
+      .replace(/\s*<\/of>\s*$/i, '')
+      .replace(/^\bof\b\s*/i, '')
+      .trim();
     if (element.length === 0) {
       return `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]`;
     }
