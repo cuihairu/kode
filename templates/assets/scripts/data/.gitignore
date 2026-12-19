@@ -5,3 +5,5 @@
 # Except the canonical config package (generated from config_tables/*.xlsx)
 !config/
 !config/**
+# But not the extension-generated TypedDict shadow stubs (auto-regenerated)
+config/*.pyi
