@@ -122,7 +122,11 @@ const tsVerdict = (file: string, before: string, after: string): L2Verdict | 'un
 };
 
 const gateHash = (): string =>
-  crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO_ROOT, TS_GATE_SOURCE))).digest('hex');
+  // git eol conversion (CRLF on Windows checkout, LF on Linux CI) must not
+  // read as "gate moved" — hash the content with line endings normalized.
+  crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(REPO_ROOT, TS_GATE_SOURCE), 'utf8').replace(/\r\n/g, '\n'))
+    .digest('hex');
 
 const readFixture = (): L2Fixture => JSON.parse(fs.readFileSync(CASES_PATH, 'utf8')) as L2Fixture;
 
