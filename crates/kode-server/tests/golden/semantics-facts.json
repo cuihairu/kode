@@ -1,5 +1,5 @@
 {
-  "corpusCount": 158,
+  "corpusCount": 159,
   "doclass": [
     {
       "class": "python-entity/base",
@@ -20,6 +20,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Bounty.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/ChallengeBoss.py"
     },
     {
       "class": "python-entity/base",
@@ -776,8 +780,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 6164,
-          "class_line": 190,
+          "class_end_line": 6293,
+          "class_line": 191,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -785,7 +789,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 1239,
+          "class_end_line": 1275,
           "class_line": 26,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
@@ -948,6 +952,15 @@
           "bases": [
             "Monster"
           ],
+          "class_end_line": 7,
+          "class_line": 6,
+          "facet": "base",
+          "file": "scripts/base/ChallengeBoss.py"
+        },
+        {
+          "bases": [
+            "Monster"
+          ],
           "class_end_line": 23,
           "class_line": 6,
           "facet": "cell",
@@ -996,8 +1009,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 300,
-          "class_line": 10,
+          "class_end_line": 514,
+          "class_line": 14,
           "facet": "base",
           "file": "scripts/base/ChallengeMgr.py"
         }
@@ -1143,7 +1156,7 @@
           "bases": [
             "KBEngine.EntityComponent"
           ],
-          "class_end_line": 52,
+          "class_end_line": 54,
           "class_line": 12,
           "facet": "cell",
           "file": "scripts/cell/Inventory.py"
@@ -2151,6 +2164,11 @@
       "name": "Bounty",
       "owner": "user-code",
       "path": "scripts/base/Bounty.py"
+    },
+    {
+      "name": "ChallengeBoss",
+      "owner": "user-code",
+      "path": "scripts/base/ChallengeBoss.py"
     },
     {
       "name": "ChallengeMgr",
