@@ -779,13 +779,27 @@ export async function runInfer(
       // A zero process exit is not evidence that stubgen wrote the files
       // requested for this role. Verify exact source-to-stub mappings and
       // reject stale outputs left by an earlier run/version.
+      //
+      // Staleness must never be judged against a wall-clock instant taken
+      // before the spawn: the generated file is written DURING this round,
+      // and on coarse-mtime filesystems (1-2s granularity, network/tmpfs
+      // mounts) its mtime can land inside the same tick as startedAt —
+      // `generated.mtime < startedAt` then rejects a freshly written stub,
+      // flipping the batch to -1 and poisoning every reuse/fingerprint
+      // assertion downstream (CI runner, 2026-12-20: all batches failed
+      // this way within a single mtime tick). Only a source NEWER than the
+      // output — a source edited after the output was written — is stale;
+      // that comparison is monotonic and tick-safe because source and
+      // output mtimes are both set by the same filesystem clock, and the
+      // edit is always milliseconds-to-seconds after the previous output.
+      // Existence (catch arm) stays the hard gate for missing outputs.
           const missingOrStale = targets.filter(target => {
             const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
             const generated = paths.join(output, relative);
             try {
               const sourceStat = fs.statSync(target);
               const generatedStat = fs.statSync(generated);
-              return generatedStat.mtimeMs < Math.max(sourceStat.mtimeMs, startedAt);
+              return sourceStat.mtimeMs > generatedStat.mtimeMs;
             } catch {
               return true;
             }
