@@ -29,8 +29,10 @@ import { repeatStats } from './repeatStats';
 //    与②分开记,不相减出「纯 compile」(两个噪声样本相减只会放大噪声)。
 //
 // 断言=结构判据而非绝对阈值(跨机器绝对比较禁止,PERF-015 口径):
-// 每样本 < 服务超时上限 5000ms;①中位数显著低于②中位数(重用 vs 冷启动
-// 的结构性区分,RUST-200「准确分辨」的可测兑现);①中位数 < 50ms(热态
+// 每样本 < 服务超时上限 5000ms;①中位数显著低于③中位数——同一 compile
+// 任务,重用省掉的就是 spawn+退出开销,两侧机器无关(RUST-200「准确分辨」
+// 的可测兑现;① vs ② 冷启动是不同任务的耗时,CI 快 python 上 `-c pass`
+// 冷启动可低于热态 compile,只记报告不断言);①中位数 < 50ms(热态
 // 管道往返+compile 的宽松上界,超出即「重用」名存实亡)。
 const repoRoot = join(__dirname, '..', '..');
 const TASK_SCRIPT = join(repoRoot, 'templates', 'assets', 'scripts', 'cell', 'Avatar.py');
@@ -63,7 +65,7 @@ const spawnUntilExit = async (id: string, args: readonly string[]): Promise<Spaw
 
 describe('kode 执行模式耗时基准(EXEC-BASELINE-002)', () => {
   it(
-    '三组基准 N=20:重用热态 compile / 纯进程冷启动 / 一次性执行,重用中位数显著低于冷启动',
+    '三组基准 N=20:重用热态 compile / 纯进程冷启动 / 一次性执行,重用中位数低于一次性执行',
     { timeout: 120_000 },
     async () => {
       const source = readFileSync(TASK_SCRIPT, 'utf8');
@@ -138,10 +140,15 @@ describe('kode 执行模式耗时基准(EXEC-BASELINE-002)', () => {
             `${label} 每样本应在服务超时上限内(<${PYTHON_EXEC_TIMEOUT_MS}ms)`
           ).toBe(true);
         }
+        // 同一 compile 任务:重用省掉 spawn+退出,结构上必然低于一次性执行;
+        // 冷启动 `-c pass` 是不同任务,机器差异可大到 CI 上反超,只记报告。
         expect(
           reuse.median,
-          '重用模式中位数应显著低于纯进程冷启动中位数(RUST-200 结构判据)'
-        ).toBeLessThan(cold.median);
+          '重用模式中位数应低于一次性执行中位数(同任务省去 spawn+退出,RUST-200 结构判据)'
+        ).toBeLessThan(oneshot.median);
+        console.log(
+          `[exec-baseline] 结构判据: reuse(${reuse.median}) vs cold(${cold.median}) vs oneshot(${oneshot.median}) — 仅 reuse<oneshot 断言,cold 只记录`
+        );
         expect(
           reuse.median,
           '热态管道往返+compile 的宽松上界(超出即「重用」名存实亡)'

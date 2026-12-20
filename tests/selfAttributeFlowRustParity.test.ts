@@ -412,7 +412,11 @@ suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {
           }
         }
       }
-      expect(queries).toBeGreaterThan(200);
+      // 2aa5734a removed the legacy merged fixture's .py corpus from
+      // tests/fixtures, so the fixture walk covers 54 files / ~148 usage
+      // sites instead of >200. The floor stays well above a silently-empty
+      // walk (0) while matching the trimmed corpus; raise it if fixtures grow.
+      expect(queries).toBeGreaterThan(120);
     });
     // The full-corpus deep-equality walk takes ~60s on a fast 14-core dev box;
     // a CPU-contended CI runner (1081 vitest workers) has intermittently pushed

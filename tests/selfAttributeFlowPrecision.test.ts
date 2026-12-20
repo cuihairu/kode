@@ -332,15 +332,18 @@ suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => 
       'utf8'
     );
     const lines = text.split('\n');
+    // 写点行号随上游 Space.py 演进漂移(3f36b3e8 challenge/world-boss、
+    // 9c781732 maze 都在其上方增删过行),按内容定位而不是钉死 78。
+    const writeLine = lines.findIndex(line => line.includes('self.dungeonLoot = {'));
+    expect(writeLine, 'dungeonLoot 多行字面量写点应仍在 Space.py').toBeGreaterThan(-1);
     await withRustGate(async () => {
-      // Write point (0-based line 78, `self.dungeonLoot = {`) -> Rust dict
-      const writeFace = await inferSelfAttributeFlowFromRust(lines, 78, 'dungeonLoot', 'precision:demo-dungeonloot');
-      expect(writeFace, 'dungeonLoot@78').not.toBeNull();
+      const writeFace = await inferSelfAttributeFlowFromRust(lines, writeLine, 'dungeonLoot', 'precision:demo-dungeonloot');
+      expect(writeFace, `dungeonLoot@${writeLine}`).not.toBeNull();
       expect(writeFace?.types).toEqual(['dict']);
       expect(writeFace?.annotation).toBe('dict');
       expect(writeFace?.narrowed).toBe(true);
       // TS same site: joined multi-line literal now derives dict too
-      const tsWrite = inferSelfAttributeFlow(lines, 78, 'dungeonLoot', undefined, 'precision:demo-dungeonloot');
+      const tsWrite = inferSelfAttributeFlow(lines, writeLine, 'dungeonLoot', undefined, 'precision:demo-dungeonloot');
       expect(tsWrite?.types).toEqual(['dict']);
       expect(tsWrite?.annotation).toBe('dict');
       expect(tsWrite?.narrowed).toBe(true);

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -23,7 +23,9 @@ import {
   DiagnosticCollection,
   DiagnosticSeverity,
   Position,
-  makeTextDocument
+  Uri,
+  makeTextDocument,
+  workspace as stubWorkspace
 } from './helpers/vscodeStub';
 import { materializeDemoTrainingWorkspace } from './helpers/demoAssets';
 
@@ -256,22 +258,46 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
   }, 30_000);
 
   it('图入口:模板+训练 overlay 经真二进制出依赖图', async () => {
-    const { gate } = realGate();
-    gates.push(gate);
-    setKodeCoreShadowGate(gate);
-    const graph = await buildDependencyGraphInRust(demoRoot);
-    expect(graph).not.toBeNull();
-    const entitiesXml = readFileSync(join(demoRoot, 'scripts', 'entities.xml'), 'utf8');
-    const registrations = entitiesXml.match(/<[A-Za-z_][A-Za-z0-9_]*\s+has(?:Base|Cell|Client)=/g) ?? [];
-    expect(graph!.stats.entityCount).toBe(registrations.length);
-    expect(graph!.stats.defCount).toBe(graph!.nodes.filter(node => node.kind === 'def').length);
-    expect(graph!.stats.nodeCount).toBe(graph!.nodes.length);
-    expect(graph!.stats.edgeCount).toBe(graph!.edges.length);
-    expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('Avatar');
-    expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('TrainingAvatar');
-    expect(graph!.edges).toContainEqual(expect.objectContaining({
-      from: 'def:Avatar', to: 'interface:Combat', kind: 'is-a'
-    }));
+    // buildDependencyGraphInRust 经 findFilesAcrossRoots 发现 .def,其 workspace
+    // 腿依赖 vscode.workspace.workspaceFolders;桩默认 findFiles 返回 []、
+    // workspaceFolders 为空,必须先钉到 materialize 出的 demo 根(与
+    // dependencyGraphRust/dependencyGraphParity 同口径),否则图只有
+    // entities.xml 注册边、拿不到 is-a 投影。
+    const originalFindFiles = stubWorkspace.findFiles;
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(demoRoot), name: 'demo', index: 0 }];
+    stubWorkspace.findFiles = async () => {
+      const results: Uri[] = [];
+      const walk = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (entry.name.endsWith('.def')) results.push(Uri.file(full));
+        }
+      };
+      walk(demoRoot);
+      return results;
+    };
+    try {
+      const { gate } = realGate();
+      gates.push(gate);
+      setKodeCoreShadowGate(gate);
+      const graph = await buildDependencyGraphInRust(demoRoot);
+      expect(graph).not.toBeNull();
+      const entitiesXml = readFileSync(join(demoRoot, 'scripts', 'entities.xml'), 'utf8');
+      const registrations = entitiesXml.match(/<[A-Za-z_][A-Za-z0-9_]*\s+has(?:Base|Cell|Client)=/g) ?? [];
+      expect(graph!.stats.entityCount).toBe(registrations.length);
+      expect(graph!.stats.defCount).toBe(graph!.nodes.filter(node => node.kind === 'def').length);
+      expect(graph!.stats.nodeCount).toBe(graph!.nodes.length);
+      expect(graph!.stats.edgeCount).toBe(graph!.edges.length);
+      expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('Avatar');
+      expect(graph!.nodes.filter(node => node.kind === 'entity').map(node => node.name)).toContain('TrainingAvatar');
+      expect(graph!.edges).toContainEqual(expect.objectContaining({
+        from: 'def:Avatar', to: 'interface:Combat', kind: 'is-a'
+      }));
+    } finally {
+      stubWorkspace.findFiles = originalFindFiles;
+      stubWorkspace.workspaceFolders = [];
+    }
   }, 60_000);
 
   it('降级臂①RPC 缺失(门未装配):悬停/跳转/补全走 TS 链仍出有效结果', async () => {
