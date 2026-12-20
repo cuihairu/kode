@@ -94,11 +94,13 @@ describe('extension activate 工作区门控(书 PR-002)', () => {
       // infer 镜像 watcher(`**/scripts/**/*.py`,infer.enabled 默认开,不受
       // 本门控管)是非根前缀的独立件,不在本负例的被测面内。
       await new Promise(resolve => setTimeout(resolve, 500));
-      // 判据换真(2026-11-24):config 数据面 watcher 增量化后也带根前缀
-      // (RelativePattern(root,'**/*.py')),根前缀 py pattern 不再是管理器
-      // 专属代理。管理器零启动仍由「def watcher 零 + {types,alias}.xml
-      // watcher 零 + 无 DEF watcher」锁定。无可发现配置源时,配置数据增量 watcher
-      // 也不应凭空绑定到纯 Python 根。
+      // Judgment made real (2026-11-24): after config data-plane watchers went
+      // incremental they also carry a root prefix (RelativePattern(root,
+      // '**/*.py')), so a root-prefixed py pattern is no longer a proxy unique
+      // to the manager. Manager-zero startup is still pinned by "zero def
+      // watcher + zero {types,alias}.xml watcher + no DEF watcher". With no
+      // discoverable config source, the config data incremental watcher must
+      // not materialize against a pure Python root either.
       const portablePatterns = patterns.map(pattern => pattern.replace(/\\/g, '/'));
       expect(portablePatterns.some(p => p.startsWith('/ws/plain-py') && p.endsWith('/**/*.def'))).toBe(false);
       expect(patterns.some(p => p.includes('{types,alias}.xml'))).toBe(false);

@@ -279,9 +279,10 @@ describe('.vscodeignore 打包防漏锁(批103,工单④类)', () => {
         'tsconfig.json',
         'tsconfig.mocha.json',
         '.eslintrc.json',
-        // 2026-12-20 打包防漏: VCS 数据库与历史包(284MB,含 ~100MB 临时 pack)
-        // 和平台 release VSIX(每个 ~14MB)绝不进包;vsce 内置默认已忽略
-        // **/.git,显式声明避免 collect 扫描
+        // 2026-12-20 packaging guard: VCS databases and history packs (284MB,
+        // incl. ~100MB temp packs) and platform release VSIX files (~14MB each)
+        // must never ship; vsce already ignores **/.git by default, declared
+        // explicitly so the collect scan cannot pick them up.
         '.git/',
         'dist/',
         'vitest.bench.config.js',

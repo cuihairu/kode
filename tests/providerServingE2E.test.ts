@@ -258,11 +258,12 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
   }, 30_000);
 
   it('图入口:模板+训练 overlay 经真二进制出依赖图', async () => {
-    // buildDependencyGraphInRust 经 findFilesAcrossRoots 发现 .def,其 workspace
-    // 腿依赖 vscode.workspace.workspaceFolders;桩默认 findFiles 返回 []、
-    // workspaceFolders 为空,必须先钉到 materialize 出的 demo 根(与
-    // dependencyGraphRust/dependencyGraphParity 同口径),否则图只有
-    // entities.xml 注册边、拿不到 is-a 投影。
+    // buildDependencyGraphInRust discovers .def via findFilesAcrossRoots, whose
+    // workspace leg depends on vscode.workspace.workspaceFolders; the stubs
+    // default findFiles to [] and workspaceFolders to empty, so both must be
+    // pinned to the materialized demo root (same convention as
+    // dependencyGraphRust/dependencyGraphParity), otherwise the graph only has
+    // entities.xml registration edges and no is-a projection.
     const originalFindFiles = stubWorkspace.findFiles;
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(demoRoot), name: 'demo', index: 0 }];
     stubWorkspace.findFiles = async () => {

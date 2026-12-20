@@ -243,8 +243,9 @@ suite('returnAnnotations Rust↔TS 提取核对拍(真实 kode-server)', () => {
         const result = await client.request('$/kode/rpc', { method, params });
         return { ok: true as const, result };
       },
-      // 9c6a3136 起生产装配会调 compareObservedResult 记录影子比对;
-      // 本测试只关心 Rust 桶 ≡ TS,不写 diff 日志,给 no-op 即可。
+      // Since 9c6a3136 production wiring calls compareObservedResult to record
+      // shadow comparisons; this test only cares that the Rust bucket ≡ TS and
+      // writes no diff log, so a no-op suffices.
       compareObservedResult: () => undefined
     } as unknown as KodeCoreGate);
     try {

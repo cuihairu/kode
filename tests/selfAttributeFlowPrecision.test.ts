@@ -332,8 +332,9 @@ suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => 
       'utf8'
     );
     const lines = text.split('\n');
-    // 写点行号随上游 Space.py 演进漂移(3f36b3e8 challenge/world-boss、
-    // 9c781732 maze 都在其上方增删过行),按内容定位而不是钉死 78。
+    // The write-point line number drifts as upstream Space.py evolves
+    // (3f36b3e8 challenge/world-boss and 9c781732 maze both added/removed
+    // lines above it), so locate by content instead of pinning line 78.
     const writeLine = lines.findIndex(line => line.includes('self.dungeonLoot = {'));
     expect(writeLine, 'dungeonLoot 多行字面量写点应仍在 Space.py').toBeGreaterThan(-1);
     await withRustGate(async () => {

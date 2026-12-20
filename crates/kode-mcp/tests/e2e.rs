@@ -1,6 +1,7 @@
-//! rmcp 客户端 stdio 端到端(MCP-001 验收):list_tools → call_tool 全工具
-//! 真数据返回。spawn 本 crate bin(kode-mcp <assets-root>),走完整 MCP
-//! 握手 + JSON-RPC 往返;语料直接读取官方 templates/assets。
+//! rmcp client stdio end-to-end (MCP-001 acceptance): list_tools → call_tool
+//! every tool returns real data. Spawns this crate's bin (kode-mcp
+//! <assets-root>) for a full MCP handshake + JSON-RPC round trip; the corpus
+//! is read directly from the official templates/assets.
 
 use std::path::PathBuf;
 
@@ -296,7 +297,8 @@ async fn call_tools_return_real_data() {
         .all(|s| s["key"].as_str().unwrap().starts_with("baseapp.")));
     assert!(settings.iter().any(|s| s["key"] == "baseapp.archivePeriod"));
 
-    // search_docs(KODE-MCP-KB-001 ⑥):检索模板项目自身 README 真数据。
+    // search_docs(KODE-MCP-KB-001 ⑥): retrieves real data from the template
+    // project's own README.
     let payload = payload_of(
         client
             .call_tool(call_params(
@@ -523,8 +525,9 @@ async fn search_routes_query_assets_and_query_excel_dispatch() {
         .iter()
         .all(|m| !m["file"].as_str().unwrap().ends_with(".md")));
 
-    // 官方模板当前没有 JSON/TMX 游戏资源；空集是模板事实。query_assets
-    // 的非空过滤路径由 kb_assets 合成资源回归覆盖。
+    // The official template currently ships no JSON/TMX game assets; an empty
+    // set is the template's fact. query_assets' non-empty filtering path is
+    // covered by the kb_assets synthetic-asset regression.
     let payload = payload_of(
         client
             .call_tool(call_params("query_assets", serde_json::json!({})))
