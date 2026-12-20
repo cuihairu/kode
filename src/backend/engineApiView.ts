@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
-import * as path from 'path';
 import { processApiSymbols, type PythonProcess, type ProcessApiSymbol } from './pythonProcess';
+import { normalizeRootPath } from './rootPathNormalize';
 
 export interface EngineApiViewIdentity {
   /** Resolved engine root; two SDK checkouts always receive separate views. */
@@ -10,11 +10,6 @@ export interface EngineApiViewIdentity {
   process: PythonProcess;
   /** Digest of only the selected process's public API manifest. */
   manifestFingerprint: string;
-}
-
-function canonicalEngineRoot(root: string): string {
-  const resolved = path.resolve(root).replace(/[\\/]+$/, '');
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 export function processApiManifestFingerprint(symbols: readonly ProcessApiSymbol[]): string {
@@ -36,7 +31,7 @@ export function buildEngineApiViewIdentity(
   symbols: readonly ProcessApiSymbol[] = processApiSymbols(role)
 ): EngineApiViewIdentity {
   return {
-    engineRoot: canonicalEngineRoot(engineRoot),
+    engineRoot: normalizeRootPath(engineRoot),
     engineVersion,
     process: role,
     manifestFingerprint: processApiManifestFingerprint(symbols)

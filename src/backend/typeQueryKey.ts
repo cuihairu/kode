@@ -1,5 +1,5 @@
-import * as path from 'path';
 import type { PythonProcess } from './pythonProcess';
+import { normalizeRootPath } from './rootPathNormalize';
 
 /** Complete identity for a type fact: roots and role are part of the symbol scope. */
 export interface TypeQueryKey {
@@ -10,18 +10,11 @@ export interface TypeQueryKey {
   qualifiedSymbol: string;
 }
 
-function normalizeRoot(root: string): string {
-  const trimmed = root.trim();
-  if (!trimmed) { return ''; }
-  const resolved = path.resolve(trimmed).replace(/[\\/]+$/, '');
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
 /** Stable, collision-safe key. JSON tuple encoding avoids delimiter collisions. */
 export function typeQueryKeyId(key: TypeQueryKey): string {
   return JSON.stringify([
-    normalizeRoot(key.workspaceRoot),
-    normalizeRoot(key.assetsRoot),
+    normalizeRootPath(key.workspaceRoot),
+    normalizeRootPath(key.assetsRoot),
     key.process,
     key.moduleName,
     key.qualifiedSymbol
