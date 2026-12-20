@@ -1,4 +1,4 @@
-import * as path from 'path';
+import { normalizeRootPath } from './rootPathNormalize';
 import { parsePythonAst, nodeText, lineStarts, lineAtOffset } from './pythonAst';
 import { parsePythonLiteralValue, type PythonLiteralValue } from './pythonGlobalLiterals';
 import type { ConfigSourceInput } from '../configDataMutation';
@@ -44,8 +44,11 @@ export interface PythonConfigValueSnapshot {
 }
 
 function normalizeRoot(root: string): string {
-  const resolved = path.resolve(root).replace(/[\\/]+$/, '');
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  // Shared platform-independent normalization: drive-letter roots must fold
+  // identically on win32 and POSIX (path.resolve on POSIX resolves them
+  // against the cwd), or facts recorded under 'D:/game' could never be
+  // matched back by a Windows-shaped root key.
+  return normalizeRootPath(root);
 }
 
 function children(node: SyntaxNode): SyntaxNode[] {

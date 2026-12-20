@@ -1,5 +1,5 @@
-import * as path from 'path';
 import { typeQueryKeyId, type TypeQueryKey } from './typeQueryKey';
+import { normalizeRootPath } from './rootPathNormalize';
 
 interface NodeEntry {
   key: TypeQueryKey;
@@ -83,7 +83,9 @@ export class TypeDependencyGraph {
   }
 
   private normalizeRoot(root: string): string {
-    const resolved = path.resolve(root).replace(/[\\/]+$/, '');
-    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    // Shared with typeQueryKeyId / removeWorkspace: drive-letter roots must
+    // normalize identically on every platform (path.resolve on POSIX folds
+    // 'D:/project' against the cwd and would never match stored keys).
+    return normalizeRootPath(root);
   }
 }

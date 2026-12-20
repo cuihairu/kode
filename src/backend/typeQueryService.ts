@@ -1,6 +1,6 @@
-import * as path from 'path';
 import { deserializeTypeFact, serializeTypeFact, type TypeFact } from './typeFact';
 import { typeQueryKeyId, type TypeQueryKey } from './typeQueryKey';
+import { normalizeRootPath } from './rootPathNormalize';
 import { TypeDependencyGraph } from './typeDependencyGraph';
 
 interface VersionedFact {
@@ -41,8 +41,9 @@ export class TypeQueryService {
   }
 
   removeWorkspace(workspaceRoot: string): number {
-    const resolved = path.resolve(workspaceRoot).replace(/[\\/]+$/, '');
-    const normalized = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    // Same normalization as typeQueryKeyId, or a drive-letter root resolved on
+    // POSIX would never match the stored key prefix and the facts would survive.
+    const normalized = normalizeRootPath(workspaceRoot);
     const ids = [...this.facts.keys()].filter(id => {
       try { return JSON.parse(id)[0] === normalized; } catch { return false; }
     });

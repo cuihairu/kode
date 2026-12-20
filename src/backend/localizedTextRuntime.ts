@@ -192,7 +192,10 @@ export class LocalizedTextRuntime implements vscode.Disposable {
     }));
     const bindingConfig: LocalizedConstantBindingConfig = {
       languageTable: { tableName: settings.tableName, idColumn: settings.idColumn, languages },
-      allowedConstantModules: settings.constantModules.map(file => path.resolve(root, file)),
+      // path.join, not path.resolve: these roots are already absolute, and on
+      // POSIX path.resolve would fold a Windows-drive root ('D:/game') against
+      // the cwd, so the source-map keys could never match the test fixture map.
+      allowedConstantModules: settings.constantModules.map(file => path.join(root, file)),
       selectedLanguageId: typedId(settings.selectedLanguageId),
       fallbackLanguageIds: settings.fallbackLanguageIds.map(typedId)
     };
@@ -203,9 +206,9 @@ export class LocalizedTextRuntime implements vscode.Disposable {
         const relativeParts = moduleName.split('.').filter(Boolean);
         const moduleRelative = path.join(...relativeParts);
         const candidates = moduleName.startsWith('.')
-          ? [path.resolve(base, `${moduleRelative}.py`), path.resolve(base, moduleRelative, '__init__.py')]
-          : [path.resolve(root, `${moduleRelative}.py`), path.resolve(root, moduleRelative, '__init__.py'),
-            path.resolve(base, `${moduleRelative}.py`), path.resolve(base, moduleRelative, '__init__.py')];
+          ? [path.join(base, `${moduleRelative}.py`), path.join(base, moduleRelative, '__init__.py')]
+          : [path.join(root, `${moduleRelative}.py`), path.join(root, moduleRelative, '__init__.py'),
+            path.join(base, `${moduleRelative}.py`), path.join(base, moduleRelative, '__init__.py')];
         return candidates.find(candidate => current.has(pathKey(candidate))) ?? null;
       }
     };
