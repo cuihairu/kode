@@ -377,11 +377,15 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       // DEMO-GAME-038 added ContainerKeeper -> 23 is-a edges.
       // DEMO-GAME-040 added ActivityGoer -> 24 is-a edges.
       // DEMO-GAME-041 added RankGoer -> 25 is-a edges.
+      // 0bac9b30 added AchievementKeeper -> 26; 3f36b3e8 added
+      // ChallengeGoer -> 27 is-a edges (achievement book / challenge modes).
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
+        'def:Avatar->interface:AchievementKeeper',
         'def:Avatar->interface:ActivityGoer',
         'def:Avatar->interface:ArenaGoer',
         'def:Avatar->interface:BountyHunter',
+        'def:Avatar->interface:ChallengeGoer',
         'def:Avatar->interface:Combat',
         'def:Avatar->interface:ContainerKeeper',
         'def:Avatar->interface:Cultivation',
