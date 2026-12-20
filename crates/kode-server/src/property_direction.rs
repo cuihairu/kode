@@ -1,15 +1,19 @@
 //! propertyDirection diagnostic lexical scan face (AUDIT-005 B2 lane batch 7, GEN-DEF-1e (4) direction
 //! violations + 2026-11-10 shadow/cellData two streams): one RPC returns **three scan bundles**; TS drives its core with the same bundle
 //! (shadow suppression/two-stream classification/def parsing/message rendering all stay in TS as the single source; both streams
-//! -- the diagnostic stream and the hint stream -- are kept whole, not absorbed or deleted). The three scans align with TS verbatim (all on raw text,
-//! no masking, UTF-16 code unit basis):
+//! -- the diagnostic stream and the hint stream -- are kept whole, not absorbed or deleted). The three scans align with TS verbatim:
 //!   1) accesses = `\bself\.(\w+(?:\.\w+)*)` (same regex as propertyCodeLens; column taken via
-//!      suffix arithmetic match.index+len-path_len, dodging indexOf same-shape substrings);
+//!      suffix arithmetic match.index+len-path_len, dodging indexOf same-shape substrings); run over the
+//!      lexically masked text (maskPythonNonCode landed on the TS face in 4b7d7b9f — comments/strings
+//!      blanked with same-length fill, line/column offsets unchanged, so commented-out or quoted
+//!      `self.<prop>` mentions never enter the bundle);
 //!   2) init assignment scan = out-of-block indent line scan for `def __init__` + `self.(\w+)\s*=(?!=)`
-//!      plus `self.cellData[\"k\"]`/`.get(\"k\")` key extraction inside the RHS. All scans split lines by
+//!      plus `self.cellData[\"k\"]`/`.get(\"k\")` key extraction inside the RHS (raw text — the TS
+//!      findInitAssignedSelfProperties face reads raw text too). All scans split lines by
 //!      CRLF or LF; an isolated \r stays as is;
 //!   3) cellData key access = `self.cellData[\"k\"]` (closing ] required)/`.get(\"k\")` (no
-//!      closing ) required); column uses match[0].indexOf(key) first-occurrence semantics (existing convention, including a key name hitting
+//!      closing ) required) — raw text as well (the key lives inside quotes the mask would blank out);
+//!      column uses match[0].indexOf(key) first-occurrence semantics (existing convention, including a key name hitting
 //!      the 'self.cellData' prefix as existing behavior).
 //!
 //! Returns the struct face {accesses,initNames,initSites,initCellDataKeys,cellDataAccesses}.
@@ -29,7 +33,8 @@ pub fn register(reg: &mut RpcRegistry) {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct PropertyDirectionParams {
-    /// raw text (all three scans run on raw text, no masking -- same convention as TS)
+    /// source text (scan 1 masks comments/strings like TS; scans 2 and 3 run on raw text — key
+    /// names live inside quotes the mask would blank out)
     text: String,
 }
 
@@ -177,11 +182,36 @@ fn split_lines(text: &str) -> (Vec<Vec<u16>>, Vec<Vec<u16>>) {
 
 // ---- scan 1: self.<path> access (\bself\.(\w+(?:\.\w+)*)) ----------------------
 
+/// Line split over the masked UTF-16 buffer with TS `split(/\r?\n/)` semantics:
+/// split on `\n`, strip exactly one adjacent `\r`; a lone in-line `\r` and a
+/// trailing `\r` on the final line stay (same as split_lines' stripped view).
+fn split_masked_lines(masked: &[u16]) -> Vec<Vec<u16>> {
+    let mut lines = Vec::new();
+    let mut start = 0usize;
+    for i in 0..masked.len() {
+        if masked[i] == 0x0A {
+            let mut end = i;
+            if end > start && masked[end - 1] == 0x0D {
+                end -= 1;
+            }
+            lines.push(masked[start..end].to_vec());
+            start = i + 1;
+        }
+    }
+    lines.push(masked[start..].to_vec());
+    lines
+}
+
 /// greedy path never backtracks: each `(?:\.\w+)*` group expands only when a word token follows `.`; shrinking produces no
 /// new candidate (likewise for greedy tokens inside a segment) -- judging group by group is equivalent.
+/// Input runs through the lexical mask first (TS findPythonSelfPropertyAccesses does
+/// maskPythonNonCode(text).split(/\r?\n/) since 4b7d7b9f): comments/strings become
+/// same-length blanks, so line numbers and columns of real accesses are unchanged.
 fn scan_self_accesses(text: &str) -> Vec<AccessItem> {
+    let masked = crate::python_lexical_mask::mask_python_non_code(text);
+    let lines = split_masked_lines(&masked);
     let mut items = Vec::new();
-    for (line_idx, line) in split_lines(text).0.iter().enumerate() {
+    for (line_idx, line) in lines.iter().enumerate() {
         let mut i = 0usize;
         while i < line.len() {
             let boundary = i == 0 || !is_word(line[i - 1]);
@@ -555,6 +585,25 @@ mod tests {
         assert!(scan_self_accesses("_self.a.b\n").is_empty());
         // self..a: empty first segment, the whole position fails
         assert!(scan_self_accesses("self..a.b\n").is_empty());
+    }
+
+    #[test]
+    fn accesses_mask_comments_and_strings() {
+        // TS 4b7d7b9f: the accesses face scans masked text — a commented-out or
+        // quoted `self.<prop>` mention never enters the bundle; real code on the
+        // same line keeps its exact line/column (mask is same-length).
+        let items = scan_self_accesses(
+            "# self.commentedOut()\nreturn \"self.quotedOut()\"  # self.trailing()\nself.real()\n",
+        );
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].full_path, "real");
+        assert_eq!(items[0].line, 2);
+        assert_eq!(items[0].character, 5);
+        // blank-masked mentions inside strings do not break the real access's column
+        let inline = scan_self_accesses("x = \"self.fake\"; self.hp\n");
+        assert_eq!(inline.len(), 1);
+        assert_eq!(inline[0].full_path, "hp");
+        assert_eq!(inline[0].character, 22);
     }
 
     #[test]
