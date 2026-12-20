@@ -55,9 +55,14 @@ pub fn build_schema_from_project(
             Ok(buf) => Some(buf.text().to_string()),
             Err(e) => {
                 // Diagnostics use paths relative to the project root (snapshots/logs can be compared
-                // across machines).
+                // across machines) — always with `/` separators, otherwise a Windows
+                // blessed golden embeds `scripts\entity_defs\...` and the Linux
+                // CI comparison drifts on the separator alone.
                 let shown = path.strip_prefix(project_root).unwrap_or(path);
-                acc.push(format!("{}: unreadable ({e})", shown.display()));
+                acc.push(format!(
+                    "{}: unreadable ({e})",
+                    shown.display().to_string().replace('\\', "/")
+                ));
                 None
             }
         }
@@ -99,7 +104,7 @@ pub fn build_schema_from_project(
         let shown = defs_dir.strip_prefix(project_root).unwrap_or(&defs_dir);
         diagnostics.push(format!(
             "{}/{}.def: not found (top level or interfaces/)",
-            shown.display(),
+            shown.display().to_string().replace('\\', "/"),
             name
         ));
         None
