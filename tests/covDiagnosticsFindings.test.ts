@@ -570,7 +570,9 @@ describe('诊断家族发现级映射臂(覆盖补测)', () => {
     await settle(500);
     const trapItems = collection('kbengine-trap-lints')?.get(pyDoc.uri) ?? [];
     const codes = trapItems.map(item => String(item.code));
-    fs.writeFileSync('/tmp/trap-dump.json', JSON.stringify({ codes, msgs: trapItems.map(d => (d.message as string).slice(0, 60)) }, null, 1));
+    // Keep the diagnostic dump inside the fixture so the test is portable on
+    // Windows, where POSIX `/tmp` resolves to a protected C:\tmp path.
+    fs.writeFileSync(path.join(root, 'trap-dump.json'), JSON.stringify({ codes, msgs: trapItems.map(d => (d.message as string).slice(0, 60)) }, null, 1));
     // 容器滞留(REGISTRY.append(self))必然在;FIXED_DICT 子键赋值
     // (self.profile.name = ...)要求类型图经工作区 types.xml 解析
     expect(codes.length).toBeGreaterThanOrEqual(2);
