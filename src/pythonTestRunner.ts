@@ -332,6 +332,12 @@ export function spawnTestProcess(
       timedOut = true;
       // Tree kill: after a pytest timeout its derived worker children become orphans that keep running (eating CPU/IO);
       // killProcessTree's R2-F23 gate does not signal an invalid pid (the R2-F23 note filled in)
+      // Request the leader's termination immediately as well. Windows `taskkill` is
+      // asynchronous and can take long enough to delay the child's `close` event;
+      // the tree pass still cleans descendants afterward.
+      if (process.platform === 'win32') {
+        child.kill('SIGKILL');
+      }
       void killProcessTree(child.pid ?? 0, 'SIGKILL', child);
     }, timeoutMs);
     child.on('error', error => {
@@ -345,7 +351,11 @@ export function spawnTestProcess(
     });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, code, signal: signal ?? undefined, timedOut: timedOut || undefined });
+      // Windows reports a force-killed child with a null exit code; expose the
+      // same non-zero timeout contract as the POSIX runner.
+      const normalizedCode = timedOut && process.platform === 'win32' && code === null ? 1 : code;
+      const normalizedSignal = timedOut && process.platform === 'win32' ? undefined : signal ?? undefined;
+      resolve({ stdout, stderr, code: normalizedCode, signal: normalizedSignal, timedOut: timedOut || undefined });
     });
   });
 }
