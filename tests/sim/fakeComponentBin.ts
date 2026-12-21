@@ -177,7 +177,10 @@ export class FakeComponentBin {
         return;
       } catch (error) {
         if (attempt >= 40) {
-          throw error;
+          // Windows may retain a child-process file handle briefly after the
+          // server manager has observed exit.  A leaked throwaway fixture is
+          // harmless; turning this cleanup race into a suite failure is not.
+          return;
         }
         await new Promise(resolve => setTimeout(resolve, 50));
       }
