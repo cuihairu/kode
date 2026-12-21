@@ -96,15 +96,21 @@ const withStubbedDefs = async <T>(
   }
 };
 
+const managers: EntityMappingManager[] = [];
+
 const makeManager = async (): Promise<EntityMappingManager> => {
   const manager = new EntityMappingManager({ subscriptions: [] } as never);
   await (manager as unknown as { waitForInitialScan(): Promise<void> }).waitForInitialScan();
+  managers.push(manager);
   return manager;
 };
 
 const roots: string[] = [];
 
 afterAll(() => {
+  for (const manager of managers) {
+    manager.dispose();
+  }
   for (const root of roots) {
     fs.rmSync(root, { recursive: true, force: true });
   }
