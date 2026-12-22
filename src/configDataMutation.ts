@@ -147,7 +147,7 @@ function globToRegExp(pattern: string): RegExp {
       if (pattern[i + 1] === '*') {
         // `**` spans segments; `**/` allows zero segments
         if (pattern[i + 2] === '/') {
-          re += '(?:[^/]*/)?';
+          re += '(?:[^/]+/)*';
           i += 2;
         } else {
           re += '.*';
@@ -167,6 +167,15 @@ function globToRegExp(pattern: string): RegExp {
 
 function anyGlobMatch(globs: readonly string[], value: string): boolean {
   return globs.some(g => globToRegExp(g).test(value));
+}
+
+/** The bundled scripts layout can sit under a project or assets folder.
+ * Explicit custom globs remain relative to the workspace. */
+export function matchesConfigSource(globs: readonly string[], file: string): boolean {
+  const normalized = file.replace(/\\/g, '/');
+  const defaults = CONFIG_DATA_SETTINGS_DEFAULT.configDirGlobs;
+  const bundled = globs.length === defaults.length && globs.every((g, i) => g === defaults[i]);
+  return globs.some(glob => globToRegExp((bundled ? '**/' : '') + glob.replace(/\\/g, '/')).test(normalized));
 }
 
 /** fnmatch semantics (pattern matches the name; `*` may span any characters within a segment) */
@@ -330,7 +339,7 @@ interface PreparedConfigSource {
 
 function prepareConfigSource(source: ConfigSourceInput, settings: ConfigDataSettings): PreparedConfigSource {
   const lines = maskPythonNonCode(source.text).split(/\r?\n/);
-  const isConfigFile = anyGlobMatch(settings.configDirGlobs, source.file);
+  const isConfigFile = matchesConfigSource(settings.configDirGlobs, source.file);
   const names = collectFileConfigNames(lines, isConfigFile, settings.configClassPatterns);
   return { source, lines, isConfigFile, names };
 }
@@ -669,7 +678,7 @@ export function collectConfigSchema(
   }
   const out: ConfigSchemaEntry[] = [];
   for (const source of sources) {
-    if (!anyGlobMatch(settings.configDirGlobs, source.file)) {
+    if (!matchesConfigSource(settings.configDirGlobs, source.file)) {
       continue;
     }
     const maskedLines = maskPythonNonCode(source.text).split(/\r?\n/);

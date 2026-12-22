@@ -6,6 +6,9 @@
 // of exportPythonTypeStubs: stubExport gate, user-owned no-overwrite,
 // drift-only rewrite (identical content -> zero write), no TypedDict -> no file.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   buildConfigShadowStubTargets,
@@ -24,6 +27,14 @@ import {
 } from './helpers/vscodeStub';
 
 const CONFIG_FILE = 'scripts/data/config/GameTables.py';
+it.each(['', 'templates/assets/'])('exports demo GameTables from %sscripts with default settings', prefix => {
+  const file = prefix + CONFIG_FILE;
+  const text = readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8');
+  const targets = buildConfigShadowStubTargets([{ file, text }], CONFIG_DATA_SETTINGS_DEFAULT);
+  expect(targets[0]?.stubFile).toBe(file + 'i');
+  expect(targets[0]?.content).toContain('GAME_ITEMS: dict[int, Item]');
+  expect(targets[0]?.content).toContain('attackCooldown: float');
+});
 const GAME_TABLES = `# -*- coding: utf-8 -*-
 GAME_GLOBAL = {
     'attackCooldown': 1.5,

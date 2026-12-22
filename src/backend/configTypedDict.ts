@@ -36,7 +36,7 @@
  * ruling (the crash was Pylance's own watcher→index recursion, already fixed
  * upstream; kode's writes were exonerated).
  */
-import { maskPythonNonCode, type ConfigDataSettings, type ConfigSourceInput } from '../configDataMutation';
+import { maskPythonNonCode, matchesConfigSource, type ConfigDataSettings, type ConfigSourceInput } from '../configDataMutation';
 
 /** One TypedDict field (record key → Python annotation text). */
 export interface ConfigTypedDictField {
@@ -329,7 +329,7 @@ export function collectConfigTypedDicts(
   const out: ConfigTypedDict[] = [];
   const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
   for (const source of sources) {
-    if (!matchesAnyGlob(settings.configDirGlobs, source.file)) {
+    if (!matchesConfigSource(settings.configDirGlobs, source.file)) {
       continue;
     }
     const raw = source.text.replace(/\r\n/g, '\n');
@@ -386,25 +386,6 @@ export function fileToImportModule(file: string): string {
 }
 
 /** Minimal glob match (same semantics family as configDataMutation.anyGlobMatch; `**` recursive). */
-function matchesAnyGlob(globs: readonly string[], file: string): boolean {
-  const normalized = file.replace(/\\/g, '/');
-  for (const glob of globs) {
-    const g = glob.replace(/\\/g, '/');
-    const re = new RegExp(
-      '^' +
-        g
-          .split('/')
-          .map(seg => (seg === '**' ? '(?:[^/]+(?:/[^/]+)*)?' : seg.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')))
-          .join('/') +
-        '$'
-    );
-    if (re.test(normalized)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // ---------------------------------------------------------------------------
 // Render: TypedDict declarations -> .pyi text.
 // ---------------------------------------------------------------------------
