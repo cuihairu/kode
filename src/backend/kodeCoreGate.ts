@@ -591,13 +591,15 @@ export class KodeCoreGate {
       }
       return { ok: true, result };
     } catch (error) {
-      if (current() && !this.commandCircuitOpen && (error as { code?: string })?.code === 'TIMEOUT') {
+      // start() is shared across callers. A rejected handshake has sent
+      // none of their commands and is logged once by the transport.
+      if (phase !== 'initialize' && current() && !this.commandCircuitOpen &&
+          (error as { code?: string })?.code === 'TIMEOUT') {
         this.commandTimeoutStreak += 1;
-        const budget = phase === 'initialize' ? '' : ` budget=${timeoutMs}ms`;
         this.commandCircuitOpen = this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD;
         this.lastCommandTimeout = [
           `TIMEOUT method=${method} phase=${phase}`,
-          `elapsed=${now() - started}ms${budget}`,
+          `elapsed=${now() - started}ms budget=${timeoutMs}ms`,
           `streak=${this.commandTimeoutStreak}/${COMMAND_TRIP_THRESHOLD}`,
           this.commandCircuitOpen ? 'circuit OPEN, TS fallback' : 'circuit closed'
         ].join(' ');

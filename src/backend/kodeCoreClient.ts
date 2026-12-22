@@ -382,9 +382,20 @@ export class KodeCoreClient {
     if (this.starting?.child === child) {
       return this.starting.result;
     }
+    const startedAt = Date.now();
+    const bytesBefore = this.rpcBytesIn;
     const result = this.initialize(child).catch(error => {
       if (!this.disposed && this.clearProcess(child, error)) {
         child.kill('SIGKILL');
+        if (error?.code === 'TIMEOUT') {
+          this.emitLifecycle([
+            'TIMEOUT phase=initialize',
+            `pid=${child.pid ?? '?'} elapsed=${Date.now() - startedAt}ms`,
+            `budget=${this.options.startTimeoutMs ?? START_TIMEOUT_MS_DEFAULT}ms`,
+            `decodedBytes=${this.rpcBytesIn - bytesBefore}`,
+            'shared handshake failed, command circuit unchanged, next request retries'
+          ].join(' '));
+        }
       }
       throw error;
     }).finally(() => {
@@ -711,12 +722,32 @@ export class KodeCoreClient {
       let hardTimer: NodeJS.Timeout | undefined;
       let cancelTimer: NodeJS.Timeout | undefined;
       if (effectiveTimeoutMs > 0) {
-        cancelTimer = setTimeout(() => this.cancelRequest(id), effectiveTimeoutMs);
-        hardTimer = setTimeout(() => {
+        const hardMs = effectiveTimeoutMs + 2000;
+        const sentAt = method === 'initialize' ? Date.now() : 0;
+        let missedBothTimers = false;
+        cancelTimer = setTimeout(() => {
+          const elapsed = Date.now() - sentAt;
+          if (method === 'initialize' && elapsed >= hardMs) {
+            // A blocked extension host may have a complete response queued
+            // on stdout. Allow one bounded I/O window before killing Core.
+            missedBothTimers = true;
+            this.emitLifecycle(`initialize timer delayed by ${elapsed - effectiveTimeoutMs}ms; draining stdout for up to 50ms`);
+            return;
+          }
+          this.cancelRequest(id);
+        }, effectiveTimeoutMs);
+        const expire = () => {
           clearTimeout(cancelTimer);
           this.pending.delete(id);
           reject(new KodeCoreTransportError(`${method} timed out after ${effectiveTimeoutMs}ms`, 'TIMEOUT'));
-        }, effectiveTimeoutMs + 2000);
+        };
+        hardTimer = setTimeout(() => {
+          if (missedBothTimers) {
+            hardTimer = setTimeout(expire, 50);
+          } else {
+            expire();
+          }
+        }, hardMs);
       }
       this.pending.set(id, {
         resolve: value => {

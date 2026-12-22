@@ -172,6 +172,37 @@ describe('KBUG-TIME 交互请求截止控制(存活不响应/慢启动/长队列
     expect(await inferLocalReturnTypeFromRust(SAMPLE_LINES, 3, 'data', 'budget:silent-4state')).toBeNull();
   }, 30_000);
 
+  it('drains a queued initialize reply after the extension host misses both timers', async () => {
+    const client = new KodeCoreClient({
+      binaryPath: process.execPath, args: [FAKE_SERVER, 'delayInitialize=300'], startTimeoutMs: 500
+    });
+    try {
+      const started = client.start();
+      await sleep(100);
+      // Stall only this test worker while the separate stdio server replies.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2600);
+      await expect(started).resolves.toMatchObject({ serverInfo: { version: '0.2.0' } });
+    } finally {
+      await client.dispose();
+    }
+  }, 10000);
+
+  it('one shared initialize timeout never trips three command failures', async () => {
+    const logs: string[] = [];
+    const args = [FAKE_SERVER, 'echoParams', 'silentInitialize'];
+    const gate = tracked(makeGate([], { args, startTimeoutMs: 300, onLifecycle: line => logs.push(line) }));
+    const results = await Promise.all([
+      gate.runInRust('$/kode/config/resolve'),
+      gate.runInRust('$/kode/ruff/format'),
+      gate.runInRustTopLevel('$/kode/workspace/scanAnchors')
+    ]);
+    expect(results.every(result => !result.ok)).toBe(true);
+    expect(gate.commandCircuitState()).toEqual({ open: false, timeoutStreak: 0 });
+    expect(logs.filter(line => line.includes('phase=initialize'))).toHaveLength(1);
+    args.pop();
+    expect((await gate.runInRust('$/kode/config/resolve')).ok).toBe(true);
+  }, 10000);
+
   it('start 截止控制:initialize 挂死时 start() 以 TIMEOUT 拒绝且 pending 清空', async () => {
     const client = new KodeCoreClient({
       binaryPath: process.execPath,
