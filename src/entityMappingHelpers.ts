@@ -254,7 +254,10 @@ export { buildFallbackPythonPath, inferOwnerNameFromPythonFile, hasMethodImpleme
 // left for later by analysis.
 // ---------------------------------------------------------------------------
 
-export async function collectPythonMethods(ownerFiles: PythonOwnerFile[]): Promise<IndexedPythonMethodLocation[]> {
+export async function collectPythonMethods(
+  ownerFiles: PythonOwnerFile[],
+  symbols = buildPythonSymbolsInRust
+): Promise<IndexedPythonMethodLocation[]> {
   const readableFiles: Array<{ path: string; text: string }> = [];
   for (const ownerFile of ownerFiles) {
     if (!fs.existsSync(ownerFile.filePath)) {
@@ -266,7 +269,7 @@ export async function collectPythonMethods(ownerFiles: PythonOwnerFile[]): Promi
   // C-20: Rust symbol table main path (AST authoritative -- method enumeration and own call sites carry no comment/string
   // false positives); Rust unavailable (no gate/failure/shape violation) falls back to the TS regex build, behaviour unchanged.
   if (readableFiles.length > 0) {
-    const rustSymbols = await buildPythonSymbolsInRust(readableFiles);
+    const rustSymbols = await symbols(readableFiles);
     if (rustSymbols) {
       return rustSymbolsToIndexedMethodLocations(readableFiles, rustSymbols);
     }

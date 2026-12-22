@@ -14,6 +14,32 @@ import { getRootConfigGeneration } from './rootConfigGeneration';
 import { readFileUtf8Recorded, readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
 import { createScanStageProgressReporter } from './backend/scanStageProgress';
 import { indexLog } from './backend/indexLog';
+import { buildPythonSymbolsInRust } from './backend/pythonCallGraphRust';
+
+// One allowance per full scan, shared by all serial batches. A late response
+// cannot publish anything: only the winner reaches collectPythonMethods.
+function discoverySymbols(): typeof buildPythonSymbolsInRust {
+  let remaining = 500;
+  return async files => {
+    if (remaining <= 0) { return null; }
+    const start = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        buildPythonSymbolsInRust(files),
+        new Promise<null>(resolve => {
+          timer = setTimeout(() => { remaining = 0; resolve(null); }, remaining);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+      remaining -= performance.now() - start;
+      if (remaining <= 0) {
+        indexLog('discovery', 'python/symbols 累计等待达到 500ms，本轮剩余实体使用本地解析');
+      }
+    }
+  };
+}
 import { collectOpenDocumentTexts, readSharedFileSnapshot, readSharedFileSnapshotIdentity } from './sharedFileSnapshot';
 import {
   resolveIncomingPythonMethodCalls,
@@ -272,6 +298,7 @@ export class EntityMappingManager {
    * so late attachers still receive subsequent progress;null when there is no waiter (warmup not run),zero reporting.
    */
   private scanProgressSink: ((detail: string) => void) | null = null;
+  private discoveryPhase = '等待调度';
   private pythonWatcher: vscode.FileSystemWatcher | null = null;
   private defWatcher: vscode.FileSystemWatcher | null = null;
   /** The external assets root watcher trio (rebuilt as a whole group when assetsRoot switches, IDE-IDX-014) */
@@ -613,6 +640,7 @@ export class EntityMappingManager {
   }
 
   private async performScanEntityMappings(): Promise<void> {
+    this.discoveryPhase = '解析配置根目录';
     // Scan roots = workspace top level ∪ asset roots;the asset-root half is config-derived with priority (CFG-005:
     // RPC fetches the CFG-004 derivation chain,the cache is keyed by generation;failure/degradation falls back to the old assetsRoot chain):
     // the loader parses def one by one across all roots (entities/interfaces/parent chains under external asset roots
@@ -621,6 +649,7 @@ export class EntityMappingManager {
     // Anchor roots first (2026-11-23 second-stage order):when config/derived/folder top levels are all absent,per the engine
     // default layout,locate the scripts root;the later workspace fallback leg of findFilesAcrossRoots
     // no longer misfires.Same wiring as ensureConfigDerivedScanRoot.
+    this.discoveryPhase = '定位项目锚点';
     await ensureAnchorScanRoot().catch(() => null);
     const scanRoots = getIndexScanRoots();
     // ADVREV-R2: the scan roots are fixed from the current folder set, so
@@ -667,6 +696,7 @@ export class EntityMappingManager {
     // or any other bump),this scan's input is stale;the in-flight batch, via the generation gate, no longer writes into the current
     // snapshot at all (new input is rebuilt by a new scan)
     const scanGeneration = getRootConfigGeneration();
+    this.discoveryPhase = '查找 .def 文件';
     const defFiles = await findFilesAcrossRoots('**/*.def', null);
     scanMetrics.countFileDiscovery(defFiles.length);
     const entities = defFiles.filter(defFile => {
@@ -700,6 +730,9 @@ export class EntityMappingManager {
       total: entities.length,
       report: detail => { this.scanProgressSink?.(detail); }
     });
+    const symbols = discoverySymbols();
+    this.discoveryPhase = '等待实体解析';
+    let processed = 0;
     const handles = [];
     for (let offset = 0; offset < entities.length; offset += 8) {
       const batch = entities.slice(offset, offset + 8);
@@ -712,7 +745,9 @@ export class EntityMappingManager {
             if (getRootConfigGeneration() !== scanGeneration) {
               return;
             }
-            await this.parseDefFile(path.basename(defFile.fsPath, '.def'), defFile.fsPath, loader);
+            this.discoveryPhase = `解析 ${path.basename(defFile.fsPath)} (${processed}/${entities.length})`;
+            await this.parseDefFile(path.basename(defFile.fsPath, '.def'), defFile.fsPath, loader, 'entity', false, symbols);
+            this.discoveryPhase = `等待下一项 (${++processed}/${entities.length})`;
             scanMetrics.countFileRead(1);
             scanMetrics.countFileParse(1);
             defProgress.step();
@@ -852,7 +887,8 @@ export class EntityMappingManager {
     defPath: string,
     loader?: ReturnType<typeof createDefinitionSemanticsLoader>,
     rootCategory: DefinitionSemanticCategory = 'entity',
-    forceReparse = false
+    forceReparse = false,
+    symbols?: typeof buildPythonSymbolsInRust
   ): Promise<void> {
     const flightKey = `${normalizeLookupPath(defPath)}\u0000${rootCategory}`;
     const shared = forceReparse ? undefined : this.defParseInFlight.get(flightKey);
@@ -865,14 +901,14 @@ export class EntityMappingManager {
       const generation = this.defFileGeneration(defPath);
       await shared;
       if (generation !== null && this.defFileGeneration(defPath) !== generation) {
-        await this.parseDefFile(entityName, defPath, loader, rootCategory, true);
+        await this.parseDefFile(entityName, defPath, loader, rootCategory, true, symbols);
       }
       return;
     }
     const isCurrent = () => this.defParseInFlight.get(flightKey) === flight
       && !this.isUnderRemovedRoot(defPath);
     const flight: Promise<void> = Promise.resolve()
-      .then(() => this.parseDefFileOnce(entityName, defPath, loader, rootCategory, forceReparse, isCurrent))
+      .then(() => this.parseDefFileOnce(entityName, defPath, loader, rootCategory, forceReparse, isCurrent, symbols))
       .finally(() => {
         const latest = this.defParseInFlight.get(flightKey);
         if (latest === flight) {
@@ -891,7 +927,8 @@ export class EntityMappingManager {
     loader: ReturnType<typeof createDefinitionSemanticsLoader> | undefined,
     rootCategory: DefinitionSemanticCategory,
     forceReparse: boolean,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
+    symbols?: typeof buildPythonSymbolsInRust
   ): Promise<void> {
     try {
       if (!isCurrent()) { return; }
@@ -910,7 +947,7 @@ export class EntityMappingManager {
         return;
       }
       const parseStartedAt = Date.now();
-      const mapping = await this.buildIndex(entityName, defPath, loader, rootCategory, isCurrent);
+      const mapping = await this.buildIndex(entityName, defPath, loader, rootCategory, isCurrent, symbols);
       if (!isCurrent()) { return; }
       const elapsedMs = Date.now() - parseStartedAt;
       if (elapsedMs >= 200) {
@@ -947,7 +984,8 @@ export class EntityMappingManager {
     rootCategory: DefinitionSemanticCategory = 'entity',
     // Default "always in flight":the production surface's sole call site (parseDefFileOnce) always passes an in-flight closure;
     // direct drives (tests/tools) have no in-flight ledger and are let through per current semantics (this surface had no such guard before)
-    isCurrent: () => boolean = () => true
+    isCurrent: () => boolean = () => true,
+    symbols?: typeof buildPythonSymbolsInRust
   ): Promise<EntityMappingIndex | null> {
     // IDE-IDX-016:an in-flight parse on a removed root yields nothing —late results write back to no index/cache/
     // dependency-graph/semantic-projection registered surface (the scan list was taken before removal,batch B runs as usual).
@@ -975,7 +1013,7 @@ export class EntityMappingManager {
     }
 
     const pythonOwnerFiles = this.collectPythonOwnerFiles(semantics);
-    const pythonMethods = await collectPythonMethods(pythonOwnerFiles);
+    const pythonMethods = await collectPythonMethods(pythonOwnerFiles, symbols);
     if (!isCurrent()) { return null; }
     const propertyDefinitions = this.collectPropertyDefinitions(semantics);
     const methodDefinitions = this.collectMethodDefinitions(semantics);
@@ -1694,6 +1732,20 @@ export class EntityMappingManager {
     // still in flight keeps receiving later progress (the reporter reads the sink at emit time); the status bar no longer stays silent for minutes
     if (onProgress) {
       this.scanProgressSink = onProgress;
+      const start = Date.now();
+      const timer = setInterval(() => {
+        const { running, queued } = this.scheduler.getStatus();
+        const detail = `实体发现 ${this.discoveryPhase} · ${Math.round((Date.now() - start) / 1000)}s · running=${running?.kind ?? 'idle'} queued=${queued}`;
+        indexLog('discovery', detail);
+        onProgress(detail);
+      }, 10000);
+      try {
+        await this.initialScan;
+      } finally {
+        clearInterval(timer);
+        if (this.scanProgressSink === onProgress) { this.scanProgressSink = null; }
+      }
+      return;
     }
     await this.initialScan;
   }
