@@ -544,10 +544,11 @@ export interface ConfigShadowPyiPlan {
  */
 export function collectShadowPyiSources(
   sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings
+  settings: ConfigDataSettings,
+  records: readonly ConfigTypedDict[] = collectConfigTypedDicts(sources, settings)
 ): ConfigShadowPyiPlan[] {
   const byFile = new Map<string, ConfigTypedDict[]>();
-  for (const td of collectConfigTypedDicts(sources, settings)) {
+  for (const td of records) {
     const list = byFile.get(td.file);
     if (list) {
       list.push(td);

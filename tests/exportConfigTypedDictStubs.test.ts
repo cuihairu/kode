@@ -6,7 +6,8 @@
 // of exportPythonTypeStubs: stubExport gate, user-owned no-overwrite,
 // drift-only rewrite (identical content -> zero write), no TypedDict -> no file.
 
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -208,6 +209,27 @@ describe('buildConfigShadowStubTargets(纯逻辑·影子面)', () => {
 });
 
 describe('exportConfigTypedDictStubs(装配层)', () => {
+  it('writes the merged schema to the actual demo sibling consumed by Python', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kode-demo-config-'));
+    const file = 'assets/' + CONFIG_FILE;
+    const source = join(root, file);
+    try {
+      mkdirSync(join(root, 'assets/scripts/data/config'), { recursive: true });
+      copyFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), source);
+      stubWorkspace.workspaceFolders = [folder(root)];
+      configurationOverrides.set('kbengine', { 'configData.schemas': {
+        GAME_ITEMS: { keys: { itemId: 'str' } }
+      } });
+      const options = { silent: true, sources: () => [{ file, text: readFileSync(source, 'utf8') }] };
+      await exportConfigTypedDictStubs(undefined, options);
+      expect(readFileSync(join(root, '.kbengine/stubs/config_gen_types.pyi'), 'utf8')).toContain('itemId: str');
+      expect(readFileSync(source + 'i', 'utf8')).toContain('itemId: str');
+    } finally {
+      stubWorkspace.workspaceFolders = [];
+      configurationOverrides.clear();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   beforeEach(() => {
     messages.info.length = 0;
     messages.warning.length = 0;

@@ -126,9 +126,10 @@ export type ConfigShadowStubTarget = ConfigShadowPyiPlan;
  */
 export function buildConfigShadowStubTargets(
   sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings
+  settings: ConfigDataSettings,
+  records?: readonly ConfigTypedDict[]
 ): ConfigShadowStubTarget[] {
-  return collectShadowPyiSources(sources, settings).filter(
+  return collectShadowPyiSources(sources, settings, records).filter(
     target => fileToImportModule(target.stubFile) !== '__main__'
   );
 }
@@ -224,7 +225,9 @@ export async function exportConfigTypedDictStubs(
     // Shadow stubs land beside their sources (config dir), NOT in the stub dir:
     // the stub dir is kode/user-owned, the config dir is the user's project —
     // its ownership decides each source-file target's overwrite rules.
-    const shadowTargets = buildConfigShadowStubTargets(sources, settings);
+    // A sibling .pyi is the import surface. Use the same schema overrides
+    // as the summary and avoid parsing every table a second time.
+    const shadowTargets = buildConfigShadowStubTargets(sources, settings, plan.typedDicts);
     let folderTouched = false;
     for (const target of shadowTargets) {
       const targetPath = joinPath(folder.uri.fsPath, target.stubFile);
