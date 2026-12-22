@@ -35,6 +35,7 @@ import {
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
 import { generatedStubPath } from './backend/inferredEnrichment';
+import { isGeneratedConfigShadow } from './backend/configShadowOwnership';
 import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
 import { pythonTypeFingerprints } from './backend/pythonTypeFingerprints';
 import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
@@ -827,6 +828,19 @@ export async function runInfer(
         }
         exitCodes.push(batchCode);
         if (batchCode !== 0) { return; }
+        // Stubgen reads the .py target directly. Preserve the verified config
+        // interface (including sibling row classes) in the generated tree too.
+        if (vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true)) {
+          for (const target of targets) {
+            if (!/[\\/]config[\\/]/.test(target)) { continue; }
+            const sibling = target + 'i';
+            if (!deps.exists(sibling)) { continue; }
+            const shadow = deps.readText(sibling);
+            if (!shadow || !isGeneratedConfigShadow(shadow)) { continue; }
+            const generated = paths.join(output, paths.relative(commonParent, sibling));
+            if (deps.readText(generated) !== shadow) { deps.writeText(generated, shadow); }
+          }
+        }
         const nextSignature = outputSignature();
         if (nextSignature === previousSignature) {
           if (round > 1) { logInferLine(`stubgen recompute converged after ${round} rounds (${targets.length} files)`); }

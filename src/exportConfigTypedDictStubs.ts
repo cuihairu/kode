@@ -43,7 +43,7 @@
  *   deletes its own artifacts, same as the other stub lanes) — the orphan
  *   shadow `.pyi` is inert: nothing imports a module that no longer exists.
  */
-import { createHash } from 'crypto';
+import { isGeneratedConfigShadow, signedShadow } from './backend/configShadowOwnership';
 import { annotateConfigFunctions } from './backend/configFunctionStubs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -95,11 +95,6 @@ export function partitionConfigSources(root: string, sources: readonly ConfigSou
     }
   }
   return (folder: string) => groups.get(folder) ?? [];
-}
-
-function signedShadow(body: string): string {
-  const hash = createHash('sha256').update(body).digest('hex');
-  return body + '# kode-config-sha256: ' + hash + '\n';
 }
 
 function joinPath(...segments: string[]): string {
@@ -269,8 +264,7 @@ function writeIfChanged(
         return false;
       }
       if (userOwned) {
-        const marker = previous.lastIndexOf('\n# kode-config-sha256: ');
-        if (marker < 0 || signedShadow(previous.slice(0, marker + 1)) !== previous) {
+        if (!isGeneratedConfigShadow(previous)) {
           return false;
         }
       }

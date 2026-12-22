@@ -33,6 +33,7 @@ import {
   minPyreflyVersion
 } from '../src/backend/pyreflyInfer';
 import { removeDirBestEffort } from './extensionTestShared';
+import { signedShadow } from '../src/backend/configShadowOwnership';
 
 // KODE-CFG-017 装配层执行器测试:三个执行器(隔离面/副本/推断)在假 vscode
 // 注入 deps 下走全链。scripts 根发现用真 fs(临时工作区),读/写/列举/探测
@@ -542,6 +543,24 @@ describe('runInfer(推断执行器)', () => {
     fs.appendFileSync(path.join(scriptsRoot, 'main.py'), 'PRICE = \'changed\'\n');
     await runInfer(context, deps, options);
     expect(runs).toBeGreaterThan(firstRun);
+  });
+
+  it('preserves signed package signatures in generated outputs but skips manual siblings', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const dir = path.join(scriptsRoot, 'data', 'config');
+    fs.mkdirSync(dir, { recursive: true });
+    const signature = signedShadow('def get_goods(goodsId: int) -> int: ...\n');
+    for (const name of ['__init__', 'manual']) {
+      fs.writeFileSync(path.join(dir, name + '.py'), 'def get_goods(goodsId): return goodsId\n');
+      fs.writeFileSync(path.join(dir, name + '.pyi'), name === 'manual' ? '# manual\n' : signature);
+    }
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': process.execPath });
+    await runInfer(makeContext(), { ...fileSystemInferDeps, spawn: makeDeps({ files }).spawn
+    }, { silent: true });
+    const output = path.join(root, '.kbengine/stubs/generated/data/config');
+    expect(fs.readFileSync(path.join(output, '__init__.pyi'), 'utf8')).toBe(signature);
+    expect(fs.readFileSync(path.join(output, 'manual.pyi'), 'utf8')).toBe('# generated\n');
   });
 
   it('same-type data value edits skip Pyrefly while type and Literal changes rerun', async () => {
