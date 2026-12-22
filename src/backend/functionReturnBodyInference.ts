@@ -330,11 +330,15 @@ async function resolveReturnExprNode(
     }
     const targets = parts.filter(part => part.from > loop.from && part.to <= input.from);
     const iterable = parts.find(part => part.from > input.from);
-    if (!iterable || targets.length !== 1 || targets[0].name !== 'VariableName') {
+    if (!iterable || !targets.length || targets.some(target => target.name !== 'VariableName')) {
       return null;
     }
     const env = new Map(bindings);
-    env.set(nodeText(ctx.source, targets[0]), peelIterationElement(await resolve(iterable) ?? '') ?? 'Any');
+    const element = peelIterationElement(await resolve(iterable) ?? '') ?? 'Any';
+    const tuple = /^(?:tuple|Tuple)\[(.+)\]$/.exec(element);
+    const fields = targets.length === 1 ? [element] : tuple ? splitTopLevelCommaList(tuple[1]) : [];
+    if (fields.length !== targets.length || fields.includes('...')) { return null; }
+    targets.forEach((target, i) => env.set(nodeText(ctx.source, target), fields[i].trim()));
     const output = await resolve(parts[0], env) ?? 'Any';
     if (node.name === 'DictionaryComprehensionExpression') {
       return 'dict[' + output + ', ' + (await resolve(parts[1], env) ?? 'Any') + ']';
@@ -391,6 +395,29 @@ async function resolveReturnExprNode(
     if (['int', 'float', 'str', 'bool', 'bytes'].includes(callee)) {
       return callee;
     }
+    if ((callee === 'min' || callee === 'max') && values.length && args &&
+        !childByName(args, 'AssignOp') && !childByName(args, '*') && !childByName(args, '**')) {
+      const types: string[] = [];
+      for (const value of values) {
+        const type = await resolve(value);
+        if (!type) { return null; }
+        types.push(type);
+      }
+      return types.length === 1 ? peelIterationElement(types[0]) : unionOf(types);
+    }
+    if (parts[0].name === 'MemberExpression' && !values.length) {
+      const { base, prop } = splitMember(ctx, parts[0]);
+      if (base && prop && ['items', 'keys', 'values'].includes(prop)) {
+        const mapping = /^(?:dict|Dict)\[(.+)\]$/.exec(await resolve(base) ?? '');
+        if (mapping) {
+          const fields = splitTopLevelCommaList(mapping[1]);
+          if (fields.length === 2) {
+            if (prop === 'items') { return 'ItemsView[' + mapping[1] + ']'; }
+            return prop === 'keys' ? 'KeysView[' + fields[0].trim() + ']' : 'ValuesView[' + fields[1].trim() + ']';
+          }
+        }
+      }
+    }
     if (callee === 'len') {
       return 'int';
     }
@@ -416,6 +443,10 @@ async function resolveReturnExprNode(
       const imported = await resolveImportedCall(callee);
       if (imported !== null) { return imported; }
     }
+  }
+  // Membership and identity always produce a bool, even for unknown operands.
+  if (node.name === 'BinaryExpression' && (childByName(node, 'in') || childByName(node, 'is'))) {
+    return 'bool';
   }
   // binary arithmetic on two resolvable numeric operands
   if (node.name === 'BinaryExpression' && childByName(node, 'ArithOp')) {
@@ -804,8 +835,24 @@ async function resolveLocalValue(
   if (writes.length === 0) {
     const params = childByName(fn, 'ParamList');
     for (const param of params ? childrenByName(params, 'VariableName') : []) {
-      if (nodeText(ctx.source, param) === name && param.nextSibling?.name === 'TypeDef') {
-        return nodeText(ctx.source, param.nextSibling).replace(/^:\s*/, '');
+      if (nodeText(ctx.source, param) === name) {
+        return param.nextSibling?.name === 'TypeDef'
+          ? nodeText(ctx.source, param.nextSibling).replace(/^:\s*/, '') : null;
+      }
+    }
+    // Module constants can supply the element type of a comprehension.
+    // Only consider a single literal assignment, never another function's locals.
+    if (/^[A-Z][A-Z0-9_]*$/.test(name)) {
+      let literal: SyntaxNode | undefined;
+      for (const statement of childrenByName(ctx.parsed.root, 'AssignStatement')) {
+        const assignment = assignmentParts(ctx, statement);
+        if (!assignment?.targets.some(target => nodeText(ctx.source, target) === name)) { continue; }
+        if (literal || assignment.targets.length !== 1 || statement.to > use.from) { return null; }
+        literal = assignment.rhs;
+      }
+      if (literal && (literalTypeOfNode(ctx, literal) ||
+          ['DictionaryExpression', 'ArrayExpression', 'TupleExpression', 'SetExpression'].includes(literal.name))) {
+        return resolve(literal);
       }
     }
     return null;

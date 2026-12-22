@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { describe, expect, it } from 'vitest';
 import {
   collectReturnSites,
@@ -22,6 +25,16 @@ const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; de
 
 const locator = async (fullPath: string) =>
   DEF_PROPERTIES[fullPath] ?? null;
+
+it.each([
+  ['skills', 'skill_damage', 'int'],
+  ['skills', 'is_learned', 'bool'],
+  ['achievements', 'unlocked', 'list[int]'],
+  ['mail', 'attachments_of_rows', 'list[tuple[int, int]]']
+])('infers demo %s.%s', async (file, name, expected) => {
+  const lines = readFileSync(join(DEMO_ASSETS_ROOT, 'scripts/common', file + '.py'), 'utf8').split(/\r?\n/);
+  expect((await inferDefReturnFromBody(lines, name, locator, annotate))?.annotation).toBe(expected);
+});
 
 const TYPES: Record<string, { annotation: string; reason: string | null }> = {
   ITEM_INFO_LIST: { annotation: 'ITEM_INFO_LIST', reason: null },
