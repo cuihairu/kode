@@ -156,7 +156,7 @@ Form determination and the schema view share one set of engine semantics (alias 
 
 ### Currently Supported
 
-- From `entities.xml` to the corresponding `.def`
+- From `entities.xml` to the corresponding `.def` and the entity script class: two landings (the `.def` first, then the `class <Name>(` line in the matching role script `scripts/{base,cell,client}/<Name>.py`, base → cell → client first hit on disk; a def-less registered entity lands on its script alone). The manifest's own directory is tried first when resolving the def, so non-conventional layouts (entities.xml and `<Name>.def` in the same directory) resolve too
 - From entity references in `Type` / `Arg` inside `.def` to the corresponding entity definition (entity references resolve to the flattened definition-root position; component references resolve into the `components/` subdirectory)
 - From a `.def`'s `Parent` to the parent def; interface names inside an `<Interfaces>` wrapper to the interface def under `interfaces/`
 - From a `Properties` field's `DetailLevel` value to the level declaration line under the same file's `<DetailLevels>`

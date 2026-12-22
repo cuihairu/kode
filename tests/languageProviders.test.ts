@@ -122,6 +122,11 @@ beforeAll(() => {
     '</root>'
   ].join('\n'));
   write('user_type/item/phone.py', 'class Phone(object):\n    pass\n');
+  // Entity script fixture: the entities.xml F12 py leg (2026-12-21 user directive
+  // "jump to both the py implementation and the def definition").
+  // Write to disk BEFORE setting workspaceFolders — findEntityScriptFile's
+  // file-relative leg goes through existsSync.
+  write('scripts/base/Hero.py', 'class Hero(object):\n    pass\n');
 
   stubWorkspace.workspaceFolders = [
     { uri: Uri.file(root), name: 'ws', index: 0 }
@@ -880,15 +885,39 @@ describe('definition navigation', () => {
     return provider.provideDefinition(document, position) as Location | null;
   };
 
-  it('jumps from an entities.xml registration to the def file', () => {
-    const location = locate([
+  it('jumps from an entities.xml registration to the def file and its script class (def+py 双落点)', () => {
+    const result = locate([
       '<root>',
       '  <Hero| hasBase="true"/>',
       '</root>'
     ].join('\n'), 'entities.xml');
 
-    expect(location?.uri.fsPath).toBe(p(langRoot(), 'scripts', 'entity_defs', 'Hero.def'));
-    expect(location?.range.start).toEqual(new Position(0, 0));
+    // 2026-12-21 user directive: both def and py implementation must land (landing order
+    // follows resolveEntityCreateTargets: def first, py second)
+    const locations = Array.isArray(result) ? result : [result as Location];
+    expect(locations).toHaveLength(2);
+    expect(locations[0]?.uri.fsPath).toBe(p(langRoot(), 'scripts', 'entity_defs', 'Hero.def'));
+    expect(locations[0]?.range.start).toEqual(new Position(0, 0));
+    expect(locations[1]?.uri.fsPath).toBe(p(langRoot(), 'scripts', 'base', 'Hero.py'));
+    expect(locations[1]?.range.start).toEqual(new Position(0, 0)); // class Hero(object): 行
+  });
+
+  it('jumps to the py class line even when the script file lacks the entity class at line 0', () => {
+    // Landing anchors the `class <Name>(` line number: when the file head has a leading
+    // comment, anchor the real class line
+    const monsterPy = p(langRoot(), 'scripts', 'base', 'Monster.py');
+    fs.mkdirSync(path.dirname(monsterPy), { recursive: true });
+    fs.writeFileSync(monsterPy, '# header\n\n\nclass Monster(object):\n    pass\n', 'utf8');
+    const result = locate([
+      '<root>',
+      '  <Mon|ster hasClient="false"/>',
+      '</root>'
+    ].join('\n'), 'entities.xml');
+
+    const locations = Array.isArray(result) ? result : [result as Location];
+    expect(locations).toHaveLength(2);
+    expect(locations[1]?.uri.fsPath).toBe(p(langRoot(), 'scripts', 'base', 'Monster.py'));
+    expect(locations[1]?.range.start).toEqual(new Position(3, 0));
   });
 
   it('jumps from a self-closing Interfaces tag to the interface def', () => {

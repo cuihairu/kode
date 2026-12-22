@@ -75,7 +75,7 @@ CI and local development split into three paths by what changed — editing one 
 - [**Hook documentation** (invocation timing, function signatures, usage examples, source locations)]
 
 ### Go to Definition
-- [Navigate from `entities.xml` to `.def` files]
+- [Navigate from `entities.xml` to the `.def` file and the entity script class (two landings, def first)]
 - [Quick location of entity definitions]
 - [Def references (Shift+F12) across defs, including self-property access, receiver RPC calls and unsaved buffers]
 - [Go to implementations for def methods]

@@ -216,8 +216,8 @@ export function resolveEntityCreateTarget(
   return resolveEntityCreateTargets(entityType, document)[0] ?? null;
 }
 
-/** Read the script and anchor the `class <entityType>(` line (0-based). */
-function findEntityClassLine(
+/** Read the script and anchor the `class <entityType>(` line (0-based). Exported 2026-12-21: the entities.xml F12 arm anchors the same class line. */
+export function findEntityClassLine(
   scriptPath: string,
   entityType: string
 ): { line: number; className: string } | null {

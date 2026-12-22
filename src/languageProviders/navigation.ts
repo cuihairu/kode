@@ -13,7 +13,8 @@ import {
 } from '../backend/kodeCoreShadowFaces';
 import { findDatabaseSchemaFieldAtPosition, findDatabaseSchemaSourceLocation, findDatabaseSchemaTargetsForSource, getDatabaseSchemaSnapshot, locateDatabaseSchemaLine } from '../databaseSchema';
 import { createDatabaseSchemaUri, isDatabaseSchemaDocument } from '../databaseSchemaPresentation';
-import { findCustomTypeDeclarationInfo, findCustomTypeInfo, findCustomTypePythonImplementationFile, findImplementedBySymbolLine, findRuntimeClassDefinitionForCustomType, findDefinitionEntryByCategory, findDefinitionFileByCategory, findEntityDefsDirForDefFile, findComponentScriptFile, findEntityDefinitionFile, findEntitiesXmlFile, findEntityScriptFile, findInterfaceScriptFile, getDefinitionWorkspaceLayout, getRegisteredCustomTypes, getScriptsRootForDefFile, getWorkspaceRootForDocument, scriptFoldersForRole, notifyEntitiesXmlMissingOnce, readWorkspaceTextFile, readWorkspaceTextLines } from '../definitionWorkspace';
+import { findCustomTypeDeclarationInfo, findCustomTypeInfo, findCustomTypePythonImplementationFile, findImplementedBySymbolLine, findRuntimeClassDefinitionForCustomType, findDefinitionEntryByCategory, findDefinitionFileByCategory, findEntityDefsDirForDefFile, findComponentScriptFile, findEntityDefinitionFile, findEntityDefinitionFileNearDocument, findEntitiesXmlFile, findEntityScriptFile, findInterfaceScriptFile, getDefinitionWorkspaceLayout, getRegisteredCustomTypes, getScriptsRootForDefFile, getWorkspaceRootForDocument, scriptFoldersForRole, notifyEntitiesXmlMissingOnce, readWorkspaceTextFile, readWorkspaceTextLines } from '../definitionWorkspace';
+import { findEntityClassLine } from '../backend/entityCreateCallSites';
 import { parseDefFileSemantics } from '../backend/defRenamer';
 import { KBENGINE_TYPES } from '../backend/kbengineMetadata';
 import { jumpLog, logNavigation } from '../navigationLog';
@@ -52,17 +53,35 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
 
   /**
    * Return directly on a Rust hit; only compute TS on failure or unsupported, so the normal path does not repeat parsing and querying.
+   * The entities.xml arm may return BOTH landings (def + script class), hence the array in the union.
    */
   async provideDefinitionRustFirst(
     document: vscode.TextDocument,
     position: vscode.Position
-  ): Promise<vscode.Location | null> {
+  ): Promise<vscode.Location | vscode.Location[] | null> {
     const version = document.version;
     // A wire type's declaration and its in-memory class are two distinct symbols. The Rust corpus
     // face only knows the XML declaration; the runtime class link is a Python-source fact, so resolve
     // it before the Rust hit to keep type → runtime class → type navigation bidirectional.
     const runtimeForward = runtimeClassLocationForCustomType(document, position);
     if (runtimeForward) { return runtimeForward; }
+    // entities.xml registration entries carry the same two-face fact (2026-12-21): the Rust corpus
+    // face only knows the .def declaration, while the entity's runtime class is a Python-source fact,
+    // and the non-conventional manifest layout defeats the layout-only corpus landing entirely (the
+    // user report "entities.xml F12 lands nowhere"). Resolve def + script class in TS ahead of the
+    // Rust hit — same pre-Rust precedent as runtimeClassLocationForCustomType. The TS face keeps its
+    // full multi-location shape here: collapsing to first (the old fallback arm) would silently drop
+    // the py leg. A complete miss still falls through to the Rust face.
+    const range = document.getWordRangeAtPosition(position, /\w+/);
+    const word = range ? document.getText(range) : '';
+    if (word && document.fileName.endsWith('entities.xml')) {
+      const tsValue = await settleProviderResult(this.provideDefinitionImpl(document, position));
+      const value = tsValue.settled ? tsValue.value : null;
+      const first = Array.isArray(value) ? value[0] : value;
+      if (first && typeof first === 'object' && 'uri' in first) {
+        return value as vscode.Location | vscode.Location[];
+      }
+    }
     try {
       const rustLocation = await serveDefinitionFromRust(document, position);
       if (document.version !== version) { return null; }
@@ -103,9 +122,45 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
     const word = document.getText(range);
 
     if (document.fileName.endsWith('entities.xml')) {
-      const defPath = findEntityDefinitionFile(word, document);
+      // 2026-12-21 user report "entities.xml entries cannot F12 to their py implementation
+      // and def definition" — two targets: def first line + the entity script `class <Name>`
+      // line (def first, py second; landing order follows the 2026-12-12
+      // resolveEntityCreateTargets "jump to the class too" precedent). Resolution first tries
+      // the manifest's own directory (defs-directory recognition rule: non-conventional layout
+      // puts entities.xml and <Name>.def side by side, which the layout candidate chain misses),
+      // then falls back to the layout chain.
+      const defPath = findEntityDefinitionFileNearDocument(word, document);
       if (defPath) {
-        return new vscode.Location(vscode.Uri.file(defPath), new vscode.Position(0, 0));
+        const defLocation = new vscode.Location(vscode.Uri.file(defPath), new vscode.Position(0, 0));
+        const scriptPath =
+          findEntityScriptFile(word, 'base', document)
+          ?? findEntityScriptFile(word, 'cell', document)
+          ?? findEntityScriptFile(word, 'client', document);
+        if (scriptPath) {
+          // The engine loads the same-named class via GetAttrString: anchor the
+          // `class <Name>(` line when present, otherwise the file head (same as
+          // resolveEntityCreateTargets).
+          const classLine = findEntityClassLine(scriptPath, word);
+          const scriptLocation = new vscode.Location(
+            vscode.Uri.file(scriptPath),
+            new vscode.Position(classLine?.line ?? 0, 0)
+          );
+          return [defLocation, scriptLocation];
+        }
+        return defLocation;
+      }
+      // def missing but script-only entity: still give the py landing (the user asked for the
+      // py implementation; only both legs missing is null — see the branches Oddball lock).
+      const pyPath =
+        findEntityScriptFile(word, 'base', document)
+        ?? findEntityScriptFile(word, 'cell', document)
+        ?? findEntityScriptFile(word, 'client', document);
+      if (pyPath) {
+        const classLine = findEntityClassLine(pyPath, word);
+        return new vscode.Location(
+          vscode.Uri.file(pyPath),
+          new vscode.Position(classLine?.line ?? 0, 0)
+        );
       }
     }
 

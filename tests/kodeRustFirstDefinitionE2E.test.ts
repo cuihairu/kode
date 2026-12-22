@@ -121,6 +121,10 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
   // expectFile: the public provider may legitimately resolve ahead of the Rust
   // corpus face (e.g. types.xml declaration → runtime class), so ⑤/⑥ also pin
   // the raw Rust landing through serveDefinitionFromRust.
+  // Windows: the Rust face answers URI-form paths (`/C:/...`, forward slashes);
+  // strip the pre-drive slash then path.normalize so both sides compare equal.
+  const normalizeFsPath = (value: string): string =>
+    process.platform === 'win32' ? path.normalize(value.replace(/^\/([A-Za-z]:)/, '$1')) : value;
   const probeLanding = async (
     sourceFile: string, marker: string, symbol: string,
     targetFile: string, targetNeedle: string,
@@ -146,11 +150,13 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
     const targetContent = fs.readFileSync(path.join(DEMO, targetFile), 'utf8');
     const targetLine = targetContent.split(/\r?\n/).findIndex(row => row.includes(targetNeedle));
     expect(targetLine, `missing target ${targetFile}: ${targetNeedle}`).toBeGreaterThanOrEqual(0);
-    expect(first.uri.fsPath, `${symbol} 落点文件`).toBe(path.resolve(DEMO, targetFile));
+    expect(normalizeFsPath(first.uri.fsPath), `${symbol} 落点文件`)
+      .toBe(normalizeFsPath(path.resolve(DEMO, targetFile)));
     expect(first.range.start.line, `${symbol} 落点行`).toBe(targetLine);
     if (expectFile) {
       const rustLanding = await serveDefinitionFromRust(document, wordPosition(content, marker, symbol));
-      expect(rustLanding?.uri, `${symbol} Rust 落点文件`).toBe(path.resolve(DEMO, expectFile));
+      expect(normalizeFsPath(rustLanding?.uri ?? ''), `${symbol} Rust 落点文件`)
+        .toBe(normalizeFsPath(path.resolve(DEMO, expectFile)));
     }
   };
 

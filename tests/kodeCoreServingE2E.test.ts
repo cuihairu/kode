@@ -35,13 +35,6 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     gate.setConfig({ backend: 'rust', serverPath: binaryPath, shadowTimeoutMs: 5000 });
     setKodeCoreShadowGate(gate);
 
-    const text = readFileSync(DEF, 'utf8');
-    const document = {
-      uri: { fsPath: DEF },
-      languageId: 'kbengine-def',
-      version: 1,
-      getText: () => text
-    };
     // The face contract is same-file (rust detail_level_landing, same
     // discipline as TS findDetailLevelDefinitionInDef): a <DetailLevel> value
     // lands on the <DetailLevels> declaration in the SAME document. The

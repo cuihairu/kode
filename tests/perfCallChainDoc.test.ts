@@ -625,7 +625,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // python class index and the pushDefChain extraction in navigation.ts
   // added +1 line above the shared entry, shadowCompareDefinition call
   // re-probed 48->49; provenance follows the baseline lockstep.
-  ['src/languageProviders/navigation.ts', 49, 'shadowCompareDefinition'],
+  // 2026-12-21 (entities.xml dual landing): findEntityClassLine import added
+  // +1 line above the shared entry, re-probed 49->50; provenance follows the
+  // baseline lockstep.
+  ['src/languageProviders/navigation.ts', 50, 'shadowCompareDefinition'],
   // 2026-11-09(flags 别名归一批):validation.ts 顶部加 FLAG_DOMAIN_ALIAS
   // import(+1 行),其后 validation.ts 三锚点真位重探 13→14/37→38/255→256,
   // 出处随 baseline 锁步。

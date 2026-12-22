@@ -28,7 +28,7 @@ golden,逐字段比对全绿。
 4. Properties/三方法段的声明词 → **注册回落**:脚本层(略,见边界)→ `scripts/entities.xml`
    同名项行 → `<defs>/entities.xml` 同名项行 → 本文件 `(0,0)`(`findRegistryFallbackLocation` 同口径);
 5. 组件段落的声明词 → null(TS provider 链末尾同 null,不做单侧增强);
-   `entities.xml` 注册词 → 同名 def 首行;`types.xml`/`alias.xml` 声明词 → 本文件声明行首。
+   `entities.xml` 注册词 → 同名 def 首行(2026-12-21 起追加 py 实现落点:`class <Name>` 行,def 之后;def 解析先取清单自身目录)。`types.xml`/`alias.xml` 声明词 → 本文件声明行首。
 
 顺序即 TS 语义:第 1 档优先于第 4 档(DetailLevel 取值词同时是某属性名时不落注册面),
 第 2/3 档只对取值为本文件 `<Parent>`/`<Type>` 的词生效。

@@ -10,6 +10,7 @@ import {
   findDefinitionEntryByCategory,
   findEntitiesXmlFile,
   findEntityDefinitionFile,
+  findEntityDefinitionFileNearDocument,
   findEntityDefinitionsRoot,
   findInterfaceScriptFile,
   getCustomTypeInfos,
@@ -414,6 +415,36 @@ describe('entity definition file lookups', () => {
     expect(findEntitiesXmlFile()).toBeNull();
     // 批111:接口混入脚本查找同口径
     expect(findInterfaceScriptFile('MoveIface')).toBeNull();
+  });
+
+  it('findEntityDefinitionFileNearDocument:清单同目录的 def 优先(2026-12-21 用户报 F12 空跳)', () => {
+    // Non-conventional layout: entities.xml and <Name>.def share the root entity_defs/ — the
+    // engine loads from the manifest's own location (entitydef.cpp), so that directory IS the
+    // defs root; when the layout candidate chain / workspace root is missing the old path missed
+    // entirely (one root cause of the user report "entities.xml F12 lands nowhere").
+    const oddRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-defws-odd-'));
+    try {
+      const write = (relative: string, content: string): void => {
+        const target = path.join(oddRoot, ...relative.split('/'));
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content, 'utf8');
+      };
+      write('entity_defs/entities.xml', '<root>\n  <Ghost hasBase="true"/>\n</root>\n');
+      write('entity_defs/Ghost.def', '<root>\n</root>\n');
+      const doc = makeTextDocument('', {
+        fileName: path.join(oddRoot, 'entity_defs', 'entities.xml')
+      });
+
+      // No workspace root dependency: the manifest's own directory is the defs directory,
+      // so the same-named def resolves adjacently
+      expect(findEntityDefinitionFileNearDocument('Ghost', doc))
+        .toBe(path.join(oddRoot, 'entity_defs', 'Ghost.def'));
+      // No such def in the same directory -> falls back to the layout chain; this fixture has
+      // no workspace root -> null (no guessing)
+      expect(findEntityDefinitionFileNearDocument('MISSING', doc)).toBeNull();
+    } finally {
+      fs.rmSync(oddRoot, { recursive: true, force: true });
+    }
   });
 
   it('finds entities.xml inside the structured workspace', () => {

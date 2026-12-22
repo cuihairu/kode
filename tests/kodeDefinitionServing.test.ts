@@ -53,3 +53,46 @@ it('editing while Rust is pending discards the old location without computing TS
   expect(await result).toBeNull();
   expect(ts).not.toHaveBeenCalled();
 });
+
+// 2026-12-21 user report "entities.xml entries cannot F12 to their py implementation and
+// def definition": on the service track entities.xml entries must resolve in TS first
+// (def + py dual landing) — a Rust single-face landing must not short-circuit it. The Rust
+// corpus face only knows the .def declaration; the py class is a Python-source fact; in the
+// non-conventional layout the Rust face misses the whole chain (the reported broken face).
+// Rust only backstops when both TS legs are empty.
+const entitiesDocument = () => makeTextDocument('<root>\n  <Hero hasBase="true"/>\n</root>', {
+  fileName: '/workspace/scripts/entities.xml', languageId: 'xml', version: 1,
+});
+const rustDefFace = {
+  uri: '/workspace/entity_defs/Hero.def',
+  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+};
+
+it('entities.xml 条目:TS def+py 双落点先于 Rust 命中返回(数组不被压扁)', async () => {
+  const { provider, ts } = setup(async () => rustDefFace);
+  const def = new Location(Uri.file('/workspace/entity_defs/Hero.def'), new Range(0, 0, 0, 0));
+  const py = new Location(Uri.file('/workspace/scripts/base/Hero.py'), new Range(4, 0, 4, 0));
+  ts.mockReturnValue([def, py]);
+
+  const result = await provider.provideDefinition(entitiesDocument(), new Position(1, 6));
+
+  expect(Array.isArray(result)).toBe(true);
+  const locations = result as Location[];
+  expect(locations).toHaveLength(2);
+  expect(locations[0].uri.fsPath).toBe('/workspace/entity_defs/Hero.def');
+  expect(locations[1].uri.fsPath).toBe('/workspace/scripts/base/Hero.py');
+  expect(locations[1].range.start.line).toBe(4);
+  // Entity arm returns on first hit: only this one TS call, no Rust, no fallback chain
+  expect(ts).toHaveBeenCalledTimes(1);
+});
+
+it('entities.xml 条目两腿皆空 → 回落 Rust 单面(不硬造落点)', async () => {
+  const { provider, ts } = setup(async () => rustDefFace);
+  ts.mockReturnValue(null);
+
+  const result = await provider.provideDefinition(entitiesDocument(), new Position(1, 6));
+
+  expect((result as Location).uri.fsPath).toBe('/workspace/entity_defs/Hero.def');
+  // The pre-Rust arm computes TS once (miss); Rust hit returns, the fallback chain does not recompute
+  expect(ts).toHaveBeenCalledTimes(1);
+});

@@ -7,7 +7,7 @@ The language services exist in two implementations — the TypeScript face and t
 - `.def` syntax highlighting (built-in XML grammar delegation + engine semantic coloring)
 - Completion for types, Flags, DetailLevel
 - Hover for tags, values, custom symbols
-- Navigation between `entities.xml` and `.def`
+- Navigation from `entities.xml` to the `.def` file and the entity script class (two landings: `.def` first, then the `class <Name>(` line of the role script; the manifest's own directory resolves the def even in non-conventional layouts)
 - Manifest ordinal on `entities.xml` registration hover (batch 147, the `**Utype**` line: the engine assigns utype in `entities.xml` list order, so the ordinal is the first-occurrence position)
 - Merged def-chain hover (batch 148, closing source-analysis D5): hovering the root-level `<Parent>` element in a `.def` presents the def's inheritance closure in three facets — the recursive Parent chain, the flattened `interfaces/` list, and the `components/` hookup — aligned with the engine's merge semantics; missing def files for parents/interfaces/components are stated as such, and cycles are truncated by a visited set and marked (the engine's loadParentClass has no cycle guard; kode does not copy that)
 - Entity reference navigation inside `.def`

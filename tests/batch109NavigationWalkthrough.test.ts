@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KBEngineDefinitionProvider, PythonDefinitionProvider } from '../src/languageProviders';
 import { EntityMappingManager } from '../src/entityMapping';
 import { resetEntitiesXmlMissingNotices } from '../src/definitionWorkspace';
-import { buildKbeStubDocument, buildKbeStubUriString } from '../src/kbeModuleIndex';
+import { buildKbeStubDocument } from '../src/kbeModuleIndex';
 import {
   Position,
   Uri,
@@ -198,7 +198,7 @@ describe('批109 验收走查:entities.xml 链路导航', () => {
   // 走查各步都在 kbe 桩/类继承头分支返回,不会触及映射管理器
   const pyProvider = new PythonDefinitionProvider({} as unknown as EntityMappingManager);
 
-  it('① entities.xml 清单元素名 → entity_defs/<名>.def', () => {
+  it('① entities.xml 清单元素名 → def + 实体脚本类双落点(2026-12-21 py 腿)', () => {
     const { document, position } = cursorOf(
       [
         '<root>',
@@ -208,10 +208,17 @@ describe('批109 验收走查:entities.xml 链路导航', () => {
       p(wsRoot, 'scripts', 'entities.xml')
     );
 
-    const location = defProvider.provideDefinition(document, position) as unknown as LocationLike;
-    const expected = p(wsRoot, 'scripts', 'entity_defs', 'Avatar.def');
-    expect(location?.uri.fsPath).toBe(expected);
-    expect(fs.existsSync(expected)).toBe(true);
+    const result = defProvider.provideDefinition(document, position) as unknown as LocationLike | LocationLike[];
+    const locations = Array.isArray(result) ? result : [result];
+    const expectedDef = p(wsRoot, 'scripts', 'entity_defs', 'Avatar.def');
+    expect(locations[0]?.uri.fsPath).toBe(expectedDef);
+    expect(fs.existsSync(expectedDef)).toBe(true);
+    // py implementation leg: `class Avatar(` line in base/Avatar.py (0-based 4)
+    const expectedPy = p(wsRoot, 'scripts', 'base', 'Avatar.py');
+    expect(locations).toHaveLength(2);
+    expect(locations[1]?.uri.fsPath).toBe(expectedPy);
+    expect(locations[1]?.range.start.line).toBe(4);
+    expect(fs.existsSync(expectedPy)).toBe(true);
   });
 
   it('② def 内 <Interfaces> 配对写法起标签名 → interfaces/<名>.def', () => {

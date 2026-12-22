@@ -1186,6 +1186,38 @@ export function findEntityDefinitionFile(
   return findExistingLookupPath(candidate);
 }
 
+/**
+ * entities.xml registration entry -> its .def, resolved from the registry file's
+ * own position first (2026-12-21 user report "entities.xml F12 lands nowhere").
+ * The engine loads `{assets}/scripts/entities.xml` and reads defs from
+ * `{assets}/scripts/entity_defs/` (entitydef.cpp), so probe in engine order:
+ * ① `<manifestDir>/entity_defs/<Name>.def` (conventional manifest position),
+ * ② `<manifestDir>/<Name>.def` (manifest sitting inside the defs directory
+ * itself — root `entity_defs/` in a mixed fixture/project, the case where the
+ * layout candidate chain resolves a non-existent `scripts/entity_defs` and the
+ * F12 leg returned null even though the `<Name>.def` sits next to the manifest).
+ * The layout candidate chain stays the fallback for every pre-existing caller.
+ */
+export function findEntityDefinitionFileNearDocument(
+  entityName: string,
+  document: Pick<vscode.TextDocument, 'fileName'>
+): string | null {
+  const defsDir = findEntityDefsDirForDefFile(document.fileName);
+  if (defsDir) {
+    const nested = findExistingLookupPath(
+      path.join(defsDir, 'entity_defs', `${entityName}.def`)
+    );
+    if (nested) {
+      return nested;
+    }
+    const sibling = findExistingLookupPath(path.join(defsDir, `${entityName}.def`));
+    if (sibling) {
+      return sibling;
+    }
+  }
+  return findEntityDefinitionFile(entityName, document);
+}
+
 export function findEntityDefinitionsRoot(
   target?: string | Pick<vscode.TextDocument, 'fileName'>
 ): string | null {

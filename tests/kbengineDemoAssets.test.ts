@@ -142,15 +142,23 @@ describe('资产根发现:官方模板 *_assets 布局(批129 链路)', () => {
 describe('定义导航:实体/类型/接口/DetailLevel/方法/属性', () => {
   const provider = new KBEngineDefinitionProvider();
 
-  it('entities.xml 注册项 → 对应 def', async () => {
+  it('entities.xml 注册项 → def + py 类双落点(2026-12-21 py 腿)', async () => {
     const entities = fs.readFileSync(p('scripts/entities.xml'), 'utf8');
     const { document, position } = docAt(
       entities.replace('<Avatar hasBase', '<|Avatar hasBase'),
       'scripts/entities.xml',
       'xml'
     );
-    const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
-    expect(loc?.uri.fsPath).toBe(p('scripts/entity_defs/Avatar.def'));
+    const raw = (await provider.provideDefinition(document, position)) as unknown;
+    const locations = (Array.isArray(raw) ? raw : [raw]) as (LocationLike | null)[];
+    expect(locations).toHaveLength(2);
+    expect(locations[0]?.uri.fsPath).toBe(p('scripts/entity_defs/Avatar.def'));
+    expect(locations[0]?.range.start.line).toBe(0);
+    const avatarPy = p('scripts/base', 'Avatar.py');
+    expect(locations[1]?.uri.fsPath).toBe(avatarPy);
+    expect(locations[1]?.range.start.line).toBe(
+      lineOf(fs.readFileSync(avatarPy, 'utf8'), 'class Avatar(')
+    );
   });
 
   it('Parent 值 → 父类 def(Monster → Avatar)', async () => {

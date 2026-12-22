@@ -156,7 +156,7 @@ Python receiver 判空、RPC 路由及其他源码约束见 [KBEngine 写法陷�
 
 ### 当前支持
 
-- 从 `entities.xml` 跳转到对应的 `.def`
+- 从 `entities.xml` 跳转到对应的 `.def` 与实体脚本类:双落点(先 `.def` 首行,后同名角色脚本 `scripts/{base,cell,client}/<Name>.py` 的 `class <Name>(` 行,base → cell → client 磁盘首个命中;无 def 的纯脚本实体单独落 py)。解析 def 时先取清单自身所在目录,因此 entities.xml 与 `<Name>.def` 同目录的非约定布局也能命中
 - 从 `.def` 中 `Type` / `Arg` 里的实体引用跳转到对应实体定义（实体引用解析到定义根平铺位置，组件引用解析到 `components/` 子目录）
 - 从 `.def` 的 `Parent` 跳到父类 def、`<Interfaces>` 包裹内的接口名跳到 `interfaces/` 下的接口 def
 - 从 `Properties` 字段 `DetailLevel` 值跳到同文件 `<DetailLevels>` 下的档位声明行
