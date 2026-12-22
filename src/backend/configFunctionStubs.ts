@@ -1,16 +1,12 @@
 import type { SyntaxNode } from '@lezer/common';
 import type { ConfigTypedDict } from './configTypedDict';
+import { inferCacheWrites, type Table } from './configCacheWrites';
 import { inferConfigReturn } from './functionReturnBodyInference';
 import { nodeText } from './pythonAst';
 import {
   argParts, buildExprContext, childByName, childrenByName, expressionChildrenOf,
   findAllFunctions, functionName, splitMember
 } from './typeExpressionAst';
-
-interface Table {
-  record: ConfigTypedDict;
-  row: string;
-}
 
 const scalarDefaults: Record<string, string> = { String: 'str', Boolean: 'bool', Number: 'int' };
 
@@ -19,7 +15,7 @@ const scalarDefaults: Record<string, string> = { String: 'str', Boolean: 'bool',
 export async function annotateConfigFunctions(
   file: string, content: string, records: readonly ConfigTypedDict[]
 ): Promise<string> {
-  if (!/^\s*(?:async\s+)?def\s+/m.test(content)) { return content; }
+  if (!/^\s*(?:async\s+)?def\s+/m.test(content) && !/^\w+\s*=\s*\{\s*\}/m.test(content)) { return content; }
   const lines = content.split('\n');
   const ctx = buildExprContext(lines);
   const text = (node: SyntaxNode) => nodeText(content, node);
@@ -53,7 +49,7 @@ export async function annotateConfigFunctions(
     }
   }
 
-  const edits: Array<{ from: number; to: number; value: string }> = [];
+  const { edits, classes } = inferCacheWrites(ctx, file, tables);
   for (const fn of findAllFunctions(ctx)) {
     const params = childByName(fn, 'ParamList');
     const body = childByName(fn, 'Body');
@@ -72,12 +68,24 @@ export async function annotateConfigFunctions(
       }
     }
     const hint = (node: SyntaxNode): string | undefined => {
+      if (node.name === 'VariableName' && !argumentsByName.has(text(node))) {
+        const table = tables.get(text(node));
+        if (table?.record.kind === 'scalar') { return table.row; }
+        if (table?.record.kind === 'table') { return 'dict[' + (table.record.keyType ?? 'int') + ', ' + table.row + ']'; }
+      }
       const call = node.name === 'CallExpression';
       const member = call ? node.firstChild : node;
       if (member?.name !== 'MemberExpression') { return; }
       const { base, prop } = splitMember(ctx, member);
       if (!base || argumentsByName.has(text(base))) { return; }
-      const table = tables.get(text(base));
+      let table = tables.get(text(base));
+      let indexed = false;
+      if (!table && base.name === 'MemberExpression' && childByName(base, 'Subscript') && base.firstChild) {
+        const root = text(base.firstChild);
+        if (argumentsByName.has(root)) { return; }
+        table = tables.get(root);
+        indexed = true;
+      }
       if (!table) { return; }
       const { record, row } = table;
       const args = childByName(node, 'ArgList');
@@ -88,8 +96,10 @@ export async function annotateConfigFunctions(
       }
       if (values.length !== 1 || (call ? prop !== 'get' : !sub)) { return; }
       const key = text(values[0]);
-      if (record.kind === 'scalar') {
-        const field = record.fields.find(f => JSON.stringify(f.name) === key || "'" + f.name + "'" === key);
+      if (record.kind === 'scalar' || indexed) {
+        const fields = record.fields.length ? record.fields :
+          [...tables.values()].find(t => t.row === row && t.record.fields.length)?.record.fields;
+        const field = fields?.find(f => JSON.stringify(f.name) === key || "'" + f.name + "'" === key);
         return field?.type.replace(/^NotRequired\[(.*)\]$/, call ? 'Optional[$1]' : '$1');
       }
       if (argumentsByName.has(key)) {
@@ -130,7 +140,11 @@ export async function annotateConfigFunctions(
   for (const edit of edits.sort((a, b) => b.from - a.from)) {
     content = content.slice(0, edit.from) + edit.value + content.slice(edit.to);
   }
-  const names = ['Any', 'Optional', 'ValuesView', 'Iterator'].filter(name => new RegExp('\\b' + name + '\\b').test(content));
+  if (classes.length) {
+    content += '\n' + classes.join('\n');
+    if (classes.some(line => line.includes('NotRequired['))) { imports.add('from typing_extensions import NotRequired'); }
+  }
+  const names = ['Any', 'Optional', 'ValuesView', 'Iterator', 'TypedDict', 'Union'].filter(name => new RegExp('\\b' + name + '\\b').test(content));
   if (names.length) { imports.add('from typing import ' + names.join(', ')); }
   return content.trimEnd() + '\n' + [...imports].join('\n') + '\n';
 }

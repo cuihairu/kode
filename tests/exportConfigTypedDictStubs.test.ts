@@ -210,6 +210,51 @@ describe('buildConfigShadowStubTargets(纯逻辑·影子面)', () => {
 });
 
 describe('exportConfigTypedDictStubs(装配层)', () => {
+  const cacheSource = [
+    'INDEX = {}', 'FLAGS = {}', 'BY_NAME = {}', 'LOCAL = {}',
+    'EXTRA = {}', 'FLAGS["version"] = 1',
+    'COPIES = {}',
+    'def copy_one(item_id): COPIES[item_id] = GAME_ITEMS[item_id]',
+    'def copied(key): return COPIES[key]',
+    'def load():',
+    '    LOCAL = {}',
+    '    LOCAL["skip"] = 2',
+    '    FLAGS["loaded"] = True',
+    '    FLAGS.update({"count": 3})',
+    '    for item_id, row in GAME_ITEMS.items():',
+    '        INDEX[item_id] = {"price": row["price"], "title": row["name"]}',
+    '        BY_NAME[row["name"]] = row',
+    '        EXTRA.setdefault(item_id, {})["cost"] = row["price"]',
+    'def price(key): return INDEX[key]["price"]',
+    'def extras(): return EXTRA',
+    'def cached(key): return INDEX[key]',
+    'def named(name): return BY_NAME.get(name)',
+    'def loaded(): return FLAGS.get("loaded")'
+  ].join('\n');
+  it('derives global caches from writes using demo table types', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const file = 'scripts/data/config/__init__.py';
+    const text = 'from .GameTables import GAME_ITEMS\n' + cacheSource;
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+      { file, text }, { file: CONFIG_FILE, text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+    ] });
+    const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+    expect(stub).toContain('INDEX: dict[int, _KodeCache_INDEX]');
+    expect(stub).toContain('class _KodeCache_INDEX(TypedDict):\n    price: int\n    title: str');
+    expect(stub).toContain('def cached(key: int) -> _KodeCache_INDEX: ...');
+    expect(stub).toContain('def named(name: str) -> Optional[_Kode_GameTables_Item]: ...');
+    expect(stub).toContain('def loaded() -> Optional[bool]: ...');
+    expect(stub).toContain('count: NotRequired[int]');
+    expect(stub).toContain('cost: NotRequired[int]');
+    expect(stub).toContain('COPIES: dict[int, _Kode_GameTables_Item]');
+    expect(stub).toContain('def copied(key: int) -> _Kode_GameTables_Item: ...');
+    expect(stub).toContain('version: NotRequired[int]');
+    expect(stub).not.toContain('FLAGS["version"] = 1');
+    expect(stub).toContain('def price(key: int) -> int: ...');
+    expect(stub).toContain('def extras() -> dict[int, _KodeCache_EXTRA]: ...');
+    expect(stub).toContain('LOCAL = {}');
+  });
   it.runIf(process.env.KODE_TEST_PYREFLY)('checks demo package lookups with Pyrefly', async () => {
     const root = mkdtempSync(join(tmpdir(), 'kode-package-'));
     try {
@@ -217,7 +262,7 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
       mkdirSync(dir, { recursive: true });
       const file = 'scripts/data/config/__init__.py';
       const text = readFileSync(join(DEMO_ASSETS_ROOT, 'scripts/common/mall.py'), 'utf8') +
-        '\nfrom .GameTables import GAME_ITEMS\ndef lookup(key): return GAME_ITEMS[key]\n';
+        '\nfrom .GameTables import GAME_ITEMS\ndef lookup(key): return GAME_ITEMS[key]\n' + cacheSource;
       writeFileSync(join(root, file), text);
       copyFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), join(root, CONFIG_FILE));
       stubWorkspace.workspaceFolders = [folder(root)];
@@ -229,7 +274,12 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
         'price: int = lookup(1)["price"]',
         'stock: int = catalog()[0]["stock"]',
         'wrong: str = lookup(1)["price"]',
-        'get_goods("bad")'
+        'get_goods("bad")',
+        'from config import cached, FLAGS',
+        'valid: str = cached(1)["title"]',
+        'bad: str = cached(1)["price"]',
+        'cached("bad")',
+        'bad_flag: str = FLAGS.get("loaded", False)'
       ].join('\n'));
       const result = spawnSync(process.env.KODE_TEST_PYREFLY!, ['check', '--preset', 'default', '--python-version', '3.7',
         '--search-path', 'scripts/data', 'use.py', 'scripts/data/config/__init__.pyi', 'scripts/data/config/GameTables.pyi'],
@@ -237,7 +287,8 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
       const output = result.stdout + result.stderr;
       expect(output).toMatch(/use.py:4:/);
       expect(output).toMatch(/use.py:5:/);
-      expect(output).not.toMatch(/(?:\.pyi:\d+:|use.py:[123]:)/);
+      for (const line of [8, 9, 10]) { expect(output).toContain('use.py:' + line + ':'); }
+      expect(output).not.toMatch(/(?:\.pyi:\d+:|use.py:[12367]:)/);
     } finally {
       stubWorkspace.workspaceFolders = [];
       rmSync(root, { recursive: true, force: true });

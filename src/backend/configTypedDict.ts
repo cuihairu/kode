@@ -390,7 +390,7 @@ export function fileToImportModule(file: string): string {
 // ---------------------------------------------------------------------------
 
 /** One `class <name>(TypedDict):` block (fields indented 4; empty field list → `...`). */
-function renderTypedDictClass(td: ConfigTypedDict): string[] {
+export function renderTypedDictClass(td: ConfigTypedDict): string[] {
   const keywords = /^(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/;
   const children = (td.nested ?? []).flatMap(child => [...renderTypedDictClass(child), '']);
   if (td.fields.some(field => !IDENT.test(field.name) || keywords.test(field.name) || field.name.startsWith('__'))) {
@@ -558,7 +558,7 @@ export function collectShadowPyiSources(
   const textByFile = new Map(sources.map(source => [source.file, source.text]));
   for (const { file, text } of sources) {
     if (/(?:^|\/)config\/__init__\.py$/.test(file) && matchesConfigSource(settings.configDirGlobs, file)
-        && /^(?:[ \t]*)(?:async )?def\s+/m.test(text) && !byFile.has(file)) {
+        && (/^(?:[ \t]*)(?:async )?def\s+/m.test(text) || /^\w+\s*=\s*\{\s*\}/m.test(text)) && !byFile.has(file)) {
       byFile.set(file, []);
     }
   }
