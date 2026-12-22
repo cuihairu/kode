@@ -25,6 +25,39 @@ import type { PythonSelfPropertyAccess } from './propertyCodeLens';
 
 const PROPERTY_DIRECTION_RUST_METHOD = '$/kode/lint/analyzePropertyDirection';
 
+// Diagnostics and viewport inlays consume the same immutable lexical scan.
+// Keep only the current version per live document. A busy core must not
+// acquire a queue of obsolete background scans ahead of interactive RPCs.
+const scans = new WeakMap<object, {
+  version: number; result: Promise<PropertyDirectionScanBundle>;
+}>();
+const scanning = new WeakSet<object>();
+
+export function propertyScanForDocument(document: {
+  version: number; getText(): string;
+}): Promise<PropertyDirectionScanBundle> {
+  const previous = scans.get(document);
+  if (previous && previous.version === document.version) { return previous.result; }
+  const text = document.getText();
+  const gate = getKodeCoreShadowGate();
+  const scan = async (): Promise<PropertyDirectionScanBundle> => {
+    if (!gate || scanning.has(gate)) { return scanBundleOf(text); }
+    scanning.add(gate);
+    const pending = buildPropertyDirectionScanBundleWithRust(text)
+      .catch(() => null).finally(() => scanning.delete(gate));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 500); });
+      return (await Promise.race([pending, budget])) ?? scanBundleOf(text);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const result = scan();
+  scans.set(document, { version: document.version, result });
+  return result;
+}
+
 const PATH_PATTERN = /^\w+(?:\.\w+)*$/;
 const NAME_PATTERN = /^\w+$/;
 const KEY_PATTERN = /^[^"'\])]+$/;

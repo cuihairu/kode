@@ -11,6 +11,7 @@ import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
 import type { KodeCoreGate } from '../src/backend/kodeCoreGate';
 import {
   buildPropertyDirectionScanBundleWithRust,
+  propertyScanForDocument,
   emptyPropertyDirectionScanBundleForTest
 } from '../src/backend/propertyDirectionRust';
 import { scanBundleOf, type PropertyDirectionScanBundle } from '../src/backend/propertyDirectionDiagnostics';
@@ -50,6 +51,21 @@ const SAMPLE_SCAN = {
 };
 
 describe('buildPropertyDirectionScanBundleWithRust(Rust-first,本地扫描兜底)', () => {
+  it('shares a stalled scan across consumers and serves new edits locally', async () => {
+    let finish!: (result: unknown) => void;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const doc = { version: 1, getText: () => 'self.hp' };
+    const calls = await withGate(() => pending, async () => {
+      const first = propertyScanForDocument(doc);
+      expect(propertyScanForDocument(doc)).toBe(first);
+      doc.version++;
+      doc.getText = () => 'self.mp';
+      expect(await propertyScanForDocument(doc)).toEqual(scanBundleOf('self.mp'));
+      expect(await first).toEqual(scanBundleOf('self.hp'));
+      finish(okScan(SAMPLE_SCAN));
+    });
+    expect(calls).toHaveLength(1);
+  });
   it('无门:返回 null,调用方回本地扫描束', async () => {
     expect(await buildPropertyDirectionScanBundleWithRust('self.hp\n')).toBeNull();
   });

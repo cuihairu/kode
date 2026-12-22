@@ -15,7 +15,7 @@ import {
   propertyDirectionShadowHintItemsAsync,
   type PropertyDirectionHit
 } from '../backend/propertyDirectionDiagnostics';
-import { buildPropertyDirectionScanBundleWithRust } from '../backend/propertyDirectionRust';
+import { propertyScanForDocument } from '../backend/propertyDirectionRust';
 /**
  * Builtin-property inline type hints (the 2026-10-21 user-order form-upgrade
  * sheet item 3): at each single-segment `self.<builtin property>` access in
@@ -201,13 +201,16 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
         return null;
       }
     };
+    const version = document.version;
+    const bundle = await propertyScanForDocument(document);
+    if (cancelled() || document.version !== version) { return []; }
     const items = await propertyDirectionShadowHintItemsAsync(
       document.getText(),
       document.uri.fsPath,
       resolve,
       true,
       // AUDIT-005 B2 batch 7: the Rust-first three scan bundles (the same verdict core as the diagnostics flow); when bundles are unavailable, fall back to the local scan
-      (await buildPropertyDirectionScanBundleWithRust(document.getText())) ?? undefined
+      bundle
     );
     if (cancelled()) {
       return [];

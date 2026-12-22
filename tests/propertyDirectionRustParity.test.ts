@@ -34,7 +34,7 @@ import {
 } from '../src/backend/propertyDirectionDiagnostics';
 
 const repoRoot = join(__dirname, '..');
-const binaryPath = join(repoRoot, 'target', 'debug', 'kode-server');
+const binaryPath = join(repoRoot, 'target', 'debug', process.platform === 'win32' ? 'kode-server.exe' : 'kode-server');
 const binaryReady = existsSync(binaryPath);
 
 const FIXTURE_ROOT = join(repoRoot, 'tests', 'fixtures');
@@ -234,7 +234,8 @@ async function withRustGate(
 suite('propertyDirection Rust↔TS 扫描束对拍(真实 kode-server)', () => {
   it('Rust 扫描束 ≡ TS 本地束,判定核产出 ≡ TS(全量深等,合成+fixture)', async () => {
     await withRustGate(async calls => {
-      const fixtureTexts = collectPythonFiles(FIXTURE_ROOT).map(file => ({
+      const fixtureTexts = [...collectPythonFiles(FIXTURE_ROOT),
+        ...collectPythonFiles(join(repoRoot, 'templates', 'assets', 'scripts'))].map(file => ({
         label: `fixture:${file.slice(FIXTURE_ROOT.length + 1)}`,
         text: readFileSync(file, 'utf8'),
         filePath: file,

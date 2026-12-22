@@ -58,7 +58,7 @@ import {
   type PropertyDirectionDiagnosticItem,
   type PropertyDirectionHit,
 } from '../backend/propertyDirectionDiagnostics';
-import { buildPropertyDirectionScanBundleWithRust } from '../backend/propertyDirectionRust';
+import { propertyScanForDocument } from '../backend/propertyDirectionRust';
 import { READONLY_WRITE_DIAGNOSTICS_ENABLED_DEFAULT, readOnlyWriteDiagnosticItemsAsync, type ReadOnlyWriteDiagnosticItem } from '../backend/readOnlyWriteDiagnostics';
 import { buildReadOnlyWriteItemsWithRust } from '../backend/readOnlyWriteRust';
 import { ROLE_MISUSE_DIAGNOSTICS_ENABLED_DEFAULT, roleMisuseDiagnosticItemsAsync, type RoleMisuseDiagnosticItem } from '../backend/roleMisuseDiagnostics';
@@ -1433,12 +1433,15 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         // AUDIT-005 B2 batch 7: Rust-first (`$/kode/lint/analyzePropertyDirection`
         // three scan bundles; direction classification / shadow suppression / cellData two-flow determination and message rendering stay in TS); when the bundle is unavailable
         // or malformed, fall back to the local scan bundle; the determination core has zero forking.
+        if (!enabled) { return []; }
+        const bundle = await propertyScanForDocument(document);
+        if (document.version !== capturedVersion) { return []; }
         return propertyDirectionDiagnosticItemsAsync(
           document.getText(),
           document.uri.fsPath,
           resolve,
           enabled,
-          (await buildPropertyDirectionScanBundleWithRust(document.getText())) ?? undefined
+          bundle
         );
       },
       publish: (items: readonly PropertyDirectionDiagnosticItem[]) => {
