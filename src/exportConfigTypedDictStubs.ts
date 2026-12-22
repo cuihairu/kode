@@ -44,6 +44,7 @@
  *   shadow `.pyi` is inert: nothing imports a module that no longer exists.
  */
 import { createHash } from 'crypto';
+import { annotateConfigFunctions } from './backend/configFunctionStubs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
@@ -213,9 +214,6 @@ export async function exportConfigTypedDictStubs(
     };
     const declarations = parseConfigGetChainDeclarations(readConfigGetChainSchemas());
     const plan = buildConfigTypedDictStubContent(sources, settings, declarations);
-    if (plan.content === null) {
-      continue;
-    }
     const resolved = resolveStubDir(folder.uri.fsPath, {
       setting: readStubDirSetting(),
       managedDir: resolveManagedDirName(readManagedDirSetting()).name,
@@ -234,13 +232,14 @@ export async function exportConfigTypedDictStubs(
       if (!/\.pyi$/.test(target.stubFile) || /(^[\\/]|:|(?:^|[\\/])\.\.(?:[\\/]|$))/.test(target.stubFile)) {
         continue;
       }
-      if (writeIfChanged(deps, targetPath, signedShadow(target.content), true)) {
+      const body = await annotateConfigFunctions(target.stubFile.slice(0, -1), target.content, plan.typedDicts);
+      if (writeIfChanged(deps, targetPath, signedShadow(body), true)) {
         folderTouched = true;
       }
     }
     const mergedTarget = configTypedDictStubFilePath(resolved.dir);
     // user-owned dir: existing same-name file is a user asset, never touched
-    if (!resolved.userOwned && writeIfChanged(deps, mergedTarget, plan.content, false)) {
+    if (plan.content && !resolved.userOwned && writeIfChanged(deps, mergedTarget, plan.content, false)) {
       folderTouched = true;
     }
     if (folderTouched) {

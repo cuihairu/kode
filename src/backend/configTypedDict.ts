@@ -385,7 +385,6 @@ export function fileToImportModule(file: string): string {
     .join('.');
 }
 
-/** Minimal glob match (same semantics family as configDataMutation.anyGlobMatch; `**` recursive). */
 // ---------------------------------------------------------------------------
 // Render: TypedDict declarations -> .pyi text.
 // ---------------------------------------------------------------------------
@@ -557,13 +556,19 @@ export function collectShadowPyiSources(
     }
   }
   const textByFile = new Map(sources.map(source => [source.file, source.text]));
+  for (const { file, text } of sources) {
+    if (/(?:^|\/)config\/__init__\.py$/.test(file) && matchesConfigSource(settings.configDirGlobs, file)
+        && /^(?:[ \t]*)(?:async )?def\s+/m.test(text) && !byFile.has(file)) {
+      byFile.set(file, []);
+    }
+  }
   const plans: ConfigShadowPyiPlan[] = [];
   for (const [file, typedDicts] of byFile) {
     const text = textByFile.get(file);
     if (text === undefined) {
       continue;
     }
-    const content = renderConfigShadowPyi(typedDicts, text);
+    const content = renderConfigShadowPyi(typedDicts, text, typedDicts.length === 0);
     if (content === '') {
       continue;
     }
@@ -595,7 +600,8 @@ export function collectShadowPyiSources(
  */
 export function renderConfigShadowPyi(
   typedDicts: readonly ConfigTypedDict[],
-  sourceText: string
+  sourceText: string,
+  packageInterface = false
 ): string {
   const masked = maskPythonNonCode(sourceText);
   const maskedLines = masked.split(/\r?\n/);
@@ -664,7 +670,7 @@ export function renderConfigShadowPyi(
     emitted.add(td.name);
     classLines.push(...renderTypedDictClass(td), '');
   }
-  if (classLines.length === 0) {
+  if (classLines.length === 0 && !packageInterface) {
     return '';
   }
   const head = outLines.join('\n');

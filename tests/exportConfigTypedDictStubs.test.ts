@@ -6,7 +6,8 @@
 // of exportPythonTypeStubs: stubExport gate, user-owned no-overwrite,
 // drift-only rewrite (identical content -> zero write), no TypedDict -> no file.
 
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
@@ -209,6 +210,59 @@ describe('buildConfigShadowStubTargets(纯逻辑·影子面)', () => {
 });
 
 describe('exportConfigTypedDictStubs(装配层)', () => {
+  it.runIf(process.env.KODE_TEST_PYREFLY)('checks demo package lookups with Pyrefly', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kode-package-'));
+    try {
+      const dir = join(root, 'scripts/data/config');
+      mkdirSync(dir, { recursive: true });
+      const file = 'scripts/data/config/__init__.py';
+      const text = readFileSync(join(DEMO_ASSETS_ROOT, 'scripts/common/mall.py'), 'utf8') +
+        '\nfrom .GameTables import GAME_ITEMS\ndef lookup(key): return GAME_ITEMS[key]\n';
+      writeFileSync(join(root, file), text);
+      copyFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), join(root, CONFIG_FILE));
+      stubWorkspace.workspaceFolders = [folder(root)];
+      await exportConfigTypedDictStubs(undefined, { silent: true, sources: () => [
+        { file, text }, { file: CONFIG_FILE, text: readFileSync(join(root, CONFIG_FILE), 'utf8') }
+      ] });
+      writeFileSync(join(root, 'use.py'), [
+        'from config import lookup, catalog, get_goods',
+        'price: int = lookup(1)["price"]',
+        'stock: int = catalog()[0]["stock"]',
+        'wrong: str = lookup(1)["price"]',
+        'get_goods("bad")'
+      ].join('\n'));
+      const result = spawnSync(process.env.KODE_TEST_PYREFLY!, ['check', '--preset', 'default', '--python-version', '3.7',
+        '--search-path', 'scripts/data', 'use.py', 'scripts/data/config/__init__.pyi', 'scripts/data/config/GameTables.pyi'],
+      { cwd: root, encoding: 'utf8', timeout: 20000 });
+      const output = result.stdout + result.stderr;
+      expect(output).toMatch(/use.py:4:/);
+      expect(output).toMatch(/use.py:5:/);
+      expect(output).not.toMatch(/(?:\.pyi:\d+:|use.py:[123]:)/);
+    } finally {
+      stubWorkspace.workspaceFolders = [];
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30000);
+  it('infers config package signatures from the demo mall and imported GameTables', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const file = 'scripts/data/config/__init__.py';
+    const mall = readFileSync(join(DEMO_ASSETS_ROOT, 'scripts/common/mall.py'), 'utf8');
+    const access = 'from .GameTables import GAME_ITEMS\ndef lookup(key, *, strict=False):\n    return GAME_ITEMS.get(key)\n';
+    for (const text of [access, mall + '\n' + access]) {
+      writes.length = 0;
+      await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+        { file, text }, { file: CONFIG_FILE, text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+      ] });
+      const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+      expect(stub).toContain('def lookup(key: int, *, strict: bool=False) -> Optional[_Kode_GameTables_Item]: ...');
+      expect(stub).toContain('from .GameTables import Item as _Kode_GameTables_Item');
+      if (text !== access) {
+        expect(stub).toMatch(/def get_goods\(goodsId: int\) -> Optional\[\w+\]: \.\.\./);
+        expect(stub).toMatch(/def catalog\(\) -> list\[(?!Any)\w+\]: \.\.\./);
+      }
+    }
+  });
   it('writes the merged schema to the actual demo sibling consumed by Python', async () => {
     const root = mkdtempSync(join(tmpdir(), 'kode-demo-config-'));
     const file = 'assets/' + CONFIG_FILE;

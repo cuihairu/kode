@@ -75,6 +75,8 @@ export type ImportedCallTypeResolver = (callee: string) => Promise<string | null
 /** max nesting depth for list-comprehension / tuple element resolution */
 const MAX_EXPR_DEPTH = 12;
 const activeCalls = new WeakMap<ExprAstContext, Set<number>>();
+type ExpressionHint = (node: SyntaxNode) => string | undefined;
+const expressionHints = new WeakMap<ExprAstContext, ExpressionHint>();
 
 function alwaysExits(body: SyntaxNode): boolean {
   for (let child = body.firstChild; child; child = child.nextSibling) {
@@ -197,8 +199,23 @@ export async function inferDefReturnFromBody(
   if (!fn) {
     return null;
   }
+  return inferParsedReturn(ctx, fn, locator, annotate, resolveDictValue, resolveRuntimeValueType, resolveImportedCall);
+}
+
+/** Share a single parsed module while keeping each function's evidence isolated. */
+export function inferConfigReturn(context: ExprAstContext, fn: SyntaxNode, hint: ExpressionHint) {
+  const ctx = { ...context };
+  expressionHints.set(ctx, hint);
+  return inferParsedReturn(ctx, fn, async () => null, raw => ({ annotation: raw, reason: null }));
+}
+
+async function inferParsedReturn(
+  ctx: ExprAstContext, fn: SyntaxNode, locator: DefPropertyLocator, annotate: AnnotationResolver,
+  resolveDictValue?: DictValueResolver, resolveRuntimeValueType?: RuntimeValueTypeResolver,
+  resolveImportedCall?: ImportedCallTypeResolver
+): Promise<DefReturnInferred | null> {
   activeCalls.set(ctx, new Set([fn.from]));
-  const sites = collectReturnNodes(ctx, methodName, fn);
+  const sites = collectReturnNodes(ctx, functionName(ctx, fn) ?? '', fn);
   if (sites.length === 0) {
     return null;
   }
@@ -281,6 +298,8 @@ async function resolveReturnExprNode(
   if (depth > MAX_EXPR_DEPTH) {
     return null;
   }
+  const hint = expressionHints.get(ctx)?.(node);
+  if (hint) { return hint; }
   const literal = literalTypeOfNode(ctx, node);
   if (literal) {
     return literal;
