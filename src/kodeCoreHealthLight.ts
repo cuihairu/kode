@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { HotReloadTimerDeps } from './hotReload';
 import { l10nText } from './nlsRuntime';
+import { indexLog } from './backend/indexLog';
 
 // Core health light (2026-11-24 user order "the server died and I cannot tell; until this is solved,
 // this extension simply cannot be used"): a status-bar always-on kode-server liveness light + periodic probe.
@@ -57,7 +58,7 @@ export interface CoreHealthGateSnapshot {
   backendMode: 'ts' | 'rust' | 'shadow';
   serverPathPresent: boolean;
   clientAlive: boolean;
-  commandCircuit: { open: boolean; timeoutStreak: number };
+  commandCircuit: { open: boolean; timeoutStreak: number; reason?: string };
 }
 
 export interface CoreHealthLightInputs extends CoreHealthGateSnapshot {
@@ -317,10 +318,17 @@ export class KodeCoreHealthLightController {
       probe: this.lastProbe,
       probeFailStreak: this.probeFailStreak
     });
-    this.lastKind = kind;
     const face = coreHealthLightFaces()[kind];
+    const reason = kind === 'degraded' ? snapshot.commandCircuit.reason
+      : kind === 'unresponsive' ? this.lastProbe?.reason : undefined;
+    if (kind !== this.lastKind && (kind === 'bypassed' || kind === 'unresponsive')) {
+      indexLog('server', `Core: ${kind} | backend=${snapshot.backendMode} | ${reason || face.tooltip}`);
+    }
+    this.lastKind = kind;
     this.bar.text = face.text;
-    this.bar.tooltip = face.tooltip;
+    this.bar.tooltip = reason
+      ? [l10nText('Failure reason: {reason}', { reason }), face.tooltip].join('\n')
+      : face.tooltip;
     this.bar.command = CORE_HEALTH_PANEL_COMMAND;
     this.bar.backgroundColor = face.errorBackground
       ? ({ id: CORE_ERROR_BACKGROUND_COLOR_ID } as unknown)
@@ -386,6 +394,7 @@ export class KodeCoreHealthLightController {
       backendLine,
       probeLine,
       ...(reasonLine ? [reasonLine] : []),
+      ...(circuit.reason ? [l10nText('Failure reason: {reason}', { reason: circuit.reason })] : []),
       circuitLine,
       ...(kind === 'bypassed' ? [l10nText(CORE_RELOAD_WINDOW_HINT)] : [])
     ].join('; ');

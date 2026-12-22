@@ -353,6 +353,7 @@ export class KodeCoreGate {
   /** command-leg circuit ledger: consecutive timeout count (cleared on any
    * success) and the open flag (reset on process replacement) */
   private commandTimeoutStreak = 0;
+  private lastCommandTimeout?: string;
   private commandCircuitOpen = false;
   private readonly notices: string[] = [];
   private readonly now: () => number;
@@ -565,20 +566,43 @@ export class KodeCoreGate {
     if (!client) {
       return { ok: false, reason: 'client unavailable' };
     }
+    const now = this.options.now ?? Date.now;
+    const timeoutMs = opts?.timeoutMs ?? COMMAND_RPC_TIMEOUT_MS_DEFAULT;
+    let phase = 'initialize';
+    let started = now();
+    let generation = client.getRestartGeneration?.();
+    const current = () => this.client === client && generation === client.getRestartGeneration?.();
     try {
       await client.start();
-      const timeoutMs = opts?.timeoutMs ?? COMMAND_RPC_TIMEOUT_MS_DEFAULT;
+      if (this.client !== client) {
+        return { ok: false, reason: 'core client replaced' };
+      }
+      this.syncRestartGeneration(client);
+      generation = client.getRestartGeneration?.();
+      phase = topLevel ? 'direct' : '$/kode/rpc';
+      started = now();
       const wire = topLevel
         ? client.request(method, params, { timeoutMs })
         : client.request('$/kode/rpc', { method, params }, { timeoutMs });
       const result = (await wire) as T;
-      this.commandTimeoutStreak = 0;
+      if (current() && !this.commandCircuitOpen) {
+        this.commandTimeoutStreak = 0;
+        this.lastCommandTimeout = undefined;
+      }
       return { ok: true, result };
     } catch (error) {
-      if ((error as { code?: string }).code === 'TIMEOUT') {
+      if (current() && !this.commandCircuitOpen && (error as { code?: string })?.code === 'TIMEOUT') {
         this.commandTimeoutStreak += 1;
-        if (this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD) {
-          this.commandCircuitOpen = true;
+        const budget = phase === 'initialize' ? '' : ` budget=${timeoutMs}ms`;
+        this.commandCircuitOpen = this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD;
+        this.lastCommandTimeout = [
+          `TIMEOUT method=${method} phase=${phase}`,
+          `elapsed=${now() - started}ms${budget}`,
+          `streak=${this.commandTimeoutStreak}/${COMMAND_TRIP_THRESHOLD}`,
+          this.commandCircuitOpen ? 'circuit OPEN, TS fallback' : 'circuit closed'
+        ].join(' ');
+        indexLog('server', `Core: degraded | ${this.lastCommandTimeout}`);
+        if (this.commandCircuitOpen) {
           this.noticeOnce(
             `rust 命令级 RPC 连续超时 ${this.commandTimeoutStreak} 次,熔断开放(本进程周期内命令走 TS 回落;重启 Core 复位)`
           );
@@ -589,8 +613,12 @@ export class KodeCoreGate {
   }
 
   /** current state of the command-leg circuit (for diagnostics/tests) */
-  commandCircuitState(): { open: boolean; timeoutStreak: number } {
-    return { open: this.commandCircuitOpen, timeoutStreak: this.commandTimeoutStreak };
+  commandCircuitState(): { open: boolean; timeoutStreak: number; reason?: string } {
+    return {
+      open: this.commandCircuitOpen,
+      timeoutStreak: this.commandTimeoutStreak,
+      ...(this.lastCommandTimeout ? { reason: this.lastCommandTimeout } : {})
+    };
   }
 
   /**
@@ -634,6 +662,9 @@ export class KodeCoreGate {
         throw new Error('client unavailable');
       }
       await client.start();
+      if (this.client === client) {
+        this.syncRestartGeneration(client);
+      }
       phase = 'request';
       // inner timeout = remaining budget (the full timeoutMs never fired before the race did)
       const remaining = Math.max(1, timeoutMs - (now() - started));
@@ -772,6 +803,7 @@ export class KodeCoreGate {
     // success (the same judging as the interactive leg's manual reset)
     this.commandCircuitOpen = false;
     this.commandTimeoutStreak = 0;
+    this.lastCommandTimeout = undefined;
     if (client) {
       void client.dispose().catch(() => undefined);
     }
@@ -808,6 +840,7 @@ export class KodeCoreGate {
     // both)
     this.commandCircuitOpen = false;
     this.commandTimeoutStreak = 0;
+    this.lastCommandTimeout = undefined;
     // RUST-069-W: the new process's root registry is empty (the handshake only
     // carries workspaceFolders) — re-register the roots registered at runtime
     // (external assetsRoot / folders added at runtime) before replaying the
