@@ -31,9 +31,10 @@ const DEMO = materializeDemoTrainingWorkspace();
 
 /** 二进制探测:CI 的 cargo build 产物 → 随包 bin;都缺 = 本地纯 Node 面,skip */
 function resolveProbeBinary(): string | null {
+  const binary = process.platform === 'win32' ? 'kode-server.exe' : 'kode-server';
   const candidates = [
-    path.resolve(__dirname, '..', 'target', 'debug', 'kode-server'),
-    path.resolve(__dirname, '..', 'bin', 'kode-server')
+    path.resolve(__dirname, '..', 'target', 'debug', binary),
+    path.resolve(__dirname, '..', 'bin', binary)
   ];
   for (const candidate of candidates) {
     try {

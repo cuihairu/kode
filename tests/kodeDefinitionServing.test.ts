@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { afterEach, expect, it, vi } from 'vitest';
 import { KodeCoreGate, type ShadowClientLike } from '../src/backend/kodeCoreGate';
 import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
@@ -5,6 +8,22 @@ import { KBEngineDefinitionProvider } from '../src/languageProviders/navigation'
 import { Location, Position, Range, Uri, makeTextDocument } from './helpers/vscodeStub';
 
 afterEach(() => setKodeCoreShadowGate(null));
+
+it('uses the warm demo Account method index without waiting on Rust', async () => {
+  const request = vi.fn(async () => { await new Promise(resolve => setTimeout(resolve, 250)); return null; });
+  setup(request);
+  const fileName = join(DEMO_ASSETS_ROOT, 'scripts/entity_defs/Account.def');
+  const filePath = join(DEMO_ASSETS_ROOT, 'scripts/base/Account.py');
+  const text = readFileSync(fileName, 'utf8');
+  const line = readFileSync(filePath, 'utf8').split(/\r?\n/).findIndex(s => s.includes('def reqCreateAvatar(')) + 1;
+  const doc = makeTextDocument(text, { fileName, languageId: 'kbengine-def' });
+  const provider = new KBEngineDefinitionProvider({
+    getDefMethodLutHit: () => ({ status: 'hit', target: { filePath, line, character: 5 } })
+  } as never);
+  const result = await provider.provideDefinition(doc, doc.positionAt(text.indexOf('<reqCreateAvatar>') + 2));
+  expect((result as Location).range.start.line).toBe(line - 1);
+  expect(request).not.toHaveBeenCalled();
+});
 
 function setup(response: () => Promise<unknown>) {
   const client: ShadowClientLike = {

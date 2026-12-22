@@ -74,6 +74,21 @@ export class KBEngineDefinitionProvider implements vscode.DefinitionProvider {
     // the py leg. A complete miss still falls through to the Rust face.
     const range = document.getWordRangeAtPosition(position, /\w+/);
     const word = range ? document.getText(range) : '';
+    // The corpus cannot improve an indexed Python implementation. Avoid
+    // waiting for mirror + definition on a warm positive method lookup.
+    if (word && document.fileName.endsWith('.def') && this.entityMappingManager?.getDefMethodLutHit) {
+      const info = findDefSymbolInfo(document, position, word);
+      if (info && METHOD_SECTIONS.has(info.section)) {
+        const hit = this.entityMappingManager.getDefMethodLutHit(
+          document.fileName, word, info.section as EntityMethodSection
+        );
+        if (hit?.status === 'hit') {
+          const target = adjustMethodTargetToOpenBuffer(hit.target, word);
+          return new vscode.Location(vscode.Uri.file(target.filePath),
+            new vscode.Position(Math.max(0, target.line - 1), target.character));
+        }
+      }
+    }
     if (word && document.fileName.endsWith('entities.xml')) {
       const tsValue = await settleProviderResult(this.provideDefinitionImpl(document, position));
       const value = tsValue.settled ? tsValue.value : null;
