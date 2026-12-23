@@ -426,31 +426,39 @@ describe('DatabaseManagementWebView 缺口臂(默认依赖/后端错配/配置�
   });
 
   it('mysql 建连晚落地(超时后才 resolve):超时错误先发,晚到句柄防泄漏关闭', async () => {
-    const executor = fakeExecutor();
-    let resolveExec: (value: DriftQueryExecutor) => void = () => undefined;
-    const view = makeView({
-      resolveProfile: mysqlProfile,
-      resolveConfig: mysqlConfig,
-      createMysqlExecutor: () =>
-        new Promise<DriftQueryExecutor>(resolve => {
-          resolveExec = resolve;
-        }),
-      connectTimeoutMs: 20
-    });
-    view.show();
-    panelRegistry.fireMessage(panel(), { command: 'loadTables' });
-    await new Promise(resolve => setTimeout(resolve, 10));
-    expect(posted().some(m => (m as { command?: string }).command === 'tablesLoaded')).toBe(false);
-    await new Promise(resolve => setTimeout(resolve, 20));
-    // 超时错误已发
-    expect(posted().at(-1)).toMatchObject({
-      command: 'tablesLoaded',
-      result: { ok: false, error: expect.stringContaining('连接 MySQL 超时') }
-    });
-    // 晚落地执行器:超时胜出后才 resolve → 防泄漏关闭
-    resolveExec(executor);
-    await flush();
-    expect(executor.close).toHaveBeenCalledTimes(1);
+    // Deterministic time (was real-timer: on a slow CI runner the 20ms
+    // connect timeout could beat the fixed 10ms probe sleep and post the
+    // timeout error before line 443 asserted "nothing posted yet").
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const executor = fakeExecutor();
+      let resolveExec: (value: DriftQueryExecutor) => void = () => undefined;
+      const view = makeView({
+        resolveProfile: mysqlProfile,
+        resolveConfig: mysqlConfig,
+        createMysqlExecutor: () =>
+          new Promise<DriftQueryExecutor>(resolve => {
+            resolveExec = resolve;
+          }),
+        connectTimeoutMs: 20
+      });
+      view.show();
+      panelRegistry.fireMessage(panel(), { command: 'loadTables' });
+      // before the timeout elapses: no tablesLoaded at all (the factory is still pending)
+      expect(posted().some(m => (m as { command?: string }).command === 'tablesLoaded')).toBe(false);
+      await vi.advanceTimersByTimeAsync(20);
+      // 超时错误已发
+      expect(posted().at(-1)).toMatchObject({
+        command: 'tablesLoaded',
+        result: { ok: false, error: expect.stringContaining('连接 MySQL 超时') }
+      });
+      // 晚落地执行器:超时胜出后才 resolve → 防泄漏关闭
+      resolveExec(executor);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(executor.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mysql previewTable 建连晚落地:超时错误 + 晚到句柄关闭', async () => {
