@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { KodeCoreClient, KodeCoreTransportError, type KodeCoreInitializeResult } from '../src/backend/kodeCoreClient';
 
@@ -36,6 +36,26 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
     clients.push(client);
     return client;
   }
+
+  it('expires a silent RPC after one bounded drain when both timers are late', async () => {
+    const client = tracked(makeClient({ args: [FAKE_SERVER, 'silentRpc'] }));
+    await client.start();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    try {
+      const reply = client.request('$/kode/rpc', { method: '$/kode/python/symbols', params: {} }, { timeoutMs: 2000 });
+      clock.mockReturnValue(22000);
+      vi.advanceTimersByTime(4049);
+      expect(client.pendingCountForTests()).toBe(1);
+      vi.advanceTimersByTime(1);
+      await expect(reply).rejects.toMatchObject({ code: 'TIMEOUT' });
+      expect(client.pendingCountForTests()).toBe(0);
+    } finally {
+      clock.mockRestore();
+      vi.useRealTimers();
+      await client.dispose();
+    }
+  });
 
   it('initialize 握手:serverInfo/capabilities 协商', async () => {
     const client = tracked(makeClient());

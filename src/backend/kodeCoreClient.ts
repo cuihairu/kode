@@ -723,21 +723,24 @@ export class KodeCoreClient {
       let cancelTimer: NodeJS.Timeout | undefined;
       if (effectiveTimeoutMs > 0) {
         const hardMs = effectiveTimeoutMs + 2000;
-        const sentAt = method === 'initialize' ? Date.now() : 0;
+        const sentAt = performance.now();
         let missedBothTimers = false;
         cancelTimer = setTimeout(() => {
-          const elapsed = Date.now() - sentAt;
-          if (method === 'initialize' && elapsed >= hardMs) {
+          const elapsed = Math.floor(performance.now() - sentAt);
+          if (elapsed >= hardMs) {
             // A blocked extension host may have a complete response queued
             // on stdout. Allow one bounded I/O window before killing Core.
             missedBothTimers = true;
-            this.emitLifecycle(`initialize timer delayed by ${elapsed - effectiveTimeoutMs}ms; draining stdout for up to 50ms`);
+            const inner = (wireParams as { method?: unknown } | null)?.method;
+            const label = method === '$/kode/rpc' && typeof inner === 'string' ? inner : method;
+            this.emitLifecycle(`${label} timer delayed by ${elapsed - effectiveTimeoutMs}ms; draining stdout for up to 50ms`);
             return;
           }
           this.cancelRequest(id);
         }, effectiveTimeoutMs);
         const expire = () => {
           clearTimeout(cancelTimer);
+          if (missedBothTimers) { this.cancelRequest(id); }
           this.pending.delete(id);
           reject(new KodeCoreTransportError(`${method} timed out after ${effectiveTimeoutMs}ms`, 'TIMEOUT'));
         };

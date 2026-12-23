@@ -187,6 +187,21 @@ describe('KBUG-TIME 交互请求截止控制(存活不响应/慢启动/长队列
     }
   }, 10000);
 
+  it('drains three concurrent RPC replies after host starvation without tripping the circuit', async () => {
+    const logs: string[] = [];
+    const gate = tracked(makeGate(['delayRpc=250'], { onLifecycle: line => logs.push(line) }));
+    await gate.runInRust('$/kode/warmup');
+    const methods = ['$/kode/python/symbols', '$/kode/lint/analyzePropertyDirection', '$/kode/lint/analyzeAttributeNone'];
+    const replies = Promise.all(methods.map(method => gate.runInRust(method, {}, { timeoutMs: 500 })));
+    await sleep(50);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2600);
+    expect((await replies).map(r => r.ok)).toEqual([true, true, true]);
+    expect(gate.commandCircuitState()).toEqual({ open: false, timeoutStreak: 0 });
+    for (const method of methods) {
+      expect(logs.some(line => line.includes(method + ' timer delayed'))).toBe(true);
+    }
+  }, 10000);
+
   it('one shared initialize timeout never trips three command failures', async () => {
     const logs: string[] = [];
     const args = [FAKE_SERVER, 'echoParams', 'silentInitialize'];
