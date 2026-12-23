@@ -79,6 +79,7 @@ import {
   getDefinitionWorkspaceLayout,
   getWorkspaceRootForDocument,
   findRuntimeClassDefinitionForCustomType,
+  getEntityCustomTypesSnapshot,
   scriptFoldersForRole
 } from './definitionWorkspace';
 import { joinWorkspacePath } from './backend/workspacePath';
@@ -731,6 +732,7 @@ export class EntityMappingManager {
       report: detail => { this.scanProgressSink?.(detail); }
     });
     const symbols = discoverySymbols();
+    let sliceStart = performance.now();
     this.discoveryPhase = '等待实体解析';
     let processed = 0;
     const handles = [];
@@ -741,6 +743,12 @@ export class EntityMappingManager {
         priority: IndexTaskPriority.BackgroundFull,
         run: async () => {
           for (const defFile of batch) {
+            // A local parse resolves in microtasks. Yield even across batch
+            // boundaries so stdio replies and timers can run during fallback.
+            if ((offset > 0 && defFile === batch[0]) || performance.now() - sliceStart >= 16) {
+              await new Promise<void>(resolve => setImmediate(resolve));
+              sliceStart = performance.now();
+            }
             // Generation gate:the root config has advanced → this batch is old input;remaining files are neither parsed nor written
             if (getRootConfigGeneration() !== scanGeneration) {
               return;
@@ -1305,20 +1313,25 @@ export class EntityMappingManager {
   private collectPropertyDefinitions(semantics: ResolvedDefinitionSemantics): IndexedPropertyDefinition[] {
     const results: IndexedPropertyDefinition[] = [];
     const runtimeTypeCache = new Map<string, string | undefined>();
+    const registries = new Map<string, ReturnType<typeof getEntityCustomTypesSnapshot>>();
     const pushProperty = (property: DefinitionProperty, componentSlotName?: string) => {
       const declaredTypeName = property.inlineFixedDict
         ? inlineFixedDictSyntheticName(property.owner.name, property.name)
         : property.typeName;
       let runtimeTypeName: string | undefined;
       if (declaredTypeName && !property.inlineFixedDict) {
-        if (!runtimeTypeCache.has(declaredTypeName)) {
-          const workspaceRoot = getWorkspaceRootForDocument({ fileName: property.owner.filePath });
-          const runtime = workspaceRoot
-            ? findRuntimeClassDefinitionForCustomType(workspaceRoot, declaredTypeName)
-            : null;
-          runtimeTypeCache.set(declaredTypeName, runtime?.runtimeClass);
+        const workspaceRoot = getWorkspaceRootForDocument({ fileName: property.owner.filePath });
+        const key = workspaceRoot + '\0' + declaredTypeName;
+        if (workspaceRoot && !runtimeTypeCache.has(key)) {
+          let entries = registries.get(workspaceRoot);
+          if (!entries) {
+            entries = getEntityCustomTypesSnapshot(workspaceRoot);
+            registries.set(workspaceRoot, entries);
+          }
+          const runtime = findRuntimeClassDefinitionForCustomType(workspaceRoot, declaredTypeName, entries);
+          runtimeTypeCache.set(key, runtime?.runtimeClass);
         }
-        runtimeTypeName = runtimeTypeCache.get(declaredTypeName);
+        runtimeTypeName = runtimeTypeCache.get(key);
       }
       results.push({
         defFile: property.owner.filePath,

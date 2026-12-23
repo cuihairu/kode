@@ -2079,9 +2079,10 @@ function runtimeClassReferenceOf(info: CustomTypeInfo): TypesXmlRuntimeClassRefe
 /** Runtime class binding for a named XML wire type (the forward type → memory link). */
 export function findRuntimeClassDefinitionForCustomType(
   workspaceRoot: string,
-  typeName: string
+  typeName: string,
+  entries: readonly CustomTypeInfo[] = getCustomTypeInfos(workspaceRoot)
 ): TypesXmlRuntimeClassReference | null {
-  const info = getCustomTypeInfos(workspaceRoot).find(item => item.name === typeName.trim());
+  const info = entries.find(item => item.name === typeName.trim());
   return info ? runtimeClassReferenceOf(info) : null;
 }
 

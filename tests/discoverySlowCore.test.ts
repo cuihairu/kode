@@ -27,7 +27,10 @@ it('bounds cumulative symbol waits across demo discovery batches', async () => {
   } as never);
   const manager = new EntityMappingManager({ subscriptions: [] });
   try {
-    await manager.waitForInitialScan();
+    const checkpoints: number[] = [];
+    const timer = setInterval(() => checkpoints.push(manager.getAllMappings().length), 1);
+    try { await manager.waitForInitialScan(); } finally { clearInterval(timer); }
+    expect(checkpoints.some(n => n > 6 && n < files.length)).toBe(true);
     expect(manager.isInitialScanComplete()).toBe(true);
     expect(manager.getAllMappings().length).toBe(files.length);
     expect(manager.getIndex('Avatar')?.pythonMethods.length).toBeGreaterThan(0);
