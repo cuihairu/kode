@@ -32,14 +32,14 @@ pnpm run docs:build
 
 ## Version Policy
 
-The current stage stays on the `0.1.x` line for continuous fixes.
+The current stage stays on the `0.2.x` line for continuous fixes.
 
-- `0.1.x`
+- `0.2.x`
   - For fixing issues, supplementing docs, enhancing existing features, and refining interactions
-- `0.2.0`
+- `0.3.0`
   - Considered only with a clear feature-level upgrade or a compatibility boundary change
 
-If you are contributing to releases or maintenance, do not upgrade to `0.2.0` just because "it keeps getting better".
+If you are contributing to releases or maintenance, do not upgrade the minor version just because "it keeps getting better".
 
 ## Recommended KBEngine Project Structure
 
