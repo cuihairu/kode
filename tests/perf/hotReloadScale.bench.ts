@@ -43,6 +43,8 @@ import { canonicalizeScriptFilePath } from '../../src/backend/hotReloadModuleIde
 const ASSETS_OUT = process.env.KODE_HRS_ASSETS_OUT
   ?? path.join(os.tmpdir(), 'kode-hrs-assets');
 const LARGEST = Number(process.env.KODE_HRS_FILES ?? '50000');
+// Per-test timeout (slow IO hosts need more than the hardcoded 600s)
+const HRS_TEST_TIMEOUT_MS = Number(process.env.KODE_HRS_TIMEOUT_MS ?? '600000');
 const SCALES = [...new Set([200, 2000, 10000, LARGEST].filter(n => n > 0 && n <= LARGEST))].sort((a, b) => a - b);
 
 // M5-SSH 远端端到端面:挂载点=sshfs 自环(远端=本机 127.0.0.1 sshd),经它读写
@@ -190,7 +192,7 @@ describe('RUST-413 热更新规模基准(文件数矩阵/持续保存/checkout �
       `HRS-ENV node=${process.version} platform=${os.platform()} ` +
       `cpus=${os.cpus().length} scales=${SCALES.join(',')} largest=${LARGEST} assets=${ASSETS_OUT}`
     );
-  }, 600000);
+  }, HRS_TEST_TIMEOUT_MS);
 
   afterAll(() => {
     fs.rmSync(ASSETS_OUT, { recursive: true, force: true });
@@ -226,7 +228,7 @@ describe('RUST-413 热更新规模基准(文件数矩阵/持续保存/checkout �
       for (const p of paths) {
         pipeline.offer(p, 'save');
       }
-      await waitFor(() => emitted.length === n, 600000, `M1 absorb ${n}`);
+      await waitFor(() => emitted.length === n, HRS_TEST_TIMEOUT_MS, `M1 absorb ${n}`);
       const absorbWall = performance.now() - absorbStart;
       once(`M1.absorb.${n}.wall`, absorbWall);
       once(`M1.absorb.${n}.perFile`, absorbWall / n);
@@ -250,7 +252,7 @@ describe('RUST-413 热更新规模基准(文件数矩阵/持续保存/checkout �
       expect(emitted.every(event => event.revision === 1)).toBe(true);
       pipeline.dispose();
     }
-  }, 600000);
+  }, HRS_TEST_TIMEOUT_MS);
 
   it('M2 单文件持续保存:100 次连续保存吞吐+revision 单调', async () => {
     const target = scriptPath(LARGEST); // 专用文件,不与 M1/M3 的 0..49k 集合相撞
@@ -385,7 +387,7 @@ describe('RUST-413 热更新规模基准(文件数矩阵/持续保存/checkout �
       '(M5-SSH 臂,读盘/哈希全链走真实 sshd 会话与 FUSE 延迟);vscode-remote 真形态' +
       '另有 fsPath 钉 376ec986'
     );
-  }, 600000);
+  }, HRS_TEST_TIMEOUT_MS);
 
   it('M5-SSH 远端端到端(sshfs 127.0.0.1 自环=活 SSH 会话):过滤→吸收→读盘→哈希全链实测', async () => {
     if (!sshReachable()) {
@@ -452,7 +454,7 @@ describe('RUST-413 热更新规模基准(文件数矩阵/持续保存/checkout �
     for (const p of sshPaths) {
       fs.rmSync(p, { force: true });
     }
-  }, 600000);
+  }, HRS_TEST_TIMEOUT_MS);
 
   it('gate:规模界收口(任一面超界=红=合并阻塞面)', () => {
     emit(
