@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { performance } from 'perf_hooks';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -68,7 +69,7 @@ const serverRssMb = (pid: number): number | null => {
 };
 
 const repoRoot = path.resolve(__dirname, '../..');
-const binaryPath = path.join(repoRoot, 'target', 'debug', 'kode-server');
+const binaryPath = path.join(repoRoot, 'target', 'debug', process.platform === 'win32' ? 'kode-server.exe' : 'kode-server');
 const hasBinary = fs.existsSync(binaryPath);
 // bench 需要较新二进制(诊断面切流后):build 缺失时尝试现场编译一次。
 if (!hasBinary && spawnSync('cargo', ['--version'], { encoding: 'utf8' }).status === 0) {
@@ -156,13 +157,13 @@ const makeServingWorkspace = (dir: string, defCount: number): ServingWorkspace =
     const file = path.join(defs, `${name}.def`);
     const text = defTextOf(name);
     fs.writeFileSync(file, text);
-    defUris.push(`file://${file}`);
+    defUris.push(pathToFileURL(file).href);
     defTexts.push(text);
   }
   const corpusUris = [
-    `file://${path.join(defs, 'types.xml')}`,
-    `file://${path.join(defs, 'entities.xml')}`,
-    `file://${path.join(defs, 'alias.xml')}`
+    pathToFileURL(path.join(defs, 'types.xml')).href,
+    pathToFileURL(path.join(defs, 'entities.xml')).href,
+    pathToFileURL(path.join(defs, 'alias.xml')).href
   ];
   fs.writeFileSync(path.join(defs, 'types.xml'), TYPES_XML);
   fs.writeFileSync(path.join(defs, 'entities.xml'), ENTITIES_XML);
@@ -204,7 +205,9 @@ suite('服务态性能测量(真实 kode-server,bench 不进门禁)', () => {
   ): Promise<number> => {
     const t0 = performance.now();
     for (const uri of ws.corpusUris) {
-      const file = uri.slice('file://'.length);
+      // fileURLToPath is the only correct URI->path direction on Windows
+      // (slicing 'file://' produced 'D:\C:\...' garbage paths)
+      const file = fileURLToPath(uri);
       const text = fs.readFileSync(file, 'utf8');
       const t = performance.now();
       await client.openDocument(uri, 'xml', 1, text);

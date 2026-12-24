@@ -1,3 +1,4 @@
+import { pathToFileURL, fileURLToPath } from 'node:url';
 // Rust 服务态门禁 bench(2026-11-15 用户审计 P1-3:perf-gate 此前只跑 TS
 // v02Baseline,真实 kode-server 的服务面从未进合并门):
 //   KODE_SERVING_GATE=1 pnpm exec vitest run --config vitest.bench.config.ts \
@@ -72,7 +73,7 @@ const repoRoot = path.resolve(__dirname, '../..');
 // KODE_SERVING_BINARY:红队替身入口(语义断言面的 prove-red 用——
 // 「所有语义请求回 null/空」的替身必须把本门打红;缺省真二进制)。
 const binaryPath =
-  process.env.KODE_SERVING_BINARY ?? path.join(repoRoot, 'target', 'debug', 'kode-server');
+  process.env.KODE_SERVING_BINARY ?? path.join(repoRoot, 'target', 'debug', process.platform === 'win32' ? 'kode-server.exe' : 'kode-server');
 const hasBinary = fs.existsSync(binaryPath);
 // 门模式需要较新二进制:build 缺失时现场编译一次(CI 的 perf-gate job 在
 // 本 bench 前已有显式 cargo build 步,这里兜底本地直跑)。
@@ -137,7 +138,7 @@ const makeWorkspace = (dir: string, defCount: number): GateWorkspace => {
     const file = path.join(defs, `${name}.def`);
     const text = defTextOf(name);
     fs.writeFileSync(file, text);
-    defUris.push(`file://${file}`);
+    defUris.push(pathToFileURL(file).href);
     defTexts.push(text);
   }
   fs.writeFileSync(path.join(defs, 'types.xml'), TYPES_XML);
@@ -146,7 +147,7 @@ const makeWorkspace = (dir: string, defCount: number): GateWorkspace => {
   // 与 servingState 同账本:三类 XML 先行镜像(servingState 镜像面=corpus+defs,
   // 健康面文档数=defCount+3;漏镜像三类=健康面差 3,门跑即红——2026-11-15 实证)。
   const corpusUris = ['types.xml', 'entities.xml', 'alias.xml'].map(base =>
-    `file://${path.join(defs, base)}`
+    pathToFileURL(path.join(defs, base)).href
   );
   return { dir, corpusUris, defUris, defTexts };
 };
@@ -219,7 +220,7 @@ suite(`Rust 服务态门禁(${DEF_COUNT} def,KODE_SERVING_BOUND_* 宽松上界)`
     const rssBaseline = serverRssMb(pid) ?? 0;
     const t0 = performance.now();
     for (const corpusUri of ws.corpusUris) {
-      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(corpusUri.slice('file://'.length), 'utf8'));
+      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(fileURLToPath(corpusUri), 'utf8'));
     }
     for (let i = 0; i < ws.defUris.length; i += 1) {
       await client.openDocument(ws.defUris[i], 'kbengine-def', 1, ws.defTexts[i]);
@@ -249,7 +250,7 @@ suite(`Rust 服务态门禁(${DEF_COUNT} def,KODE_SERVING_BOUND_* 宽松上界)`
     // 稳态必须落在满语料上(与 servingState 基线同形:先镜像后量测;
     // 2026-11-15 自审修正——首版漏镜像,10 文档服务器上量稳态,闸名不副实)。
     for (const corpusUri of ws.corpusUris) {
-      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(corpusUri.slice('file://'.length), 'utf8'));
+      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(fileURLToPath(corpusUri), 'utf8'));
     }
     for (let i = 0; i < ws.defUris.length; i += 1) {
       await client.openDocument(ws.defUris[i], 'kbengine-def', 1, ws.defTexts[i]);

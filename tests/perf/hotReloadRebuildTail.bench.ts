@@ -1,3 +1,4 @@
+import { pathToFileURL, fileURLToPath } from 'node:url';
 // RUST-425 重建期 tail latency 门禁 bench(HR-QA-013):
 //   KODE_REBUILD_TAIL=1 pnpm exec vitest run --config vitest.bench.config.ts \
 //     tests/perf/hotReloadRebuildTail.bench.ts
@@ -70,7 +71,7 @@ const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 
 const repoRoot = path.resolve(__dirname, '../..');
 const binaryPath =
-  process.env.KODE_REBUILD_TAIL_BINARY ?? path.join(repoRoot, 'target', 'debug', 'kode-server');
+  process.env.KODE_REBUILD_TAIL_BINARY ?? path.join(repoRoot, 'target', 'debug', process.platform === 'win32' ? 'kode-server.exe' : 'kode-server');
 const hasBinary = fs.existsSync(binaryPath);
 if (!hasBinary && spawnSync('cargo', ['--version'], { encoding: 'utf8' }).status === 0) {
   spawnSync('cargo', ['build', '-p', 'kode-server'], { cwd: repoRoot, stdio: 'ignore' });
@@ -142,7 +143,7 @@ const makeWorkspace = (dir: string, baseCount: number, floodCount: number): Rebu
     const file = path.join(defs, `${name}.def`);
     const text = defTextOf(name);
     fs.writeFileSync(file, text);
-    defUris.push(`file://${file}`);
+    defUris.push(pathToFileURL(file).href);
     defTexts.push(text);
   }
   const floodUris: string[] = [];
@@ -150,13 +151,13 @@ const makeWorkspace = (dir: string, baseCount: number, floodCount: number): Rebu
     const file = path.join(defs, `Rebuild${i}.def`);
     // 洪泛文件同样写盘(刷新任务真实读盘,非假任务)。
     fs.writeFileSync(file, defTextOf(`Rebuild${i}`));
-    floodUris.push(`file://${file}`);
+    floodUris.push(pathToFileURL(file).href);
   }
   fs.writeFileSync(path.join(defs, 'types.xml'), TYPES_XML);
   fs.writeFileSync(path.join(defs, 'entities.xml'), ENTITIES_XML);
   fs.writeFileSync(path.join(defs, 'alias.xml'), ALIAS_XML);
   const corpusUris = ['types.xml', 'entities.xml', 'alias.xml'].map(base =>
-    `file://${path.join(defs, base)}`
+    pathToFileURL(path.join(defs, base)).href
   );
   return { dir, corpusUris, defUris, defTexts, floodUris };
 };
@@ -203,7 +204,7 @@ suite(`Rust 重建期 tail latency 门禁(base=${BASE} flood=${FLOOD},KODE_REBUI
     const client = makeClient();
     await client.start();
     for (const corpusUri of ws.corpusUris) {
-      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(corpusUri.slice('file://'.length), 'utf8'));
+      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(fileURLToPath(corpusUri), 'utf8'));
     }
     for (let i = 0; i < ws.defUris.length; i += 1) {
       await client.openDocument(ws.defUris[i], 'kbengine-def', 1, ws.defTexts[i]);
@@ -305,7 +306,7 @@ suite(`Rust 重建期 tail latency 门禁(base=${BASE} flood=${FLOOD},KODE_REBUI
     await client.start();
     // 稳态语料先镜像(与 steady it 同形,本 it 自足——sibling it 不共享夹具)。
     for (const corpusUri of ws.corpusUris) {
-      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(corpusUri.slice('file://'.length), 'utf8'));
+      await client.openDocument(corpusUri, 'xml', 1, fs.readFileSync(fileURLToPath(corpusUri), 'utf8'));
     }
     for (let i = 0; i < ws.defUris.length; i += 1) {
       await client.openDocument(ws.defUris[i], 'kbengine-def', 1, ws.defTexts[i]);

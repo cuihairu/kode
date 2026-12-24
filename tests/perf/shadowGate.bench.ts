@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { performance } from 'perf_hooks';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { Position, Uri, makeTextDocument } from '../fake-vscode/core';
@@ -46,7 +47,7 @@ import { patternGlob } from '../helpers/findPattern';
 const ASSETS_OUT = path.join(os.tmpdir(), 'kode-shadow-gate-assets');
 const LARGE_FILES = Number(process.env.KODE_PERF_LARGE_FILES ?? '30000');
 const SERVER_BIN = process.env.KODE_SERVER_BIN
-  ?? path.resolve(__dirname, '../../target/release/kode-server');
+  ?? path.resolve(__dirname, '../../target/release/' + (process.platform === 'win32' ? 'kode-server.exe' : 'kode-server'));
 const OUT_FILE = process.env.KODE_GATE2_OUT
   ?? path.resolve(__dirname, '../../docs/kode2/pr-012-gate2-run.txt');
 
@@ -296,7 +297,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
     defDefinition = new KBEngineDefinitionProvider(manager);
     client = new KodeCoreClient({
       binaryPath: SERVER_BIN,
-      initializeParams: { processId: process.pid, rootUri: `file://${ASSETS_OUT}`, capabilities: {} }
+      initializeParams: { processId: process.pid, rootUri: pathToFileURL(ASSETS_OUT).href, capabilities: {} }
     });
     gate = new KodeCoreGate({
       clientFactory: () => client,
@@ -306,7 +307,9 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
   }, 900000);
 
   afterAll(async () => {
-    await gate.dispose();
+    // gate is only assigned when beforeAll completes (skipped suites / early
+    // setup failures leave it undefined) — guard the teardown accordingly
+    await gate?.dispose();
     stubWorkspace.workspaceFolders = [];
     fs.rmSync(ASSETS_OUT, { recursive: true, force: true });
   });
@@ -335,7 +338,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
     }
     for (const file of corpusXml) {
       if (fs.existsSync(file)) {
-        client.openDocument(`file://${file}`, 'xml', 1, fs.readFileSync(file, 'utf8'));
+        client.openDocument(pathToFileURL(file).href, 'xml', 1, fs.readFileSync(file, 'utf8'));
       }
     }
     const defs = sampledDefs();
@@ -356,7 +359,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
     let defDeclDiffSamples = 0;
 
     for (const def of defs) {
-      const uri = `file://${def.file}`;
+      const uri = pathToFileURL(def.file).href;
       // 基线版(v1):两个悬停面(属性 hp / 方法 onRpc0,行号由生成器定死)
       client.openDocument(uri, 'kbengine-def', 1, def.text);
       const baseLines = def.text.split('\n');
@@ -549,7 +552,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
     ];
     for (const face of xmlFaces) {
       const text = fs.readFileSync(face.file, 'utf8');
-      const uri = `file://${face.file}`;
+      const uri = pathToFileURL(face.file).href;
       client.openDocument(uri, 'xml', 1, text);
       const tsDoc = makeTextDocument(text, {
         fileName: face.file, languageId: 'xml', uri: Uri.file(face.file)
@@ -605,13 +608,13 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
       '    def onEnterWorld(self):\n        return 0\n\n' +
       '    def onRpc0(self, arg):\n        return arg\n';
     fs.writeFileSync(avatarPy, pyText, 'utf8');
-    client.openDocument(`file://${avatarPy}`, 'python', 1, pyText);
+    client.openDocument(pathToFileURL(avatarPy).href, 'python', 1, pyText);
     const pyDoc = makeTextDocument(pyText, {
       fileName: avatarPy, languageId: 'python', uri: Uri.file(avatarPy)
     });
     const pyHover = await hoverProvider.provideHover(pyDoc, new Position(4, 13));
-    const pyParams = hoverParams(`file://${avatarPy}`, 4, 13);
-    await gate.compare('textDocument/hover', pyParams, tsHoverToLsp(pyHover), `file://${avatarPy}`);
+    const pyParams = hoverParams(pathToFileURL(avatarPy).href, 4, 13);
+    await gate.compare('textDocument/hover', pyParams, tsHoverToLsp(pyHover), pathToFileURL(avatarPy).href);
     const rustPyRaw = await client.request('textDocument/hover', pyParams, { timeoutMs: 5000 });
     stats.hoverTsOnly += pyHover ? 1 : 0;
     stats.hoverBothMiss += !pyHover && rustPyRaw === null ? 1 : 0;
@@ -660,7 +663,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
       }
       pyFaces.files += 1;
       const text = fs.readFileSync(pyFile, 'utf8');
-      const uri = `file://${pyFile}`;
+      const uri = pathToFileURL(pyFile).href;
       client.openDocument(uri, 'python', 1, text);
       const doc = makeTextDocument(text, { fileName: pyFile, languageId: 'python', uri: Uri.file(pyFile) });
       const lines = text.split('\n');
@@ -726,7 +729,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
   it('S2:TS vs Rust 双轨同参数计时(热态 5 轮×20,含 transport early-signal 口径)', async () => {
     const def = path.join(ASSETS_OUT, 'def-heavy', 'scripts', 'entity_defs', 'Unit0.def');
     const baseText = fs.readFileSync(def, 'utf8');
-    const uri = `file://${def}`;
+    const uri = pathToFileURL(def).href;
     client.openDocument(uri, 'kbengine-def', 1, baseText);
     const hoverLine = baseText.split('\n').findIndex(l => l.includes('<onRpc0 '));
     const typeText = `${baseText}\n  <Type> `;
@@ -817,7 +820,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
   it('S3:压力 —— 连发 burst + 编辑风暴 + 内存 soak + 日志有界', async () => {
     const def = path.join(ASSETS_OUT, 'def-heavy', 'scripts', 'entity_defs', 'Unit1.def');
     const baseText = fs.readFileSync(def, 'utf8');
-    const uri = `file://${def}`;
+    const uri = pathToFileURL(def).href;
     client.openDocument(uri, 'kbengine-def', 1, baseText);
     const typeText = `${baseText}\n  <Type> `;
     client.changeDocument(uri, 2, typeText);
@@ -899,7 +902,7 @@ describe('PR-012 phase2 门:shadow 大规模对拍 + 双轨计时 + 压力(30k)'
     const sentinel = Object.freeze({ isIncomplete: false, items: [{ label: 'SENTINEL' }] });
     for (let n = 0; n < 1200; n += 1) {
       const target = soakDefs[n % soakDefs.length];
-      const targetUri = `file://${target.file}`;
+      const targetUri = pathToFileURL(target.file).href;
       const result = await gate.compare(
         'textDocument/completion',
         completionParams(targetUri, 0, 0),

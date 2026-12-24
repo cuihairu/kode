@@ -1,3 +1,4 @@
+import { pathToFileURL, fileURLToPath } from 'node:url';
 // Rust 服务态 soak bench(2026-11-15 用户审计 P1-3:soak 此前只挂 TS 侧,
 // 真实 kode-server 长时面只有一次性 serving-state 观测,无持续压力车道):
 //   KODE_SERVING_SOAK_SECONDS=60 pnpm exec vitest run \
@@ -62,7 +63,7 @@ const serverRssMb = (pid: number): number | null => {
 const repoRoot = path.resolve(__dirname, '../..');
 // KODE_SERVING_BINARY:红队替身入口(与 servingGate 同口径;缺省真二进制)。
 const binaryPath =
-  process.env.KODE_SERVING_BINARY ?? path.join(repoRoot, 'target', 'debug', 'kode-server');
+  process.env.KODE_SERVING_BINARY ?? path.join(repoRoot, 'target', 'debug', process.platform === 'win32' ? 'kode-server.exe' : 'kode-server');
 const hasBinary = fs.existsSync(binaryPath);
 if (!hasBinary && spawnSync('cargo', ['--version'], { encoding: 'utf8' }).status === 0) {
   spawnSync('cargo', ['build', '-p', 'kode-server'], { cwd: repoRoot, stdio: 'ignore' });
@@ -127,7 +128,7 @@ const makeWorkspace = (dir: string, defCount: number): SoakWorkspace => {
     const file = path.join(defs, `${name}.def`);
     const text = defTextOf(name);
     fs.writeFileSync(file, text);
-    defUris.push(`file://${file}`);
+    defUris.push(pathToFileURL(file).href);
     defTexts.push(text);
   }
   fs.writeFileSync(path.join(defs, 'types.xml'), TYPES_XML);
@@ -137,7 +138,7 @@ const makeWorkspace = (dir: string, defCount: number): SoakWorkspace => {
   // 不镜像 types.xml 则 DIALOG_VAR 无注册面——definition 恒 null、诊断误报
   // 未注册(2026-11-15 语义断言面接线时实证)。
   const corpusUris = ['types.xml', 'entities.xml', 'alias.xml'].map(base =>
-    `file://${path.join(defs, base)}`
+    pathToFileURL(path.join(defs, base)).href
   );
   return { dir, corpusUris, defUris, defTexts };
 };
@@ -182,7 +183,7 @@ suite(`Rust 服务态 soak(${SOAK_SECONDS}s,零错误+驻留界+无病态退化)
         corpusUri,
         'xml',
         1,
-        fs.readFileSync(corpusUri.slice('file://'.length), 'utf8')
+        fs.readFileSync(fileURLToPath(corpusUri), 'utf8')
       );
     }
     for (let i = 0; i < ws.defUris.length; i += 1) {
