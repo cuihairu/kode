@@ -390,6 +390,12 @@ mod tests {
              std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
         // check face: probe returns immediately; a check hang → Deadline reports the error honestly (not available:false).
+        // 2026-12-24 flake fix (same shape as ruff_format): pin the probe
+        // window independently AFTER the probe-degradation phase above (which
+        // intentionally uses the shared 300ms window). Without this, a busy
+        // machine can time out the version probe inside lint() and degrade to
+        // available:false before the check deadline is ever reached.
+        set_test_ruff_probe_deadline_ms(10_000);
         let error = lint(
             &["/w/x.py".to_string()],
             Some(check_stub.to_str().expect("utf8 path")),
