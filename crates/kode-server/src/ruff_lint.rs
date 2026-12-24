@@ -52,11 +52,23 @@ const RUFF_PROBE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(
 #[cfg(test)]
 thread_local! {
     static TEST_RUFF_DEADLINE_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    static TEST_RUFF_PROBE_DEADLINE_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
 pub(crate) fn set_test_ruff_deadline_ms(value: u64) {
     TEST_RUFF_DEADLINE_MS.with(|deadline| deadline.set(Some(value)));
+}
+
+/// Pin the `--version` probe's window INDEPENDENTLY of the execution window
+/// (2026-12-24 flake fix): the hanging-format test needs a 300ms execution
+/// window but a load-tolerant probe window — sharing one window made the
+/// probe itself time out on busy machines, degrading to available:false
+/// instead of reaching the format deadline. Unset = inherit the shared
+/// window (the probe-degradation test relies on that inheritance).
+#[cfg(test)]
+pub(crate) fn set_test_ruff_probe_deadline_ms(value: u64) {
+    TEST_RUFF_PROBE_DEADLINE_MS.with(|deadline| deadline.set(Some(value)));
 }
 
 /// Reads `KODE_RUFF_DEADLINE_MS` (test-narrowed window). Unit tests use a thread-local override so one hanging-process
@@ -197,12 +209,22 @@ fn lint(files: &[String], ruff_path: Option<&str>) -> Result<Value, String> {
     Ok(json!({ "available": true, "version": version, "diags": diags }))
 }
 
+/// The `--version` probe's deadline: independently pinnable in tests (see
+/// set_test_ruff_probe_deadline_ms); otherwise the shared window applies.
+fn probe_deadline() -> std::time::Duration {
+    #[cfg(test)]
+    if let Some(milliseconds) = TEST_RUFF_PROBE_DEADLINE_MS.with(std::cell::Cell::get) {
+        return std::time::Duration::from_millis(milliseconds);
+    }
+    ruff_deadline(RUFF_PROBE_DEADLINE)
+}
+
 /// `ruff --version` probe; hung/failed (not installed / not executable) = None (degraded availability face,
 /// no infinite wait; transient fork failures are retried by run_ruff_bounded, not misjudged here).
 pub(crate) fn probe_version(program: &str) -> Option<String> {
     let mut command = std::process::Command::new(program);
     command.arg("--version");
-    let output = run_ruff_bounded(&mut command, ruff_deadline(RUFF_PROBE_DEADLINE)).ok()?;
+    let output = run_ruff_bounded(&mut command, probe_deadline()).ok()?;
     if !output.status.success() {
         return None;
     }

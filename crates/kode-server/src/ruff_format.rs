@@ -300,6 +300,12 @@ mod tests {
              std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
         crate::ruff_lint::set_test_ruff_deadline_ms(300);
+        // 2026-12-24 flake fix: the probe gets its OWN load-tolerant window.
+        // Sharing the 300ms execution window meant a busy machine could time
+        // out the version probe itself -> available:false (never reaching the
+        // format deadline under test); now the only thing racing the 300ms
+        // window is the intentionally-hanging format process.
+        crate::ruff_lint::set_test_ruff_probe_deadline_ms(10_000);
         let error = format_content(
             "x=1\n",
             "/w/a.py",
