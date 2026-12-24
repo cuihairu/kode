@@ -620,7 +620,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-12 (CI anchor re-probe): provideHover sat at line 331 while the
   // anchor pinned 330, so the anchor-drift gate went red on every build;
   // re-probed 330->331, provenance follows the baseline lockstep.
-  ['src/languageProviders/hover.ts', 346, 'provideHover('],
+  // 2026-12-24 (KODE-CALLARG-001): getCallArgTypeStore import +1 at the top of
+  // hover.ts (call-site argument -> parameter type face); provideHover
+  // re-probed 346->347 against the real position, provenance follows the
+  // baseline lockstep.
+  ['src/languageProviders/hover.ts', 347, 'provideHover('],
   // 2026-11-29 (def module-split batch): interface def collection in the
   // python class index and the pushDefChain extraction in navigation.ts
   // added +1 line above the shared entry, shadowCompareDefinition call

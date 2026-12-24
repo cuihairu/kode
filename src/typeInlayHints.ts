@@ -46,6 +46,7 @@ import {
 } from './backend/cellDataReadType';
 import { flowVersionKeyForDocument } from './flowVersionKey';
 import { DictValueTypeStore } from './dictValueTypes';
+import { getCallArgTypeStore } from './callArgTypes';
 import { findDictValueAccessesOnLine } from './backend/dictValueTypeCore';
 import { wireMethodInlayAnnotations, type WireMethodName } from './backend/runtimeWireSignature';
 import { diffGeneratedStubAnnotations } from './backend/inferredEnrichment';
@@ -207,6 +208,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     await this.collectRpcParameterHints(document, range, hints);
     await this.collectDataDictHints(document, range, documentLines, hints, token);
     this.collectDictValueHints(document, range, documentLines, hints, token);
+    this.collectCallArgParamHints(document, range, hints);
     await this.collectCellDataReadHints(document, range, documentLines, hints);
     this.collectWireMethodSignatureHints(document, range, documentLines, propertyWorkspaceRoot, hints);
     return hints;
@@ -334,6 +336,40 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           )
         );
       }
+    }
+  }
+
+  /**
+   * KODE-CALLARG-001: call-argument inferred types on un-annotated def
+   * parameters (`def f(x)` with `f(1)` callers → `x: int`). Only inferable
+   * types render; annotated params (declaration wins), self/cls and variadics
+   * are skipped. The four implementedBy wire-conversion methods keep their
+   * own signature face (collectWireMethodSignatureHints owns those slots).
+   */
+  private collectCallArgParamHints(
+    document: vscode.TextDocument,
+    range: vscode.Range,
+    hints: vscode.InlayHint[]
+  ): void {
+    const WIRE_METHOD_NAMES = new Set([
+      'asDict', 'createFromDict', 'createObjFromDict', 'getDictFromObj'
+    ]);
+    const params = getCallArgTypeStore().collectParamHints(
+      document,
+      Math.max(0, range.start.line),
+      range.end.line
+    );
+    for (const query of params) {
+      if (WIRE_METHOD_NAMES.has(query.functionName)) {
+        continue;
+      }
+      hints.push(
+        new vscode.InlayHint(
+          new vscode.Position(query.param.line, query.param.nameEnd),
+          `: ${query.types.join(' | ')}`,
+          vscode.InlayHintKind.Type
+        )
+      );
     }
   }
 

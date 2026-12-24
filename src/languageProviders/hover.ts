@@ -60,6 +60,7 @@ import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, inferDataDictValueType, isKeyInsideLineComment, queryDataDictSitesForAccess, resolveScopeRoot } from '../globalDataIndex';
 import type { DictValueTypeStore } from '../dictValueTypes';
+import { getCallArgTypeStore } from '../callArgTypes';
 import { createHoverRequestDeadline, createWaiterUnionToken, raceWithBudget } from '../hoverBudget';
 import { TAG_HOVER_DOCS, getLanguageFeatureConfig } from './shared';
 import { getKodeCoreShadowGate, serveHoverFromRust } from '../backend/kodeCoreShadowFaces';
@@ -952,6 +953,18 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       }
     }
 
+    // KODE-CALLARG-001: def parameter hover from call-site argument types
+    // (the inverse of return-annotation inference). Only fires on an
+    // un-annotated parameter name with inferable argument facts; everything
+    // else falls through to the ordinary chain (honest null).
+    if (document.languageId === 'python') {
+      const paramHover = this.buildCallArgParamHover(document, position);
+      if (paramHover) {
+        deadline.dispose();
+        return paramHover;
+      }
+    }
+
     const stopKnown = timer?.start('annotation-query');
     let known: vscode.Hover | null;
     try {
@@ -1149,6 +1162,47 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       markdown.appendMarkdown(
         `\n\n同键删除点 ${query.entry.deletes} 处(读取可能落在删除之后)`
       );
+    }
+    return new vscode.Hover(markdown);
+  }
+
+  /**
+   * KODE-CALLARG-001: parameter hover fed by call-site arguments. Shows the
+   * inferred union, the per-type argument provenance (file:line), the honest
+   * unknown-argument count, and — while the workspace import scan is cold —
+   * a partial-real scope note (indexed call sites only, GLOBDATA contract).
+   */
+  private buildCallArgParamHover(
+    document: vscode.TextDocument,
+    position: vscode.Position
+  ): vscode.Hover | null {
+    const query = getCallArgTypeStore().queryParameterAt(document, position.line, position.character);
+    if (!query) {
+      return null;
+    }
+    const owner = query.className ? `${query.className}.${query.functionName}` : query.functionName;
+    const markdown = new vscode.MarkdownString();
+    markdown.appendMarkdown(
+      `**\`${owner}\` 参数 \`${query.param.name}\`: ${query.types.join(' | ')}**`
+    );
+    markdown.appendMarkdown(`\n\n调用实参推导 · ${query.sites.length} 处可推实参`);
+    const byType = new Map<string, string[]>();
+    for (const site of query.sites) {
+      const label = `${path.basename(site.file)}:${site.line + 1}`;
+      const labels = byType.get(site.type) ?? [];
+      if (!labels.includes(label)) {
+        labels.push(label);
+      }
+      byType.set(site.type, labels);
+    }
+    for (const [type, labels] of byType) {
+      markdown.appendMarkdown(`\n\n- ${type} ← ${labels.join(', ')}`);
+    }
+    if (query.unknownArgs > 0) {
+      markdown.appendMarkdown(`\n\n另有 ${query.unknownArgs} 处实参类型不可推(不入联合)`);
+    }
+    if (!query.scanReady) {
+      markdown.appendMarkdown('\n\n工作区扫描中,仅含已索引调用点');
     }
     return new vscode.Hover(markdown);
   }
