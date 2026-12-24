@@ -87,7 +87,7 @@ pub fn local_return_type(
     // RUST-072: cancellation (Err) is passed through; never disguised as an
     // honest empty.
     let fp = crate::self_flow::flow_parse(lines, version_key)?;
-    let mut state = ResolveState::from_flow_parse(&fp, lines);
+    let mut state = ResolveState::from_flow_parse(fp.as_ref(), lines);
     let mut visited = HashSet::new();
     let query = Pos {
         line: hover_line,

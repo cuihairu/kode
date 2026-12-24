@@ -29,7 +29,7 @@ import {
   resolveScopeRoot
 } from './globalDataIndex';
 import { inferSelfAttributeFlow } from './backend/selfAttributeFlowTypes';
-import { inferSelfAttributeFlowFromRust } from './backend/selfAttributeFlowRust';
+import { inferSelfAttributeFlowFromRust, inferSelfAttributeFlowFromRustBatch, type SelfAttributeFlowFace } from './backend/selfAttributeFlowRust';
 import {
   cellScriptRoleAndEntity,
   collectCellDataDefUniverse,
@@ -124,7 +124,17 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     // KODE-PERF-001: document version key — multiple flow queries of the same version (diagnostics/inlay) share one resolution.
     // keyed by instance identity + version (no key collision across instances/reopens, see flowVersionKey.ts).
     const flowVersionKey = flowVersionKeyForDocument(document);
-    for (const access of findPythonSelfPropertyAccesses(document.getText())) {
+    // 2026-12-24 perf: one batched selfAttributeFlow RPC for the whole
+    // document (was one full-text RPC per distinct self.<attr> property).
+    // null = batch face unavailable -> per-item fallback, semantics unchanged.
+    const selfPropertyAccesses = findPythonSelfPropertyAccesses(document.getText());
+    const flowFaces = await prefetchSelfAttributeFlows(
+      documentLines,
+      selfPropertyAccesses,
+      range,
+      flowVersionKey
+    );
+    for (const access of selfPropertyAccesses) {
       // inlays are requested per visible region: access lines outside the viewport get no hint
       if (access.line < range.start.line || access.line > range.end.line) {
         continue;
@@ -186,7 +196,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
               documentLines,
               access.line,
               access.rootSymbol,
-              flowVersionKey
+              flowVersionKey,
+              flowFaces
+                ? { face: flowFaces.get(`${access.line}:${access.rootSymbol}`) ?? null }
+                : undefined
             ));
       if (!annotation || annotation === PYTHON_TYPE_STUB_FALLBACK) {
         // no typeName or resolution lands on Any (unknown) -> no hint (show only if inferable, don't show Any)
@@ -782,6 +795,49 @@ function isMemberCallAt(line: string, endColumn: number): boolean {
 }
 
 /**
+ * Batch-prefetch the flow faces of every single-segment self.<attr> access in
+ * the visible region: one full-document RPC for all of them (the old shape
+ * was one full-document RPC per property per pass). Returns null when the
+ * batch face is unavailable (gate off / RPC failure / malformed response) —
+ * the caller then falls back to the per-item face, semantics unchanged.
+ */
+async function prefetchSelfAttributeFlows(
+  documentLines: string[],
+  accesses: ReturnType<typeof findPythonSelfPropertyAccesses>,
+  range: vscode.Range,
+  versionKey: string
+): Promise<Map<string, SelfAttributeFlowFace | null> | null> {
+  const items: Array<{ queryLine: number; attr: string }> = [];
+  const seen = new Set<string>();
+  for (const access of accesses) {
+    if (access.fullPath !== access.rootSymbol) {
+      continue; // nested sub-members belong to the def face, not flow narrowing
+    }
+    if (access.line < range.start.line || access.line > range.end.line) {
+      continue;
+    }
+    const key = `${access.line}:${access.rootSymbol}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    items.push({ queryLine: access.line, attr: access.rootSymbol });
+  }
+  if (items.length === 0) {
+    return new Map();
+  }
+  const flows = await inferSelfAttributeFlowFromRustBatch(documentLines, items, versionKey);
+  if (!flows) {
+    return null;
+  }
+  const faces = new Map<string, SelfAttributeFlowFace | null>();
+  items.forEach((item, index) => {
+    faces.set(`${item.queryLine}:${item.attr}`, flows[index] ?? null);
+  });
+  return faces;
+}
+
+/**
  * LANG-NAR-1: flow-sensitive narrowing annotations for user-managed properties (not declared in .def). Single-segment self.<attr>
  * (fullPath===rootSymbol) only; nested/uninferable returns null (show only if inferable). When narrowing takes effect
  * the guarded expr type is shown (no None); otherwise the converged base class is shown (may contain None).
@@ -797,11 +853,16 @@ async function resolveUserSelfAttributeFlowAnnotation(
   documentLines: string[],
   line: number,
   attr: string,
-  versionKey?: string
+  versionKey?: string,
+  /** Batch-prefetched Rust face (skips the per-item full-text RPC when set;
+   * face=null mirrors the single face's flow:null → TS engine fallback). */
+  prefetched?: { face: SelfAttributeFlowFace | null }
 ): Promise<string | null> {
   // RUST-MIGRATION-AUDIT-006 batch 1: Rust-first (engine verbatim port + versionKey LRU),
   // no gate/failure/malformed null -> TS engine fallback, kill-switch semantics unchanged.
-  const fromRust = await inferSelfAttributeFlowFromRust(documentLines, line, attr, versionKey);
+  const fromRust = prefetched
+    ? prefetched.face
+    : await inferSelfAttributeFlowFromRust(documentLines, line, attr, versionKey);
   if (fromRust) {
     return fromRust.annotation;
   }

@@ -50,7 +50,7 @@
 //! when nothing can be inferred the set is empty (never fabricate Any).
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use crate::cancel;
 use crate::parse::ParsedAst;
@@ -2480,7 +2480,7 @@ pub struct FlowParse {
 }
 
 struct ParseCacheEntry {
-    map: HashMap<String, FlowParse>,
+    map: HashMap<String, Arc<FlowParse>>,
     order: VecDeque<String>,
 }
 
@@ -2525,39 +2525,54 @@ fn flow_parse_from_lines(lines: &[Vec<u16>]) -> Result<FlowParse, &'static str> 
 pub fn flow_parse(
     lines: &[Vec<u16>],
     version_key: Option<&str>,
-) -> Result<FlowParse, &'static str> {
+) -> Result<Arc<FlowParse>, &'static str> {
     parse_with_version_cache(lines, version_key)
 }
 
 fn parse_with_version_cache(
     lines: &[Vec<u16>],
     version_key: Option<&str>,
-) -> Result<FlowParse, &'static str> {
+) -> Result<Arc<FlowParse>, &'static str> {
     let key = match version_key {
         Some(key) => key,
         None => {
             // no key = parse now without caching (the pure function fallback)
-            return flow_parse_from_lines(lines);
+            return Ok(Arc::new(flow_parse_from_lines(lines)?));
         }
     };
+    {
+        let mut guard = PARSE_CACHE.lock().unwrap();
+        let entry = guard.get_or_insert(ParseCacheEntry {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+        });
+        if let Some(cached) = entry.map.get(key) {
+            // Arc clone = a refcount bump; the old code deep-cloned the whole
+            // derivation (classes + assignment tables + statement flow trees)
+            // on EVERY hit, which is O(document size) per query item.
+            let cached = Arc::clone(cached);
+            // LRU touch: move to the tail (most recently used)
+            if let Some(pos) = entry.order.iter().position(|k| k == key) {
+                entry.order.remove(pos);
+            }
+            entry.order.push_back(key.to_string());
+            return Ok(cached);
+        }
+    }
+    // The heavy ruff parse + AST derivation runs OUTSIDE the global cache
+    // lock: the old code held PARSE_CACHE for the entire parse, serializing
+    // every document's parse server-wide — one pathological file stalled all
+    // self_flow faces (observed 2026-12-24: RPC circuit breakers opening).
+    // A concurrent same-key parse is merely duplicated work, never wrong.
+    // RUST-072: cancellation (Err) passes through early - a partial parse never
+    // enters the cache.
+    let parsed = Arc::new(flow_parse_from_lines(lines)?);
     let mut guard = PARSE_CACHE.lock().unwrap();
     let entry = guard.get_or_insert(ParseCacheEntry {
         map: HashMap::new(),
         order: VecDeque::new(),
     });
-    if let Some(cached) = entry.map.get(key) {
-        let cached = cached.clone();
-        // LRU touch: move to the tail (most recently used)
-        if let Some(pos) = entry.order.iter().position(|k| k == key) {
-            entry.order.remove(pos);
-        }
-        entry.order.push_back(key.to_string());
-        return Ok(cached);
-    }
-    // RUST-072: cancellation (Err) passes through early - a partial parse never
-    // enters the cache.
-    let parsed = flow_parse_from_lines(lines)?;
-    entry.map.insert(key.to_string(), parsed.clone());
+    entry.map.insert(key.to_string(), Arc::clone(&parsed));
     entry.order.push_back(key.to_string());
     while entry.order.len() > PARSE_CACHE_MAX_ENTRIES {
         if let Some(oldest) = entry.order.pop_front() {
@@ -3106,10 +3121,40 @@ pub fn infer_self_attribute_flow(
     attr: &[u16],
     version_key: Option<&str>,
 ) -> Result<Option<SelfAttributeFlow>, &'static str> {
+    let flow_parse = parse_with_version_cache(lines, version_key)?;
+    infer_self_attribute_flow_with_parse(&flow_parse, lines, query_line, attr)
+}
+
+/// Batch face (2026-12-24 perf report): one parse for N query items. The
+/// inlay path used to issue one full-document RPC per distinct self.<attr>
+/// property, so a large file paid O(properties x document size) in JSON +
+/// UTF-16 transfer alone; the batch face ships the lines once. Each item
+/// keeps the single-face semantics (invalid input -> None, cancellation Err
+/// aborts the batch; partial results are never fabricated).
+pub fn infer_self_attribute_flow_batch(
+    lines: &[Vec<u16>],
+    items: &[(usize, Vec<u16>)],
+    version_key: Option<&str>,
+) -> Result<Vec<Option<SelfAttributeFlow>>, &'static str> {
+    let flow_parse = parse_with_version_cache(lines, version_key)?;
+    let mut out = Vec::with_capacity(items.len());
+    for (query_line, attr) in items {
+        out.push(infer_self_attribute_flow_with_parse(
+            &flow_parse, lines, *query_line, attr,
+        )?);
+    }
+    Ok(out)
+}
+
+fn infer_self_attribute_flow_with_parse(
+    flow_parse: &FlowParse,
+    lines: &[Vec<u16>],
+    query_line: usize,
+    attr: &[u16],
+) -> Result<Option<SelfAttributeFlow>, &'static str> {
     if attr.is_empty() || query_line >= lines.len() {
         return Ok(None);
     }
-    let flow_parse = parse_with_version_cache(lines, version_key)?;
     let classes = &flow_parse.classes;
     let enclosing = enclosing_method(classes, query_line);
     let (flow, baseline) = if let Some((method, cls_idx)) = enclosing {
@@ -5116,4 +5161,38 @@ mod tests {
         // empty set (pinned against the actual behavior)
         assert_eq!(flow(&body, 3, "a").types, Vec::<String>::new());
     }
+
+    #[test]
+    fn batch_face_matches_single_face_per_item() {
+        let body = [
+            "class A:",
+            "    def __init__(self):",
+            "        self.x = 1",
+            "    def m(self):",
+            "        y = self.x",
+            "        self.x = 's'",
+            "        z = self.x",
+        ];
+        let lines = lines_of(&body);
+        let attr = attr_u16("x");
+        let items = vec![(4usize, attr.clone()), (6usize, attr.clone()), (99usize, attr)];
+        let batch = infer_self_attribute_flow_batch(&lines, &items, Some("batch-parity"))
+            .expect("batch");
+        assert_eq!(batch.len(), items.len());
+        for (index, (query_line, attr)) in items.iter().enumerate() {
+            let single = infer_self_attribute_flow(&lines, *query_line, attr, Some("batch-parity"))
+                .expect("single");
+            match (single, &batch[index]) {
+                (Some(s), Some(b)) => {
+                    assert_eq!(s.types, b.types, "types@{index}");
+                    assert_eq!(s.annotation, b.annotation, "annotation@{index}");
+                    assert_eq!(s.has_none, b.has_none, "hasNone@{index}");
+                    assert_eq!(s.narrowed, b.narrowed, "narrowed@{index}");
+                }
+                (None, None) => {}
+                (s, b) => panic!("single/batch mismatch at item {index}: {s:?} vs {b:?}"),
+            }
+        }
+    }
 }
+

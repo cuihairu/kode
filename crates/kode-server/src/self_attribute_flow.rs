@@ -19,12 +19,13 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use kode_python::self_flow::{infer_self_attribute_flow, SelfAttributeFlow};
+use kode_python::self_flow::{infer_self_attribute_flow, infer_self_attribute_flow_batch, SelfAttributeFlow};
 
 use crate::rpc::RpcRegistry;
 
 pub fn register(reg: &mut RpcRegistry) {
     reg.register("$/kode/python/selfAttributeFlow", self_attribute_flow);
+    reg.register("$/kode/python/selfAttributeFlowBatch", self_attribute_flow_batch);
 }
 
 #[derive(Deserialize, Default)]
@@ -84,4 +85,74 @@ fn self_attribute_flow(params: Value) -> Result<Value, String> {
         )
     };
     Ok(json!({ "flow": flow }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct SelfAttributeFlowBatchItem {
+    query_line: i64,
+    attr: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct SelfAttributeFlowBatchParams {
+    /// The caller's line array as is (no masking / no splitting)
+    lines: Vec<String>,
+    /// Query items sharing this ONE document payload (the inlay path's
+    /// distinct self.<attr> properties of a single document)
+    items: Vec<SelfAttributeFlowBatchItem>,
+    /// LRU parse cache key (opaque string; no cache by default)
+    version_key: Option<String>,
+}
+
+/// Batch face (2026-12-24 perf report): the inlay path issued one
+/// full-document RPC per distinct self.<attr> property — O(properties x
+/// document size) of JSON + UTF-16 transfer per inlay pass. One parse, N
+/// query items, per-item flow:null semantics identical to the single face.
+fn self_attribute_flow_batch(params: Value) -> Result<Value, String> {
+    let params: SelfAttributeFlowBatchParams =
+        serde_json::from_value(params).map_err(|err| err.to_string())?;
+    let lines: Vec<Vec<u16>> = params
+        .lines
+        .iter()
+        .map(|line| line.encode_utf16().collect())
+        .collect();
+    let items: Vec<(usize, Vec<u16>)> = params
+        .items
+        .iter()
+        .map(|item| {
+            (
+                // negative query line = illegal input -> flow:null (usize::MAX
+                // always fails the helper's out-of-range check), mirroring the
+                // single face's `query_line < 0` arm instead of clamping to 0
+                if item.query_line < 0 {
+                    usize::MAX
+                } else {
+                    item.query_line as usize
+                },
+                item.attr.encode_utf16().collect::<Vec<u16>>(),
+            )
+        })
+        .collect();
+    // RUST-072: cancellation (Err) is settled by the worker as -32800 per the cancellation table, passed through here.
+    let flows = infer_self_attribute_flow_batch(&lines, &items, params.version_key.as_deref())?;
+    let payloads: Vec<Value> = flows
+        .into_iter()
+        .map(|flow| match flow {
+            Some(SelfAttributeFlow {
+                types,
+                annotation,
+                has_none,
+                narrowed,
+            }) => json!(SelfAttributeFlowPayload {
+                types,
+                annotation,
+                has_none,
+                narrowed,
+            }),
+            None => Value::Null,
+        })
+        .collect();
+    Ok(json!({ "flows": payloads }))
 }

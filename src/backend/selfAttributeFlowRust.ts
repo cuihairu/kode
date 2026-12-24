@@ -19,6 +19,7 @@
 import { getKodeCoreShadowGate } from './kodeCoreShadowFaces';
 
 const SELF_ATTRIBUTE_FLOW_RUST_METHOD = '$/kode/python/selfAttributeFlow';
+const SELF_ATTRIBUTE_FLOW_BATCH_RUST_METHOD = '$/kode/python/selfAttributeFlowBatch';
 
 /** Rust flow facts face (same shape as the TS SelfAttributeFlow fields) */
 export interface SelfAttributeFlowFace {
@@ -77,4 +78,69 @@ export async function inferSelfAttributeFlowFromRust(
     hasNone: face.hasNone,
     narrowed: face.narrowed
   };
+}
+
+export interface SelfAttributeFlowBatchItem {
+  queryLine: number;
+  attr: string;
+}
+
+/**
+ * Batch face (2026-12-24 perf report): one full-document RPC for N query
+ * items. The inlay path used to send the whole document per distinct
+ * self.<attr> property — O(properties x document size) of JSON + UTF-16
+ * transfer per pass; this face ships the lines once. Returns null on gate /
+ * failure / malformed (the caller falls back to the per-item face, kill-switch
+ * semantics unchanged); a per-item flow:null mirrors the single face
+ * (invalid input / out of range). Partial adoption is forbidden: one
+ * malformed item discards the whole batch.
+ */
+export async function inferSelfAttributeFlowFromRustBatch(
+  lines: readonly string[],
+  items: readonly SelfAttributeFlowBatchItem[],
+  versionKey?: string
+): Promise<Array<SelfAttributeFlowFace | null> | null> {
+  const gate = getKodeCoreShadowGate();
+  if (!gate || items.length === 0) {
+    return null;
+  }
+  const params: Record<string, unknown> = { lines, items };
+  if (versionKey !== undefined) {
+    params.versionKey = versionKey;
+  }
+  const response = await gate.runInRust<unknown>(SELF_ATTRIBUTE_FLOW_BATCH_RUST_METHOD, params);
+  if (!response.ok) {
+    return null;
+  }
+  const flows = (response.result as { flows?: unknown } | undefined)?.flows;
+  if (!Array.isArray(flows) || flows.length !== items.length) {
+    return null;
+  }
+  const out: Array<SelfAttributeFlowFace | null> = [];
+  for (const flow of flows) {
+    if (flow === null) {
+      out.push(null);
+      continue;
+    }
+    if (typeof flow !== 'object') {
+      return null;
+    }
+    const face = flow as Record<string, unknown>;
+    if (!Array.isArray(face.types) || face.types.some(entry => typeof entry !== 'string')) {
+      return null;
+    }
+    if (face.annotation !== null && typeof face.annotation !== 'string') {
+      return null;
+    }
+    if (typeof face.hasNone !== 'boolean' || typeof face.narrowed !== 'boolean') {
+      return null;
+    }
+    out.push({
+      types: face.types as string[],
+      annotation: face.annotation,
+      hasNone: face.hasNone,
+      narrowed: face.narrowed
+    });
+  }
+  return out;
 }
