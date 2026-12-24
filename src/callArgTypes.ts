@@ -20,7 +20,6 @@
 // Results are partial-real while the workspace scan is cold: types cover the
 // indexed call sites and the query's scanReady flag says whether more may
 // exist. No call sites at all → null (the parameter keeps its ordinary face).
-import * as vscode from 'vscode';
 import {
   analyzeCallArgTypesFile,
   findCallFunctionDef,
@@ -30,8 +29,8 @@ import {
   type CallSiteFact
 } from './backend/callArgTypesCore';
 import { pythonImportModuleCandidates } from './backend/pythonClassIndex';
-import { parsePythonFile } from './backend/pythonParser';
 import { readSharedFileSnapshot, readSharedFileSnapshotIdentity } from './sharedFileSnapshot';
+import { getWorkspaceImportList, resetWorkspaceImportListForTests } from './workspaceImportList';
 
 export interface CallArgDocumentLike {
   uri: { fsPath: string };
@@ -99,13 +98,15 @@ export class CallArgTypeStore {
   /** `${fileKey}::${className}::${name}` → per-param merged facts. */
   private readonly mergeCache = new Map<
     string,
-    { revision: number; facts: Map<string, MergedParamFacts> | null }
+    { revision: number; facts: Map<string, MergedParamFacts> | null; truncated: boolean }
   >();
   private revision = 0;
   private scanPromise: Promise<void> | null = null;
   private importScanReady = false;
 
-  private static readonly MAX_IMPORT_SCAN_FILES = 4000;
+  /** Bound on importer files merged per def (keeps one hover bounded on
+   * huge workspaces); beyond it the query stays honestly partial-real. */
+  private static readonly MAX_MERGE_IMPORTERS = 128;
 
   syncDocument(document: CallArgDocumentLike): CallArgTypeAnalysis {
     const key = fileKey(document.uri.fsPath);
@@ -148,6 +149,7 @@ export class CallArgTypeStore {
     this.revision += 1;
     this.scanPromise = null;
     this.importScanReady = false;
+    resetWorkspaceImportListForTests();
   }
 
   /** Position query on a parameter NAME of a def signature. Annotated
@@ -163,7 +165,8 @@ export class CallArgTypeStore {
       return null;
     }
     const param = fn.param;
-    const facts = this.mergedFacts(analysis.file, fn.def)?.get(param.name);
+    const merged = this.mergedFacts(analysis.file, fn.def);
+    const facts = merged.facts?.get(param.name);
     if (!facts || facts.types.length === 0) {
       return null; // no inferable argument types: no face, no invention
     }
@@ -174,7 +177,7 @@ export class CallArgTypeStore {
       types: facts.types,
       sites: facts.sites,
       unknownArgs: facts.unknownArgs,
-      scanReady: this.importScanReady
+      scanReady: this.importScanReady && !merged.truncated
     };
   }
 
@@ -188,7 +191,8 @@ export class CallArgTypeStore {
     const analysis = this.syncDocument(document);
     const hints: CallParamQuery[] = [];
     for (const def of analysis.functions) {
-      const facts = this.mergedFacts(analysis.file, def);
+      const merged = this.mergedFacts(analysis.file, def);
+      const facts = merged.facts;
       for (const param of def.params) {
         if (param.line < startLine || param.line > endLine) {
           continue;
@@ -196,18 +200,18 @@ export class CallArgTypeStore {
         if (param.annotated || param.selfParam || param.variadic) {
           continue;
         }
-        const merged = facts?.get(param.name);
-        if (!merged || merged.types.length === 0) {
+        const paramFacts = facts?.get(param.name);
+        if (!paramFacts || paramFacts.types.length === 0) {
           continue;
         }
         hints.push({
           functionName: def.name,
           className: def.className,
           param,
-          types: merged.types,
-          sites: merged.sites,
-          unknownArgs: merged.unknownArgs,
-          scanReady: this.importScanReady
+          types: paramFacts.types,
+          sites: paramFacts.sites,
+          unknownArgs: paramFacts.unknownArgs,
+          scanReady: this.importScanReady && !merged.truncated
         });
       }
     }
@@ -247,19 +251,12 @@ export class CallArgTypeStore {
 
   private async runImportScan(): Promise<void> {
     try {
-      const uris = await vscode.workspace.findFiles(
-        '**/*.py',
-        '**/{node_modules,dist,out,vendor,.git,target}/**'
-      );
-      for (const uri of uris.slice(0, CallArgTypeStore.MAX_IMPORT_SCAN_FILES)) {
-        const snapshot = readSharedFileSnapshot(uri.fsPath);
-        if (!snapshot) {
-          continue;
-        }
-        // imports only during the scan; the full call/def analysis of a file
-        // happens on demand when it becomes a merge source
-        const parsed = parsePythonFile(snapshot.content, uri.fsPath);
-        this.registerImports(fileKey(uri.fsPath), parsed.imports ?? new Map());
+      // Shared, event-loop-friendly scan (workspaceImportList): the heavy
+      // discovery/parse happens once per session for ALL stores; this loop
+      // is only cheap Set registration
+      const entries = await getWorkspaceImportList();
+      for (const entry of entries) {
+        this.registerImports(entry.fileKey, entry.imports);
       }
       this.importScanReady = true;
     } catch {
@@ -400,24 +397,26 @@ export class CallArgTypeStore {
   private mergedFacts(
     defFile: string,
     def: CallFunctionDef
-  ): Map<string, MergedParamFacts> | null {
+  ): { facts: Map<string, MergedParamFacts> | null; truncated: boolean } {
     const defKey = fileKey(defFile);
     const cacheKey = `${defKey}::${def.className ?? ''}::${def.name}`;
     const cached = this.mergeCache.get(cacheKey);
     if (cached && cached.revision === this.revision) {
-      return cached.facts;
+      return cached;
     }
-    const facts = this.computeMergedFacts(defKey, def);
-    this.mergeCache.set(cacheKey, { revision: this.revision, facts });
-    return facts;
+    const computed = this.computeMergedFacts(defKey, def);
+    this.mergeCache.set(cacheKey, { revision: this.revision, ...computed });
+    return computed;
   }
 
   private computeMergedFacts(
     defKey: string,
     def: CallFunctionDef
-  ): Map<string, MergedParamFacts> | null {
+  ): { facts: Map<string, MergedParamFacts> | null; truncated: boolean } {
+    const allImporters = [...(this.importersOf.get(defKey) ?? [])].sort();
+    const truncated = allImporters.length > CallArgTypeStore.MAX_MERGE_IMPORTERS;
     const sources = new Set<string>([defKey]);
-    for (const importer of this.importersOf.get(defKey) ?? []) {
+    for (const importer of allImporters.slice(0, CallArgTypeStore.MAX_MERGE_IMPORTERS)) {
       sources.add(importer);
     }
     const facts = new Map<string, MergedParamFacts>();
@@ -465,7 +464,7 @@ export class CallArgTypeStore {
         }
       }
     }
-    return any ? facts : null;
+    return { facts: any ? facts : null, truncated };
   }
 }
 

@@ -23,7 +23,6 @@
 // Until that scan converges, unknown importers may exist, so the frozen
 // claim keeps its per-file scope: frozenScope='workspace' is only set on
 // merged containers after convergence, and the hover text mirrors the scope.
-import * as vscode from 'vscode';
 import {
   analyzeDictValueTypeFile,
   importedContainerKey,
@@ -35,8 +34,8 @@ import {
   type DictValueKeyCompletionContext
 } from './backend/dictValueTypeCore';
 import { pythonImportModuleCandidates } from './backend/pythonClassIndex';
-import { parsePythonFile } from './backend/pythonParser';
 import { readSharedFileSnapshot, readSharedFileSnapshotIdentity } from './sharedFileSnapshot';
+import { getWorkspaceImportList, resetWorkspaceImportListForTests } from './workspaceImportList';
 
 interface CacheEntry {
   version: number;
@@ -166,8 +165,9 @@ export class DictValueTypeStore {
   private scanPromise: Promise<void> | null = null;
   private importScanReady = false;
 
-  /** Bounded workspace scan (config projects stay far below this). */
-  private static readonly MAX_IMPORT_SCAN_FILES = 4000;
+  /** Bound on importer files merged per container (bounded hover cost on
+   * huge workspaces); beyond it the frozen claim keeps per-file scope. */
+  private static readonly MAX_MERGE_IMPORTERS = 128;
 
   syncDocument(document: DictValueDocumentLike): DictValueTypeAnalysis {
     const key = fileKey(document.uri.fsPath);
@@ -272,6 +272,7 @@ export class DictValueTypeStore {
     this.revision += 1;
     this.scanPromise = null;
     this.importScanReady = false;
+    resetWorkspaceImportListForTests();
   }
 
   // --- cross-file internals -------------------------------------------------
@@ -285,19 +286,12 @@ export class DictValueTypeStore {
 
   private async runImportScan(): Promise<void> {
     try {
-      const uris = await vscode.workspace.findFiles(
-        '**/*.py',
-        '**/{node_modules,dist,out,vendor,.git,target}/**'
-      );
-      for (const uri of uris.slice(0, DictValueTypeStore.MAX_IMPORT_SCAN_FILES)) {
-        const snapshot = readSharedFileSnapshot(uri.fsPath);
-        if (!snapshot) {
-          continue;
-        }
-        // imports only: the full dict analysis of a scanned file happens on
-        // demand (when it becomes a merge source), never during the scan
-        const parsed = parsePythonFile(snapshot.content, uri.fsPath);
-        this.registerImports(fileKey(uri.fsPath), parsed.imports ?? new Map());
+      // Shared, event-loop-friendly scan (workspaceImportList): the heavy
+      // discovery/parse happens once per session for ALL stores; this loop
+      // is only cheap Set registration
+      const entries = await getWorkspaceImportList();
+      for (const entry of entries) {
+        this.registerImports(entry.fileKey, entry.imports);
       }
       this.importScanReady = true;
     } catch {
@@ -400,7 +394,9 @@ export class DictValueTypeStore {
       return null; // no defining module dict → stripped, never guessed
     }
     const merged = cloneContainer(def);
-    const importers = [...(this.importersOf.get(targetKey) ?? [])].sort();
+    const allImporters = [...(this.importersOf.get(targetKey) ?? [])].sort();
+    const truncated = allImporters.length > DictValueTypeStore.MAX_MERGE_IMPORTERS;
+    const importers = allImporters.slice(0, DictValueTypeStore.MAX_MERGE_IMPORTERS);
     for (const importerKey of importers) {
       if (importerKey === targetKey) {
         continue;
@@ -423,7 +419,7 @@ export class DictValueTypeStore {
       }
     }
     merged.frozen = def.frozen && this.remoteStubsKeepFrozen(targetKey, containerName);
-    if (this.importScanReady) {
+    if (this.importScanReady && !truncated) {
       merged.frozenScope = 'workspace';
     }
     return merged;
@@ -433,7 +429,8 @@ export class DictValueTypeStore {
    * separate from mergeStubInto so the union merge and the frozen rule stay
    * independently provable (R5 removes the importer union, not this rule). */
   private remoteStubsKeepFrozen(targetKey: string, containerName: string): boolean {
-    for (const importerKey of this.importersOf.get(targetKey) ?? []) {
+    const capped = [...(this.importersOf.get(targetKey) ?? [])].sort().slice(0, DictValueTypeStore.MAX_MERGE_IMPORTERS);
+    for (const importerKey of capped) {
       if (importerKey === targetKey) {
         continue;
       }
