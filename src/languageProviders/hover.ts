@@ -61,6 +61,7 @@ import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath } fr
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, inferDataDictValueType, isKeyInsideLineComment, queryDataDictSitesForAccess, resolveScopeRoot } from '../globalDataIndex';
 import type { DictValueTypeStore } from '../dictValueTypes';
 import { getCallArgTypeStore } from '../callArgTypes';
+import { resolveEntityTypeOfName } from '../entityFlowTypes';
 import { createHoverRequestDeadline, createWaiterUnionToken, raceWithBudget } from '../hoverBudget';
 import { TAG_HOVER_DOCS, getLanguageFeatureConfig } from './shared';
 import { getKodeCoreShadowGate, serveHoverFromRust } from '../backend/kodeCoreShadowFaces';
@@ -415,6 +416,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     // the count/annotation types must match); on mismatch no annotation. On a miss or when manager is not injected, falls
     // back to the plain hover chain, existing sync behavior unchanged (no injection means no async face).
     const manager = this.entityMappingManager;
+    // KODE-ENTITYFLOW-001: entity receiver/variable hover, ahead of the
+    // self.* receiver-call branch (which would otherwise swallow
+    // `avatar.reqAttack` and miss). Precheck is synchronous; unresolved
+    // names continue through the original chain untouched.
+    if (document.languageId === 'python' && this.hasEntityFlowCandidate(document, position)) {
+      return respond(this.buildEntityFlowHover(document, position).then(entityHover =>
+        entityHover ?? this.provideKnownHover(document, position, featureConfig, range, word)
+      ));
+    }
     if (manager && document.languageId === 'python') {
       // Batch159: in-flight dedup of concurrent hovers at the same position (sharing one Promise); only a hit on any async face
       // enters the memo; a miss falls back to the sync chain below (local variable return type inference etc.), consistent with
@@ -1205,6 +1215,98 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       markdown.appendMarkdown('\n\n工作区扫描中,仅含已索引调用点');
     }
     return new vscode.Hover(markdown);
+  }
+
+  /** Synchronous precheck for the entity-flow arm (keeps the ordinary chain
+   *  untouched when no receiver/bare name resolves to an entity class). */
+  private hasEntityFlowCandidate(
+    document: vscode.TextDocument,
+    position: vscode.Position
+  ): boolean {
+    const lineText = document.lineAt(position.line).text;
+    const memberPattern = /([A-Za-z_]\w*)\.([A-Za-z_]\w*)/g;
+    let match: RegExpExecArray | null;
+    while ((match = memberPattern.exec(lineText)) !== null) {
+      const method = match[2];
+      const methodStart = match.index + match[0].length - method.length;
+      if (position.character >= methodStart && position.character <= methodStart + method.length) {
+        return resolveEntityTypeOfName(document, match[1], position.line) !== null;
+      }
+    }
+    const wordPattern = /[A-Za-z_]\w*/g;
+    while ((match = wordPattern.exec(lineText)) !== null) {
+      const name = match[0];
+      if (position.character >= match.index && position.character <= match.index + name.length) {
+        return resolveEntityTypeOfName(document, name, position.line) !== null;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * KODE-ENTITYFLOW-001: entity receiver/variable hover. `x.method` resolves
+   * x through creation bindings (or CALLARG-inferred entity params) and
+   * renders the def method signature + section + declaration; a bare
+   * entity-bound name shows its entity class. Everything unresolved is null.
+   */
+  private async buildEntityFlowHover(
+    document: vscode.TextDocument,
+    position: vscode.Position
+  ): Promise<vscode.Hover | null> {
+    const lineText = document.lineAt(position.line).text;
+    const memberPattern = /([A-Za-z_]\w*)\.([A-Za-z_]\w*)/g;
+    let match: RegExpExecArray | null;
+    while ((match = memberPattern.exec(lineText)) !== null) {
+      const receiver = match[1];
+      const method = match[2];
+      const methodStart = match.index + match[0].length - method.length;
+      if (position.character < methodStart || position.character > methodStart + method.length) {
+        continue;
+      }
+      if (!this.entityMappingManager) {
+        return null;
+      }
+      const entityType = resolveEntityTypeOfName(document, receiver, position.line);
+      if (!entityType) {
+        return null;
+      }
+      const location = await this.entityMappingManager.resolveMethodDefinitionForClass(
+        entityType,
+        method,
+        undefined,
+        document.fileName
+      );
+      if (!location) {
+        return null;
+      }
+      const root = getWorkspaceRootForDocument(document) ?? undefined;
+      const signature = formatDefMethodSignature(root, method, location.declaredArgs ?? []);
+      const markdown = new vscode.MarkdownString();
+      markdown.appendMarkdown(`**${entityType}.${method}** · ${location.section}`);
+      markdown.appendMarkdown(`\n\n\`\`\`python\n${signature}\n\`\`\``);
+      if (location.declaredReturnType) {
+        markdown.appendMarkdown(`\n\n返回类型 \`${location.declaredReturnType}\``);
+      }
+      markdown.appendMarkdown(`\n\n声明于 ${path.basename(location.defFile)}:${location.line + 1}`);
+      return new vscode.Hover(markdown);
+    }
+    // bare entity-bound variable/parameter name
+    const wordPattern = /[A-Za-z_]\w*/g;
+    while ((match = wordPattern.exec(lineText)) !== null) {
+      const name = match[0];
+      if (position.character < match.index || position.character > match.index + name.length) {
+        continue;
+      }
+      const entityType = resolveEntityTypeOfName(document, name, position.line);
+      if (!entityType) {
+        return null;
+      }
+      const markdown = new vscode.MarkdownString();
+      markdown.appendMarkdown(`**${name}: ${entityType}**`);
+      markdown.appendMarkdown('\n\n实体类型(创建绑定/实参推导)');
+      return new vscode.Hover(markdown);
+    }
+    return null;
   }
 
   /**

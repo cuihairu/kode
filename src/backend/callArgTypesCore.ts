@@ -30,6 +30,12 @@ import {
   inferDataDictValueType
 } from './globalDataIndexCore';
 import { parsePythonFile } from './pythonParser';
+import {
+  entityTypeOfCreateExpression,
+  entityTypeOfName,
+  extractEntityBindings,
+  type EntityBinding
+} from './entityFlowCore';
 
 /** One parameter of a def signature. */
 export interface CallParamFact {
@@ -317,6 +323,10 @@ export function analyzeCallArgTypesFile(text: string, file: string): CallArgType
     lineStarts,
     classAtLine
   };
+  // KODE-ENTITYFLOW-001: creation-API entity bindings of this file, used to
+  // type bare-name entity arguments (`heal(avatar)` → Avatar) and inline
+  // creation expressions (`heal(KBEngine.createEntity("Avatar"))`).
+  const entityBindings: EntityBinding[] = extractEntityBindings(text, mask, lineStarts);
 
   DEF_HEADER_PATTERN.lastIndex = 0;
   let defMatch: RegExpExecArray | null;
@@ -374,12 +384,22 @@ export function analyzeCallArgTypesFile(text: string, file: string): CallArgType
       const unpacking = body.startsWith('*');
       const keywordMatch = unpacking ? null : KEYWORD_ARG_PATTERN.exec(body);
       const valueText = keywordMatch ? body.slice(keywordMatch[0].length).trim() : body;
+      const argLine = lineOfOffset(lineStarts, segment.start);
+      const type = unpacking
+        ? null
+        : inferDataDictValueType(valueText) ??
+          // KODE-ENTITYFLOW-001: entity-typed arguments (creation call or a
+          // variable bound by one) keep the entity class, not "unknown"
+          entityTypeOfCreateExpression(valueText) ??
+          (/^[A-Za-z_]\w*$/.test(valueText)
+            ? entityTypeOfName(entityBindings, valueText, argLine)
+            : null);
       args.push({
         text: valueText,
         keyword: keywordMatch?.[1] ?? null,
         unpacking,
-        type: unpacking ? null : inferDataDictValueType(valueText),
-        line: lineOfOffset(lineStarts, segment.start)
+        type,
+        line: argLine
       });
     }
     analysis.calls.push({ callee, line: lineOfOffset(lineStarts, callMatch.index), args });

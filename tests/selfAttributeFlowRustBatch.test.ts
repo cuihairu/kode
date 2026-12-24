@@ -3,10 +3,12 @@ import type { KodeCoreGate } from '../src/backend/kodeCoreGate';
 import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
 import { inferSelfAttributeFlowFromRustBatch } from '../src/backend/selfAttributeFlowRust';
 
-// selfAttributeFlowBatch(2026-12-24 性能报告):inlay 每个 self.<attr> 属性一次
-// 全文档 RPC → 每文档一次批量 RPC。契约=单面语义逐项对齐(flow:null 逐项保
-// 留)+ 整面弃用纪律(无门/失败/长度不符/任一 item 畸形 → null 回逐项面,
-// 禁止部分采用)。
+// selfAttributeFlowBatch (2026-12-24 perf report): the inlay path used to
+// issue one full-document RPC per self.<attr> property; now one batched RPC
+// per document. Contract = per-item single-face semantics (flow:null kept per
+// item) + whole-face discard discipline (no gate / failure / length mismatch /
+// any malformed item -> null back to the per-item face; partial adoption is
+// forbidden).
 
 const LINES = ['class A:', '    def m(self):', '        self.x = 1', '        y = self.x'];
 
