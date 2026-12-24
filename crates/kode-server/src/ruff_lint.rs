@@ -340,9 +340,11 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// KODE-FULL-004: bounded harvest of the hang face. A probe stub hung forever → probe degrades to None;
-    /// a check stub that returns a version instantly while check hangs → kill+wait at expiry, report the timeout
-    /// honestly (not swallowed into available:false). The KODE_RUFF_DEADLINE_MS narrowed window is set-only, never removed
+    /// KODE-FULL-004: bounded harvest of the hang face. A probe stub hung forever → probe degrades to None at its
+    /// independently pinned probe deadline; a check stub that returns a version instantly while check hangs → kill+wait
+    /// at the execution deadline, reported honestly (not swallowed into available:false). Both windows are pinned
+    /// independently per phase (2026-12-24), so no phase can degrade into a different face under load. The
+    /// KODE_RUFF_DEADLINE_MS narrowed window is set-only, never removed
     /// (parallel-test race precedent: remove_var gets read away by another test and the window drifts back to the default, a false red).
     #[test]
     fn hanging_stub_times_out_and_probe_degrades() {
@@ -361,7 +363,11 @@ mod tests {
             "fn main() { std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
         set_test_ruff_deadline_ms(300);
-        // probe-face hang: degrade to None, no infinite wait (wall clock ~300ms scale).
+        // probe-face hang: degrade to None at the probe's OWN pinned deadline
+        // (2026-12-24: the probe window is now independently controllable, so
+        // this phase verifies probe degradation on its own terms instead of
+        // borrowing the execution window — same 300ms outcome, clearer intent).
+        set_test_ruff_probe_deadline_ms(300);
         assert_eq!(
             probe_version(version_stub.to_str().expect("utf8 path")),
             None
