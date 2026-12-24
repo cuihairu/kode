@@ -60,6 +60,27 @@ const IO_TASK_METHODS: &[&str] = &[
     "$/kode/workspace/scanAnchors",
 ];
 
+/// 2026-12-24 interactive-lane starvation follow-up: diagnostics-BACKGROUND
+/// faces (Background+Cpu). Every face below is invoked ONLY from the
+/// diagnostics pipeline (validateDocument on edit/save) or the diagnostics
+/// event coalescer — never from hover/inlay/completion — so a corpus lint
+/// burst must not occupy the interactive reservation and stall hover.
+/// Deliberately kept OUT (interactive callers): propertyDirection (inlay),
+/// behaviorKnowledge (hover/codeAction), cellData faces (completion/inlay),
+/// selfAttributeFlow (+Batch) (hover/inlay), localReturnType (hover).
+const BACKGROUND_CPU_TASK_METHODS: &[&str] = &[
+    "$/kode/lint/analyzeAttributeNone",
+    "$/kode/lint/analyzePostDestroy",
+    "$/kode/lint/analyzeReadOnlyWrite",
+    "$/kode/lint/analyzeReceiverNone",
+    "$/kode/lint/analyzeRoleMisuse",
+    "$/kode/lint/analyzeRpcArgCount",
+    "$/kode/lint/analyzeSpaceNav",
+    "$/kode/lint/analyzeTraps",
+    "$/kode/events/coalesce",
+    "$/kode/python/userTypeContract",
+];
+
 /// Stack of one pool worker thread. The recursive Python AST walkers run on
 /// these threads, and the pre-parse nesting caps in `kode_python::depth_scan`
 /// are sized against the release frames measured on a 2 MiB thread; a debug
@@ -70,12 +91,17 @@ const IO_TASK_METHODS: &[&str] = &[
 const WORKER_STACK_BYTES: usize = 16 * 1024 * 1024;
 
 /// Single classification source: the `$/kode/rpc` inner method -> (pool lane, LaneGate category).
-/// Faces in the IO table -> Background+Io (slow IO never takes an interactive reservation seat); everything else -> Interactive
-/// +Cpu. Beyond cpu_max/io_max, an interactive request is always admitted through WorkerPoolGate's interactive reservation
-/// (LaneGate::Interactive can always enter); neither hard cap can block the interactive face.
+/// Faces in the IO table -> Background+Io (slow IO never takes an interactive reservation seat);
+/// diagnostics-background faces -> Background+Cpu (a corpus lint burst never
+/// stalls hover); everything else -> Interactive+Cpu. Beyond cpu_max/io_max,
+/// an interactive request is always admitted through WorkerPoolGate's
+/// interactive reservation (LaneGate::Interactive can always enter); neither
+/// hard cap can block the interactive face.
 pub fn rpc_lane_class(inner: &str) -> (PoolLane, TaskLane) {
     if IO_TASK_METHODS.contains(&inner) {
         (PoolLane::Background, TaskLane::Io)
+    } else if BACKGROUND_CPU_TASK_METHODS.contains(&inner) {
+        (PoolLane::Background, TaskLane::Cpu)
     } else {
         (PoolLane::Interactive, TaskLane::Cpu)
     }

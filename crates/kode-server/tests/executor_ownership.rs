@@ -135,3 +135,42 @@ fn malformed_rpc_params_fall_back_inline_for_server_error_path() {
     );
     assert_eq!(execution_lane("$/kode/rpc", None), ExecutionLane::Inline);
 }
+
+#[test]
+fn diagnostics_faces_classify_as_background_cpu_without_stale_registrations() {
+    // 2026-12-24 interactive-lane starvation follow-up: the diagnostics
+    // pipeline's faces run Background+Cpu (a corpus lint burst never takes
+    // the interactive reservation). The same table must not contain faces
+    // with interactive callers (propertyDirection/cellData/selfAttributeFlow)
+    // nor stale names no longer registered.
+    let background = [
+        "$/kode/lint/analyzeAttributeNone",
+        "$/kode/lint/analyzePostDestroy",
+        "$/kode/lint/analyzeReadOnlyWrite",
+        "$/kode/lint/analyzeReceiverNone",
+        "$/kode/lint/analyzeRoleMisuse",
+        "$/kode/lint/analyzeRpcArgCount",
+        "$/kode/lint/analyzeSpaceNav",
+        "$/kode/lint/analyzeTraps",
+        "$/kode/events/coalesce",
+        "$/kode/python/userTypeContract",
+    ];
+    let state = ServerState::new();
+    let snapshot = state.rpc.snapshot();
+    let registered: std::collections::HashSet<&str> = snapshot.methods().collect();
+    for method in background {
+        let (pool_lane, kind) = rpc_lane_class(method);
+        assert_eq!(pool_lane, PoolLane::Background, "{method} 须归后台泳道(不占交互位)");
+        assert_eq!(kind, kode_scheduler::lane::TaskLane::Cpu, "{method} 须归 Cpu 类");
+        assert!(registered.contains(method), "{method} 已不在生产注册表(陈旧登记)");
+    }
+    for method in [
+        "$/kode/python/selfAttributeFlow",
+        "$/kode/python/selfAttributeFlowBatch",
+        "$/kode/lint/analyzePropertyDirection",
+        "$/kode/semantics/cellDatakeys",
+    ] {
+        let (pool_lane, _) = rpc_lane_class(method);
+        assert_eq!(pool_lane, PoolLane::Interactive, "{method} 交互面必须留在交互泳道");
+    }
+}
