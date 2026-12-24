@@ -25,6 +25,7 @@
 - 对象表示与传输表示区分（KSEM-STRUCT-07）：`implementedBy` 重定义 FIXED_DICT 内存形式（访问面由实现类定义——官方示例是 list 子类）,FIXED_DICT `Properties` 键位只描述引擎在 `getDictFromObj` 边界还原的传输/存储形式——字典键位面（下标补全/悬停/跳转、标量赋值链、构造点校验）不再穿过 implementedBy 容器,implementedBy 接收者的字符串下标悬停给机制说明,自定义类型悬停把 Properties 标题框为「传输/存储形式」（普通类型不变）;非 FD 自定义类型本就在 aliasType 门之外——既有口径钉住
 - 类型桩与编辑器结果对齐（KSEM-STRUCT-08）：自定义类型注册表在提取层单点去重,口径=引擎 `datatypes.cpp addDataType` 拒重复注册——types.xml 先注册、alias.xml 后到、先见保留；这一份去重同时喂 pyi 存根发射 plan、交互注解解析链、实体桩注解表,同名并存（或单文件重复声明）时生成的桩与补全/悬停/跳转解析到同一条；循环/未知类型/跨镜像目录同名保持既有一致行为（共享解析器/两向 Any/独立 kbe_types 分件）——钉住
 - def 属性只读视图内联提示（C-22）：Python 文件里含锚 `# kode:props-from-def` 的整行注释,在该行尾内联显示所属实体 .def 声明的根级属性总览（逐段 `名称: 类型`,每个锚一条;逐段悬停给 def 声明行/可见域/持久化;类型解析不出只显名——如实不伪造）。纯渲染不写代码:属性唯一事实源仍是 `.def`,属性 F12 照旧直达声明行;FIXED_DICT 子键与组件槽成员不进总览（各有访问点既有提示）;无所属实体或无属性零渲染;受 `kbengine.inlayHints.defProps` 控制（下一次渲染生效）
+- 普通 dict 值类型推导（单文件 + 跨文件，KODE-DICTTYPE-001/002）：模块级 `NAME = {...}`（含注解形态）、类内 `self.<attr> = {...}`（同类各方法间合并）与函数局部 dict 字面量按键推导值类型——读点 `CONFIG["PORT"]` 悬停与 inlay 显示写入类型（`: int`），`CONFIG["…"` 键位补全列出已知键及类型，多写点联合逐类型带 file:line 产源，单 init 且零再写的容器带「固定类型」只读标记；键大小写敏感，类型不可推的写点与删除点如实计数、绝不猜进联合。导入接收者（`from M import C` → `C["k"]`、`import M` → `M.C["k"]`，含点分模块路径）把定义文件的事实与每个已知导入者的写点合并：远端写点带自己的 file:line 进联合，并同时打破定义文件里的 frozen 标记；工作区 import 扫描收敛后，frozen 文案明确升级为「本文件及全部导入文件内无再写」；解析不到的 import 一律剥离不猜（证据：src/backend/dictValueTypeCore.ts、src/dictValueTypes.ts、src/languageProviders/hover.ts、src/typeInlayHints.ts、src/languageProviders/completion.ts）
 - `.def` 属性/方法 F2 重命名（同文件声明 + 后代 def 复述，见语言能力页边界说明）
 
 ## 诊断能力

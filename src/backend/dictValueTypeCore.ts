@@ -20,15 +20,26 @@
 // localeCompare anywhere in this module (pinned by a source-level test).
 //
 // frozen (config read-only): a container with exactly one literal init and
-// zero later mutations in the SAME file (subscript writes, deletes, re-
-// assignments to non-literals). Cross-file mutation faces (import + mutate)
-// are out of scope for this batch — reads resolve inside the defining file
-// only; that boundary is documented, not guessed.
+// zero later mutations anywhere — this file plus, after the store's
+// cross-file merge (KODE-DICTTYPE-002), every file importing it.
+//
+// Cross-file face (KODE-DICTTYPE-002): this core stays single-file + zero
+// IO. Imports parsed from this file let an access on an import-bound
+// receiver (`from M import C` → `C["k"]`, `import M` → `M.C["k"]`) record
+// its mutations into an `imported` stub container (local facts only).
+// buildReadQuery REFUSES stubs — a stub never answers alone (partial facts
+// would be a lie). dictValueTypes' workspace import index merges stub and
+// defining facts across files and only exposes merged containers
+// (imported=false) to the provider surfaces; unresolvable imports are
+// stripped, not guessed.
 //
 // prove-red anchors (tests/dictValueType.test.ts header):
 //   R1 container-literal recognition removed → single-init case fails.
 //   R2 union merge reduced to last-write-wins → multi-write case fails.
 //   R3 case-insensitive key folding → case-sensitivity case fails.
+// Cross-file anchors (tests/dictValueType.crossfile.test.ts header):
+//   R4 buildReadQuery's imported-stub refusal removed → partial-facts case fails.
+//   R5 store-side importer union removed → cross-file union case fails.
 import {
   IDENTIFIER_PATTERN,
   buildPythonCodeMask,
@@ -40,6 +51,7 @@ import {
   type AccessSpan,
   type SubscriptParse
 } from './globalDataIndexCore';
+import { parsePythonFile } from './pythonParser';
 
 /** One inferable value write of a key (per-type provenance face). */
 export interface DictValueSiteRecord {
@@ -64,14 +76,22 @@ export interface DictKeyEntry {
   deletes: number;
 }
 
+/** Where an import-bound receiver points (pure: module name + container
+ * name as written; the store resolves the module to a file). */
+export interface DictImportTarget {
+  module: string;
+  containerName: string;
+}
+
 /** One ordinary dict container discovered in a file. */
 export interface DictContainerEntry {
   /** Scope-qualified identity (see containerId). */
   id: string;
   /** Receiver source form: `CONFIG`, `self.config` or a local name. */
   name: string;
-  scope: 'module' | 'self' | 'local';
-  /** `''` (module) / class name (self) / `name@defline` (local). */
+  scope: 'module' | 'self' | 'local' | 'imported';
+  /** `''` (module) / class name (self) / `name@defline` (local) /
+   * import module (imported stub). */
   scopeId: string;
   /** First literal-init line (0-based). */
   defLine: number;
@@ -88,11 +108,31 @@ export interface DictContainerEntry {
   deletes: number;
   /** Computed at end: single init, zero mutations in this file. */
   frozen: boolean;
+  /** True = import-bound mutation stub: facts from THIS file's writes to an
+   * imported name only (partial). buildReadQuery refuses stubs until the
+   * store merges them with the defining file's facts. */
+  imported: boolean;
+  /** Stub only: the import module + container name as written (the store
+   * resolves the module to a file and merges across files). */
+  importTarget?: DictImportTarget;
+  /** Store-merged containers only, and only once the workspace import scan
+   * has converged: the frozen claim then covers every known importer file,
+   * not just the defining file. Absent = per-file scope (the hover text
+   * keeps the honest per-file claim). */
+  frozenScope?: 'workspace' | undefined;
 }
 
 export interface DictValueTypeAnalysis {
   file: string;
   containers: Map<string, DictContainerEntry>;
+  /** Module-level import bindings of this file (alias → module/symbol;
+   * parser-backed. Function-level imports are not recorded by the parser
+   * and stay out of scope). */
+  imports: Map<string, { module: string; symbol?: string }>;
+  /** Import-bound receivers actually accessed in this file (receiver →
+   * target), collected by the analysis walk; the store plants merged facts
+   * under the `imported:<receiver>` container key. */
+  importTargetsUsed: Map<string, DictImportTarget>;
   /** Analysis internals reused by the position query face (avoids a second
    * masking pass per query). Not meaningful to consumers. */
   mask: Uint8Array;
@@ -111,6 +151,9 @@ export interface DictValueTypeQuery {
   /** Entry types (may be empty → callers must not show). */
   types: string[];
   frozen: boolean;
+  /** Propagated from the container: 'workspace' only after the store's import
+   * scan converged (the frozen claim covers importers, not just this file). */
+  frozenScope?: 'workspace' | undefined;
 }
 
 export interface DictValueAccessHit {
@@ -357,6 +400,68 @@ function containerId(scope: DictContainerEntry['scope'], scopeId: string, name: 
   return `${scope}:${scopeId}:${name}`;
 }
 
+/** Planted merged-fact key for an import-bound receiver (`imported::C`). */
+export function importedContainerKey(receiver: string): string {
+  return containerId('imported', '', receiver);
+}
+
+/**
+ * Pure import-access resolution: receiver text + this file's import table →
+ * the {module, containerName} the receiver points at (KODE-DICTTYPE-002).
+ * Two shapes resolve; everything else honestly returns null:
+ *   - `from M import C [as A]` → receiver `A` (alias) → {M, C};
+ *   - plain `import M [as A]` → dotted receiver `A.X` / `M.path.X` →
+ *     {module, X} (single-segment and explicit-alias receivers only; a
+ *     receiver under a multi-segment module's bare first segment is not
+ *     guessed).
+ * Function-level imports are not recorded by the parser and stay out.
+ */
+export function resolveImportAccess(
+  analysis: Pick<DictValueTypeAnalysis, 'imports'>,
+  receiver: string
+): DictImportTarget | null {
+  const binding = analysis.imports.get(receiver);
+  if (binding) {
+    if (binding.symbol !== undefined) {
+      // from-import: the dict's own name is the symbol (alias may differ)
+      return binding.symbol.includes('.')
+        ? null
+        : { module: binding.module, containerName: binding.symbol };
+    }
+    // plain `import M` bound to the receiver: the receiver IS the module,
+    // not a dict attribute inside it → not this face
+    return null;
+  }
+  for (const [, b] of analysis.imports) {
+    if (b.symbol !== undefined) {
+      continue; // from-import binds a plain name; dotted receivers do not apply
+    }
+    const alias = b.module.split('.')[0];
+    // Try every prefix this binding can expose: an explicit `as` alias
+    // (`import foo.bar as fb` → `fb.X`), the module path itself
+    // (`import foo.bar` → `foo.bar.X`), and — when they differ — the bare
+    // first segment (`import foo.bar` → `foo.X` lives in module `foo`).
+    // The matched prefix (not the full binding) names the module the rest
+    // attribute belongs to. One attribute level only; deeper chains stay
+    // unresolved (no guessing).
+    const prefixes = new Set<string>([b.module, alias]);
+    if (b.module.includes('.')) {
+      prefixes.add(alias);
+    }
+    for (const prefix of prefixes) {
+      if (!receiver.startsWith(`${prefix}.`)) {
+        continue;
+      }
+      const rest = receiver.slice(prefix.length + 1);
+      if (rest && !rest.includes('.')) {
+        return { module: prefix, containerName: rest };
+      }
+      // deeper chain under this module → keep trying other bindings
+    }
+  }
+  return null;
+}
+
 const EMPTY_BINDINGS: ReadonlyMap<string, string | null> = new Map();
 
 /** Bare-identifier key resolved through module constant bindings (KSEM-DATA-02
@@ -417,8 +522,12 @@ const MODULE_ASSIGN_PATTERN = /^([A-Za-z_]\w*)(?:\s*:\s*[^=#]+)?\s*=(?!=)\s*/;
 const SELF_ASSIGN_PATTERN = /^self\.([A-Za-z_]\w*)(?:\s*:\s*[^=#]+)?\s*=(?!=)\s*/;
 const HEADER_PATTERN = /^(class|def)\s+([A-Za-z_]\w*)/;
 const KBENGINE_DICT_RECEIVER = /^\w+\.(?:globalData|baseAppData|cellAppData)$/;
+// Dotted receivers included (KODE-DICTTYPE-002): `M.C["k"]` / `pkg.mod.C["k"]`
+// resolve through the import table; the negative lookbehind keeps a longer
+// chain from matching only its suffix. Plain names and self.<attr> match the
+// same alternation (zero dotted segments); KBEngine.* faces stay excluded.
 const RECEIVER_ACCESS_PATTERN =
-  /(?<![\w.])(self\.[A-Za-z_]\w*|[A-Za-z_]\w*)[ \t]*(\[|\.get[ \t]*\()/g;
+  /(?<![\w.])((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)[ \t]*(\[|\.get[ \t]*\()/g;
 const DELETE_PREFIX_PATTERN = /(?:^|[^\w])del[ \t]+$/;
 /** Augmented assignment ops (longest first, mirrors globalDataIndexCore). */
 const AUGMENTED_ASSIGN_OPS = [
@@ -435,13 +544,16 @@ export function analyzeDictValueTypeFile(text: string, file: string): DictValueT
   const lines = text.split(/\r?\n/);
   const lineStarts = lineStartOffsets(text);
   const bindings = extractModuleConstantBindings(text);
+  const parsed = parsePythonFile(text, file);
   const analysis: DictValueTypeAnalysis = {
     file,
     containers: new Map(),
     mask,
     lineStarts,
     classAtLine: new Array<string | null>(lines.length).fill(null),
-    functionAtLine: new Array<string | null>(lines.length).fill(null)
+    functionAtLine: new Array<string | null>(lines.length).fill(null),
+    imports: parsed.imports ?? new Map(),
+    importTargetsUsed: new Map()
   };
   const frames: ScopeFrame[] = [];
 
@@ -514,7 +626,8 @@ export function analyzeDictValueTypeFile(text: string, file: string): DictValueT
             subscriptWrites: 0,
             unknownKeyWrites: 0,
             deletes: 0,
-            frozen: false
+            frozen: false,
+            imported: false
           };
           container.initCount += 1;
           recordLiteralEntries(container, text, mask, literal, file, bindings);
@@ -526,7 +639,9 @@ export function analyzeDictValueTypeFile(text: string, file: string): DictValueT
           // is no longer described by its earlier literal facts → tainted
           existing.tainted = true;
         }
-        continue;
+        // fall through: the RHS may still carry dict READS (`x = CONFIG["k"]`)
+        // — the query face re-scans single lines, but importTargetsUsed (the
+        // store's forward merge input) is only collected by this walk.
       }
       // scope === null: fall through — the line may still carry accesses
     }
@@ -597,7 +712,8 @@ function recordLiteralEntries(
 function resolveContainerAtLine(
   analysis: DictValueTypeAnalysis,
   receiver: string,
-  line: number
+  line: number,
+  createStub: boolean
 ): DictContainerEntry | null {
   if (receiver.startsWith('self.')) {
     const className = analysis.classAtLine[line];
@@ -613,7 +729,45 @@ function resolveContainerAtLine(
       return local; // local binding shadows any same-named module container
     }
   }
-  return analysis.containers.get(containerId('module', '', receiver)) ?? null;
+  const module = analysis.containers.get(containerId('module', '', receiver));
+  if (module) {
+    return module; // a local `C = {...}` rebinding shadows the import of C
+  }
+  // import-bound receiver (`from M import C` → `C`, `import M` → `M.C`):
+  // resolve through this file's import table into an `imported` stub that
+  // carries only local mutation facts until the store merges it (KODE-DICTTYPE-002).
+  const target = resolveImportAccess(analysis, receiver);
+  if (!target) {
+    return null; // unresolvable import: stripped, not guessed
+  }
+  analysis.importTargetsUsed.set(receiver, target);
+  const key = importedContainerKey(receiver);
+  const existing = analysis.containers.get(key);
+  if (existing) {
+    return existing;
+  }
+  if (!createStub) {
+    return null; // query face never fabricates facts the analysis walk didn't record
+  }
+  const stub: DictContainerEntry = {
+    id: key,
+    name: receiver,
+    scope: 'imported',
+    scopeId: target.module,
+    defLine: -1, // no literal init here: the definition lives in the target module
+    keys: new Map(),
+    nested: new Map(),
+    initCount: 0,
+    tainted: false,
+    subscriptWrites: 0,
+    unknownKeyWrites: 0,
+    deletes: 0,
+    frozen: false,
+    imported: true,
+    importTarget: target
+  };
+  analysis.containers.set(key, stub);
+  return stub;
 }
 
 /** Resolve the read facts for a chain (honest null on unknown keys / too deep). */
@@ -623,6 +777,12 @@ function buildReadQuery(
   secondSignature: string | null,
   chainTooDeep: boolean
 ): DictValueTypeQuery | null {
+  if (container.imported) {
+    // KODE-DICTTYPE-002 (R4): a stub holds this file's mutations only —
+    // answering from it would present partial facts as the whole truth.
+    // The store merges stub + defining facts before any surface queries.
+    return null;
+  }
   if (chainTooDeep || firstSignature === null) {
     return null;
   }
@@ -636,14 +796,22 @@ function buildReadQuery(
       entry,
       nestedKey: secondSignature,
       types: entry.types,
-      frozen: container.frozen
+      frozen: container.frozen,
+      frozenScope: container.frozenScope
     };
   }
   const entry = container.keys.get(firstSignature);
   if (!entry || entry.types.length === 0) {
     return null;
   }
-  return { container, entry, nestedKey: null, types: entry.types, frozen: container.frozen };
+  return {
+    container,
+    entry,
+    nestedKey: null,
+    types: entry.types,
+    frozen: container.frozen,
+    frozenScope: container.frozenScope
+  };
 }
 
 /** Record a first-level write/delete fact into the container. */
@@ -751,7 +919,7 @@ export function findDictValueAccessesOnLine(
     if (!spanIsCode(analysis.mask, lineOffset + receiverStart, receiver.length + tail.length)) {
       continue; // comment / string pseudo-access
     }
-    const container = resolveContainerAtLine(analysis, receiver, line);
+    const container = resolveContainerAtLine(analysis, receiver, line, recordMutations);
     if (!container) {
       continue;
     }

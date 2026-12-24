@@ -1086,9 +1086,12 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   /**
    * KODE-DICTTYPE-001 ordinary dict read hover: same format family as the
    * data-dict face (type headline + write-site provenance). frozen containers
-   * (single literal init, no later mutation in-file) add the config read-only
-   * tag. Union members list their own write sites; untypeable writes and
-   * deletes are counted honestly, never guessed into the union.
+   * (single literal init, no later mutation in-file; after the store's
+   * KODE-DICTTYPE-002 merge, no later mutation in any known importer file)
+   * add the config read-only tag, scoped by query.frozenScope. Union members
+   * list their own write sites (cross-file sites carry their own file:line);
+   * untypeable writes and deletes are counted honestly, never guessed into
+   * the union.
    */
   private buildDictValueTypeHover(
     document: vscode.TextDocument,
@@ -1128,7 +1131,14 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       }
     }
     if (query.frozen && query.types.length === 1) {
-      markdown.appendMarkdown('\n\n固定类型(config 只写,本文件内无再写)');
+      // KODE-DICTTYPE-002: frozenScope='workspace' (store merged, import scan
+      // converged) upgrades the claim to every importer file; otherwise the
+      // claim honestly stays scoped to this file.
+      markdown.appendMarkdown(
+        query.frozenScope === 'workspace'
+          ? '\n\n固定类型(config 只写,本文件及全部导入文件内无再写)'
+          : '\n\n固定类型(config 只写,本文件内无再写)'
+      );
     }
     if (query.entry.untypedWrites > 0) {
       markdown.appendMarkdown(
