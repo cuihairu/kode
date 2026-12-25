@@ -152,6 +152,33 @@ export class SharedFileTextCache {
     path: string,
     loader?: SharedFileTextAsyncLoader
   ): Promise<SharedFileTextRead> {
+    if (!this.store.has(path)) {
+      // Cold path (2026-12-25 first-read optimization): there is no cached
+      // entry to validate against, so the freshness stat and the content read
+      // run IN PARALLEL — cold wall time = max(stat, read), not stat + read.
+      // On stat failure the read is still honored (pass-through, not cached);
+      // on read failure the error propagates verbatim and nothing is cached.
+      this.misses += 1;
+      const statTask = this.deps.statAsync(path).catch(() => null);
+      const readTask = Promise.resolve((loader ?? this.deps.readAsync)(path)).catch(error => {
+        this.store.delete(path);
+        this.failures += 1;
+        throw error;
+      });
+      const [fingerprint, text] = await Promise.all([statTask, readTask]);
+      const bytes = Buffer.byteLength(text, 'utf8');
+      if (!fingerprint) {
+        return { text, bytes, fromCache: false };
+      }
+      const entry: SharedFileTextEntry = {
+        text,
+        mtimeMs: fingerprint.mtimeMs,
+        size: fingerprint.size,
+        bytes
+      };
+      this.insert(path, entry);
+      return { text, bytes, fromCache: false, mtimeMs: fingerprint.mtimeMs, size: fingerprint.size };
+    }
     let fingerprint: { mtimeMs: number; size: number };
     try {
       fingerprint = await this.deps.statAsync(path);
