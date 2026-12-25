@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { getSharedFileTextCache } from './backend/sharedFileTextCache';
+import { normalizeDocumentKey } from './backend/documentStore';
 
 import * as vscode from 'vscode';
 import {
@@ -268,6 +269,17 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
  *  seam is preserved (remote/virtual workspaces keep their original semantics). */
 const readScriptSnapshot = async (file: string): Promise<FileSnapshot | null> => {
   try {
+    // Buffer fast path (2026-12-25 first-read optimization): an OPEN and SAVED
+    // document is the text truth source at zero disk IO. A dirty buffer is NOT
+    // used — the stability window compares on-disk state, so an unsaved buffer
+    // would hash content that is not on disk (wrong stability verdict).
+    const identity = normalizeFileIdentity(file);
+    for (const document of vscode.workspace.textDocuments) {
+      if (normalizeDocumentKey(document.uri) === identity && !document.isDirty) {
+        const content = document.getText();
+        return { hash: createHash('sha256').update(content).digest('hex'), content };
+      }
+    }
     const read = await getSharedFileTextCache().readThroughAsync(file, async path => {
       const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));
       return Buffer.from(bytes).toString('utf8');
