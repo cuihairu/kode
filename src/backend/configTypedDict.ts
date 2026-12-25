@@ -327,50 +327,63 @@ export function collectConfigTypedDicts(
   settings: ConfigDataSettings
 ): ConfigTypedDict[] {
   const out: ConfigTypedDict[] = [];
-  const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
   for (const source of sources) {
     if (!matchesConfigSource(settings.configDirGlobs, source.file)) {
       continue;
     }
-    const raw = source.text.replace(/\r\n/g, '\n');
-    const masked = maskPythonNonCode(raw);
-    const lines = raw.split(/\r?\n/);
-    const declarations = /^(?:(?:class|def)\s+)?([A-Za-z_]\w*)\s*[:=(]/gm;
-    let match: RegExpExecArray | null;
-    while ((match = declarations.exec(masked)) !== null) {
-      taken.add(match[1]);
+    out.push(...collectDictLiteralRecords(source.text, source.file));
+  }
+  return out;
+}
+
+/**
+ * Per-file dict-literal TypedDict collection with NO config-dir gate
+ * (MODULE-DICT-TYPEDDICT-001): the same top-level-binding scan
+ * collectConfigTypedDicts runs, exposed for the module-wide dict hover face
+ * and any consumer that must derive records from an arbitrary `.py` source.
+ * Pure: no IO, no settings.
+ */
+export function collectDictLiteralRecords(text: string, file: string): ConfigTypedDict[] {
+  const out: ConfigTypedDict[] = [];
+  const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
+  const raw = text.replace(/\r\n/g, '\n');
+  const masked = maskPythonNonCode(raw);
+  const lines = raw.split(/\r?\n/);
+  const declarations = /^(?:(?:class|def)\s+)?([A-Za-z_]\w*)\s*[:=(]/gm;
+  let match: RegExpExecArray | null;
+  while ((match = declarations.exec(masked)) !== null) {
+    taken.add(match[1]);
+  }
+  let lineOffset = 0;
+  for (let line = 0; line < lines.length; line += 1) {
+    const lineText = lines[line];
+    if (lineText.trim() === '' || /^\s/.test(lineText)) {
+      lineOffset += lineText.length + 1;
+      continue;
     }
-    let lineOffset = 0;
-    for (let line = 0; line < lines.length; line += 1) {
-      const lineText = lines[line];
-      if (lineText.trim() === '' || /^\s/.test(lineText)) {
-        lineOffset += lineText.length + 1;
-        continue;
-      }
-      const bind = /^([A-Za-z_]\w*)\s*(?::[^=#]+)?=\s*(?!=)/.exec(masked.slice(lineOffset, lineOffset + lineText.length));
-      if (!bind) {
-        lineOffset += lineText.length + 1;
-        continue;
-      }
-      const binding = bind[1];
-      const eqInLine = lineText.indexOf('=');
-      const rhsStartGlobal = lineOffset + eqInLine + 1;
-      const rhs = raw.slice(rhsStartGlobal);
-      // skip annotation whitespace already handled by the regex; find RHS head
-      const rhsHead = rhs.trimStart();
-      const headChar = rhsHead[0];
-      if (headChar === '{' || headChar === '[') {
-        const open = rhsStartGlobal + (rhs.length - rhsHead.length);
-        const close = findMatching(masked, open, headChar, headChar === '{' ? '}' : ']');
-        if (close >= 0) {
-          const td = materializeLiteral(raw.slice(open, close + 1), binding, source.file, line, taken);
-          if (td) {
-            out.push(td);
-          }
+    const bind = /^([A-Za-z_]\w*)\s*(?::[^=#]+)?=\s*(?!=)/.exec(masked.slice(lineOffset, lineOffset + lineText.length));
+    if (!bind) {
+      lineOffset += lineText.length + 1;
+      continue;
+    }
+    const binding = bind[1];
+    const eqInLine = lineText.indexOf('=');
+    const rhsStartGlobal = lineOffset + eqInLine + 1;
+    const rhs = raw.slice(rhsStartGlobal);
+    // skip annotation whitespace already handled by the regex; find RHS head
+    const rhsHead = rhs.trimStart();
+    const headChar = rhsHead[0];
+    if (headChar === '{' || headChar === '[') {
+      const open = rhsStartGlobal + (rhs.length - rhsHead.length);
+      const close = findMatching(masked, open, headChar, headChar === '{' ? '}' : ']');
+      if (close >= 0) {
+        const td = materializeLiteral(raw.slice(open, close + 1), binding, file, line, taken);
+        if (td) {
+          out.push(td);
         }
       }
-      lineOffset += lineText.length + 1;
     }
+    lineOffset += lineText.length + 1;
   }
   return out;
 }
@@ -557,8 +570,17 @@ export function collectShadowPyiSources(
   }
   const textByFile = new Map(sources.map(source => [source.file, source.text]));
   for (const { file, text } of sources) {
-    if (/(?:^|\/)config\/__init__\.py$/.test(file) && matchesConfigSource(settings.configDirGlobs, file)
-        && (/^(?:[ \t]*)(?:async )?def\s+/m.test(text) || /^\w+\s*=\s*\{\s*\}/m.test(text)) && !byFile.has(file)) {
+    // MODULE-DICT-TYPEDDICT-001: the plan gate used to be reserved for
+    // `config/__init__.py` — a data/config source whose dicts are filled by
+    // write sites (`X = {}` + `X['k'] = v` / `X.update(...)`) and that never
+    // carries a literal TypedDict got no shadow at all, so every binding
+    // stayed `dict[Any, Any]` in the checker. Any config-dir source with a
+    // module-level def or empty-dict binding now gets the package-interface
+    // plan; annotateConfigFunctions + inferCacheWrites materialize the rest.
+    if (matchesConfigSource(settings.configDirGlobs, file)
+        && (/^(?:[ \t]*)(?:async )?def\s+/m.test(text)
+          || /^\w+\s*=\s*(?:\{\s*\}|dict\(\s*\))/m.test(text))
+        && !byFile.has(file)) {
       byFile.set(file, []);
     }
   }

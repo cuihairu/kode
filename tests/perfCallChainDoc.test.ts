@@ -567,7 +567,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 5209/5315/7159;baseline 原引 2018→2065、4691→4749 一并锁步。交付②第四类
   // 触发点(def 声明方法追加段)resolveDefMethodAnnotation +12:1360 后锚点
   // 再 +12(1852/1911/1935/2063/4812/5220/5326/7170),baseline 同步。
-  // 2026-11-09:139f7035 新增 InferredMirrorTypeInlayHintsProvider 顶置两行,
+  // 2026-11-09:139f7035 新增 GeneratedStubTypeInlayHintsProvider 顶置两行,
   // getDocumentLines 行 42→44,真位重探,出处随 baseline 锁步。
   // 2026-11-19(RUST-149 批 3):inlay 四 provider 补 token/cancel 接线,顶部
   // cancelled() 入口/放行闸插行,getDocumentLines 行 52→61,真位重探,出处随
@@ -628,7 +628,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // the top of hover.ts (entity receiver/variable face); provideHover
   // re-probed 347->348 against the real position, provenance follows the
   // baseline lockstep.
-  ['src/languageProviders/hover.ts', 348, 'provideHover('],
+  // 2026-12-25 (MODULE-DICT-TYPEDDICT-001): moduleDict records cache block +
+  // imports at the top of hover.ts (module-level dict TypedDict face);
+  // provideHover re-probed 348->366 against the real position, provenance
+  // follows the baseline lockstep.
+  ['src/languageProviders/hover.ts', 366, 'provideHover('],
   // 2026-11-29 (def module-split batch): interface def collection in the
   // python class index and the pushDefChain extraction in navigation.ts
   // added +1 line above the shared entry, shadowCompareDefinition call

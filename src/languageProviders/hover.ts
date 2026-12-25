@@ -17,6 +17,8 @@ import { formatBuiltinPropertyHover, formatEntityDefMethodHover, formatEventStat
 import { apiDocDomainsForFace, formatApiDocHover, formatApiDocSupplement, getKbengineApiAccessAtPosition, getPythonCallbackDefinitionAtPosition, lookupApiDoc } from '../backend/pythonApiHoverDocs';
 import { currentHoverLanguageEnv, readHoverLanguageSetting, resolveHoverLanguage } from '../hoverLocale';
 import { hasLocalReturnCandidate, matchingAssignments, resolveLocalVariableReturnTypeFromSnapshot } from '../backend/pythonReturnTypeInference';
+import { collectModuleDictRecords, moduleDictAnnotation } from '../backend/moduleDictTypedDicts';
+import type { ConfigTypedDict } from '../backend/configTypedDict';
 import { inferDefReturnFromBody } from '../backend/functionReturnBodyInference';
 import {
   annotationFromTypeExpression,
@@ -69,7 +71,7 @@ import { formatDefMethodParameter, formatDefMethodSignature } from './completion
 import { awaitDataDictIndexReady, getPythonDataDictIndexGeneration, isPythonDataDictIndexEnabled } from './pythonDefinition';
 import { getPythonMethodDeclarationAtPosition } from './callHierarchy';
 import { wireMethodSignatureHoverNote } from '../backend/runtimeWireSignature';
-import { createInferredMirrorHover } from '../inferredMirrorLookup';
+import { createGeneratedStubHover } from '../generatedStubLookup';
 /**
  * Batch 159 (user order "hover still needs a long loading"): concurrent hovers at the same position each re-ran
  * the entire async resolution chain. Deduplicate in-flight by (file+version+line+column): a second concurrent hover
@@ -284,6 +286,22 @@ async function attachCellDataLifecycleNote(
 
 const importedTypeSourceVersions = new Map<string, { digest: string; version: number }>();
 
+// MODULE-DICT-TYPEDDICT-001: per-document cache of module-level dict records
+// (literal + write-site derived). One entry per file, keyed by document
+// version — a hover reparse only happens after an edit.
+const moduleDictRecordsCache = new Map<string, { version: number; records: ReturnType<typeof collectModuleDictRecords> }>();
+
+function moduleDictRecordsFor(document: vscode.TextDocument) {
+  const version = Number.isInteger(document.version) ? document.version : 0;
+  const cached = moduleDictRecordsCache.get(document.fileName);
+  if (cached && cached.version === version) {
+    return cached.records;
+  }
+  const records = collectModuleDictRecords(document.getText(), document.fileName);
+  moduleDictRecordsCache.set(document.fileName, { version, records });
+  return records;
+}
+
 export class KBEngineHoverProvider implements vscode.HoverProvider {
   // The entity def method annotation surface (user order: marking KBEngine functions by name alone is unsound) needs the
   // def index, injected the same way as RpcCodeLensProvider; optional parameters keep the existing no-argument test alignment.
@@ -424,6 +442,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       return respond(this.buildEntityFlowHover(document, position).then(entityHover =>
         entityHover ?? this.provideKnownHover(document, position, featureConfig, range, word)
       ));
+    }
+    // MODULE-DICT-TYPEDDICT-001: module-level dict TypedDict face (sync,
+    // per-version cached) — runs before the async faces so a derived record
+    // answers immediately; a miss falls through to the original chain.
+    if (document.languageId === 'python') {
+      const dictHover = this.buildModuleDictHover(document, position, word);
+      if (dictHover) {
+        return dictHover;
+      }
     }
     if (manager && document.languageId === 'python') {
       // Batch159: in-flight dedup of concurrent hovers at the same position (sharing one Promise); only a hit on any async face
@@ -1249,6 +1276,66 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
    * renders the def method signature + section + declaration; a bare
    * entity-bound name shows its entity class. Everything unresolved is null.
    */
+  /**
+   * MODULE-DICT-TYPEDDICT-001 (user requirement, repeated): module-level dict
+   * bindings derive a TypedDict from their literal AND their write sites
+   * (`X['k'] = v` / `.update({...})` / `setdefault`) — for ANY python module,
+   * not just config-dir sources. Two faces:
+   *  - cursor on the binding name (any reference): the derived TypedDict;
+   *  - cursor on a string key inside `X['key']`: that field's derived type.
+   * Sync + per-version cached (parse only after edits); a miss returns null
+   * and the original chain proceeds untouched.
+   */
+  private buildModuleDictHover(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+    word: string
+  ): vscode.Hover | null {
+    const records = moduleDictRecordsFor(document);
+    if (records.length === 0) {
+      return null;
+    }
+    const lineText = document.lineAt(position.line).text;
+    const byBinding = new Map(records.map(record => [record.sourceVar, record] as const));
+    // Field-key face: `binding['<cursor word>']` — the key's derived field type.
+    const keyMatch = new RegExp(`([A-Za-z_]\\w*)\\[\\s*['"]${word.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}['"]`).exec(lineText);
+    if (keyMatch) {
+      const record = byBinding.get(keyMatch[1]);
+      const field = record?.fields.find(candidate => candidate.name === word);
+      if (record && field) {
+        const markdown = new vscode.MarkdownString();
+        markdown.appendMarkdown(`**${keyMatch[1]}["${word}"]**: \`${field.type.replace(/^NotRequired\[(.*)\]$/, '$1')}\``);
+        markdown.appendMarkdown(`\n\n${field.type.startsWith('NotRequired') ? '可选字段' : '字段'} · 来自 \`${record.name}\`(写入点推导)`);
+        return new vscode.Hover(markdown);
+      }
+    }
+    // Binding face: cursor on a reference to a module-level dict binding.
+    const wordPattern = /[A-Za-z_]\w*/g;
+    let match: RegExpExecArray | null;
+    while ((match = wordPattern.exec(lineText)) !== null) {
+      if (position.character < match.index || position.character > match.index + match[0].length) {
+        continue;
+      }
+      const record: ConfigTypedDict | undefined = byBinding.get(match[0]);
+      if (!record) {
+        return null;
+      }
+      const markdown = new vscode.MarkdownString();
+      markdown.appendMarkdown(`**${record.sourceVar}: ${moduleDictAnnotation(record)}**`);
+      if (record.fields.length > 0) {
+        markdown.appendCodeblock(
+          record.fields
+            .map(field => `${field.name}: ${field.type}`)
+            .join('\n'),
+          'python'
+        );
+      }
+      markdown.appendMarkdown(`\n\n${record.kind === 'table' ? '索引表' : 'TypedDict'}(字面量/写入点推导) · ${path.basename(record.file)}:${record.line + 1}`);
+      return new vscode.Hover(markdown);
+    }
+    return null;
+  }
+
   private async buildEntityFlowHover(
     document: vscode.TextDocument,
     position: vscode.Position
@@ -2010,7 +2097,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     }
 
     if (document.languageId === 'python' && featureConfig.hoverShowSymbolDocs) {
-      const mirrorHover = createInferredMirrorHover(document, word, position.line);
+      const mirrorHover = createGeneratedStubHover(document, word, position.line);
       if (mirrorHover) {
         return mirrorHover;
       }

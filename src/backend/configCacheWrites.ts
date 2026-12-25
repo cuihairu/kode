@@ -33,7 +33,10 @@ export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<
   const edits: { from: number; to: number; value: string }[] = [];
   const classes: string[] = [];
   for (const stmt of childrenByName(ctx.parsed.root, 'AssignStatement')) {
-    const binding = /^(\w+)\s*=\s*\{\s*\}$/.exec(text(stmt));
+    // `X = {}` and `X = dict()` both declare a module-owned empty dict —
+    // MODULE-DICT-TYPEDDICT-001 unlocked this face beyond the config lane, so
+    // the constructor form (common in non-config modules) must count too.
+    const binding = /^(\w+)\s*=\s*(?:\{\s*\}|dict\(\s*\))$/.exec(text(stmt));
     if (!binding || tables.has(binding[1])) { continue; }
     caches.set(binding[1], { declaration: stmt, fields: new Map(), keys: new Set(),
       values: new Set(), rows: [], statements: [], unsafe: false });
