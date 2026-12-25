@@ -87,6 +87,36 @@ describe('process Python configuration', () => {
     expect(base.extraPaths).toContain('scripts/common');
   });
 
+  it('adds every __init__.py-bearing sibling to the shared set (2026-12-25 user ruling)', () => {
+    // common/utils have __init__.py; tools does not; baseapp is a role dir and
+    // never shares a search path across roles even if it were a package.
+    const inited = ['/p/scripts/common/__init__.py', '/p/scripts/utils/__init__.py',
+      '/p/scripts/baseapp/__init__.py'];
+    const roleDirs = ['/p/scripts/base', '/p/scripts/cell', '/p/scripts/bots'];
+    const children = ['base', 'baseapp', 'bots', 'cell', 'common', 'logger', 'tools', 'utils'];
+    const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs',
+      file => roleDirs.includes(file.replace(/\\/g, '/')) || inited.includes(file.replace(/\\/g, '/')),
+      [], undefined,
+      () => children);
+    for (const role of ['scripts/base', 'scripts/cell', 'scripts/bots']) {
+      const env = envs.find(e => e.root === role)!;
+      expect(env.extraPaths).toContain('scripts/common');
+      expect(env.extraPaths).toContain('scripts/utils');
+      expect(env.extraPaths).not.toContain('scripts/tools');
+      expect(env.extraPaths).not.toContain('scripts/baseapp');
+    }
+    // Discovery is deduped against the unconditional common entry.
+    const base = envs.find(e => e.root === 'scripts/base')!;
+    expect(base.extraPaths.filter(p => p === 'scripts/common')).toHaveLength(1);
+  });
+
+  it('without listDir capability the shared set falls back to hardcoded common', () => {
+    const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', () => true);
+    const base = envs.find(e => e.root === 'scripts/base')!;
+    expect(base.extraPaths).toContain('scripts/common');
+    expect(base.extraPaths).not.toContain('scripts/utils');
+  });
+
   it('assets-first ordering: the assets root leads global extraPaths and every environment (K-PYRIGHTCONFIG-002)', () => {
     const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', file =>
       ['/p/scripts/base', '/p/scripts/cell'].includes(file.replace(/\\/g, '/')), [], '/p/assets');
@@ -166,6 +196,32 @@ describe('process Python configuration', () => {
       await syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')], path.join(root, 'custom-stubs'), ['/external/lib'], deps);
       expect(fs.readFileSync(config, 'utf8')).toBe(edited);
       expect(calls.writes).toBe(0);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('lands discovered shared packages in the generated pyrightconfig (end to end)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-sharedpkgs-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'scripts/utils'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'scripts/tools'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'scripts/utils/__init__.py'), '');
+      // tools has no __init__.py: a plain module dir is not a shared package
+      const config = path.join(root, 'pyrightconfig.json');
+      await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), []);
+      const generated = parse(fs.readFileSync(config, 'utf8')) as { executionEnvironments: Array<{ root: string; extraPaths: string[] }> };
+      const base = generated.executionEnvironments.find(env => env.root === 'scripts/base')!;
+      expect(base.extraPaths).toContain('scripts/utils');
+      expect(base.extraPaths).not.toContain('scripts/tools');
+      // A resync is idempotent: the discovered set is stable across runs.
+      const context = makeContext();
+      const sync = () => syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), []);
+      await sync();
+      const first = fs.readFileSync(config, 'utf8');
+      await sync();
+      expect(fs.readFileSync(config, 'utf8')).toBe(first);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 

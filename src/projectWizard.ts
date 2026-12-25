@@ -136,7 +136,14 @@ export function buildComponentPathFacts(input: {
       })
     : [];
   const environments = scriptsRoots.length
-    ? buildProcessEnvironments(input.workspaceRoot, scriptsRoots, input.stubDir, candidate => fs.existsSync(candidate))
+    ? buildProcessEnvironments(input.workspaceRoot, scriptsRoots, input.stubDir, candidate => fs.existsSync(candidate),
+      [], undefined, dir => {
+        try {
+          return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
+        } catch {
+          return [];
+        }
+      })
     : [];
   const facts: string[] = [];
   facts.push(l10nText('Scripts roots: {n}', { n: scriptsRoots.length }));

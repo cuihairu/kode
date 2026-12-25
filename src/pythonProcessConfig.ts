@@ -9,13 +9,19 @@ export interface ProcessConfigDeps {
   readFile: (file: string) => string;
   writeFile: (file: string, text: string) => void;
   mkdir: (dir: string) => void;
+  /** Enumerate child names of a directory; optional — when absent the shared
+   * set falls back to the hardcoded `scripts/common` only. */
+  listDir?: (dir: string) => string[];
 }
 
 export const processConfigFs: ProcessConfigDeps = {
   exists: fs.existsSync,
   readFile: file => fs.readFileSync(file, 'utf8'),
   writeFile: (file, text) => fs.writeFileSync(file, text, 'utf8'),
-  mkdir: dir => { fs.mkdirSync(dir, { recursive: true }); }
+  mkdir: dir => { fs.mkdirSync(dir, { recursive: true }); },
+  listDir: dir => fs.readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
 };
 
 export interface ProcessEnvironment {
@@ -25,36 +31,72 @@ export interface ProcessEnvironment {
 
 const portable = (root: string, file: string): string => path.relative(root, file).replace(/\\/g, '/') || '.';
 
+/** The engine puts the shared script directories on sys.path next to the role
+ * directory, so shared modules are imported by bare name (and their
+ * sub-packages by package name). Which directories qualify is the user's
+ * project layout, not ours: every direct child of the scripts root carrying
+ * an `__init__.py` is a shared package dir (common, utils, …). Role
+ * directories are excluded — they never share a search path across roles.
+ * Without a listDir capability the discovery is skipped and the set falls
+ * back to the hardcoded `common` (the demo layout). */
+export function discoverSharedScriptPackages(
+  scriptsRoot: string,
+  exists: (file: string) => boolean,
+  listDir?: (dir: string) => string[]
+): string[] {
+  if (!listDir) { return []; }
+  const roleDirs = new Set([...PYTHON_PROCESSES, 'baseapp', 'cellapp']);
+  let children: string[];
+  try {
+    children = listDir(scriptsRoot);
+  } catch {
+    return [];
+  }
+  return children
+    .filter(name => !roleDirs.has(name))
+    .filter(name => exists(path.join(scriptsRoot, name, '__init__.py')))
+    .sort();
+}
+
 /** A common script must use its own analysis context. Only the role directory
- * and its KBEngine package enter a role environment; sibling roles never do,
- * and the shared script tree stays out too (each role environment would
+ * and the shared script packages enter a role environment; sibling roles never
+ * do, and the shared script tree stays out too (each role environment would
  * otherwise re-analyze the whole tree; loose scripts keep it via the top-level
- * extraPaths). */
+ * extraPaths). The shared set is `scripts/common` plus every discovered
+ * `__init__.py`-bearing sibling (2026-12-25 user ruling: utils & co. must
+ * resolve inside role files, not just common). */
 export function buildProcessEnvironments(
   workspaceRoot: string,
   scriptsRoots: readonly string[],
   stubRoot: string,
   exists: (file: string) => boolean,
   userExtraPaths: readonly string[] = [],
-  assetsRoot?: string
+  assetsRoot?: string,
+  listDir?: (dir: string) => string[]
 ): ProcessEnvironment[] {
   // K-PYRIGHTCONFIG-002 (user order): assets-first — every analysis context
   // puts the assets root at the head of its extraPaths so asset-side modules
   // resolve ahead of everything else.
   const lead = assetsRoot ? [portable(workspaceRoot, assetsRoot)] : [];
-  const environments = scriptsRoots.flatMap(scriptsRoot => PYTHON_PROCESSES.flatMap(role => {
-    const roots = [path.join(scriptsRoot, role)];
-    if (role === 'base' || role === 'cell') { roots.push(path.join(scriptsRoot, `${role}app`)); }
-    return roots.filter(exists).map(root => ({
-      root: portable(workspaceRoot, root),
-      extraPaths: [...new Set([
-        ...lead,
-        processStubRoot(stubRoot, role), path.join(stubRoot, 'shared'), root, path.join(scriptsRoot, 'common'),
-        stubRoot,
-        ...userExtraPaths.map(p => p.replace('${workspaceFolder}', workspaceRoot))
-      ].map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p))]
-    }));
-  }));
+  const environments = scriptsRoots.flatMap(scriptsRoot => {
+    const sharedDirs = [path.join(scriptsRoot, 'common'),
+      ...discoverSharedScriptPackages(scriptsRoot, exists, listDir)
+        .map(name => path.join(scriptsRoot, name))];
+    return PYTHON_PROCESSES.flatMap(role => {
+      const roots = [path.join(scriptsRoot, role)];
+      if (role === 'base' || role === 'cell') { roots.push(path.join(scriptsRoot, `${role}app`)); }
+      return roots.filter(exists).map(root => ({
+        root: portable(workspaceRoot, root),
+        extraPaths: [...new Set([
+          ...lead,
+          processStubRoot(stubRoot, role), path.join(stubRoot, 'shared'), root,
+          ...sharedDirs,
+          stubRoot,
+          ...userExtraPaths.map(p => p.replace('${workspaceFolder}', workspaceRoot))
+        ].map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p))]
+      }));
+    });
+  });
   // Generated entity_types.pyi imports KBEngine too. It must be analyzed in
   // the same context as its consuming scripts, not the common fallback.
   for (const role of PYTHON_PROCESSES) {
@@ -199,7 +241,7 @@ export async function syncProcessPythonConfiguration(
         typeof p === 'string' && !managedKeys.has(normalize([p])[0]))
       : [];
     const desired = buildProcessEnvironments(workspaceRoot, scriptsRoots, stubRoot, deps.exists,
-      [...configPaths, ...userExtraPaths], assetsRoot);
+      [...configPaths, ...userExtraPaths], assetsRoot, deps.listDir);
     const conflict = desired.find(env => user.some(item => {
       if (!item || typeof item !== 'object' || typeof item.root !== 'string') { return false; }
       return path.resolve(workspaceRoot, item.root) === path.resolve(workspaceRoot, env.root);
