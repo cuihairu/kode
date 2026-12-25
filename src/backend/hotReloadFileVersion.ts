@@ -26,8 +26,11 @@
 
 import { createHash } from 'crypto';
 import * as fs from 'fs';
+import * as vscode from 'vscode';
 
 import { readFileVersionToken } from './sharedFileEvents';
+import { normalizeFileIdentity } from './pathIdentity';
+import { normalizeDocumentKey } from './documentStore';
 import type {
   HotReloadFileVersionEvent,
   HotReloadFileVersionState,
@@ -188,6 +191,14 @@ export class HotReloadVersionTracker implements HotReloadVersionSource {
   private async read(file: string): Promise<string | undefined> {
     if (this.deps.readContent) {
       return this.deps.readContent(file);
+    }
+    // Buffer fast path (2026-12-25): an open and saved document is the on-disk
+    // truth at zero IO; a dirty buffer is never used for disk-digest comparison.
+    const identity = normalizeFileIdentity(file);
+    for (const document of vscode.workspace.textDocuments) {
+      if (normalizeDocumentKey(document.uri) === identity && !document.isDirty) {
+        return document.getText();
+      }
     }
     try {
       return await fs.promises.readFile(file, 'utf8');
