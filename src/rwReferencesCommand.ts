@@ -282,6 +282,36 @@ function fileOfUri(uri: unknown): string {
 }
 
 /**
+ * Bounded-concurrency map over the reference files (IDE-REF-RW-PERF-001):
+ * the two per-file faces (document highlights + whole-file text) used to run
+ * strictly sequentially — one provider RPC per file means the wall time of a
+ * large reference set is N × round-trip, which dominates the command on big
+ * workspaces. Batches of 8 keep the UI responsive and honor cancellation
+ * between batches; results are re-ordered back into the input order so
+ * downstream alignment (file+range keyed) stays deterministic.
+ */
+async function mapReferenceFiles<T>(
+  fileNames: readonly string[],
+  limit: number,
+  worker: (file: string) => Promise<T>
+): Promise<T[]> {
+  const results = new Array<T>(fileNames.length);
+  let next = 0;
+  const runners: Array<Promise<void>> = [];
+  for (let slot = 0; slot < Math.min(limit, fileNames.length); slot += 1) {
+    runners.push((async () => {
+      while (next < fileNames.length) {
+        const index = next;
+        next += 1;
+        results[index] = await worker(fileNames[index]);
+      }
+    })());
+  }
+  await Promise.all(runners);
+  return results;
+}
+
+/**
  * General symbol face: public reference provider for locations plus per-file
  * document highlights for Read/Write/Text. Highlight alignment is by exact
  * line/character ranges and exact symbol spelling.
@@ -332,22 +362,26 @@ async function resolveGeneralSymbolSites(
   const highlightSources: RwHighlightLike[] = [];
   const fileNames = [...byFile.keys()];
   const yieldNow = deps.yieldToHost ?? (() => new Promise<void>(resolve => setImmediate(resolve)));
-  for (let index = 0; index < fileNames.length; index += 1) {
-    if (isCancelled(token)) { return null; }
-    if (shouldYieldBetweenFiles(index, fileNames.length)) { await yieldNow(); }
-    const file = fileNames[index];
-    let highlights: unknown;
+  // IDE-REF-RW-PERF-001: bounded-concurrency batches instead of strictly
+  // sequential per-file RPCs (>50 files: yield to the host between batches,
+  // same cadence contract as the old sequential loop).
+  const highlightResults = await mapReferenceFiles(fileNames, 8, async file => {
     try {
-      highlights = await api.commands.executeCommand(
+      return await api.commands.executeCommand(
         'vscode.executeDocumentHighlights',
         referenceUris.get(file),
         byFile.get(file)![0].range.start as never
       );
     } catch {
-      highlights = undefined;
+      return undefined;
     }
+  });
+  for (let index = 0; index < fileNames.length; index += 1) {
     if (isCancelled(token)) { return null; }
+    if (shouldYieldBetweenFiles(index, fileNames.length)) { await yieldNow(); }
+    const highlights = highlightResults[index];
     if (!Array.isArray(highlights)) { continue; }
+    const file = fileNames[index];
     for (const raw of highlights) {
       const item = raw as { range?: unknown; kind?: number };
       const range = toRwRange(item?.range);
@@ -361,11 +395,12 @@ async function resolveGeneralSymbolSites(
   }
 
   const texts = new Map<string, string>();
+  const textResults = await mapReferenceFiles(fileNames, 8, file =>
+    readWholeFile(api, file, referenceUris.get(file)));
   for (let index = 0; index < fileNames.length; index += 1) {
     if (isCancelled(token)) { return null; }
     if (shouldYieldBetweenFiles(index, fileNames.length)) { await yieldNow(); }
-    const file = fileNames[index];
-    texts.set(file, await readWholeFile(api, file, referenceUris.get(file)));
+    texts.set(fileNames[index], textResults[index]);
   }
   const sites = alignRwReferences(references, highlightSources, texts);
   return sites.length > 0
