@@ -114,7 +114,7 @@ Consequences for this workflow:
 `publish.yml`:
 
 ```
-version:  0.2.3     # must equal the committed package.json version
+version:  0.2.4     # must equal the committed package.json version
 publish:   false     # true only publishes after all validation passes
 ```
 

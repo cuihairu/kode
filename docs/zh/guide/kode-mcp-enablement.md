@@ -104,7 +104,7 @@ native runner 上跑真实 MCP 握手（`initialize` + `tools/list` 返回 25 �
 同构：
 
 ```
-version:  0.2.3     # 必须等于已提交的 package.json 版本
+version:  0.2.4     # 必须等于已提交的 package.json 版本
 publish:   false     # 只有为 true 才在全部校验通过后发布
 ```
 
