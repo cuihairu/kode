@@ -210,10 +210,17 @@ describe('process Python configuration', () => {
       const config = path.join(root, 'pyrightconfig.json');
       await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')],
         path.join(root, '.kbengine/stubs'), []);
-      const generated = parse(fs.readFileSync(config, 'utf8')) as { executionEnvironments: Array<{ root: string; extraPaths: string[] }> };
+      const generated = parse(fs.readFileSync(config, 'utf8')) as {
+        executionEnvironments: Array<{ root: string; extraPaths: string[] }>;
+        extraPaths: string[];
+      };
       const base = generated.executionEnvironments.find(env => env.root === 'scripts/base')!;
       expect(base.extraPaths).toContain('scripts/utils');
       expect(base.extraPaths).not.toContain('scripts/tools');
+      // The global managed extraPaths carries the discovered shared packages
+      // too: bare-name imports from them are legal engine runtime imports.
+      expect(generated.extraPaths).toContain('scripts/utils');
+      expect(generated.extraPaths).not.toContain('scripts/tools');
       // A resync is idempotent: the discovered set is stable across runs.
       const context = makeContext();
       const sync = () => syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')],

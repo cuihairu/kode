@@ -215,8 +215,18 @@ export async function syncProcessPythonConfiguration(
       .map(p => p.replace('${workspaceFolder}', workspaceRoot))
       .map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p)
       .filter(p => p !== '.');
+    // Discovered shared script packages (2026-12-25 user ruling) enter the
+    // GLOBAL managed extraPaths too: the engine puts these directories on
+    // sys.path, so bare-name imports from common/utils-style dirs are legal
+    // runtime imports from any script, loose or role-owned. The scripts root
+    // alone only resolves package-qualified imports (`import utils.x`), never
+    // the engine's bare style.
+    const discoveredSharedDirs = scriptsRoots.flatMap(scriptsRoot =>
+      discoverSharedScriptPackages(scriptsRoot, deps.exists, deps.listDir)
+        .map(name => path.join(scriptsRoot, name)));
     const rawManaged = normalize([
-      path.join(stubRoot, 'shared'), ...scriptsRoots, stubRoot, ...userExtraPaths,
+      path.join(stubRoot, 'shared'), ...scriptsRoots, ...discoveredSharedDirs, stubRoot,
+      ...userExtraPaths,
       ...(assetsRoot ? [assetsRoot] : [])
     ]);
     // Promote only entries that are actually in the managed set (the assets
