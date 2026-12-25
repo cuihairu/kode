@@ -57,10 +57,10 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
     }
   });
 
-  it('CORE-DEGRADED-DIAG: 超时后迟到回包落地取证行,区分 core 慢与宿主事件循环被堵', async () => {
+  it('CORE-DEGRADED-DIAG: a late reply after timeout lands a forensic line, separating a slow core from a blocked host event loop', async () => {
     const lines: string[] = [];
     const client = tracked(makeClient({
-      // 3000ms > hardMs(200+2000):硬超时先在 2200ms 落 TIMEOUT,回包 3000ms 迟到
+      // 3000ms > hardMs(200+2000): the hard timeout fires TIMEOUT at 2200ms first; the reply arrives late at 3000ms
       args: [FAKE_SERVER, 'delayRpc=3000'],
       onLifecycle: (line: string) => lines.push(line),
     }));
@@ -71,7 +71,7 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
       await vi.waitFor(() => {
         expect(lines.some(l => l.includes('late response arrived') && l.includes('core DID answer'))).toBe(true);
       });
-      // 计时器未被宿主堵过 → 取证行归因为预算/宿主侧,不是 core 挂死
+      // the timer was never host-blocked -> the line attributes the miss to the budget/host side, not a wedged core
       expect(lines.some(l => l.includes('timer fired on time'))).toBe(true);
     } finally {
       await client.dispose();

@@ -1,39 +1,48 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
 import * as vscode from 'vscode';
-import { deriveCompositionRoots, type CompositionRootMap } from '../compositionRoots';
-import {
-  ensureAnchorScanRoot,
-  findFilesAcrossRoots,
-  getIndexScanRoots,
-  resolveEngineSubtreeExclusions
-} from '../scanRoots';
-import { PY_SCAN_EXCLUDE, PY_SCAN_EXCLUDED_DIRS, isEnginePythonLibPath } from './pythonScanRules';
+import type { CompositionRootMap } from '../compositionRoots';
 import { parsePythonFile } from './pythonParser';
 import type { PythonClassDef, ParsedPythonFile } from './pythonParser';
-import { parsePythonFileResponsive } from './pythonParserWorkerHost';
-import { checkSyntaxGate } from './syntaxGate';
-import { IndexScheduler, IndexTaskPriority, interactiveActivityBeacon } from './indexScheduler';
+import { IndexScheduler } from './indexScheduler';
 import { SemanticDependencyGraph } from './dependencyGraph';
-import {
-  restoreSerializedParsedPythonFile,
-  ScanProgressController,
-  type ScanChunkCommit
-} from './scanProgress';
-import { INTERACTIVE_INDEX_WAIT_MS, raceWithBudget } from '../hoverBudget';
+import { ScanProgressController } from './scanProgress';
 import { coldIndexPendingSummary } from '../coldIndexReadiness';
 import { readinessFace, type ReadinessFace, type ReadinessState } from './queryReadinessContract';
-import { metadataFileHash, rootsInputFingerprint, versionGraphFingerprint as sharedVersionGraphFingerprint } from './rootsFingerprint';
+import { metadataFileHash, versionGraphFingerprint as sharedVersionGraphFingerprint } from './rootsFingerprint';
 import type { VersionGraphSnapshot } from './rootsFingerprint';
 import { jumpLog, jumpTimeStart } from '../navigationLog';
-import { getSharedFileTextCache } from './sharedFileTextCache';
-import { indexLog } from './indexLog';
-import { createScanStageProgressReporter } from './scanStageProgress';
+import { recordLanguageServiceOperation } from '../languageServiceMetrics';
+import { INTERACTIVE_INDEX_WAIT_MS } from '../hoverBudget';
 import {
-  recordLanguageServiceOperation,
-  startLanguageServiceOperation
-} from '../languageServiceMetrics';
+  invalidate as pythonIndexAdoptionInvalidate,
+  removeRoot as pythonIndexAdoptionRemoveRoot,
+  resetForRescan as pythonIndexAdoptionResetForRescan,
+  onFileChanged as pythonIndexAdoptionOnFileChanged,
+  onDocumentClosed as pythonIndexAdoptionOnDocumentClosed,
+  onDocumentChanged as pythonIndexAdoptionOnDocumentChanged,
+  commitParsedFile as pythonIndexAdoptionCommitParsedFile,
+  updateFileResponsive as pythonIndexAdoptionUpdateFileResponsive,
+  updateFile as pythonIndexAdoptionUpdateFile,
+  unindexFile as pythonIndexAdoptionUnindexFile
+} from './pythonIndexAdoption';
+import {
+  ensureScanned as pythonScanEngineEnsureScanned,
+  schedulePendingScanRetry as pythonScanEngineSchedulePendingScanRetry,
+  loadFileOnDemand as pythonScanEngineLoadFileOnDemand,
+  loadFileNow as pythonScanEngineLoadFileNow,
+  stageRequestFiles as pythonScanEngineStageRequestFiles,
+  stageClassNameFiles as pythonScanEngineStageClassNameFiles,
+  ensureDiscovered as pythonScanEngineEnsureDiscovered,
+  loadFile as pythonScanEngineLoadFile
+} from './pythonScanEngine';
+import {
+  resetRoots as pythonCompositionRootsResetRoots,
+  assignmentsToken as pythonCompositionRootsAssignmentsToken,
+  resolveRootClassName as pythonCompositionRootsResolveRootClassName,
+  ensureCompositionRoots as pythonCompositionRootsEnsure,
+  rootsContaining as pythonCompositionRootsContaining
+} from './pythonCompositionRoots';
 
 /**
  * Python class hierarchy index (root-cause fix for mixin / cross-class jumps).
@@ -291,49 +300,13 @@ export type PythonIndexVersionKey =
 
 export type PythonIndexVersions = Record<PythonIndexVersionKey, number>;
 
-/** Node key of the composition-root derived product in the dependency graph (PR4 SemanticDependencyGraph) */
-export const COMPOSITION_ROOTS_NODE = 'python:composition-roots';
+/** Node key of the composition-root derived product in the dependency graph (PR4 SemanticDependencyGraph; body in pythonCompositionRoots.ts) */
+import { COMPOSITION_ROOTS_NODE } from './pythonCompositionRoots';
+export { COMPOSITION_ROOTS_NODE };
 
-/**
- * Full-scan chunk size (ENGINE-LIB-SCAN-005 blade 4: 16 -> 4). One chunk = N
- * files of contiguous main-thread occupation (files under 256KB all go through
- * parsePythonFile, purely synchronous); the larger the chunk, the longer each
- * occupation -- lib-scale files inflated the 16-file chunk into periodic
- * foreground jank. A 4-file chunk plus yielding to an interactive cooldown
- * before each chunk compresses the background occupation's granularity to
- * something interactive work can preempt. The benefit of concurrent reads at
- * this chunk shape is compensated by pipelining between chunks (the chunk
- * itself runs as a scheduler background task).
- */
-export const SCAN_CHUNK_SIZE = 4;
-/**
- * Interactive cooldown window before a chunk (ENGINE-LIB-SCAN-005 blade 4; the
- * same value as indexScheduler's DEFAULT_INTERACTIVE_COOLDOWN_MS, one single
- * criterion -- the same decision shape as kodeCoreCorpusMirror's
- * defaultMirrorYield).
- */
-export const SCAN_INTERACTIVE_COOLDOWN_MS = 50;
-/**
- * Yielding wait duration before a chunk (a pure function; the clock read sits on
- * the caller): when the interactive beacon was just refreshed (inside the
- * cooldown window) wait until it leaves the window before parsing this chunk;
- * a stale beacon or a clock anomaly (negative difference) both return 0,
- * yielding nothing.
- */
-export function scanChunkYieldDelayMs(now: number, beaconAt: number): number {
-  const since = now - beaconAt;
-  return since >= 0 && since < SCAN_INTERACTIVE_COOLDOWN_MS
-    ? SCAN_INTERACTIVE_COOLDOWN_MS - since
-    : 0;
-}
-/** Retry cap for the deferred parsing of files left behind by a failed chunk (a permanently unreadable file is not retried forever) */
-const MAX_SCAN_RETRY_ATTEMPTS = 3;
-/**
- * NAV-BURST-001: base backoff after a retry round that left files uncommitted.
- * Without it every query (each F12 of a rapid round-trip burst) re-booked the
- * retry immediately, so retry work kept landing in the gaps between presses.
- */
-const SCAN_RETRY_BACKOFF_MS = 2000;
+/** Scan-chunk shape constants: bodies in pythonScanEngine.ts (tests import through this facade) */
+export { SCAN_CHUNK_SIZE, SCAN_INTERACTIVE_COOLDOWN_MS, scanChunkYieldDelayMs } from './pythonScanEngine';
+import { SCAN_RETRY_BACKOFF_MS } from './pythonScanEngine';
 
 /**
  * RUST-031: the explicit-degradation face for oversized files / a backlog over
@@ -371,64 +344,66 @@ function noteDegradedParse(filePath: string, error: unknown): void {
 }
 
 export class PythonClassIndex {
-  private fileCache = new Map<string, { version: number; parsed: ParsedPythonFile }>();
-  private byName = new Map<string, PythonClassDef[]>();
+  fileCache = new Map<string, { version: number; parsed: ParsedPythonFile }>();
+  byName = new Map<string, PythonClassDef[]>();
   /** Coordinating promise for the background full scan (discovery + chunked parsing; a failure clears it to allow a retry, never caching an illusion) */
-  private scanPromise: Promise<void> | null = null;
+  scanPromise: Promise<void> | null = null;
+  /** Completed generation of the background full scan (single-flight terminal state; body in pythonScanEngine.ts) */
+  scanCompletedGeneration = -1;
   /** PR3/PR5: injected scheduler (an extension-shared instance; builds its own when constructed standalone) */
-  private readonly scheduler: IndexScheduler;
+  scheduler: IndexScheduler;
   /** PR4: the Python-side dependency graph (composition-root derived products -> xml / def / py sources carrying instance assignment) */
-  private readonly dependencyGraph = new SemanticDependencyGraph();
+  readonly dependencyGraph = new SemanticDependencyGraph();
   /** Composition root derivation results (lazily built; cleared and re-derived when entity registration / types / entity definitions change) */
-  private rootsMap: CompositionRootMap | null = null;
-  private rootsByScope = new Map<string, CompositionRootMap>();
-  private rootsPromise: Promise<void> | null = null;
+  rootsMap: CompositionRootMap | null = null;
+  rootsByScope = new Map<string, CompositionRootMap>();
+  rootsPromise: Promise<void> | null = null;
   /**
    * IDXRECON-09 stale-while-revalidate: 输入变更(resetRoots)不再立即清空派生结果——
    * 旧值继续供查询(stale 可答),后台重推完成后原子切换。rootsMap/rootsByScope 保留
    * 上一代快照,rootsStale 标记「已过期待重推」;真删除场景(全量 invalidate/
    * removeRoot)才硬清。
    */
-  private rootsStale = false;
+  rootsStale = false;
   /**
    * IDXRECON-09 真删除代:仅全量 invalidate / removeRoot 清时 +1。在途派生
    * 落地前复核此代——硬清后不得把已摘除根的结果复活(与软失效的 stale 供值分流)。
    */
-  private rootsHardGeneration = 0;
+  rootsHardGeneration = 0;
   /** IDXRECON-08: 自上次落地以来失效过的元数据文件(resetRoots('metadata') 入账;stale 复用只核这批) */
-  private rootsDirtyMetaFiles = new Set<string>();
+  rootsDirtyMetaFiles = new Set<string>();
   /** IDXRECON-08: 自上次落地以来赋值桥是否失效过(resetRoots('assignments') 入账) */
-  private rootsAssignmentsDirty = false;
+  rootsAssignmentsDirty = false;
   /** IDXRECON-08: 落地时的元数据内容哈希表(路径 -> FNV-1a(内容)),stale 复用逐文件比对 */
-  private rootsLandedMetaHashes = new Map<string, string>();
+  rootsLandedMetaHashes = new Map<string, string>();
   /**
    * IDXRECON-08: 派生输入指纹 = 实例赋值桥(assignmentsToken) + 元数据读入内容
    * (entities.xml/.def/types.xml 路径+内容哈希)。落地时记录;重推前比对,
    * 指纹未变 = 零重算直接复用旧快照(重读 0、derive 0)。
    */
-  private rootsLandedFingerprint: string | null = null;
+  rootsLandedFingerprint: string | null = null;
   /** IDXRECON-08 快速通道:上一次落地时的赋值桥 token(纯 py 赋值复位的零成本判定) */
-  private rootsLandedAssignments: string | null = null;
+  rootsLandedAssignments: string | null = null;
   /** IDXRECON-20: the assignment bridge as `(file, variable=class)` rows recorded at landing (input of the shared fingerprint). */
-  private rootsLandedAssignmentRows: Array<readonly [string, string]> = [];
+  rootsLandedAssignmentRows: Array<readonly [string, string]> = [];
   /** IDXRECON-09: 最近一次 resetRoots 的成因(py 赋值桥变 / 元数据变 / 其他),决定指纹判定走哪条通道 */
-  private rootsResetReason: 'assignments' | 'metadata' | 'other' = 'other';
+  rootsResetReason: 'assignments' | 'metadata' | 'other' = 'other';
   /** IDXRECON-08/10: 派生落地计数(验收:单次派生尝试 ≤2,真机日志无「第 N 次尝试落地」N>2) */
-  private compositionRootsLanded = 0;
+  compositionRootsLanded = 0;
   /** IDXRECON-08: 零重算复用次数(未失效快步返回 + stale 指纹比对命中) */
-  private compositionRootReuses = 0;
+  compositionRootReuses = 0;
   /** IDXRECON-08: stale 重推前指纹比对命中(元数据失效但内容未变)的子集计数 */
-  private compositionRootFingerprintReuses = 0;
+  compositionRootFingerprintReuses = 0;
   /** IDXRECON-10 收敛面:每次落地的 { landing: 第几次落地, attempts: 生尝试轮数 }(attempts ≤2) */
-  private compositionRootLands: Array<{ landing: number; attempts: number }> = [];
+  compositionRootLands: Array<{ landing: number; attempts: number }> = [];
   /** IDXRECON-12: 就绪态变更订阅方(partial↔ready 翻转广播) */
   private readinessListeners = new Set<() => void>();
   /** IDXRECON-12: 上次广播的就绪态(仅翻转才发通知,不发逐文件噪声);构造态=partial(两层皆缺) */
   private lastNotifiedReadiness: ReadinessState = 'partial';
-  private revisions = new Map<string, number>();
-  private generation = 0;
-  private scanGeneration = 0;
-  private documents = new Map<string, Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'>>();
+  revisions = new Map<string, number>();
+  generation = 0;
+  scanGeneration = 0;
+  documents = new Map<string, Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'>>();
   /**
    * IDXRECON-03/04: MRO 缓存条目版本戳化（读时校验、惰性失效，替代写路径逐条删）。
    * 每条缓存记录计算时的判据快照（解析途经/候选文件 -> 文件版本戳；名字回退名字 ->
@@ -468,19 +443,19 @@ export class PythonClassIndex {
   /** IDXRECON-02: invalidateMroForFile invocation counter -- the new model never calls it (恒 0 = 刷屏消失的证明); kept for the real-machine anchor assertion */
   private invalidateMroCallCount = 0;
 
-  private clearMro(): void {
+  clearMro(): void {
     this.mroCache.clear();
     this.mroFileEpochs.clear();
     this.mroNameVersions.clear();
   }
 
   /** 文件结构性变化（替代旧 invalidateMroForFile 的写路径职责：只 bump 版本戳） */
-  private bumpMroFileEpoch(filePath: string): void {
+  bumpMroFileEpoch(filePath: string): void {
     this.mroFileEpochs.set(filePath, (this.mroFileEpochs.get(filePath) ?? 0) + 1);
   }
 
   /** byName 候选集合变化（替代旧 invalidateMroForNames 的写路径职责） */
-  private bumpMroNameVersions(names: Iterable<string>): void {
+  bumpMroNameVersions(names: Iterable<string>): void {
     for (const name of names) {
       this.mroNameVersions.set(name, (this.mroNameVersions.get(name) ?? 0) + 1);
     }
@@ -597,7 +572,7 @@ export class PythonClassIndex {
    * 就绪态翻转检测(唯一发通知的口):任何落地/失效/扫描代前进后调用,只在
    * ready|partial 真翻转时广播(不发逐文件噪声)。
    */
-  private notifyReadinessIfFlipped(): void {
+  notifyReadinessIfFlipped(): void {
     const now = this.readinessFor();
     // L3-miss counter: a partial transition where the python index is the missing layer.
     if (now.missing.includes('python-index')) { this.readinessMisses += 1; }
@@ -681,11 +656,11 @@ export class PythonClassIndex {
   // bookkeeping live in IndexScheduler's keyed singletons (load:* / reload:*);
   // the old stagedRequests / closeReloads Map+Promise gates are retired.
   /** Composition root derivation epoch: increments on each resetRoots (used to judge stability under concurrent derivation) */
-  private rootsEpoch = 0;
+  rootsEpoch = 0;
   /** The whole-repo .py list from the most recent discovery task (in discovery order; shared by staging sorting and the scan) */
-  private discoveredFiles: vscode.Uri[] | null = null;
+  discoveredFiles: vscode.Uri[] | null = null;
   /** The scan generation discoveredFiles belongs to (a new generation forces re-discovery) */
-  private discoveredGeneration = -1;
+  discoveredGeneration = -1;
   /**
    * RESP-002: single-flight discovery (keyed by generation). Waiting on
    * discovery does not occupy a scheduler execution slot -- if the scheduler's
@@ -695,7 +670,7 @@ export class PythonClassIndex {
    * a late result out of the cache; a failure is not cached (the next call
    * re-discovers).
    */
-  private discoveredInFlight: { generation: number; promise: Promise<void> } | null = null;
+  discoveredInFlight: { generation: number; promise: Promise<void> } | null = null;
   /**
    * File discovery order (a synchronous mark taken at the load entry point):
    * used for cross-file ordering of ③'s reverse candidates. Chunked loading is
@@ -704,8 +679,8 @@ export class PythonClassIndex {
    * red case: the same two candidates differed only in order). The discovery
    * order settles it.
    */
-  private readonly fileOrder = new Map<string, number>();
-  private nextFileOrder = 0;
+  fileOrder = new Map<string, number>();
+  nextFileOrder = 0;
   /**
    * Files left behind by chunks cancelled / failed during a full scan ->
    * attempts so far. A chunk failure is no longer swallowed silently while the
@@ -714,25 +689,23 @@ export class PythonClassIndex {
    * later queries use this table for a targeted fill-up parse, re-running only
    * these few files instead of rescanning the whole repo.
    */
-  private pendingScanRetries = new Map<string, number>();
+  pendingScanRetries = new Map<string, number>();
   /** Whether a chunk for the pending retry is already queued (prevents re-queueing on every query) */
   /** NAV-BURST-001: retry backoff base (ms); overridable by tests */
   static SCAN_RETRY_BACKOFF_MS = SCAN_RETRY_BACKOFF_MS;
   /** NAV-BURST-001: earliest Date.now() at which the next pending-retry round may be booked */
-  private scanRetryNotBefore = 0;
+  scanRetryNotBefore = 0;
   /**
    * Query-side cap for waiting on a booked disk reload after a document closes.
    * A slow/re-queued reload must never stall an interactive F12: the query
    * continues against the already-indexed files, and the reload converges in
    * the background (the next query naturally sees the fresh content).
    */
-  private static readonly CLOSE_RELOAD_QUERY_BUDGET_MS = 200;
   /**
    * IDXRECON-09 stale-while-revalidate:已有旧值可答时,对组合根重推的等待
    * 上限(ms)。超时旧值先供(查询不停摆),重推后台完成原子切换,下一次查询
    * 见新值;无旧值(冷首推)不适用此帽——首推仍全量等待。
    */
-  private static readonly ROOTS_REVALIDATE_WAIT_MS = 250;
   /**
    * F12 (Alt+<- round trip) must never sit silently in front of the on-demand
    * staging queue. Every staging phase (target file, import candidates, sibling
@@ -741,7 +714,6 @@ export class PythonClassIndex {
    * the next query sees them. Without this, one slow background chunk puts the
    * second jump behind up to 64 file loads with no log line at all.
    */
-  private static readonly REQUEST_STAGE_BUDGET_MS = 250;
   // (close reloads: scheduler keyed `reload:<file>` singletons; queries wait
   // on the in-flight set with the same CLOSE_RELOAD_QUERY_BUDGET_MS cap)
   /**
@@ -750,17 +722,17 @@ export class PythonClassIndex {
    * chunk completes, so after an interruption files whose fingerprints match are
    * adopted straight away (the direct-take path) and only the rest is scanned.
    */
-  private readonly scanProgress?: ScanProgressController;
+  scanProgress?: ScanProgressController;
   /** SCAN-RESUME-001 test face: resume statistics from the last full scan (adopted / actually scanned counts) */
-  private lastScanResumeStats: { adopted: number; scanned: number } | null = null;
+  lastScanResumeStats: { adopted: number; scanned: number } | null = null;
   /** Content cache of composition root sources (mtime+size fingerprint; re-deriving an unchanged file does not re-read it) */
-  private rootsContentCache = new Map<string, { mtimeMs: number; size: number; content: string }>();
+  rootsContentCache = new Map<string, { mtimeMs: number; size: number; content: string }>();
   /** INDEX-DISCIPLINE-001 ③: syntax gate switch (injected at the wiring point; on by default) */
-  private syntaxGateEnabled: () => boolean;
+  syntaxGateEnabled: () => boolean;
   /** INDEX-DISCIPLINE-001 ③: running total of syntax-gate interceptions (how often a broken file was kept out of the index) */
-  private syntaxGateSkipped = 0;
+  syntaxGateSkipped = 0;
   /** Explicit derivation version axes (④): to assert "which kind of change moved which layer" */
-  private indexVersions: PythonIndexVersions = {
+  indexVersions: PythonIndexVersions = {
     classes: 0, bases: 0, methods: 0, mro: 0, compositionRoots: 0
   };
 
@@ -878,7 +850,7 @@ export class PythonClassIndex {
     return current === landed ? landed : `${landed}/${current}`;
   }
 
-  private liveAssignmentRows(): Array<readonly [string, string]> {
+  liveAssignmentRows(): Array<readonly [string, string]> {
     const rows: Array<readonly [string, string]> = [];
     for (const [file, { parsed }] of this.fileCache) {
       for (const item of parsed.instanceAssignments) {
@@ -913,7 +885,7 @@ export class PythonClassIndex {
    * emitted; null = no waiter, zero overhead. Cleared when attached emission
    * reaches a terminal state (an identity comparison prevents wiping out a new
    * waiter's injection by mistake). */
-  private scanDetailSink: ((detail: string) => void) | null = null;
+  scanDetailSink: ((detail: string) => void) | null = null;
 
   /**
    * Wait for the full scan to finish (the acceptance checklist / test face;
@@ -936,7 +908,7 @@ export class PythonClassIndex {
     });
   }
 
-  private classKey(cls: PythonClassDef): string {
+  classKey(cls: PythonClassDef): string {
     return `${cls.filePath}::${cls.qualifiedName ?? cls.name}::${cls.startLine}`;
   }
 
@@ -1024,11 +996,11 @@ export class PythonClassIndex {
   }
 
   /** Import module name -> candidate file paths (resolution and on-demand staging share one criterion, order preserved) */
-  private importModuleCandidates(filePath: string, rawModuleName: string): string[] {
+  importModuleCandidates(filePath: string, rawModuleName: string): string[] {
     return pythonImportModuleCandidates(filePath, rawModuleName);
   }
 
-  private mroClasses(cls: PythonClassDef): PythonClassDef[] {
+  mroClasses(cls: PythonClassDef): PythonClassDef[] {
     // IDE-RST-009: MRO-segment timing (python-mro-resolve) -- both the
     // cache-hit arm and the C3-linearization arm are counted, with no bypass of
     // the real query criterion
@@ -1097,1621 +1069,144 @@ export class PythonClassIndex {
   }
 
   /** Filesystem/configuration events invalidate the scan; open buffers survive. */
+  /** Invalidation delegate: body in pythonIndexAdoption.ts (invalidate(index, ...)). */
   invalidate(filePath?: string, changeKind: 'change' | 'create' | 'delete' = 'change'): void {
-    // An unindexed Python file has no class/MRO entry to remove. In particular,
-    // create/change notifications during discovery must not restart the scan.
-    if (filePath?.toLowerCase().endsWith('.py') && !this.fileCache.has(filePath)) { return; }
-    this.generation += 1;
-    if (!filePath) {
-      // Full invalidation (workspace root switch / shutdown face): all five axes increment
-      for (const key of Object.keys(this.indexVersions) as PythonIndexVersionKey[]) {
-        this.indexVersions[key] += 1;
-      }
-      this.resetRoots('other', 'hard');
-      this.rootsContentCache.clear();
-    }
-    if (filePath && !filePath.toLowerCase().endsWith('.py')) {
-      // ④ Explicit invalidation condition: only sources recorded in the
-      // dependency graph (entities.xml / .def / types.xml / py files carrying
-      // instance assignments) invalidate the composition roots; changes to
-      // unrelated files no longer ripple into the derived results.
-      const plan = this.dependencyGraph.planInvalidation(filePath, changeKind);
-      if (plan.invalidateFiles.includes(COMPOSITION_ROOTS_NODE)) {
-        this.indexVersions.compositionRoots += 1;
-        this.resetRoots('metadata', 'soft', filePath);
-      }
-      return;
-    }
-    this.scanGeneration += 1;
-    if (filePath) { this.bumpMroFileEpoch(filePath); } else { this.clearMro(); }
-    this.scheduler.cancelKeyed('load:', 'index-invalidated');
-    this.indexVersions.mro += 1;
-    if (filePath) {
-      this.revisions.set(filePath, (this.revisions.get(filePath) ?? 0) + 1);
-      this.unindexFile(filePath, { invalidateNames: true });
-      this.fileCache.delete(filePath);
-      this.fileOrder.delete(filePath);
-      this.indexVersions.classes += 1;
-    } else {
-      for (const file of this.revisions.keys()) {
-        this.revisions.set(file, (this.revisions.get(file) ?? 0) + 1);
-      }
-      this.fileCache.clear(); this.byName.clear(); this.fileOrder.clear(); this.nextFileOrder = 0;
-    }
-    this.scanPromise = null;
-    // 量失效(无 filePath)= 删除面硬清;单 .py 失效 = 赋值桥可能变,软失效供 stale 用判定(指纹未变即零重算)
-    this.resetRoots(filePath ? 'assignments' : 'other', filePath ? 'soft' : 'hard');
+    pythonIndexAdoptionInvalidate(this, filePath, changeKind);
   }
 
-  /**
-   * IDE-SNP-009: the consumer face of the unified root-removal notice --
-   * surgically strips every record under that root while all other roots are
-   * kept as they are (distinct from a whole-store invalidate + rescan
-   * self-heal). Returns the number of py files stripped; an unknown root is a
-   * no-op that advances no version.
-   */
+  /** Root-removal delegate: body in pythonIndexAdoption.ts (removeRoot(index, rootPath)). */
   removeRoot(rootPath: string): number {
-    if (!rootPath) { return 0; }
-    // Prefix comparison carries the separator: /ws does not accidentally match /wsX; both separators are recognized (keys may be spelled either way)
-    const underRoot = (filePath: string): boolean =>
-      filePath === rootPath ||
-      filePath.startsWith(rootPath + '/') ||
-      filePath.startsWith(rootPath + '\\');
-    const removedFiles: string[] = [];
-    for (const filePath of this.fileCache.keys()) {
-      if (underRoot(filePath)) { removedFiles.push(filePath); }
-    }
-    let removedContentKeys = 0;
-    for (const key of this.rootsContentCache.keys()) {
-      if (underRoot(key)) { removedContentKeys += 1; }
-    }
-    if (removedFiles.length === 0 && removedContentKeys === 0) {
-      return 0;
-    }
-    for (const filePath of removedFiles) {
-      this.unindexFile(filePath, { invalidateNames: true });
-      this.fileCache.delete(filePath);
-      this.fileOrder.delete(filePath);
-      this.revisions.delete(filePath);
-      this.documents.delete(filePath);
-      this.dependencyGraph.removeFile(filePath);
-    }
-    for (const key of [...this.rootsContentCache.keys()]) {
-      if (underRoot(key)) { this.rootsContentCache.delete(key); }
-    }
-    this.scheduler.cancelKeyed('load:', 'root-removed',
-      key => underRoot(key.slice('load:'.length)));
-    for (const key of [...this.pendingScanRetries.keys()]) {
-      if (underRoot(key)) { this.pendingScanRetries.delete(key); }
-    }
-    // The removal is an explicit version event (consumers can decide it is
-    // stale), not a silent TTL expiry; the scan generation bump naturally
-    // invalidates in-flight scan / discovery caches (the discoveredGeneration
-    // criterion)
-    this.generation += 1;
-    this.scanGeneration += 1;
-    for (const filePath of removedFiles) { this.bumpMroFileEpoch(filePath); }
-    this.indexVersions.classes += 1;
-    this.indexVersions.bases += 1;
-    this.indexVersions.methods += 1;
-    this.indexVersions.mro += 1;
-    this.scanPromise = null;
-    this.resetRoots('other', 'hard');
-    return removedFiles.length;
+    return pythonIndexAdoptionRemoveRoot(this, rootPath);
   }
 
-  /**
-   * IDXRECON-14 re-scan hook (harness / acceptance face): a full-generation
-   * invalidation that keeps the discovered file list -- re-discovery of an
-   * unchanged tree would only repeat the same walk and race the backlog
-   * measurement -- and re-parses every file through the scheduler instead of
-   * adopting it from the checkpoint.
-   */
+  /** Re-scan hook delegate: body in pythonIndexAdoption.ts (resetForRescan(index)). */
   resetForRescan(): void {
-    this.scanCompletedGeneration = this.scanGeneration;
-    this.invalidate();
+    pythonIndexAdoptionResetForRescan(this);
   }
 
   /**
-   * Reset the composition-root derivation state + explicit version increment
-   * (every reset path funnels through here, for easy assertion).
-   *
-   * IDXRECON-09 stale-while-revalidate: 除真删除场景(`hard` = 全量 invalidate /
-   * removeRoot / 读失败撤件)外不再立即清空派生结果——旧值继续供查询(stale 可答),
-   * 台重推完成后原子切换;根保证:rootsPromise 在途者为旧输入的派生,其产出
-   * 不得覆盖新输入,故照旧让其结束失效(epoch 核),不与之赛跑。
+   * Composition-root reset delegate: body in pythonCompositionRoots.ts
+   * (resetRoots(index, ...)). Public = the adoption / scan-engine modules call
+   * it back through the index (no module-to-module imports).
    */
-  private resetRoots(reason: 'assignments' | 'metadata' | 'other' = 'other',
+  resetRoots(reason: 'assignments' | 'metadata' | 'other' = 'other',
     mode: 'soft' | 'hard' = 'soft', sourceFile?: string): void {
-    this.rootsEpoch += 1;
-    if (this.rootsMap || this.rootsByScope.size > 0 || this.rootsPromise) {
-      this.indexVersions.compositionRoots += 1;
-    }
-    this.rootsResetReason = reason;
-    if (mode === 'hard') {
-      this.rootsHardGeneration += 1;
-      this.rootsMap = null;
-      this.rootsByScope.clear();
-      this.rootsPromise = null;
-      this.rootsStale = false;
-      this.rootsLandedFingerprint = null;
-      this.rootsLandedAssignments = null;
-      this.rootsLandedAssignmentRows = [];
-      this.rootsLandedMetaHashes.clear();
-      this.rootsDirtyMetaFiles.clear();
-      this.rootsAssignmentsDirty = false;
-      this.notifyReadinessIfFlipped();
-      return;
-    }
-    // 软失效:旧值保留供答,标记过期;首推场景(尚无旧值)rootsMap 仍为 null,
-    // 下一次 ensureCompositionRoots 常起推,不引入半程状态。
-    // 用判据入账:赋值桥/元数据各自记「自上次落地以来动过什么」,stale
-    // 复用只核这批(逐文件 stat+哈希,通常 1 个文件,不做全量指纹)。
-    if (reason === 'assignments') { this.rootsAssignmentsDirty = true; }
-    if (reason === 'metadata' && sourceFile) { this.rootsDirtyMetaFiles.add(sourceFile); }
-    this.rootsStale = this.rootsMap !== null;
-    this.notifyReadinessIfFlipped();
+    pythonCompositionRootsResetRoots(this, reason, mode, sourceFile);
   }
 
+  /** Disk-change reindex entry delegate: body in pythonIndexAdoption.ts (onFileChanged(index, filePath)). */
   async onFileChanged(filePath: string): Promise<void> {
-    if (!filePath.toLowerCase().endsWith('.py')) {
-      this.invalidate(filePath);
-      return;
-    }
-    if (!this.fileCache.has(filePath) &&
-        (filePath.split(/[\\/]/).some(part => PY_SCAN_EXCLUDED_DIRS.has(part)) ||
-          isEnginePythonLibPath(filePath))) { return; }
-    // INDEX-DISCIPLINE-001 ③: syntax gate -- the sole reindex entry point
-    // (saves / external disk writes funnel into this face through the merger)
-    // passes through the gate uniformly. A broken file does not enter the index
-    // and is not bound (the index keeps the symbols of the last healthy version,
-    // so navigation stays alive while editing); it only counts + logs, and the
-    // diagnostics face keeps reporting the syntax error through the existing
-    // diagnostics chain. The gated text and loadFile share one source (the open
-    // document buffer first, disk as fallback) -- what is intercepted is exactly
-    // the content about to enter the index.
-    if (this.syntaxGateEnabled()) {
-      // The gated text and loadFile share one source and one order (workspace
-      // open document first, internal registry as fallback) -- what is
-      // intercepted is exactly the content about to enter the index; a different
-      // fetch order in the two places = the gate intercepting the wrong text.
-      const open = vscode.workspace.textDocuments?.find(doc => doc.fileName === filePath) ?? this.documents.get(filePath);
-      let text: string;
-      try {
-        // 2026-11-24: the disk leg goes through the shared raw-text cache (read
-        // once, fanned out many times); a failure is thrown as-is and folded by
-        // the existing catch below into empty text (the missing-file criterion
-        // is unchanged).
-        text = open
-          ? open.getText()
-          : (await getSharedFileTextCache().readThroughAsync(filePath, p => fs.promises.readFile(p, 'utf8'))).text;
-      } catch {
-        // Unreadable (an external file-delete race etc.): left to loadFile's
-        // existing missing-file criterion, not intercepted here
-        text = '';
-      }
-      if (text !== '') {
-        const verdict = await checkSyntaxGate(text);
-        if (!verdict.ok) {
-          this.syntaxGateSkipped += 1;
-          jumpLog('info', () =>
-            `py 语法门拦下(保留上次健康索引): ${filePath} — ${verdict.reasons.slice(0, 2).join('; ')}`);
-          return;
-        }
-      }
-    }
-    this.revisions.set(filePath, (this.revisions.get(filePath) ?? 0) + 1);
-    await this.loadFile(filePath, -1);
+    return pythonIndexAdoptionOnFileChanged(this, filePath);
   }
 
+  /** Document-close lifecycle delegate: body in pythonIndexAdoption.ts (onDocumentClosed(index, document)). */
   onDocumentClosed(document: vscode.TextDocument): void {
-    this.documents.delete(document.fileName);
-    // F (Alt+<- back-navigation stall): closing a preview tab / clean document
-    // means buffer === disk. The indexed parse is already the disk truth, so
-    // clearing the file cache + the whole mroCache and booking a blocking
-    // closeReload (which every later ensureScanned awaits, followed by a full
-    // re-staging of imports/siblings) was pure redundant rebuild. External
-    // disk writes still arrive through onFileChanged, so nothing is lost.
-    // Only a dirty (unsaved) buffer diverges from disk and needs the reload.
-    const wasIndexed = this.fileCache.has(document.fileName);
-    if (!document.isDirty && wasIndexed) {
-      jumpLog('debug', () => `py 关闭未修改文档, 保留索引: ${path.basename(document.fileName)}`);
-      return;
-    }
-    // INDEX-READY-FASTPATH: a document that was never indexed has no buffered
-    // version to reconcile with disk. Booking a reload here only enqueues a
-    // redundant loadFile (and, if it carries instance assignments, resets the
-    // composition roots) for a file no query was using. Skip it.
-    if (!wasIndexed) { return; }
-    // KR-AUD-28: what closed is the editor document while the file is still on
-    // disk -- reload only that file from disk and do not advance the scan
-    // generation (the old invalidate implementation invalidated the entire scan
-    // generation, so the next query triggered repo-wide re-discovery + re-parse).
-    // The disk is the source of truth: first synchronously strip the buffered
-    // version (otherwise instant queries still see the in-memory buffer), then
-    // asynchronously reload from disk; when loadFile cannot find a document it
-    // falls back to a disk read. The reload promise is booked so later queries
-    // (ensureScanned) wait for it to settle first, keeping instant queries from
-    // seeing an empty window or a stale buffer.
-    if (this.fileCache.has(document.fileName)) {
-      jumpLog('debug', () => `py 关闭未保存文档, 撤下并重载: ${path.basename(document.fileName)}`);
-      this.unindexFile(document.fileName, { invalidateNames: true });
-      this.fileCache.delete(document.fileName);
-      this.fileOrder.delete(document.fileName);
-      this.bumpMroFileEpoch(document.fileName);
-      this.indexVersions.classes += 1;
-    }
-    // One reload per file: repeated Alt+<- round trips must not chain another
-    // loadFile behind an already-pending reload -- that queue was the stall.
-    // IDXRECON-13: the "one in-flight reload per file" gate is the scheduler's
-    // keyed table now (an already-queued/running `reload:<file>` singleton is
-    // reused), replacing the closeReloads Map+boolean idempotent marker.
-    void this.scheduler
-      .ensureTask(`reload:${document.fileName}`, () => ({
-        kind: 'single-file-update',
-        priority: IndexTaskPriority.RequestLocal,
-        filePath: document.fileName,
-        version: this.revisions.get(document.fileName) ?? 0,
-        run: async () => { await this.loadFile(document.fileName, -1); }
-      }), { transient: true })
-      .catch(() => undefined);
+    pythonIndexAdoptionOnDocumentClosed(this, document);
   }
 
-  private updateFile(filePath: string, content: string, version: number): void {
-    const parseStartedAt = performance.now();
-    const parsed = parsePythonFile(content, filePath);
-    this.commitParsedFile(filePath, parsed, version, performance.now() - parseStartedAt);
+  /** Edit-event registration delegate: body in pythonIndexAdoption.ts (onDocumentChanged(index, document)). */
+  async onDocumentChanged(document: vscode.TextDocument): Promise<void> {
+    return pythonIndexAdoptionOnDocumentChanged(this, document);
   }
 
-  private async updateFileResponsive(filePath: string, content: string, version: number,
-    revision: number): Promise<void> {
-    const parseStartedAt = performance.now();
-    const result = await parsePythonFileResponsive(content, filePath, revision);
-    if (result.revision !== (this.revisions.get(filePath) ?? 0)) { return; }
-    this.commitParsedFile(filePath, result.parsed, version, performance.now() - parseStartedAt);
-  }
-
-  private commitParsedFile(filePath: string, parsed: ParsedPythonFile, version: number,
+  /** Parse commit delegate: body in pythonIndexAdoption.ts (commitParsedFile(index, ...)). Public = the scan-engine module commits through it. */
+  commitParsedFile(filePath: string, parsed: ParsedPythonFile, version: number,
     parseMs: number): void {
-    // IDE-RST-009: commit-segment timing (document-commit) -- cache booking /
-    // class indexing / three-layer signature reconciliation / composition-root
-    // bridge dependency registration, listed separately from the parse segment
-    // (document-parse) to compose the full edit face
-    const commitStartedAt = performance.now();
-    const previous = this.fileCache.get(filePath)?.parsed;
-    this.generation += 1;
-    // MRO invalidation waits until after signature comparison (signature gate): only a structural change propagates
-    this.unindexFile(filePath);
-    // PR1 instrumentation: per-file parse timing (document-parse), with the
-    // document version recorded alongside each sample; parse results and order
-    // stay untouched (observation only, no behavior change).
-    recordLanguageServiceOperation('document-parse', parseMs, {
-      fileKind: 'python',
-      documentVersion: version,
-      fileParseCount: 1
-    });
-    this.fileCache.set(filePath, { version, parsed });
-    for (const cls of parsed.classes) { this.indexClass(cls); }
-    // Name-fallback deps: multiset diff of class names (first parse = every name is new) invalidates directly, independent of the gate
-    const nameCounts = (classes: PythonClassDef[]): Map<string, number> => {
-      const counts = new Map<string, number>();
-      for (const cls of classes) { counts.set(cls.name, (counts.get(cls.name) ?? 0) + 1); }
-      return counts;
-    };
-    const namesBefore = nameCounts(previous?.classes ?? []);
-    const namesAfter = nameCounts(parsed.classes);
-    const changedNames = new Set<string>();
-    for (const [name, count] of namesAfter) { if (namesBefore.get(name) !== count) { changedNames.add(name); } }
-    for (const name of namesBefore.keys()) { if (!namesAfter.has(name)) { changedNames.add(name); } }
-    if (changedNames.size) { this.bumpMroNameVersions(changedNames); }
-    // ④ Explicit version axes: a single traversal builds the class / bases /
-    // methods three-layer signatures (on the 30k-file scan path JSON
-    // serialization is an observable cost, so they are fused into one loop),
-    // and whichever layer changed bumps its axis.
-    let classesChanged = false;
-    let basesChanged = false;
-    let methodsChanged = false;
-    if (previous) {
-      const byKey = new Map(previous.classes.map(cls => [this.classKey(cls), cls]));
-      if (byKey.size !== parsed.classes.length) {
-        classesChanged = true;
-      }
-      for (const cls of parsed.classes) {
-        const before = byKey.get(this.classKey(cls));
-        if (!before) {
-          classesChanged = true;
-        }
-        if (!before || before.bases.join('\u0000') !== cls.bases.join('\u0000')) {
-          basesChanged = true;
-        }
-        if (!before || before.methods.size !== cls.methods.size ||
-            [...cls.methods.entries()].some(([name, loc]) => {
-              const prev = before.methods.get(name);
-              return !prev || prev.line !== loc.line || prev.character !== loc.character;
-            })) {
-          methodsChanged = true;
-        }
-      }
-      if (classesChanged) {
-        this.indexVersions.classes += 1;
-      }
-      if (basesChanged) {
-        this.indexVersions.bases += 1;
-      }
-      if (methodsChanged) {
-        this.indexVersions.methods += 1;
-      }
-      // Signature gate: imports decide which module a base resolves to (unchanged base text may still change target),
-      // so they join classes/bases/methods in the MRO structural signature. When none changes (e.g. body-only edits)
-      // the shallow-copied nodes in the MRO cache (name/filePath/startLine/methods rows) stay accurate; no propagation.
-      const importSignature = (file: ParsedPythonFile): string =>
-        JSON.stringify([...(file.imports ?? new Map<string, { module: string; symbol?: string }>()).entries()]
-          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
-      const importsChanged = importSignature(previous) !== importSignature(parsed);
-      if (classesChanged || basesChanged || methodsChanged || importsChanged) {
-        // IDXRECON-03/04: 写路径只 bump 文件版本戳（O(1)）,依赖该文件的 MRO 条目在
-        // 下次读取时经判据校验自动过期并重算——不再逐条删缓存（刷屏主体已除）
-        this.bumpMroFileEpoch(filePath);
-        this.indexVersions.mro += 1;
-      } else {
-        jumpLog('debug', () => `MRO 签名未变, 跳过失效: ${path.basename(filePath)}`);
-      }
-    } else {
-      // First parse: a new file may supply a missing base of an incomplete entry;
-      // the file-epoch bump makes any entry whose critFiles/critNames reference it
-      // revalidate on next read (equivalent to the old "invalidate as usual")
-      this.bumpMroFileEpoch(filePath);
-      this.indexVersions.classes += 1;
-      this.indexVersions.bases += 1;
-      this.indexVersions.methods += 1;
-    }
-    // ④ The composition root's "implementation object -> class" bridging source
-    // is recorded in the dependency graph: only py files carrying module-level
-    // instance assignments are composition-root derivation sources, so other py
-    // changes never trigger a composition-root rebuild (precise invalidation).
-    if (parsed.instanceAssignments.length > 0) {
-      this.dependencyGraph.recordDependencies(COMPOSITION_ROOTS_NODE, [filePath]);
-    }
-    // Composition roots depend on entities.xml/.def/types.xml and the relatively
-    // rare module-level `instance = Class()` bridge. Ordinary method/class edits
-    // change MRO lookup data but do not require another three workspace-wide
-    // metadata scans. Rebuild roots only when that bridge changes.
-    // PR5: after the first scan is backgrounded, composition-root derivation and
-    // chunked parsing run concurrently -- a first parse (previous is null)
-    // invalidates the derived results only when it really brings instance
-    // assignments, otherwise a background-scanned file would wash away a freshly
-    // built composition root.
-    const assignmentSignature = (items: ParsedPythonFile['instanceAssignments']): string =>
-      JSON.stringify(items.map(item => [item.variable, item.className]));
-    const assignmentsChanged = !previous
-      ? parsed.instanceAssignments.length > 0
-      : assignmentSignature(previous.instanceAssignments) !== assignmentSignature(parsed.instanceAssignments);
-    if (assignmentsChanged) {
-      // Only a real change to the "implementation object -> class" bridge invalidates the composition roots (a first parse with no assignment leaves the derivation untouched)
-      // IDXRECON-09: 软失效——旧值先供,后台重推完成原子切换(纯 py 编辑风暴经指纹判定 0 重推)
-      this.resetRoots('assignments', 'soft');
-    }
-    recordLanguageServiceOperation('document-commit', performance.now() - commitStartedAt, {
-      fileKind: 'python',
-      documentVersion: version
-    });
+    pythonIndexAdoptionCommitParsedFile(this, filePath, parsed, version, parseMs);
   }
 
-  private indexClass(cls: PythonClassDef): void {
-    const list = this.byName.get(cls.name) ?? [];
-    list.push(cls);
-    this.byName.set(cls.name, list);
+  /** Responsive parse commit delegate: body in pythonIndexAdoption.ts (updateFileResponsive(index, ...)). Public = the scan-engine module commits through it. */
+  async updateFileResponsive(filePath: string, content: string, version: number,
+    revision: number): Promise<void> {
+    return pythonIndexAdoptionUpdateFileResponsive(this, filePath, content, version, revision);
   }
 
-  private unindexFile(filePath: string, options: { invalidateNames?: boolean } = {}): void {
-    const previous = this.fileCache.get(filePath)?.parsed;
-    if (!previous) { return; }
-    // Removal paths (file delete / removeRoot / dirty close / read failure): these names leave byName,
-    // so name-fallback MRO entries depending on them revalidate via the name-version criterion.
-    // commitParsedFile does not pass it; it handles its own names via the old/new multiset diff.
-    if (options.invalidateNames) {
-      this.bumpMroNameVersions(new Set(previous.classes.map(cls => cls.name)));
-    }
-    for (const name of new Set(previous.classes.map(cls => cls.name))) {
-      const list = this.byName.get(name);
-      if (!list) { continue; }
-      const filtered = list.filter(item => item.filePath !== filePath);
-      if (filtered.length === 0) {
-        this.byName.delete(name);
-      } else {
-        this.byName.set(name, filtered);
-      }
-    }
+  /** Synchronous parse commit delegate: body in pythonIndexAdoption.ts (updateFile(index, ...)); test face. */
+  private updateFile(filePath: string, content: string, version: number): void {
+    pythonIndexAdoptionUpdateFile(this, filePath, content, version);
+  }
+
+  /** Class un-indexing delegate: body in pythonIndexAdoption.ts (unindexFile(index, ...)). Public = the scan-engine module withdraws through it. */
+  unindexFile(filePath: string, options: { invalidateNames?: boolean } = {}): void {
+    pythonIndexAdoptionUnindexFile(this, filePath, options);
   }
 
   /** Full scan on the first query (idempotent; a failure does not throw) */
-  /**
-   * Input fingerprint for composition root derivation: all module-level
-   * instance assignments in the fileCache (the implementation object -> class
-   * bridge). The fingerprint changing during derivation = the inputs changed,
-   * which triggers a re-derivation (the concurrency face of ④'s explicit
-   * invalidation condition).
-   */
-  private assignmentsToken(): string {
-    const items: string[] = [];
-    for (const [file, { parsed }] of this.fileCache) {
-      for (const item of parsed.instanceAssignments) {
-        items.push(`${file}#${item.variable}=${item.className}`);
-      }
-    }
-    return items.sort().join('|');
+  /** Assignment-bridge token delegate: body in pythonCompositionRoots.ts (test face) */
+  assignmentsToken(): string {
+    return pythonCompositionRootsAssignmentsToken(this);
   }
 
   /**
-   * 赋值桥归一表(变量 → 类名,跨 scope 合并;同名变量后者覆盖,与派生侧
-   * assignments 收集同口径)。
+   * Assignment bridge (variable -> class name) delegate: body in
+   * pythonCompositionRoots.ts. Public = the composition-roots module resolves
+   * root names through it.
    */
-  private assignmentsByName(): Map<string, string> {
-    const byName = new Map<string, string>();
-    for (const [, { parsed }] of this.fileCache) {
-      for (const item of parsed.instanceAssignments) {
-        byName.set(item.variable, item.className);
-      }
-    }
-    return byName;
-  }
-
-  /**
-   * 组合根名 → 类名(查询期归一)。派生侧 roots 经「赋值桥(variable → class)」
-   * 把 types.xml 的 implementedBy 实例符号归一成类名(weapon_skill_slot_list_inst
-   * → weapon_skill_slot_list);SWR stale 供答期间根名快照可能停留在归一前的
-   * 实例符号(赋值桥文件首扫提交晚于组合根首次派生时),②组合根按类名查 byName
-   * 就永远落空(2026-12-10 G4 红例)。查询期用当前桥对根名再归一一次——与派生
-   * 侧同函数,幂等;桥自愈(stale 快照的实例符号名经当前桥直接映到现行类名)。
-   */
-  private resolveRootClassName(root: string): string {
-    return this.assignmentsByName().get(root) ?? root;
-  }
-
-  /**
-   * IDXRECON-08: per-file content hash of one derivation input: the open buffer
-   * is hashed in place; a disk file hits rootsContentCache via mtime+size with
-   * zero reads and is only read on a miss (the read is written back).
-   * Unreadable (deleted / permission) = null = "differs from the landing".
-   * IDXRECON-18: both tracks call the same FNV-1a 64 function (the Rust
-   * ParseCache formula in `backend/rootsFingerprint.ts`), never a local copy.
-   */
-  private async metadataFileHash(filePath: string): Promise<string | null> {
-    const document = vscode.workspace.textDocuments?.find(doc => doc.fileName === filePath)
-      ?? this.documents.get(filePath);
-    if (document) { return metadataFileHash(document.getText()); }
-    try {
-      const stat = await fs.promises.stat(filePath);
-      const cached = this.rootsContentCache.get(filePath);
-      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-        return metadataFileHash(cached.content);
-      }
-      const content = await fs.promises.readFile(filePath, 'utf8');
-      this.rootsContentCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, content });
-      return metadataFileHash(content);
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * IDXRECON-08 stale reuse check: whether any derivation input touched since
-   * the last landing actually changed. The assignment bridge is a whole-table
-   * token compare (O(assignment files), no IO); metadata only re-checks the
-   * dirty set (usually one file's stat / hash). Nothing changed = reuse the
-   * old snapshot with zero recomputation.
-   *
-   * IDXRECON-18: the dirty bookkeeping is not maintained per reset reason but
-   * derived from the landing record: a bridge reset (any `.py` edit) counts
-   * only when the bridge token itself moved, so a pure `.py` edit storm over
-   * non-assignment code re-derives zero times on both tracks (the Rust
-   * ParseCache re-parses the changed file only, its key unchanged). The
-   * metadata face hashes the dirty files plus every recorded input that is no
-   * longer in the content cache (removed = landed without it).
-   */
-  private async rootsInputsUnchangedSinceLanding(): Promise<boolean> {
-    // A null record can never match: a landing never runs without recording
-    // the bridge it saw (a hard-cleared record means the snapshot is void).
-    if (this.rootsLandedAssignments === null || this.assignmentsToken() !== this.rootsLandedAssignments) {
-      return false;
-    }
-    const landed = this.rootsLandedMetaHashes;
-    const candidates = new Set<string>(this.rootsDirtyMetaFiles);
-    for (const file of landed.keys()) {
-      if (!this.rootsContentCache.has(file)) { candidates.add(file); }
-    }
-    for (const file of candidates) {
-      const hash = await this.metadataFileHash(file);
-      if (hash === null || hash !== landed.get(file)) { return false; }
-    }
-    return true;
+  resolveRootClassName(root: string): string {
+    return pythonCompositionRootsResolveRootClassName(this, root);
   }
 
 
   /**
-   * Composition root derivation (lazy): every entity in entities.xml + each
-   * entity's .def (parent / interfaces / components / field types) + types.xml
-   * (the implementedBy field object classes). A failure clears the cache so it
-   * can be retried (the same criterion as the scan).
-   *
-   * IDXRECON-08/09/10 (P2):
-   *  ① 新鲜快照(未失效)直接供值——零成本;
-   *   stale(输入变更)时先比对派生输入指纹:赋值桥 token 快速通道 / 元数据
-   *    内容指纹(rootsContentCache 现有 mtime+size+内容,校验=IO,读=0);
-   *    未变 = 零重算复用旧快照(compositionRootFingerprintReuses),变了
-   *    才重推(后台重推完成原子切换 = SWR);
-   *  ③ 让位收敛:单次派生至多 2 次落地尝试,风暴末次快照落地(KR-AUD-26 语义
-   *    保留:rootsMap 落地 + metrics end + rootsPromise 清理)。
+   * Composition-root derivation delegate: body in pythonCompositionRoots.ts
+   * (ensureCompositionRoots(index, ...)). Public = the query face's
+   * waitForLayers and the module's rootsContaining both call it.
    */
-  private async ensureCompositionRoots(): Promise<void> {
-    if (this.rootsMap && !this.rootsStale) {
-      this.compositionRootReuses += 1;
-      return;
-    }
-    if (this.rootsMap && this.rootsStale && this.rootsLandedAssignments !== null) {
-      // stale 用判定(IDXRECON-08):只核自上次落地以来动过的输入——
-      // 赋值桥整表 token 对(0 IO)+ dirty 元数据逐文件哈希(通常 1 个 stat)。
-      // 未变 = 1~2 个文件的浅 IO,远小于重推的全量 glob+读+derive(150~240ms)。
-      const reused = await this.rootsInputsUnchangedSinceLanding();
-      if (reused) {
-        this.compositionRootReuses += 1;
-        this.compositionRootFingerprintReuses += 1;
-        this.rootsStale = false;
-        this.rootsDirtyMetaFiles.clear();
-        this.rootsAssignmentsDirty = false;
-        // 指纹复用 = 派生层缓存命中(0ms 0 读):入同一指标面,PR5 ③ 的
-        // 「cacheHits > 0」口径在新模型下由复用贡献,而不是靠重推吃内容缓存
-        recordLanguageServiceOperation('python-composition-roots', 0, {
-          status: 'ok',
-          cacheHits: 1
-        });
-        jumpLog('debug', () =>
-          `组合根输入指纹未变(${this.rootsResetReason} 路),零重算复用旧快照`);
-        return;
-      }
-    }
-    if (this.rootsPromise) {
-      // PR1 instrumentation: joining an in-progress composition root derivation = this request is waiting on index initialization
-      const inFlight = this.rootsPromise;
-      const joinWait = startLanguageServiceOperation('python-composition-roots', {
-        waitedForInit: true,
-        indexGeneration: this.generation
-      });
-      if (this.rootsMap) {
-        // IDXRECON-09 SWR:有旧值可答时只做有界等待——超时旧值先供(查询
-        // 不停摆),在途重推后台完成原子切换,下一次查询自动见新值。
-        await raceWithBudget('composition-roots:revalidate', inFlight,
-          PythonClassIndex.ROOTS_REVALIDATE_WAIT_MS);
-        joinWait.end('ok');
-        return;
-      }
-      try {
-        await inFlight;
-        joinWait.end('ok');
-      } catch {
-        // The join arm's rejection branch has no triggering input -- the
-        // rootsPromise's building IIFE carries its own full catch (a derivation
-        // failure only clears the cache and does not throw): the IIFE always
-        // resolves, so the await never reaches the rejection branch.
-        /* istanbul ignore start */
-        joinWait.end('error');
-        /* istanbul ignore stop */
-      }
-      return inFlight;
-    }
-    let buildingSlot: Promise<void> | null = null;
-    buildingSlot = (async () => {
-      // IDXRECON-09: hard-generation witness -- a full invalidate / removeRoot
-      // during the derivation voids its landing (the removed roots must not be
-      // resurrected from an in-flight run).
-      const hardGenBefore = this.rootsHardGeneration;
-      const rootsTimer = jumpTimeStart();
-      const compositionMetrics = startLanguageServiceOperation('python-composition-roots', {
-        indexGeneration: this.generation
-      });
-      // PR5: no longer waits for the full .py scan -- the "implementation
-      // object -> class" bridge uses the instance-assignment table of the index
-      // built so far (a partial derivation until the scan completes, and once an
-      // assigning file enters the index the assignment-signature comparison in
-      // updateFile re-derives automatically); the first scan itself is already
-      // backgrounded, so this only needs to make sure it is progressing.
-      void this.ensureScanned();
-      const readText = async (uri: vscode.Uri): Promise<string> => {
-        const document = vscode.workspace.textDocuments?.find(doc => doc.fileName === uri.fsPath) ?? this.documents.get(uri.fsPath);
-        if (document) {
-          this.rootsContentCache.set(uri.fsPath, {
-            mtimeMs: 0, size: document.getText().length, content: document.getText()
-          });
-          return document.getText();
-        }
-        // ③ Composition root build cache: the same batch of XML/def files is
-        // really re-read only when mtime/size changes, so a re-derivation (the
-        // common path after a partial invalidation of entities.xml/.def) hits
-        // the cache and produces no IO.
-        try {
-          const stat = await fs.promises.stat(uri.fsPath);
-          const cached = this.rootsContentCache.get(uri.fsPath);
-          if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-            compositionMetrics.countCacheHit(1);
-            return cached.content;
-          }
-          const content = await fs.promises.readFile(uri.fsPath, 'utf8');
-          this.rootsContentCache.set(uri.fsPath, { mtimeMs: stat.mtimeMs, size: stat.size, content });
-          return content;
-        } catch (error) {
-          this.rootsContentCache.delete(uri.fsPath);
-          throw error;
-        }
-      };
-      let epochBefore = this.rootsEpoch;
-      // IDXRECON-10: 位末次落地的输入快照(fall-through 能带着「输入又动了」
-      // 的已知滞后落地——记下快照并标 stale,下一次查询的指纹比对必然纠正)
-      let lastAssignmentsBefore = '';
-      try {
-          let scoped = new Map<string, CompositionRootMap>();
-          let resolvedRoots: string[] = [];
-          let combinedMixins = new Map<string, string[]>();
-        // PR5 concurrency guardrail: once the first scan is backgrounded, chunked
-        // parsing and derivation advance concurrently. Derivation inputs =
-        // metadata file contents + a fileCache instance-assignment snapshot. Note
-        // this.generation must not be used to judge stability -- every single-file
-        // parse increments it, which would cause a pointless re-derivation storm
-        // during a background scan; here stability is judged by the dual condition
-        // "composition root epoch (resetRoots) + assignment bridge fingerprint",
-        // and only a changed input re-derives through the content cache (zero
-        // re-reads), never dropped silently.
-        // IDXRECON-10: 收敛为至多 2 次落地尝试(原 8 次)——风暴期让位后按最后
-        // 一次快照收尾(KR-AUD-26),后续真实输入变更经 resetRoots/赋值桥比对
-        // 重新起推,不再在单次派生里内卷重试。
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-        epochBefore = this.rootsEpoch;
-        const assignmentsBefore = this.assignmentsToken();
-        lastAssignmentsBefore = assignmentsBefore;
-        const [entityXmlFiles, defFiles, typeXmlFiles] = await Promise.all([
-          findFilesAcrossRoots('**/entities.xml', PY_SCAN_EXCLUDE),
-          findFilesAcrossRoots('**/*.def', PY_SCAN_EXCLUDE),
-          findFilesAcrossRoots('**/types.xml', PY_SCAN_EXCLUDE)
-        ]);
-        compositionMetrics.countFileDiscovery(entityXmlFiles.length + defFiles.length + typeXmlFiles.length);
-        // ④ The composition root's derivation sources are recorded in the PR4
-        // dependency graph: entities.xml/types.xml in full and .def in full
-        // (parent chains / interfaces / components are read across files, so
-        // per-file dependency edges are not worth it); invalidation is cut off
-        // per graph.
-        this.dependencyGraph.recordDependencies(COMPOSITION_ROOTS_NODE, [
-          ...entityXmlFiles.map(uri => uri.fsPath),
-          ...defFiles.map(uri => uri.fsPath),
-          ...typeXmlFiles.map(uri => uri.fsPath)
-        ]);
-        const scopes = [...new Set(entityXmlFiles.map(uri => path.dirname(uri.fsPath)))];
-        const scopeFor = (file: string): string => scopes
-          .filter(scope => file.startsWith(scope + path.sep))
-          .sort((left, right) => right.length - left.length)[0]
-          ?? file.replace(/\\/g, '/').match(/^(.*?)\/(?:scripts|entity_defs)(?:\/|$)/)?.[1]
-          ?? path.dirname(file);
-        const groups = new Map<string, {
-          entitiesXmlContents: string[]; typesXmlContents: string[];
-          entityDefs: Array<{ entity: string; content: string }>;
-          interfaceDefs: Array<{ name: string; content: string }>;
-        }>();
-        const readGroup = async (uri: vscode.Uri, kind: 'entities' | 'types' | 'def'): Promise<void> => {
-          try {
-            const scope = scopeFor(uri.fsPath);
-            const group = groups.get(scope)
-              ?? { entitiesXmlContents: [], typesXmlContents: [], entityDefs: [], interfaceDefs: [] };
-            groups.set(scope, group);
-            const content = await readText(uri);
-            compositionMetrics.countFileRead(1);
-            compositionMetrics.countFileParse(1);
-            if (kind === 'entities') { group.entitiesXmlContents.push(content); }
-            else if (kind === 'types') { group.typesXmlContents.push(content); }
-            else if (/[\\/]interfaces[\\/]/i.test(uri.fsPath)) {
-              // Interface defs merge into their declaring entities
-              // (entitydef.cpp loadInterfaces); they are not roots
-              // themselves, so they ride a separate roster.
-              group.interfaceDefs.push({ name: path.basename(uri.fsPath, '.def'), content });
-            } else if (!/[\\/]components[\\/]/i.test(uri.fsPath)) {
-              group.entityDefs.push({ entity: path.basename(uri.fsPath, '.def'), content });
-            }
-          } catch {
-            // A missing file cannot prevent other asset projects from resolving.
-          }
-        };
-        // Preserve discovery order; derived root order is also candidate order.
-        for (const uri of entityXmlFiles) { await readGroup(uri, 'entities'); }
-        for (const uri of typeXmlFiles) { await readGroup(uri, 'types'); }
-        for (const uri of defFiles) { await readGroup(uri, 'def'); }
-        scoped = new Map<string, CompositionRootMap>();
-        resolvedRoots = [];
-        combinedMixins = new Map<string, string[]>();
-        for (const [scope, group] of groups) {
-          const derived = deriveCompositionRoots(group);
-          const assignments = new Map<string, string>();
-          for (const [file, { parsed }] of this.fileCache) {
-            if (scopeFor(file) !== scope) { continue; }
-            for (const item of parsed.instanceAssignments) { assignments.set(item.variable, item.className); }
-          }
-          const roots = [...new Set(derived.roots.map(root => assignments.get(root) ?? root))];
-          scoped.set(scope, { roots, defMixins: derived.defMixins });
-          for (const root of roots) { if (!resolvedRoots.includes(root)) { resolvedRoots.push(root); } }
-          for (const [root, mixins] of derived.defMixins) {
-            combinedMixins.set(root, [...new Set([...(combinedMixins.get(root) ?? []), ...mixins])]);
-          }
-        }
-        if (this.rootsEpoch !== epochBefore || this.assignmentsToken() !== assignmentsBefore) {
-          continue; // the inputs changed during derivation (or the derived result was invalidated): re-derive (metadata goes through the content cache, zero IO)
-        }
-        this.landCompositionRoots(scoped, resolvedRoots, combinedMixins,
-          assignmentsBefore, attempt + 1, hardGenBefore, false);
-        compositionMetrics.end('ok');
-        jumpLog('info', () =>
-          `组合根派生 ${resolvedRoots.length} 根: [${resolvedRoots.join(', ')}] ${rootsTimer()}ms(第 ${attempt + 1} 次尝试落地)`
-        );
-        return;
-        }
-        // The inputs are still changing after the bounded attempts (an edit
-        // storm): wrap up correctly on the last snapshot -- land rootsMap, end
-        // the metrics, and clear rootsPromise (KR-AUD-26: the old implementation
-        // only logged, and the join arm spun waiting on a long-resolved stale
-        // promise, leaving composition root queries permanently empty; once
-        // landed, a real invalidation is still corrected normally through
-        // resetRoots / the updateFile assignment-signature comparison).
-        this.landCompositionRoots(scoped, resolvedRoots, combinedMixins,
-          lastAssignmentsBefore, 2, hardGenBefore, true);
-        compositionMetrics.end('ok');
-        this.rootsPromise = null;
-        jumpLog('info', () => `组合根派生连续让位 2 次,按最后一次输入落地 ${rootsTimer()}ms`);
-      } catch {
-        compositionMetrics.end('error');
-        // Derivation failure: not cached as a success, retried on the next jump;
-        // the already built index is unaffected. IDXRECON-09: 旧快照保留继续
-        // 供答(SWR),标 stale;在途单飞指针必须无条件释放——否则后续查询
-        // 会 join 一份已终态的 promise 永远不再重推(硬清场景 map 已为
-        // null,这里 stale 自然为 false)。只释放自己的单飞指针:硬清后可能
-        // 有新派生在途,不得覆盖。
-        if (this.rootsPromise === buildingSlot) { this.rootsPromise = null; }
-        this.rootsStale = this.rootsMap !== null;
-      }
-    })();
-    this.rootsPromise = buildingSlot;
-    if (this.rootsMap) {
-      // IDXRECON-09 SWR:stale-miss 推时有旧值可答——有界等待,超时旧值先供
-      await raceWithBudget('composition-roots:revalidate', buildingSlot,
-        PythonClassIndex.ROOTS_REVALIDATE_WAIT_MS);
-      return;
-    }
-    return buildingSlot;
+  async ensureCompositionRoots(): Promise<void> {
+    return pythonCompositionRootsEnsure(this);
   }
 
   /**
-   * IDXRECON-08/09/10 落地面:统一收尾(快照原子切换 + 指纹记录 + 计数)。
-   * - 硬清代前进(全量失效 / removeRoot 中途发生)→ 本次产出作废,不落地
-   *   (已摘除的根不得由在途派生复活);epoch 失配的软失效则照常落地——SWR
-   *   的 stale 供值正需要这份快照,后续真实输入变更经 resetRoots 纠正。
-   * - 落地即记录完整输入指纹(赋值桥 token + 元数据 FNV-1a),供 stale 复用判定。
-   */
-  private landCompositionRoots(
-    scoped: Map<string, CompositionRootMap>,
-    resolvedRoots: string[],
-    combinedMixins: Map<string, string[]>,
-    assignmentsAtLanding: string,
-    attempts: number,
-    hardGenBefore: number,
-    markStale: boolean
-  ): void {
-    if (this.rootsHardGeneration !== hardGenBefore) {
-      // 真删除场景中作废:保留硬清后的空态,下一次查询重新起推
-      this.rootsMap = null;
-      this.rootsByScope.clear();
-      this.rootsStale = false;
-      return;
-    }
-    this.rootsByScope = scoped;
-    this.rootsMap = { roots: resolvedRoots, defMixins: combinedMixins };
-    // 落地即终态:rootsPromise 零,后续 stale-miss 新推(不得误 join 一份
-    // 早已 resolve 的旧 promise 而永远不重推)
-    this.rootsPromise = null;
-    // markStale = 让位末次落地:快照已知可能滞后于最新输入——标 stale,下一次
-    // 查询指纹比对失配即纠正(KR-AUD-26「随后真实重推必须能纠正」的实现面)
-    this.rootsStale = markStale;
-    this.rootsLandedAssignments = assignmentsAtLanding;
-    // Landing records the per-file hash of every metadata input (for the stale
-    // incremental compare); dirty flags are cleared
-    this.rootsLandedMetaHashes.clear();
-    for (const [file, entry] of this.rootsContentCache) {
-      if (/\.(xml|def)$/i.test(file)) {
-        this.rootsLandedMetaHashes.set(file, metadataFileHash(entry.content));
-      }
-    }
-    // IDXRECON-18: one FNV-1a 64 over the landed inputs; the stale-reuse
-    // decision over dirty files is what must agree with the Rust track, and
-    // every reuse keeps this value (no landing happened).
-    this.rootsLandedFingerprint = rootsInputFingerprint(assignmentsAtLanding, [...this.rootsLandedMetaHashes]);
-    this.rootsLandedAssignmentRows = this.liveAssignmentRows();
-    this.rootsDirtyMetaFiles.clear();
-    this.rootsAssignmentsDirty = false;
-    this.compositionRootsLanded += 1;
-    this.compositionRootLands.push({ landing: this.compositionRootsLanded, attempts });
-    this.notifyReadinessIfFlipped();
-  }
-
-  /**
-   * "Which composition roots include class X" -- a cross of the three inputs:
-   * the root's own Python MRO (including same-named classes in several files),
-   * or the mixin (Parent / interfaces / components) roster declared by the
-   * root's .def, hits X.
-   * Returned in composition root derivation order (the entities.xml entity
-   * order comes first).
+   * "Which composition roots include class X" delegate: body in
+   * pythonCompositionRoots.ts (rootsContaining(index, className)).
    */
   async rootsContaining(className: string): Promise<string[]> {
-    await this.ensureCompositionRoots();
-    const map = this.rootsMap;
-    if (!map) {
-      return [];
-    }
-    const hits: string[] = [];
-    for (const rootName of map.roots) {
-      // 根名经当前赋值桥归一(与 resolveSelfMethodResolution ② 同口径:
-      // SWR stale 快照的根名可能停留在 implementedBy 实例符号,经现行桥
-      // 映到类名后照常收录)
-      const root = this.resolveRootClassName(rootName);
-      if (root === className || rootName === className) {
-        hits.push(root);
-        continue;
-      }
-      if (this.byName.has(root)) {
-        const contains = (this.byName.get(root) ?? []).some(cls =>
-          this.mroClasses(cls).some(base => base.name === className));
-        if (contains) {
-          hits.push(root);
-          continue;
-        }
-      }
-      if ((map.defMixins.get(rootName) ?? map.defMixins.get(root) ?? []).includes(className)) {
-        hits.push(root);
-      }
-    }
-    return hits;
+    return pythonCompositionRootsContaining(this, className);
   }
 
   /**
-   * The whole-store knowledge entry point (APIs that must use a whole-repo
-   * criterion -- class-name enumeration / MRO / descendants -- wait here).
-   * Since PR5 the scan body advances in the scheduler's background: discovery =
-   * a keyed initial-scan task, parsing = chunked full-reindex background tasks
-   * (subject to interactive throttling); a failure does not cache a "scanned"
-   * illusion -- once scanPromise is cleared, the next call re-coordinates (the
-   * same semantics as before the fix).
-   * Single-flight guard: only one runScheduledScan instance is allowed per
-   * generation -- concurrent calls share the same scanPromise, and the
-   * terminal state (success records the completed generation / failure clears
-   * it) is written back by that single instance, never overwriting each other.
+   * Whole-store scan single-flight delegate: body in pythonScanEngine.ts
+   * (ensureScanned(index)). Public = the facade's own query faces
+   * (scheduleBackgroundScan / waitForInitialScan / findClassesByName ...)
+   * and the composition-roots module both call it.
    */
-  private scanCompletedGeneration = -1;
-
-  private async ensureScanned(): Promise<void> {
-    // KR-AUD-28: give a booked disk reload a *bounded* head start, then carry on.
-    // The old unconditional `Promise.all(reloads).then(() => this.ensureScanned())`
-    // made every query wait for every close reload and re-entered itself while
-    // the reload was still pending -- an Alt+<- round trip could park F12 for
-    // seconds until the reload drained, with the queued requests then bursting
-    // at once. The reload keeps converging in the background; a later query
-    // sees its result.
-    // IDXRECON-13: close-reload bookkeeping = the scheduler's keyed reload:*
-    // singletons (in-flight only). The bounded wait is unchanged: the reload
-    // converges in the background and a later query sees its result.
-    {
-      const reloads = this.scheduler.inflightKeys('reload:');
-      if (reloads.length > 0) {
-        await raceWithBudget('close-reload:query',
-          Promise.all(reloads).then(() => true),
-          PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS);
-      }
-    }
-    if (this.scanCompletedGeneration === this.scanGeneration) {
-      // The scan generation is complete, but files left behind by a failed chunk may still be pending: retry them in a targeted way (no whole-repo rescan)
-      this.schedulePendingScanRetry();
-      return Promise.resolve();
-    }
-    if (!this.scanPromise) {
-      const generation = this.scanGeneration;
-      this.scanPromise = this.runScheduledScan(generation)
-        .then(() => {
-          if (generation === this.scanGeneration) {
-            this.scanCompletedGeneration = generation;
-            this.notifyReadinessIfFlipped();
-          }
-        }, () => undefined)
-        .finally(() => {
-          if (generation === this.scanGeneration) {
-            this.scanPromise = null;
-          }
-        });
-    }
-    return this.scanPromise;
+  async ensureScanned(): Promise<void> {
+    return pythonScanEngineEnsureScanned(this);
   }
 
-  /**
-   * Targeted fill-up parse for files left behind by a chunk cancellation /
-   * failure and for files whose parse failed (old index kept): one small
-   * background chunk that re-runs loadFile per file, advancing a bounded retry
-   * (MAX_SCAN_RETRY_ATTEMPTS times) on its real commit result
-   * (false = nothing committed this round), so a permanently unreadable file is
-   * not retried forever; if the whole chunk is cancelled again the registration
-   * is kept and the next query tries again.
-   */
+  /** Targeted pending-retry fill-up delegate: body in pythonScanEngine.ts (test face). */
   private schedulePendingScanRetry(): void {
-    if (this.pendingScanRetries.size === 0) { return; }
-    // NAV-BURST-001: honour the backoff booked by a previous failing round
-    if (Date.now() < this.scanRetryNotBefore) { return; }
-    // IDXRECON-13: retry/load de-duplication is the scheduler's keyed singleton
-    // table -- `retry:<file>` / `load:<file>` keys replace the old in-flight
-    // boolean guard and the staged-requests Map. Re-entrant scheduling merges
-    // into the in-flight singleton (and an enqueue-level same-file same-version
-    // load merges too); a merged/cancelled task does not run its body, so its
-    // round is neutral -- the registration is kept and a later query retries
-    // (no failure counted for work that never ran).
-    //
-    // NAV-BURST-001: one single-file task per file instead of one monolithic
-    // full-reindex chunk -- the scheduler is single-concurrency and never
-    // preempts a running task, so a monolithic chunk blocked every F12 of a
-    // rapid round-trip burst until all pending files were reloaded.
-    //
-    // Commit result per file: the registry holds both chunk-left-behind files
-    // and files whose parse failed while the old index survived -- the latter
-    // always has a fileCache value, so "present in the table" is not success;
-    // only this retry really committing content counts.
-    for (const file of [...this.pendingScanRetries.keys()]) {
-      void this.scheduler
-        .ensureTask(`retry:${file}`, () => ({
-          kind: 'single-file-update',
-          priority: IndexTaskPriority.BackgroundFull,
-          filePath: file,
-          version: this.revisions.get(file) ?? 0,
-          run: async () => {
-            const committed = await this.loadFile(file, -1);
-            if (committed) {
-              this.pendingScanRetries.delete(file);
-              return;
-            }
-            const attempts = (this.pendingScanRetries.get(file) ?? 1) + 1;
-            if (attempts >= MAX_SCAN_RETRY_ATTEMPTS) {
-              this.pendingScanRetries.delete(file);
-              jumpLog('info', () =>
-                `py 待补解析重试 ${MAX_SCAN_RETRY_ATTEMPTS} 次仍未成功,放弃: ${file}`);
-            } else {
-              this.pendingScanRetries.set(file, attempts);
-              this.scanRetryNotBefore = Date.now() + PythonClassIndex.SCAN_RETRY_BACKOFF_MS * attempts;
-            }
-          }
-        }), { transient: true })
-        .catch(() => undefined); // cancelled / stale-dropped: keep the registration, a later query retries
-    }
+    pythonScanEngineSchedulePendingScanRetry(this);
   }
 
-  private async runScheduledScan(scanGeneration: number): Promise<void> {
-    const scanMetrics = startLanguageServiceOperation('python-index-scan', {
-      indexGeneration: this.generation
-    });
-    const scanTimer = jumpTimeStart();
-    try {
-      const files = await this.ensureDiscovered(scanGeneration);
-      // Read / parse counts follow the "number of files attempted to be
-      // processed" criterion: loadFile internally reuses an open buffer and
-      // falls back on a read failure, and the precise read / parse split is
-      // carried separately by the document-parse event.
-      scanMetrics.countFileDiscovery(files.length);
-      // ③ The cross-file ordering baseline for reverse candidates: the
-      // discovery order is marked here (a first sight is not re-sorted). Chunked
-      // loading is Promise.all concurrency, so completion order flips with IO
-      // timing, and on-demand preloading is readdir order -- only the discovery
-      // order is the stable criterion for candidate order (the root cause of the
-      // CI 40470720225 red case).
-      for (const uri of files) { this.noteFileOrder(uri.fsPath); }
-      // SCAN-RESUME-001: checkpoint resume -- read the checkpoint into an
-      // adoption plan and clear the field (the plan lives in memory).
-      // Files with a matching fingerprint (mtimeMs+size) are adopted directly
-      // (the direct-take path, isomorphic with disk-cache restore); drift / new
-      // files / a missing checkpoint are scanned as usual. Adoption and actual
-      // scanning both go through the same chunk-commit face, and the query face's
-      // loading/partial criterion is unchanged (a half-finished index does not
-      // serve outside prematurely).
-      const filePaths = files.map(uri => uri.fsPath);
-      // SCAN-RESUME-002: the async resume path -- the checkpoint read (one readFileSync +
-      // JSON.parse per chunk) and the per-file fingerprint stat loop both yield to the host
-      // between iterations. The sync face of the same work (loadResumePlan) blocked the event
-      // loop for the whole checkpoint+stat duration on slow-disk machines (user incident
-      // 2026-12-25: ~90s watchdog delay -> live lint / codeAction watchdogs past budget ->
-      // Core degraded circuit tripped on parsing the repo itself).
-      const resume = this.scanProgress ? await this.scanProgress.loadResumePlanAsync(filePaths) : null;
-      const adoptedEntries = resume ? [...resume.adopt.values()] : [];
-      const scanFiles = resume ? resume.scan : filePaths;
-      this.lastScanResumeStats = { adopted: adoptedEntries.length, scanned: scanFiles.length };
-      scanMetrics.countFileRead(scanFiles.length);
-      scanMetrics.countFileParse(scanFiles.length);
-      // WARM-VISIBILITY-004 blade B: a python full-scan start line + chunk-level
-      // throttled progress, going into the unified "KBEngine Index" channel
-      // (always on; progress lines reuse scanStageProgress's dual-gate
-      // throttling); ENGINE-LIB-SCAN-005 blade 2: the exclusion face appears in
-      // the line (the task brief's "scope changes are auditable")
-      const engineExcludedRoots = resolveEngineSubtreeExclusions().length;
-      // The scan roots appear in the line (the 2026-11-23 two-stage order,
-      // auditable scope): from the roots in the line the user can tell "whether
-      // scripts or the whole workspace tree was scanned", instead of
-      // back-inferring from symptoms.
-      const scanRootsLabel = getIndexScanRoots()
-        .map(root => root.replace(/\\/g, '/'))
-        .join(', ');
-      indexLog('python-index',
-        `python 类索引全扫开始:${files.length} 个文件,根=[${scanRootsLabel}](断点采纳 ${adoptedEntries.length}/实扫 ${scanFiles.length}${engineExcludedRoots > 0 ? `/已剔引擎仓子树 ${engineExcludedRoots} 处` : ''})`);
-      const pyProgress = createScanStageProgressReporter({
-        label: 'python 类索引',
-        total: files.length,
-        report: detail => {
-          indexLog('python-index', detail);
-          // A warm-up waiter is attached: mirror the same detail to the status bar message (the class index enters the status bar)
-          this.scanDetailSink?.(detail);
-        }
-      });
-      // Chunked enqueue: one background task per chunk, and between chunks the
-      // scheduler may preempt with interactive tasks (RequestLocal single-file
-      // parses / current-file updates), so the full scan no longer monopolizes
-      // the main thread.
-      const batches: string[][] = [];
-      const handles = [];
-      if (adoptedEntries.length > 0) {
-        // Adoption pseudo-chunk: checkpoint entries restored to Maps go through
-        // commitParsedFile (no re-read, no re-parse).
-        // It is also booked as a chunk: if the task is cancelled / fails, this
-        // batch of files follows the same failedFiles -> pending-retry criterion.
-        const adoptedPaths = adoptedEntries.map(entry => entry.path);
-        batches.push(adoptedPaths);
-        handles.push(this.scheduler.enqueue({
-          kind: 'full-reindex',
-          priority: IndexTaskPriority.BackgroundFull,
-          run: async () => {
-            // Invalidated generation change: a stale chunk is dropped outright (an old generation's results must not overwrite the new generation's state)
-            if (scanGeneration !== this.scanGeneration) { return; }
-            for (let i = 0; i < adoptedEntries.length; i += 1) {
-              const entry = adoptedEntries[i];
-              this.commitParsedFile(
-                entry.path, restoreSerializedParsedPythonFile(entry.parsed), entry.version, 0);
-              if ((i + 1) % 32 === 0) {
-                // yield to the host between commit batches: the restore is a
-                // synchronous Map rebuild per file, hundreds of them back to
-                // back would hold the event loop again (SCAN-RESUME-002)
-                await new Promise<void>(resolve => setImmediate(resolve));
-              }
-            }
-            pyProgress.step(adoptedEntries.length);
-            jumpLog('info', () =>
-              `py 全扫断点恢复:采纳 ${adoptedEntries.length} 个文件(直取,不重读不重解析)`);
-            indexLog('python-index',
-              `py 全扫断点恢复:采纳 ${adoptedEntries.length} 个文件(直取,不重读不重解析)`);
-          }
-        }));
-      }
-      for (let offset = 0; offset < scanFiles.length; offset += SCAN_CHUNK_SIZE) {
-        const batch = scanFiles.slice(offset, offset + SCAN_CHUNK_SIZE);
-        const chunkIndex = batches.length;
-        batches.push(batch);
-        handles.push(this.scheduler.enqueue({
-          kind: 'full-reindex',
-          priority: IndexTaskPriority.BackgroundFull,
-          run: async () => {
-            // Invalidated generation change: a stale chunk is dropped outright (an old generation's results must not overwrite the new generation's state)
-            if (scanGeneration !== this.scanGeneration) { return; }
-            // ENGINE-LIB-SCAN-005 blade 4: yield to the interactive cooldown
-            // window -- when the beacon was just refreshed (an interactive task
-            // in flight or just finished), first wait out the window before
-            // parsing this chunk (the same beacon source as FREEZE blade 1b, the
-            // same decision shape as defaultMirrorYield), so the background
-            // occupation yields to interactive work.
-            const yieldMs = scanChunkYieldDelayMs(performance.now(), interactiveActivityBeacon.lastAt);
-            if (yieldMs > 0) {
-              await new Promise<void>(resolve => setTimeout(resolve, yieldMs));
-            }
-            const unmarkReading = this.scheduler.markReading(batch);
-            const results = await Promise.all(batch.map(file =>
-              this.loadFile(file, -1).then(committed => (committed ? file : null), () => null)))
-              .finally(unmarkReading);
-            pyProgress.step(results.filter(file => file !== null).length);
-            // SCAN-RESUME-001: this chunk's committed files land in the
-            // checkpoint (the fingerprint is stat-ed against the disk; a write
-            // failure is silent, the checkpoint is only an accelerator); nothing
-            // lands after a generation change (old-generation entries must not
-            // mix into a new round's checkpoint)
-            if (this.scanProgress && scanGeneration === this.scanGeneration) {
-              const commits: ScanChunkCommit[] = [];
-              for (const file of results) {
-                if (file === null) { continue; }
-                const cached = this.fileCache.get(file);
-                if (cached) {
-                  commits.push({ path: file, version: cached.version, parsed: cached.parsed });
-                }
-              }
-              this.scanProgress.recordChunk(chunkIndex, commits);
-            }
-          }
-        }));
-      }
-      // Collect per-chunk terminal states: a cancelled / failed chunk no longer
-      // has its rejection swallowed one by one while the generation is still
-      // marked complete -- that would leave this batch of files (at most
-      // SCAN_CHUNK_SIZE per chunk) permanently absent without ever being
-      // parsed and with no later retry.
-      const outcomes = await Promise.all(
-        handles.map(handle => handle.wait.then(() => 'completed', () => 'failed' as const))
-      );
-      if (scanGeneration !== this.scanGeneration) {
-        scanMetrics.end('cancelled');
-        return;
-      }
-      const failedFiles = batches.flatMap((batch, index) =>
-        outcomes[index] === 'completed' ? [] : batch);
-      if (failedFiles.length > 0) {
-        for (const file of failedFiles) {
-          if (!this.fileCache.has(file)) { this.pendingScanRetries.set(file, 1); }
-        }
-        jumpLog('info', () =>
-          `py 全扫有 ${failedFiles.length} 个文件未随分块解析,已登记待补(后续查询定向重试)`);
-        indexLog('python-index',
-          `py 全扫有 ${failedFiles.length} 个文件未随分块解析,已登记待补(后续查询定向重试)`);
-      } else {
-        // No failed chunks this round: clear the table of pending files that
-        // this round's full pass covered. With RESP-002, discovery no longer
-        // occupies a scheduler execution slot, so on-demand fill-up and the full
-        // scan's wrap-up can run concurrently -- entries registered but not in
-        // this round's discovery set were registered on demand during the scan
-        // and are not covered by this round, so they must not be deleted by
-        // mistake.
-        const covered = new Set(filePaths);
-        for (const file of [...this.pendingScanRetries.keys()]) {
-          if (covered.has(file)) { this.pendingScanRetries.delete(file); }
-        }
-        // SCAN-RESUME-001: a zero-failure full wrap-up -- the checkpoint's
-        // mission is done, clear the field (a partial failure / cancellation does
-        // not complete: the recorded chunks stay on disk and the next round
-        // resumes from the checkpoint)
-        this.scanProgress?.complete();
-      }
-      jumpLog('info', () =>
-        `py 全仓索引完成 ${files.length} 个文件(断点采纳 ${adoptedEntries.length}/实扫 ${scanFiles.length})`
-        + ` → 类 ${this.byName.size} 个,${scanTimer()}ms(调度器分块后台执行)`);
-      pyProgress.finish();
-      // WARM-VISIBILITY-004 blade B: the completion line is mirrored into the unified channel (the timing reads the same segment's wall clock)
-      indexLog('python-index', () =>
-        `py 全仓索引完成 ${files.length} 个文件(断点采纳 ${adoptedEntries.length}/实扫 ${scanFiles.length})`
-        + ` → 类 ${this.byName.size} 个`);
-      scanMetrics.end('ok');
-    } catch (error) {
-      scanMetrics.end('error');
-      // A scan failure does not block jumping, but ensureScanned's single-flight
-      // guard must sense it: after the rethrow the completed generation is not
-      // booked and scanPromise is cleared, so the next call re-coordinates (the
-      // same pre-fix semantics of "a failure does not cache a scanned
-      // illusion").
-      if (scanGeneration === this.scanGeneration) { throw error; }
-    }
+  /** Generation-keyed discovery delegate: body in pythonScanEngine.ts (ensureDiscovered(index, generation)); monkey-patch face for tests. */
+  async ensureDiscovered(scanGeneration: number): Promise<vscode.Uri[]> {
+    return pythonScanEngineEnsureDiscovered(this, scanGeneration);
   }
 
-  /**
-   * File discovery (an in-class, generation-keyed single flight) serves only the
-   * background full scan; known files a request needs are filled in on demand,
-   * targeted by path. A same-generation cache is reused directly; a generation
-   * change or a failure allows re-discovery.
-   *
-   * RESP-002: discovery does not go through the scheduler -- when the single
-   * concurrency execution slot is held by the await of a repo-wide findFiles,
-   * RequestLocal known-path fill-ups are also forced to queue (asynchronous
-   * disk scanning yields the JS event loop but not the scheduler execution
-   * slot; during a slow external directory / unfinished findFiles,
-   * high-priority tasks stay queued). Once the discovery wait is separated
-   * from interactive execution, chunked parsing still goes through the
-   * scheduler and interactive tasks may preempt between chunks.
-   */
-  private async ensureDiscovered(scanGeneration: number): Promise<vscode.Uri[]> {
-    if (this.discoveredFiles && this.discoveredGeneration === scanGeneration) {
-      return this.discoveredFiles;
-    }
-    if (!this.discoveredInFlight || this.discoveredInFlight.generation !== scanGeneration) {
-      this.discoveredInFlight = {
-        generation: scanGeneration,
-        promise: (async () => {
-          // ENGINE-LIB-SCAN-005 blade 1: the engine repo's Python standard
-          // library mirror (kbe/scripts/common/Lib) is pruned out of business
-          // scanning by path shape -- post-filtering the workspace glob results
-          // + pruning the external-root traversal.
-          // The anchor root goes first (the 2026-11-23 two-stage order): when
-          // configuration / derivation / folder top level are all absent, the
-          // scripts root is located by the engine's default layout, and the bare
-          // workspace glob fallback is no longer triggered.
-          await ensureAnchorScanRoot().catch(() => null);
-          const files = await findFilesAcrossRoots(
-            '**/*.py',
-            PY_SCAN_EXCLUDE,
-            undefined,
-            fsPath => !isEnginePythonLibPath(fsPath)
-          );
-          // Generation-change guard: a late old-generation discovery does not
-          // land in the cache (scanGeneration has advanced; the result is
-          // irrelevant; the next call re-discovers per the new generation).
-          if (scanGeneration === this.scanGeneration) {
-            this.discoveredFiles = files;
-            this.discoveredGeneration = scanGeneration;
-          }
-        })()
-      };
-    }
-    const flight = this.discoveredInFlight;
-    try {
-      await flight.promise;
-    } catch (error) {
-      // A failure does not cache a "discovered" illusion (the same criterion as
-      // a first-scan failure): a same-generation error is rethrown for the
-      // first scan to book; a generation-change error is silent (the result is
-      // already irrelevant, the new generation's single flight has taken over).
-      if (scanGeneration === this.scanGeneration) { throw error; }
-    } finally {
-      if (this.discoveredInFlight === flight) { this.discoveredInFlight = null; }
-    }
-    return this.discoveredFiles ?? [];
+  /** On-demand load delegate: body in pythonScanEngine.ts (test face). */
+  loadFileOnDemand(filePath: string): Promise<void> {
+    return pythonScanEngineLoadFileOnDemand(this, filePath);
   }
 
-  /**
-   * IDXRECON-14: the target file of an interactive request is parsed in place
-   * instead of queueing behind the scan backlog. The scheduler is
-   * single-concurrency and never preempts a running task, so on-demand loads
-   * only run between background chunks; under a 2k-file re-scan every F12
-   * spent its whole stage budget (250ms, recorded as a stage:target-file
-   * timeout) waiting for a slot. The read+parse is pure CPU on a tiny file
-   * (no IO wait), so running it directly neither starves nor reorders the
-   * scan: the one cost is that it delays the running chunk's pump by the parse
-   * time. The scheduler's load:<file> singleton is drained before the direct
-   * path, so no stale queued load later re-commits the file.
-   */
-  private async loadFileNow(filePath: string): Promise<void> {
-    if (this.fileCache.has(filePath)) { return; }
-    // A running chunk is reading this file right now: queue behind it instead.
-    if (this.scheduler.isReading(filePath)) { return this.loadFileOnDemand(filePath); }
-    this.scheduler.cancelKeyed(`load:${filePath}`, 'direct-load');
-    await this.loadFile(filePath, -1).catch(() => undefined);
+  /** In-place interactive load delegate: body in pythonScanEngine.ts. */
+  loadFileNow(filePath: string): Promise<void> {
+    return pythonScanEngineLoadFileNow(this, filePath);
   }
 
-  /**
-   * On-demand single-file parse of the files a request needs (②): enqueued at
-   * RequestLocal priority, ahead of the background full chunks; concurrent
-   * requests for the same file merge into one queue entry (the scheduler merges
-   * the same version + local de-duplication).
-   */
-  private loadFileOnDemand(filePath: string): Promise<void> {
-    if (this.fileCache.has(filePath)) {
-      return Promise.resolve();
-    }
-    // IDXRECON-13: in-flight de-duplication lives in the scheduler's keyed
-    // table (one job per key), not an ad-hoc Map<path, Promise>. The key starts
-    // with 'load:' so removeRoot/invalidate bulk cleanup can cancel queued
-    // loads under a root through cancelKeyed('load:').
-    return this.scheduler
-      .ensureTask(`load:${filePath}`, () => ({
-        kind: 'single-file-update',
-        priority: IndexTaskPriority.RequestLocal,
-        filePath,
-        version: this.revisions.get(filePath) ?? 0,
-        run: async () => { await this.loadFile(filePath, -1); }
-      }), { transient: true })
-      .catch(() => undefined);
-  }
-
-  /**
-   * Definition request pre-staging (②): fill the index with the files this
-   * request may need -- ① the query file itself; ② the module candidate paths
-   * of its imports (the same criterion as resolveSymbol); ③ same-directory
-   * sibling .py files (implicit nearby references; the cap prevents reading a
-   * large directory in full).
-   * Candidates are filled in import search order, then in same-directory
-   * filename order; the whole path only needs known paths.
-   * Everything goes through RequestLocal single-file tasks, with no wait for
-   * the whole-repo discovery.
-   */
-  /**
-   * INDEX-READY-FASTPATH 的完备性核对:目标已入缓存且扫描已收敛时,列出
-   * 「扫描快照里应该有、但现在没入缓存」的候选(import 候选 + 同目录邻接,
-   * 与 stageRequestFiles 正常路径同一清单)。空 = 确无可补,才可整体跳过;
-   * 非空 = 扫描发现之后外部新建/被 invalidate 摘掉的文件,须走补齐路径。
-   * 读目录失败(目录被删)返回 null = 无法判定,视为可跳过(维持旧 fastpath
-   * 语义,不因目录问题强行走全程)。
-   */
-  private async stageMissingCandidates(filePath: string): Promise<string[] | null> {
-    const missing: string[] = [];
-    try {
-      const cached = this.fileCache.get(filePath);
-      const seenTargets = new Set<string>();
-      for (const binding of cached?.parsed.imports?.values() ?? []) {
-        for (const target of this.importModuleCandidates(filePath, binding.module)) {
-          if (seenTargets.has(target)) { continue; }
-          seenTargets.add(target);
-          if (!this.fileCache.has(target)) { missing.push(target); }
-        }
-      }
-      const dir = path.dirname(filePath);
-      const siblings = (await fs.promises.readdir(dir))
-        .filter(name => name.toLowerCase().endsWith('.py')).sort();
-      for (const sibling of siblings.slice(0, 64)) {
-        const target = path.join(dir, sibling);
-        if (!this.fileCache.has(target) && !seenTargets.has(target)) { missing.push(target); }
-      }
-    } catch {
-      return null;
-    }
-    return missing;
-  }
-
+  /** Definition-request staging delegate: body in pythonScanEngine.ts. */
   private async stageRequestFiles(filePath: string, token?: vscode.CancellationToken): Promise<void> {
-    if (token?.isCancellationRequested) { return; }
-    const stageStartedAt = Date.now();
-    const base = path.basename(filePath);
-    // INDEX-READY-FASTPATH: when the scan has converged and the target file is
-    // already indexed, imports/siblings were filled by that very scan -- there
-    // is nothing to stage. Re-walking them on every F12 (and re-logging "进入")
-    // was pure churn that queued redundant work in front of the next query.
-    // 2026-12-10 修正:「扫描已填充」只覆盖扫描发现快照里的文件——扫描之后
-    // 外部新建的邻接 .py(未入 fileCache)不在其中,而 invalidate 对未入索引
-    // .py 是显式 no-op(create/change 通知不得重启扫描),fastpath 直接跳过
-    // 就永远看不见它(红例:pythonMixinNavigation「新文件入索引」臂)。跳过前
-    // 先核对 import 候选/同目录邻接确实都已入缓存,缺一个就照常补齐。
-    if (this.scanCompletedGeneration === this.scanGeneration &&
-        this.fileCache.has(filePath)) {
-      const missing = await this.stageMissingCandidates(filePath);
-      if (missing === null || missing.length === 0) {
-        jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
-        return;
-      }
-      jumpLog('debug', () =>
-        `按需解析进入 ${base} (索引已收敛但有未入索引邻接 ${missing.length} 个: ${missing.slice(0, 4).map(item => path.basename(item)).join(', ')})`);
-    }
-    jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${PythonClassIndex.REQUEST_STAGE_BUDGET_MS}ms)`);
-    // Alt+<- may close a document while a follow-up F12 is already in flight.
-    // A dirty close books a disk reload that first strips this file from the
-    // class index; loading it on demand in parallel would race that reload and
-    // can leave the runtime class missing for the second jump. Wait for the
-    // booked reload before deciding the file is cacheable.
-    const closeReloads = this.scheduler.inflightExact(`reload:${filePath}`);
-    if (closeReloads.length > 0) {
-      jumpLog('debug', () => `按需解析等待关闭重载(有上限): ${base}`);
-      await raceWithBudget('stage:close-reload',
-        Promise.all(closeReloads).then(() => true),
-        PythonClassIndex.CLOSE_RELOAD_QUERY_BUDGET_MS, token);
-      if (token?.isCancellationRequested) { return; }
-    }
-    // Phase 1: the target file. On budget expiry continue with whatever is cached;
-    // the queued load is not cancelled and converges in the background.
-    if (!this.fileCache.has(filePath)) {
-      // IDXRECON-14: the target is what this press is waiting on; parsing it
-      // directly avoids the scan queue (see loadFileNow).
-      await raceWithBudget('stage:target-file',
-        this.loadFileNow(filePath).then(() => true),
-        PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
-    }
-    if (token?.isCancellationRequested) { return; }
-    jumpLog('debug', () => `按需解析目标文件 ${base} ${Date.now() - stageStartedAt}ms cached=${this.fileCache.has(filePath)}`);
-    const cached = this.fileCache.get(filePath);
-    if (!cached) {
-      jumpLog('debug', () => `按需解析目标文件不可读, 降级为 miss: ${base}`);
-      return; // the file is unreadable: later resolution degrades to a miss
-    }
-    // Audit finding (:183): import-derived candidates are real dependencies and
-    // must not be cut at 64 in order -- the cut would silently skip the real
-    // dependencies later in a file with many imports, and the first jump query
-    // would miss. Import candidates are filled in full; the sibling-directory
-    // candidates keep their cap (preventing a full read of a large directory, an
-    // explicit criterion rather than a silent dependency drop).
-    const importTargets: string[] = [];
-    const seenTargets = new Set<string>();
-    for (const binding of cached.parsed.imports?.values() ?? []) {
-      // Staging every theoretical root candidate made each import fan out to
-      // dozens of failed reads (especially in shallow temp/demo workspaces),
-      // exhausting the interactive budget before late real imports were read.
-      // Keep every cached/on-disk candidate in resolver order: KBEngine script
-      // roots may intentionally expose the same module name in more than one
-      // context, while nonexistent probes are not useful staging work.
-      for (const target of this.importModuleCandidates(filePath, binding.module)) {
-        if (seenTargets.has(target) ||
-            (!this.fileCache.has(target) && !fs.existsSync(target))) { continue; }
-        seenTargets.add(target);
-        importTargets.push(target);
-      }
-    }
-    // Phase 2: import dependencies, bounded overall (not per batch -- a file
-    // with hundreds of imports must not hold F12 for hundreds of budgets).
-    const missingImports = importTargets.filter(target => !this.fileCache.has(target));
-    if (missingImports.length > 0) {
-      // IDXRECON-14: the imports this file names are as important as the file
-      // itself, so the interactive request parses them in place too (siblings
-      // below stay queued: they are a heuristic pre-fill, not a dependency).
-      // Unknown candidates (staging probes that do not exist) cost a stat and
-      // are skipped, so a batch that only skips never waits for the scan slot.
-      const loadImports = async (): Promise<void> => {
-        // The candidate list is uncapped for correctness, but loading it in
-        // groups of eight made a moderate 80-import file exceed the interactive
-        // staging budget on Windows. Keep concurrency bounded while avoiding
-        // excessive sequential waves.
-        const batchSize = 128;
-        for (let offset = 0; offset < missingImports.length; offset += batchSize) {
-          const batch: Promise<void>[] = [];
-          const batchEnd = Math.min(offset + batchSize, missingImports.length);
-          for (let index = offset; index < batchEnd; index += 1) {
-            if (token?.isCancellationRequested) { return; }
-            batch.push(this.loadFileNow(missingImports[index]));
-          }
-          await Promise.all(batch);
-        }
-      };
-      await raceWithBudget('stage:imports',
-        loadImports().then(() => true),
-        PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
-    }
-    if (token?.isCancellationRequested) { return; }
-    jumpLog('debug', () => `按需解析 import ${base} ${Date.now() - stageStartedAt}ms targets=${importTargets.length}`);
-    // Phase 3: sibling files, bounded overall; the queued loads still converge.
-    try {
-      const dir = path.dirname(filePath);
-      const siblings = (await fs.promises.readdir(dir))
-        .filter(name => name.toLowerCase().endsWith('.py')).sort();
-      const missingSiblings = siblings.slice(0, 64)
-        .map(sibling => path.join(dir, sibling))
-        .filter(target => !this.fileCache.has(target) && !seenTargets.has(target));
-      if (missingSiblings.length > 0) {
-        const loadSiblings = async (): Promise<void> => {
-          for (let offset = 0; offset < missingSiblings.length; offset += 8) {
-            if (token?.isCancellationRequested) { return; }
-            await Promise.all(missingSiblings.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
-          }
-        };
-        await raceWithBudget('stage:siblings',
-          loadSiblings().then(() => true),
-          PythonClassIndex.REQUEST_STAGE_BUDGET_MS, token);
-      }
-    } catch {
-      // The directory cannot be listed (deleted / no permission): degrade to a miss
-    }
-    jumpLog('debug', () => `按需解析结束 ${base} ${Date.now() - stageStartedAt}ms`);
+    return pythonScanEngineStageRequestFiles(this, filePath, token);
   }
 
-  /**
-   * Fill in files by name at a fixed point (②'s backstop): under the
-   * conventional one-class-per-file layout, when a resolution misses, a
-   * same-name-as-class glob (star star slash &lt;ClassName&gt;.py) fills in the
-   * candidate files and retries once -- the cost is one targeted discovery, not
-   * a whole-repo scan.
-   */
+  /** Class-name backstop fill-up delegate: body in pythonScanEngine.ts. */
   private async stageClassNameFiles(names: string[], token?: vscode.CancellationToken): Promise<void> {
-    if (token?.isCancellationRequested) { return; }
-    const unique = [...new Set(names.filter(name => /^[A-Za-z_]\w*$/.test(name)))].slice(0, 8);
-    const discovered = await Promise.all(unique.map(async name => {
-      try {
-        return await findFilesAcrossRoots(
-          `**/${name}.py`,
-          PY_SCAN_EXCLUDE,
-          token,
-          fsPath => !isEnginePythonLibPath(fsPath)
-        );
-      } catch {
-        return [];
-      }
-    }));
-    if (token?.isCancellationRequested) { return; }
-    const missing = discovered.flat().map(uri => uri.fsPath)
-      .filter(target => !this.fileCache.has(target)).slice(0, 16);
-    for (let offset = 0; offset < missing.length; offset += 8) {
-      if (token?.isCancellationRequested) { return; }
-      await Promise.all(missing.slice(offset, offset + 8).map(target => this.loadFileOnDemand(target)));
-    }
+    return pythonScanEngineStageClassNameFiles(this, names, token);
   }
 
-  /** File discovery order mark: called synchronously only when the full scan's
-   * discovery list lands (preserving the first-sight order with no
-   * re-sorting) -- the load entry point must not record it: on-demand
-   * pre-staging (stageRequestFiles) uses readdir order, which would pollute
-   * the discovery order. */
-  private noteFileOrder(filePath: string): void {
-    if (!this.fileOrder.has(filePath)) {
-      this.fileOrder.set(filePath, this.nextFileOrder++);
-    }
-  }
-
-  private async loadFile(filePath: string, version: number): Promise<boolean> {
-    const revision = this.revisions.get(filePath) ?? 0;
-    this.revisions.set(filePath, revision);
-    // Read failures and parse failures are routed apart (audit finding: the two
-    // originally shared one catch, so a parse-thread crash would also delete
-    // the old class index of a file that still exists). Read failure = the file
-    // was deleted / is unreadable, so withdrawing the index is correct; parse
-    // failure = the content was read and the file is still on disk, so the old
-    // index must be kept and a pending retry registered.
-    // Return value: false = this attempt committed no content (pending retry,
-    // bounded); true = committed or a harmless early exit.
-    let open: Pick<vscode.TextDocument, 'fileName' | 'version' | 'getText'> | undefined;
-    let content: string;
-    try {
-      open = vscode.workspace.textDocuments?.find(doc => doc.fileName === filePath) ?? this.documents.get(filePath);
-      // 2026-11-24: the disk leg goes through the shared raw-text cache; a failure is thrown as-is, and the read-failure / parse-failure split is unchanged.
-      content = open
-        ? open.getText()
-        : (await getSharedFileTextCache().readThroughAsync(filePath, p => fs.promises.readFile(p, 'utf8'))).text;
-    } catch {
-      // A removed/unreadable file must not leave navigable stale classes.
-      // PR5: a file that never entered the index (a staging probe's candidate path
-      // does not exist etc.) only records its version and leaves the class set /
-      // MRO / composition roots alone -- otherwise the probing read would
-      // repeatedly wash away the derived state.
-      if ((this.revisions.get(filePath) ?? 0) === revision) {
-        const wasIndexed = this.fileCache.has(filePath);
-        if (wasIndexed) {
-          this.unindexFile(filePath, { invalidateNames: true }); this.fileCache.delete(filePath);
-          this.fileOrder.delete(filePath);
-          this.bumpMroFileEpoch(filePath);
-          this.generation += 1;
-          this.indexVersions.classes += 1;
-          this.indexVersions.mro += 1;
-          this.resetRoots('other', 'hard');
-        }
-      }
-      return false;
-    }
-    try {
-      if ((this.revisions.get(filePath) ?? 0) !== revision) { return true; }
-      await this.updateFileResponsive(filePath, content, open?.version ?? version, revision);
-      return true;
-    } catch {
-      // Parse failure (the parse thread crashed / was disabled / a postMessage
-      // exception): the file is still on disk, so the old class index is kept --
-      // deleting it would leave hover / jumping blank in whole sections until the
-      // worker recovers, and the file would be absent out of thin air until the
-      // next successful parse. A pending retry is registered (the same channel as a
-      // chunk failure, bounded at MAX_SCAN_RETRY_ATTEMPTS, with an existing
-      // count left unreset so repeated crashes cannot bypass the cap), and later
-      // queries fill it in through schedulePendingScanRetry.
-      if (!this.pendingScanRetries.has(filePath)) {
-        this.pendingScanRetries.set(filePath, 1);
-      }
-      jumpLog('info', () => `py 解析失败(保留旧索引,已登记待补重试): ${filePath}`);
-      return false;
-    }
-  }
-
-  /**
-   * The registration face for edit events (INDEX-DISCIPLINE-001 ② only trusts
-   * what landed on disk; the signature is kept for the existing call sites):
-   * - .def/.xml: dependency-graph invalidation as before (the def face is not a
-   *   python batch index and is outside this discipline face);
-   * - .py: **only the document identity is registered; no reindex is triggered** --
-   *   reindexing funnels uniformly into onFileChanged (saves / external disk
-   *   writes through the merger); buffer freshness for the query face (completion
-   *   / hover) is carried by on-demand parsing in syncDocumentParse /
-   *   asyncDocumentParse.
-   */
-  async onDocumentChanged(document: vscode.TextDocument): Promise<void> {
-    if (!/\.(py|def|xml)$/i.test(document.fileName)) { return; }
-    // IDE-DIA-003: a same version already in the cache is a zero-cost skip
-    // (after diagnostics' syncDocumentParse parses into the cache first, this
-    // debounced feed hits there, so each side no longer performs a full parse);
-    // only the version number counts -- the cached entry is the parse of that
-    // version's buffer and has nothing to do with the document object's
-    // identity; an unknown version (undefined) is never judged equal (a
-    // vacuous hit on an empty cache would swallow the first parse)
-    const cachedVersion = this.fileCache.get(document.fileName)?.version;
-    if (cachedVersion !== undefined && cachedVersion === document.version) { return; }
-    this.documents.set(document.fileName, document);
-    if (!document.fileName.toLowerCase().endsWith('.py')) {
-      this.generation += 1;
-      const plan = this.dependencyGraph.planInvalidation(document.fileName, 'change');
-      if (plan.invalidateFiles.includes(COMPOSITION_ROOTS_NODE)) {
-        this.resetRoots('metadata', 'soft', document.fileName);
-      }
-      return;
-    }
-    // py: only trust what landed on disk -- an edit event triggers zero reindexing (buffer queries go through the on-demand parse face).
+  /** Disk/parse load delegate: body in pythonScanEngine.ts (loadFile(index, ...)). */
+  async loadFile(filePath: string, version: number): Promise<boolean> {
+    return pythonScanEngineLoadFile(this, filePath, version);
   }
 
   /** Version-keyed read-only face: a parse result is given only on a cache hit
