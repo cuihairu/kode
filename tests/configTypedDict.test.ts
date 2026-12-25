@@ -196,23 +196,25 @@ describe('renderConfigShadowPyi(同目录影子桩)', () => {
     expect(pyi).toContain('GAME_XP: dict[int, Xp]');
   });
 
-  it('追加段置于源码之后,源码首行保持第一行(future/编码 cookie 位不破坏)', () => {
+  it('追加段置于源码之后,绑定声明在前(future/编码 cookie 位不破坏)', () => {
     const pyi = shadow(GAME_TABLES);
-    expect(pyi.split('\n')[0]).toBe('# -*- coding: utf-8 -*-');
+    // CFG-SHADOW-PYI-STUBPATH: the shadow is a pure interface projection —
+    // the source's comments (coding cookie) are dropped, bindings lead
+    expect(pyi.split('\n')[0]).not.toBe('');
     expect(pyi.indexOf('from typing import TypedDict')).toBeGreaterThan(pyi.indexOf('GAME_ITEMS: dict[int, Item]'));
     expect(pyi).toContain('class Item(TypedDict):');
     expect(pyi).toContain('    itemId: int');
     expect(pyi).toContain('class Global(TypedDict):');
   });
 
-  it('源码里的函数/类/其他语句逐字保留(影子桩不丢接口)', () => {
+  it('纯接口投影:签名保留,体/注释/其他语句丢弃(RED-LINE-NO-USER-CODE-MIRROR)', () => {
     const text = 'GAME_ITEMS = {1: {\'itemId\' : 1}}\nMAX = 99\n\ndef reload() -> int:\n    return 1\n\nclass Cfg:\n    pass\n';
     const pyi = shadow(text, 'scripts/config/X.py');
-    expect(pyi).toContain('MAX = 99');
-    expect(pyi).toContain('def reload() -> int:');
-    expect(pyi).toContain('    return 1');
+    expect(pyi).not.toContain('MAX = 99');
+    expect(pyi).toContain('def reload() -> int: ...');
+    expect(pyi).not.toContain('return 1');
     expect(pyi).toContain('class Cfg:');
-    expect(pyi).toContain('    pass');
+    expect(pyi).not.toContain('pass');
   });
 
   it('无 TypedDict → 空串(不落盘)', () => {

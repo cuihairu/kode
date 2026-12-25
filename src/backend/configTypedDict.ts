@@ -541,10 +541,38 @@ export function renderConfigTypedDictPyi(typedDicts: readonly ConfigTypedDict[])
   return [...header, '', ...imports, '', body.join('\n').trimEnd() + '\n'].join('\n');
 }
 
-/** One planned per-source shadow stub: a same-directory `<name>.pyi` (pure: no IO). */
+/**
+ * One planned per-source shadow stub (pure: no IO).
+ *
+ * CFG-SHADOW-PYI-STUBPATH (2026-12-25 user ruling — the third time this lane was
+ * challenged): the shadow `.pyi` no longer lands beside its source in the
+ * user's config directory. Two reasons forced the move:
+ *  1. user experience — `.pyi` files next to the config `.py` polluted search,
+ *     go-to-definition and the file tree (the very complaint that opened
+ *     CFG-SHADOW-PYI-EXCLUDE);
+ *  2. the red line (docs/red-lines.md) — the shadow text used to keep the
+ *     source's comments/functions/classes byte-identical, i.e. a copy of the
+ *     user's code sitting in a managed directory; landing it in the user's own
+ *     config dir made it visible, landing it in `.kbengine` would not. The
+ *     renderer is now a pure interface projection (see renderConfigShadowPyi)
+ *     and the landing moves to the managed stub path, where only derived
+ *     signatures are allowed.
+ * Landing: the workspace's pyright stubPath (`<managedDir>/stubs/_shared`,
+ * maintained by the process-configuration lane), module path mirrored —
+ * `data/config/shop.py` → `_shared/data/config/shop.pyi`. Verified under
+ * pyright 1.1.414 with `pyrightconfig.json` global `stubPath`: nested-module
+ * shadow resolution works (`from data.config.shop import GAME_ITEMS` →
+ * `dict[str, Item]`), priority stubPath → extraPaths → sibling.
+ */
 export interface ConfigShadowPyiPlan {
-  /** Workspace-relative posix path of the stub (source path with `.py` → `.pyi`). */
+  /**
+   * Legacy sibling path (source path with `.py` → `.pyi`, workspace-relative
+   * posix). No longer the landing target — kept for the module-name gate
+   * (`fileToImportModule`) and the one-time sweep of the old sibling artifacts.
+   */
   stubFile: string;
+  /** Stub-dir-relative posix path of the new landing (`data/config/shop.pyi`). */
+  moduleRelative: string;
   /** Full module text ready to write. */
   content: string;
 }
@@ -594,31 +622,36 @@ export function collectShadowPyiSources(
     if (content === '') {
       continue;
     }
-    plans.push({ stubFile: file.replace(/\.pyi?$/, '.pyi'), content });
+    plans.push({
+      stubFile: file.replace(/\.pyi?$/, '.pyi'),
+      moduleRelative: file.replace(/\\/g, '/').replace(/\.pyi?$/, '.pyi'),
+      content
+    });
   }
   return plans;
 }
 
 /**
- * Render one source's shadow `.pyi`: a standalone sibling of the source `.py`
- * that Pylance / pyright / pyrefly prefer over it for `from <mod> import …`.
+ * Render one source's shadow `.pyi` as a **pure interface projection**.
  *
- * Construction (all pyright-verified):
- * 1. the source text verbatim, with exactly two in-place transforms —
- *    import statements gain `as` re-exports (bare `from x import y` inside a
- *    `.pyi` is NOT re-exported), and a collected binding's literal is replaced
- *    by its declared type (`GAME_ITEMS: dict[int, Item]` / `GAME_GLOBAL: Global`)
- *    because the literal is the whole interface the checker would otherwise
- *    keep inferring as anonymous `dict[str, Unknown]`;
- * 2. an appended generated section: `TypedDict` import + the collected
- *    TypedDict classes (first-wins on same-name). Appended — never prepended —
- *    so a leading `from __future__ import …` / coding cookie keeps line 1;
- *    module-level forward references resolve regardless of order.
- *
- * Comments, functions, classes and every other statement stay byte-identical
- * (strings/comments blanked by maskPythonNonCode keep the raw slice aligned),
- * so no runtime-facing interface is lost. Returns '' when nothing is
- * emittable.
+ * RED-LINE-NO-USER-CODE-MIRROR (2026-12-25 user ruling): the old renderer kept
+ * the source's comments/functions/classes byte-identical — a copy of the user's
+ * code, which in a managed directory reads as a hidden upload. The projection
+ * now emits only what a type stub is *for* — the interface, nothing else:
+ *  - import statements gain `as` re-exports (a bare `from x import y` inside a
+ *    `.pyi` is NOT re-exported; a bare `import x` does not re-export either —
+ *    both pyright-verified);
+ *  - a collected binding's literal is replaced by its declared type
+ *    (`GAME_ITEMS: dict[int, Item]`) — the literal is the whole interface the
+ *    checker would otherwise keep inferring as anonymous `dict[str, Unknown]`;
+ *  - every `def` / `class` line is kept as a one-line signature (`def f(a): ...`
+ *    / `class C(Base):`) with the body, decorators and any trailing comment
+ *    dropped — signatures are the public interface face, the body never was;
+ *  - everything else (comments, strings, non-collected assignments, flow
+ *    statements, blank lines) is dropped.
+ * An appended generated section carries the `TypedDict` import and the
+ * collected TypedDict classes (first-wins on same-name). Returns '' when
+ * nothing is emittable.
  */
 export function renderConfigShadowPyi(
   typedDicts: readonly ConfigTypedDict[],
@@ -639,9 +672,44 @@ export function renderConfigShadowPyi(
     }
   }
 
+  /** Strip a trailing `#` comment (the mask blanks everything from `#` on). */
+  const stripTrailingComment = (srcLine: string, maskedLine: string): string => {
+    const hashAt = maskedLine.indexOf('#');
+    return hashAt >= 0 ? srcLine.slice(0, hashAt).trimEnd() : srcLine.trimEnd();
+  };
+
+  /**
+   * Offset of the signature-closing colon in a def/class line: the first
+   * `:` at bracket depth 0 scanning from `startIdx`. Everything after it on
+   * the same line is the body (single-line `def f(x): body`) and is dropped.
+   */
+  const signatureColonAt = (mLine: string, startIdx: number): number => {
+    let d = 0;
+    for (let i = startIdx; i < mLine.length; i += 1) {
+      const ch = mLine[i];
+      if ('([{'.includes(ch)) { d += 1; } else if (')]}'.includes(ch)) { d -= 1; } else if (ch === ':' && d === 0) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
   const outLines: string[] = [];
   let depth = 0;
   let skipping = false; // inside a replaced binding's multi-line literal: drop continuation lines
+  let signature: string[] | null = null; // collecting a multi-line def/class signature
+  const flushSignature = (): void => {
+    if (signature === null) {
+      return;
+    }
+    const oneLine = signature.join(' ').replace(/\s+/g, ' ').trim();
+    signature = null;
+    if (!oneLine) {
+      return;
+    }
+    // a `.pyi` signature body is exactly `...` for defs; classes close bare
+    outLines.push(/^\s*def\s/.test(oneLine) ? `${oneLine.replace(/:\s*$/, '')}: ...` : oneLine);
+  };
   for (let i = 0; i < sourceLines.length; i += 1) {
     const maskedLine = maskedLines[i];
     const srcLine = sourceLines[i];
@@ -654,10 +722,49 @@ export function renderConfigShadowPyi(
       }
       continue;
     }
+    if (signature !== null) {
+      // collecting a multi-line signature: keep only through the closing bracket
+      const cleaned = stripTrailingComment(srcLine, maskedLine);
+      if (cleaned.trim()) { signature.push(cleaned.trim()); }
+      depth = Math.max(0, depth + delta);
+      if (depth === 0 && /:\s*$/.test(cleaned)) { flushSignature(); }
+      continue;
+    }
+    // a signature opener only counts at module level (indent 0): class-body
+    // method signatures are not part of the `from <mod> import …` surface
+    if (/^(?:async\s+)?def\s|^class\s/.test(maskedLine)) {
+      const colon = signatureColonAt(maskedLine, 0);
+      const isClass = /^class\s/.test(maskedLine);
+      if (colon < 0) {
+        // multi-line signature: the def/class header continues below; the
+        // bracket delta of this line carries into the depth tracking
+        const first = stripTrailingComment(srcLine, maskedLine);
+        if (first.trim()) { signature = [first]; }
+        depth = Math.max(0, depth + delta);
+        continue;
+      }
+      // single-line signature: keep `def name(params)` up to the closing
+      // colon only — the same-line body is dropped (RED-LINE: no source text)
+      const sigText = stripTrailingComment(srcLine.slice(0, colon), maskedLine.slice(0, colon)).trim();
+      if (sigText) {
+        outLines.push(isClass ? sigText + ':' : sigText + ': ...');
+      }
+      // the same-line body's bracket delta still counts, so a multi-line
+      // body expression keeps the drop-tracking depth honest
+      depth = Math.max(0, depth + bracketDelta(maskedLine.slice(colon + 1)));
+      continue;
+    }
     if (depth === 0) {
-      // import re-export (module level; `__future__` must stay plain syntax)
-      if (/^\s*(?:import|from)\s/.test(maskedLine) && !/^\s*from\s+__future__\s+import/.test(maskedLine)) {
-        outLines.push(importReExportLine(srcLine) ?? srcLine);
+      // import re-export (module level); `__future__` stays verbatim — it is
+      // a compile directive that governs the stub's own parsing, not user code
+      if (/^\s*from\s+__future__\s+import/.test(maskedLine)) {
+        outLines.push(stripTrailingComment(srcLine, maskedLine));
+        depth = Math.max(0, depth + delta);
+        continue;
+      }
+      if (/^\s*(?:import|from)\s/.test(maskedLine)) {
+        const reExport = importReExportLine(srcLine);
+        if (reExport) { outLines.push(reExport); }
         depth = Math.max(0, depth + delta);
         continue;
       }
@@ -667,8 +774,7 @@ export function renderConfigShadowPyi(
         const td = bind ? byBinding.get(bind[1]) : undefined;
         if (td) {
           // the literal IS the anonymous interface the checker would infer —
-          // replace it with the declared record type (comments above stay in
-          // place: they are pushed before this line, adjacency preserved)
+          // replace it with the declared record type
           outLines.push(`${td.sourceVar}: ${declaredType(td)}`);
           depth = Math.max(0, depth + delta);
           if (depth > 0) {
@@ -678,9 +784,12 @@ export function renderConfigShadowPyi(
         }
       }
     }
-    outLines.push(srcLine);
+    // everything else is dropped: comments, strings, non-collected
+    // assignments, flow statements, decorators, bodies, blank lines —
+    // RED-LINE-NO-USER-CODE-MIRROR: the stub carries only the interface
     depth = Math.max(0, depth + delta);
   }
+  flushSignature();
 
   // appended generated section: TypedDict import + collected classes (first-wins)
   const classLines: string[] = [];
@@ -692,10 +801,11 @@ export function renderConfigShadowPyi(
     emitted.add(td.name);
     classLines.push(...renderTypedDictClass(td), '');
   }
-  if (classLines.length === 0 && !packageInterface) {
+  if (outLines.length === 0 && classLines.length === 0 && !packageInterface) {
     return '';
   }
   const head = outLines.join('\n');
   const section = ['', ...typingImports(classLines.concat(outLines)), '', ...classLines].join('\n');
-  return (head.endsWith('\n') ? head : head + '\n') + section.replace(/\n+$/, '') + '\n';
+  const projected = head ? (head.endsWith('\n') ? head : head + '\n') + section : section;
+  return projected.replace(/\n+$/, '') + '\n';
 }

@@ -2,30 +2,32 @@
  * KODE-CFG-TYPEDDICT disk-write / wiring face: materialize the named TypedDicts
  * collected from config-directory dict literals (collectConfigTypedDicts +
  * the renderers, src/backend/configTypedDict.ts) as per-source **shadow stubs**
- * — a sibling `<name>.pyi` next to each config-directory source `.py` — so
- * Pylance / pyright / pyrefly resolve `from config.GameTables import GAME_ITEMS`
+ * — landed in the managed pyright stub root mirrored by module path
+ * (CFG-SHADOW-PYI-STUBPATH, 2026-12-25 user ruling) — so Pylance / pyright /
+ * pyrefly resolve `from config.GameTables import GAME_ITEMS`
  * → `dict[int, Item]` → `GAME_ITEMS[1]["itemId"]` to `int` instead of `Any`.
  *
- * Why a sibling shadow stub (and not the old single merged module): a sibling
- * `.pyi` replaces the module's *interface*, which is the identity the import
- * resolves; a standalone module under the stub dir (`config_gen_types.pyi`) is
- * a different module that no `from … import …` of the source ever reads —
- * verified under pyright 1.1.414: merged-module shape → `dict[str, Unknown]`,
- * sibling shape → `dict[int, Item]`.
+ * Why a stub-path shadow (and not the old sibling in the config dir):
+ *  - user experience: sibling `.pyi` files polluted search, go-to-definition
+ *    and the file tree inside the user's config directory;
+ *  - the red line (docs/red-lines.md): the sibling shadow text kept the
+ *    source's comments/functions/classes byte-identical — a copy of the user's
+ *    code. The renderer is now a pure interface projection
+ *    (renderConfigShadowPyi) and only signatures land in the managed dir.
+ * Resolution path (pyright 1.1.414 verified): pyrightconfig global
+ * `stubPath` (`<stubDir>/_shared`, maintained by the process-configuration
+ * lane) resolves the mirrored module path — `from data.config.shop import
+ * GAME_ITEMS` reads `_shared/data/config/shop.pyi` → `dict[str, Item]`;
+ * priority stubPath → extraPaths → sibling (extraPaths `.pyi` are NOT stubs,
+ * verified). A stub-root copy covers the settings-only (non-process) channel
+ * whose `python.analysis.stubPath` is the stub root itself. The legacy
+ * sibling landing is swept one-time: kode-signed shadows are removed, any
+ * other file in the user's config dir is a user asset and stays put.
  *
  * Scope discipline: only config-directory sources (settings.configDirGlobs,
  * the same contract as collectConfigTypedDicts) receive shadow stubs — a
  * non-config source that happens to contain a dict literal is never shadowed,
- * its interface stays exactly what the `.py` says. The stub replaces the whole
- * source interface, so it is the source text with exactly two in-place
- * transforms (both pyright-verified): import statements gain `as` re-exports
- * (a bare `from x import y` inside a `.pyi` is NOT re-exported, and a bare
- * `import x` does not re-export either), and a collected binding's literal is
- * replaced by its declared type (`GAME_ITEMS: dict[int, Item]`,
- * `GAME_GLOBAL: Global`) — plus an appended section carrying the `TypedDict`
- * import and the collected classes. Functions, classes, comments and every
- * other statement stay byte-identical (maskPythonNonCode keeps the raw slice
- * aligned), so no runtime-facing interface is lost.
+ * its interface stays exactly what the `.py` says.
  *
  * This lane was previously blocked by the PYLANCE-CRASH-001 forensics gate.
  * Ruling (2026-12-08): the crash root cause was on the Pylance side (its own
@@ -44,7 +46,7 @@
  *   shadow `.pyi` is inert: nothing imports a module that no longer exists.
  */
 import { isGeneratedConfigShadow, signedShadow } from './backend/configShadowOwnership';
-import { annotateConfigFunctions } from './backend/configFunctionStubs';
+import { applyConfigShadowAnnotations, inferConfigShadowAnnotations } from './backend/configFunctionStubs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
@@ -215,20 +217,59 @@ export async function exportConfigTypedDictStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
-    // Shadow stubs land beside their sources (config dir), NOT in the stub dir:
-    // the stub dir is kode/user-owned, the config dir is the user's project —
-    // its ownership decides each source-file target's overwrite rules.
-    // A sibling .pyi is the import surface. Use the same schema overrides
-    // as the summary and avoid parsing every table a second time.
+    // CFG-SHADOW-PYI-STUBPATH (2026-12-25 user ruling): shadow stubs land in
+    // the managed stub root mirrored by module path — `_shared/` copy (the
+    // pyrightconfig global stubPath / process-mode settings.json stubPath the
+    // process-configuration lane maintains) plus a stub-root copy for the
+    // settings-only (non-process) channel. NEVER beside the source anymore:
+    // the user's config dir stays clean, and the shadow text is a pure
+    // interface projection (RED-LINE-NO-USER-CODE-MIRROR) — only signatures
+    // travel into the managed dir.
+    const sharedDir = joinPath(resolved.dir, '_shared');
     const shadowTargets = buildConfigShadowStubTargets(sources, settings, plan.typedDicts);
-    let folderTouched = false;
+    // CFG-SHADOW-PYI-STUBPATH two-phase annotation: derive from the SOURCE
+    // text (write sites live in the bodies), apply to the pure projection.
+    const sourceTextByModule = new Map(sources.map(source => [source.file, source.text]));
+    const annotationsByModule = new Map<string, Awaited<ReturnType<typeof inferConfigShadowAnnotations>>>();
     for (const target of shadowTargets) {
-      const targetPath = joinPath(folder.uri.fsPath, target.stubFile);
-      if (!/\.pyi$/.test(target.stubFile) || /(^[\\/]|:|(?:^|[\\/])\.\.(?:[\\/]|$))/.test(target.stubFile)) {
+      const modulePath = target.stubFile.slice(0, -1);
+      const sourceText = sourceTextByModule.get(modulePath);
+      if (sourceText !== undefined && !annotationsByModule.has(modulePath)) {
+        annotationsByModule.set(modulePath,
+          await inferConfigShadowAnnotations(modulePath, sourceText, plan.typedDicts));
+      }
+    }
+    let folderTouched = false;
+    // a user-owned stub dir is the user's territory: no shadow lands there
+    // (same ruling as the merged summary below)
+    for (const target of resolved.userOwned ? [] : shadowTargets) {
+      if (!/\.pyi$/.test(target.moduleRelative)
+        || /(^[\\/]|:|(?:^|[\\/])\.\.(?:[\\/]|$))/.test(target.moduleRelative)) {
         continue;
       }
-      const body = await annotateConfigFunctions(target.stubFile.slice(0, -1), target.content, plan.typedDicts);
-      if (writeIfChanged(deps, targetPath, signedShadow(body), true)) {
+      const modulePath = target.stubFile.slice(0, -1);
+      const annotations = annotationsByModule.get(modulePath)
+        ?? { signatures: new Map(), bindings: [], classes: [], imports: [] };
+      const body = applyConfigShadowAnnotations(target.content, annotations);
+      const signed = signedShadow(body);
+      // One-time sweep of the legacy sibling landing (CFG-SHADOW-PYI-STUBPATH
+      // migration): a kode-signed shadow next to the source is a kode artifact
+      // and is removed; anything else in the user's config dir is a user asset
+      // and is never touched.
+      const legacyPath = joinPath(folder.uri.fsPath, target.stubFile);
+      if (deps.deleteFile && deps.exists(legacyPath)) {
+        try {
+          if (isGeneratedConfigShadow(deps.readFile(legacyPath))) {
+            deps.deleteFile(legacyPath);
+          }
+        } catch {
+          // best-effort sweep: a locked/unreadable file is swept next round
+        }
+      }
+      if (writeIfChanged(deps, joinPath(sharedDir, target.moduleRelative), signed, false)) {
+        folderTouched = true;
+      }
+      if (writeIfChanged(deps, joinPath(resolved.dir, target.moduleRelative), signed, false)) {
         folderTouched = true;
       }
     }
