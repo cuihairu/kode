@@ -3,8 +3,9 @@
  * `.py` source — the write-site machinery (configCacheWrites.inferCacheWrites)
  * unlocked from its config-dir/`config/__init__.py` plan gate.
  *
- * User requirement (2026-12-25, repeated): "根据代码的读写，特别是写入的地方
- * 写入的类型，把全局的 dict 推导到对应的 TypedDict". Two record sources merge:
+ * User requirement (2026-12-25, repeated): derive a global dict's TypedDict from
+ * how the code reads and writes it - above all the types written AT the write
+ * sites. Two record sources merge:
  *  1. dict literals (`X = {...}`) — collectDictLiteralRecords, unchanged rules;
  *  2. module-owned empty dicts (`X = {}` / `X = dict()`) filled by subscript
  *     writes / `.update({...})` / `setdefault` — inferCacheWrites, seeded with
