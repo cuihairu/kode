@@ -14,7 +14,8 @@ import { createHash } from 'crypto';
 import * as vscode from 'vscode';
 import { InferredDirEntry, listSourceFiles } from './backend/pythonSourceScan';
 import { pathApiFor } from './backend/workspacePath';
-import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
+import { detectVcs, exclusionKeyFor, planExclusionKeys, planGitignoreAdd, shadowPyiExclusionKeys, type ManagedExclusionEntry } from './backend/managedDirExclusions';
+import { CONFIG_DATA_SETTINGS_DEFAULT, type ConfigDataSettings } from './configDataMutation';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates, syncPythonExtraPaths } from './pythonExtraPaths';
 import {
   SOURCE_WRITE_SCOPE_MANAGED,
@@ -151,6 +152,26 @@ export const INFER_EXCLUSIONS_SYNC_DEFAULT = true;
 /** workspaceState key: the search.exclude managed segment written last (one key per workspace) */
 function searchExcludeManagedKey(workspaceRoot: string): string {
   return `infer.searchExclude.managed:${workspaceRoot}`;
+}
+
+/**
+ * Config-dir shadow `.pyi` exclusion keys (CFG-SHADOW-PYI-EXCLUDE): the signed
+ * shadow stubs land NEXT TO their config sources (sibling, never copied into a
+ * managed dir - RED-LINE-NO-USER-CODE-MIRROR), so global search surfaces their
+ * generated content. This derives glob keys for search.exclude /
+ * files.watcherExclude from kbengine.configData.dirGlobs; same "own segment"
+ * discipline as the managed-dir keys. When the user keeps the bundled default
+ * globs, matching mirrors matchesConfigSource and is depth-independent (a
+ * leading any-depth marker is prepended) so nested script trees are covered too.
+ */
+function configShadowPyiExclusionKeys(folder?: vscode.WorkspaceFolder): string[] {
+  const raw = vscode.workspace.getConfiguration('kbengine', folder).get<Partial<ConfigDataSettings>>('configData');
+  const settings = { ...CONFIG_DATA_SETTINGS_DEFAULT, ...(raw ?? {}) };
+  const defaults = CONFIG_DATA_SETTINGS_DEFAULT.configDirGlobs;
+  const bundled = settings.configDirGlobs.length === defaults.length
+    && settings.configDirGlobs.every((glob, index) => glob === defaults[index]);
+  const globs = bundled ? settings.configDirGlobs.map(glob => `**/${glob}`) : settings.configDirGlobs;
+  return shadowPyiExclusionKeys(globs);
 }
 
 /** workspaceState key: the files.watcherExclude managed segment written last (one key per workspace) */
@@ -341,7 +362,8 @@ export async function applyManagedDirExclusions(
     const searchScoped = vscode.workspace.getConfiguration('search', folder);
     const searchManagedKey = searchExcludeManagedKey(workspaceRoot);
     const searchPrev = context.workspaceState?.get<readonly (string | ManagedExclusionEntry)[]>(searchManagedKey) ?? [];
-    const searchPlan = planExclusion(searchScoped.get<unknown>('exclude', {}), managedDir, searchPrev, true);
+    const managedKeys = [exclusionKeyFor(managedDir), ...configShadowPyiExclusionKeys(folder)];
+    const searchPlan = planExclusionKeys(searchScoped.get<unknown>('exclude', {}), managedKeys, searchPrev, true);
     if (searchPlan.changed) {
       await searchScoped.update('exclude', searchPlan.next, vscode.ConfigurationTarget.WorkspaceFolder);
       await context.workspaceState?.update(searchManagedKey, searchPlan.managedKeys);
@@ -350,7 +372,7 @@ export async function applyManagedDirExclusions(
     const watcherScoped = vscode.workspace.getConfiguration('files', folder);
     const watcherManagedKey = watcherExcludeManagedKey(workspaceRoot);
     const watcherPrev = context.workspaceState?.get<readonly (string | ManagedExclusionEntry)[]>(watcherManagedKey) ?? [];
-    const watcherPlan = planExclusion(watcherScoped.get<unknown>('watcherExclude', {}), managedDir, watcherPrev, true);
+    const watcherPlan = planExclusionKeys(watcherScoped.get<unknown>('watcherExclude', {}), managedKeys, watcherPrev, true);
     if (watcherPlan.changed) {
       await watcherScoped.update('watcherExclude', watcherPlan.next, vscode.ConfigurationTarget.WorkspaceFolder);
       await context.workspaceState?.update(watcherManagedKey, watcherPlan.managedKeys);

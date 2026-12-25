@@ -158,11 +158,30 @@ export function planExclusion(
   previouslyManaged: readonly (string | ManagedExclusionEntry)[],
   enabled: boolean
 ): ExclusionPlan {
+  return planExclusionKeys(current, [exclusionKeyFor(managedDir)], previouslyManaged, enabled);
+}
+
+/**
+ * Multi-key generalization of planExclusion: same "manage only your own section"
+ * contract, but the current sync face owns several keys at once (the managed dir
+ * root glob plus the config-directory shadow `.pyi` globs). Semantics per key:
+ * - previously-managed and still kode's value -> stripped and re-added (or dropped
+ *   when disabled / no longer in `keys`, which is how a changed configDirGlobs
+ *   cleans up its stale glob keys);
+ * - previously-managed but the user changed the value (e.g. `false` to re-include)
+ *   -> kode yields, the entry is left as the user wrote it and never rewritten;
+ * - anything else is a user entry, never touched.
+ */
+export function planExclusionKeys(
+  current: unknown,
+  keys: readonly string[],
+  previouslyManaged: readonly (string | ManagedExclusionEntry)[],
+  enabled: boolean
+): ExclusionPlan {
   const currentMap = current != null && typeof current === 'object' && !Array.isArray(current)
     ? (current as Record<string, unknown>)
     : {};
   const managed = normalizeManagedEntries(previouslyManaged);
-  const managedKey = exclusionKeyFor(managedDir);
   const userEntries: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(currentMap)) {
     const entry = managed.find((e) => e.key === key);
@@ -171,12 +190,18 @@ export function planExclusion(
       userEntries[key] = value;
     }
   }
-  // If the user changed the value of the key kode currently manages (e.g. true->false), kode yields and does not write it back.
-  const ourEntry = managed.find((e) => e.key === managedKey);
-  const userOverrodeManaged = ourEntry !== undefined && currentMap[managedKey] !== ourEntry.value;
-  const managedEntries = enabled && !userOverrodeManaged
-    ? [{ key: managedKey, value: true } as ManagedExclusionEntry]
-    : [];
+  const managedEntries: ManagedExclusionEntry[] = [];
+  if (enabled) {
+    for (const key of keys) {
+      // If the user changed the value of a key kode manages (e.g. true->false),
+      // kode yields and does not write it back (per-key override respect).
+      const ourEntry = managed.find((e) => e.key === key);
+      const userOverrodeManaged = ourEntry !== undefined && currentMap[key] !== ourEntry.value;
+      if (!userOverrodeManaged) {
+        managedEntries.push({ key, value: true });
+      }
+    }
+  }
   const next: Record<string, unknown> = { ...userEntries };
   for (const entry of managedEntries) {
     next[entry.key] = entry.value;
@@ -185,4 +210,37 @@ export function planExclusion(
     Object.keys(next).length !== Object.keys(currentMap).length ||
     Object.keys(next).some((key) => next[key] !== currentMap[key]);
   return { next, changed, managedKeys: managedEntries };
+}
+
+/** True when `prefix` is `dir` itself or a path-segment-aligned ancestor of `dir`. */
+function isSegmentPrefix(prefix: string, dir: string): boolean {
+  return dir === prefix || dir.startsWith(`${prefix}/`);
+}
+
+/**
+ * Derives the search.exclude / files.watcherExclude glob keys for the config-dir
+ * shadow `.pyi` stubs from the configured configDirGlobs (e.g. glob
+ * `scripts/config/**` yields the key `scripts/config/**` + `/*.pyi`). The shadow
+ * pyi are kode-generated derived stubs
+ * sitting next to config sources; excluding them by glob keeps global search clean
+ * without touching any disk location (RED-LINE-NO-USER-CODE-MIRROR: nothing is
+ * copied anywhere, the stubs stay siblings).
+ *
+ * Dedupe: a glob whose base directory is covered (path-segment prefix) by another
+ * glob's base is dropped (`scripts/data/config/**` is subsumed by `scripts/data/**`).
+ * Glob shapes: trailing `/**` is stripped to get the base; a bare directory glob
+ * is used as the base as-is; empty / whole-workspace globs (`**`) yield nothing
+ * (kode never hides all pyi of a workspace).
+ */
+export function shadowPyiExclusionKeys(globs: readonly string[]): string[] {
+  const bases: string[] = [];
+  for (const raw of globs) {
+    const glob = raw.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (glob === '' || glob === '**' || glob === '**/**') {
+      continue;
+    }
+    bases.push(glob.replace(/\/\*\*$/, ''));
+  }
+  const kept = bases.filter(base => !bases.some(other => other !== base && isSegmentPrefix(other, base)));
+  return [...new Set(kept)].map(base => `${base}/**/*.pyi`);
 }

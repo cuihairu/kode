@@ -232,9 +232,10 @@ describe('applyManagedDirExclusions(隔离面执行器)', () => {
     expect(result.gitignoreSkippedMissing).toEqual([]);
     expect(files.get(path.join(root, '.gitignore'))).toBe('node_modules/\n');
     const search = workspaceState.workspaceConfigurationUpdates.find((u) => u.key === 'search.exclude');
-    expect(search?.value).toEqual({ '.kbengine/**': true });
+    // managed dir key + config-dir shadow pyi keys (CFG-SHADOW-PYI-EXCLUDE)
+    expect(search?.value).toEqual({ '.kbengine/**': true, '**/scripts/config/**/*.pyi': true, '**/scripts/data/**/*.pyi': true });
     const watcher = workspaceState.workspaceConfigurationUpdates.find((u) => u.key === 'files.watcherExclude');
-    expect(watcher?.value).toEqual({ '.kbengine/**': true });
+    expect(watcher?.value).toEqual({ '.kbengine/**': true, '**/scripts/config/**/*.pyi': true, '**/scripts/data/**/*.pyi': true });
     // 拒答也是表态:记「已定局」,此后条目缺失=用户意图,不再弹不再写
     expect(memento.get(`infer.gitignore.writeOnce:${root}:.kbengine`)).toBe(true);
     files.set(path.join(root, '.gitignore'), 'node_modules/\n');
@@ -350,7 +351,7 @@ describe('applyManagedDirExclusions(隔离面执行器)', () => {
     const deps = makeDeps({ files: new Map(), findGitRoot: () => root });
     await applyManagedDirExclusions(makeContext(), deps, { silent: true });
     const search = workspaceState.workspaceConfigurationUpdates.find((u) => u.key === 'search.exclude');
-    expect(search?.value).toEqual({ '**/dist/**': true, '.kbengine/**': true });
+    expect(search?.value).toEqual({ '**/dist/**': true, '.kbengine/**': true, '**/scripts/config/**/*.pyi': true, '**/scripts/data/**/*.pyi': true });
   });
 
   it('幂等:二次运行无变化则不写', async () => {

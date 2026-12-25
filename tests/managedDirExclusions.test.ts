@@ -6,7 +6,9 @@ import {
   gitignoreIgnores,
   gitignoreLineFor,
   planExclusion,
-  planGitignoreAdd
+  planExclusionKeys,
+  planGitignoreAdd,
+  shadowPyiExclusionKeys
 } from '../src/backend/managedDirExclusions';
 
 describe('managedDirExclusions', () => {
@@ -150,6 +152,60 @@ describe('managedDirExclusions', () => {
       const plan = planExclusion({ '.kbengine/**': false }, '.kbengine', [managedKey], true);
       expect(plan.next).toEqual({ [managedKey]: false });
       expect(plan.managedKeys).toEqual([]);
+    });
+  });
+
+  describe('planExclusionKeys (multi-key generalization, CFG-SHADOW-PYI-EXCLUDE)', () => {
+    const dirKey = '.kbengine/**';
+    const pyiA = '**/scripts/data/**/*.pyi';
+    it('adds every key while preserving user entries', () => {
+      const plan = planExclusionKeys({ '**/*.pyc': true }, [dirKey, pyiA], [], true);
+      expect(plan.next).toEqual({ '**/*.pyc': true, [dirKey]: true, [pyiA]: true });
+      expect(plan.managedKeys).toEqual([{ key: dirKey, value: true }, { key: pyiA, value: true }]);
+    });
+    it('strips stale managed keys no longer in the key set (configDirGlobs change)', () => {
+      const oldPyi = '**/scripts/config/**/*.pyi';
+      const plan = planExclusionKeys({ [dirKey]: true, [oldPyi]: true }, [dirKey, pyiA],
+        [{ key: dirKey, value: true }, { key: oldPyi, value: true }], true);
+      expect(plan.next).toEqual({ [dirKey]: true, [pyiA]: true });
+      expect(plan.changed).toBe(true);
+    });
+    it('yields per key: user-override false on one pyi glob keeps it false, others still managed', () => {
+      const pyiB = '**/scripts/config/**/*.pyi';
+      const prev = [{ key: dirKey, value: true }, { key: pyiA, value: true }, { key: pyiB, value: true }];
+      const plan = planExclusionKeys({ [dirKey]: true, [pyiA]: false, [pyiB]: true },
+        [dirKey, pyiA, pyiB], prev, true);
+      expect(plan.next).toEqual({ [dirKey]: true, [pyiA]: false, [pyiB]: true });
+      expect(plan.changed).toBe(false);
+      expect(plan.managedKeys).toEqual([{ key: dirKey, value: true }, { key: pyiB, value: true }]);
+    });
+    it('disabled strips all untouched managed keys but keeps user entries', () => {
+      const plan = planExclusionKeys({ [dirKey]: true, [pyiA]: true, 'user/**': false }, [dirKey, pyiA],
+        [{ key: dirKey, value: true }, { key: pyiA, value: true }], false);
+      expect(plan.next).toEqual({ 'user/**': false });
+      expect(plan.managedKeys).toEqual([]);
+    });
+  });
+
+  describe('shadowPyiExclusionKeys', () => {
+    it('default globs: depth-independent marker + subsumed glob dropped', () => {
+      expect(shadowPyiExclusionKeys(['**/scripts/config/**', '**/scripts/data/config/**', '**/scripts/data/**']))
+        .toEqual(['**/scripts/config/**/*.pyi', '**/scripts/data/**/*.pyi']);
+    });
+    it('custom globs: bare directory glob used as base as-is', () => {
+      expect(shadowPyiExclusionKeys(['assets/scripts/config/**', 'assets/scripts/data'])).toEqual([
+        'assets/scripts/config/**/*.pyi',
+        'assets/scripts/data/**/*.pyi'
+      ]);
+    });
+    it('backslash separators normalized', () => {
+      expect(shadowPyiExclusionKeys(['scripts\\config\\**'])).toEqual(['scripts/config/**/*.pyi']);
+    });
+    it('whole-workspace globs yield nothing (never hide all pyi)', () => {
+      expect(shadowPyiExclusionKeys(['**', '**/**', ''])).toEqual([]);
+    });
+    it('exact duplicates collapse', () => {
+      expect(shadowPyiExclusionKeys(['scripts/data/**', 'scripts/data/**'])).toEqual(['scripts/data/**/*.pyi']);
     });
   });
 });
