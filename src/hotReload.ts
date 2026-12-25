@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { getSharedFileTextCache } from './backend/sharedFileTextCache';
 
 import * as vscode from 'vscode';
 import {
@@ -260,16 +261,25 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
 }
 
 /** HR-WATCH-007 stability window snapshot read (real implementation): workspace.fs reads full text + sha256; unreadable
- *  (deleted/unreadable) truthfully null, the core drops it as censored, no content guessed */
+ *  (deleted/unreadable) truthfully null, the core drops it as censored, no content guessed.
+ *  2026-12-25: routed through the shared stat-validated text cache (mtimeMs+size
+ *  fingerprint) — repeated reads of an unchanged file (stability double-reads,
+ *  repeated saves/rebuilds) skip disk IO entirely; the vscode.workspace.fs read
+ *  seam is preserved (remote/virtual workspaces keep their original semantics). */
 const readScriptSnapshot = async (file: string): Promise<FileSnapshot | null> => {
   try {
-    const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(file));
-    const content = Buffer.from(bytes).toString('utf8');
-    return { hash: createHash('sha256').update(content).digest('hex'), content };
+    const read = await getSharedFileTextCache().readThroughAsync(file, async path => {
+      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));
+      return Buffer.from(bytes).toString('utf8');
+    });
+    return { hash: createHash('sha256').update(read.text).digest('hex'), content: read.text };
   } catch {
     return null;
   }
 };
+
+/** Test seam: the cache-routed snapshot read (production face is unchanged). */
+export const readScriptSnapshotForTests = readScriptSnapshot;
 
 /** Normalize a path into a glob with forward slashes and strip the trailing slash (Windows backslashes normalized too) */
 const normalizePathForGlob = (value: string): string => value.replace(/\\/g, '/').replace(/\/+$/, '');
