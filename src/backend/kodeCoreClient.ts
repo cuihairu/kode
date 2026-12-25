@@ -260,6 +260,14 @@ const ILLEGAL_STREAM_BYTES = 64 * 1024;
 export class KodeCoreClient {
   private child: ChildProcess | null = null;
   private pending = new Map<number, PendingRequest>();
+  // CORE-DEGRADED-DIAG: ids whose timer already expired, kept briefly so a
+  // late library settle (response/error arriving after the timeout) can be
+  // attributed: "core answered late" vs "response was on the wire all along
+  // and only the host event loop was blocked". Small bounded map.
+  private timedOutRequests = new Map<
+    number,
+    { method: string; sentAt: number; timeoutFiredAt: number; loopBlocked: boolean }
+  >();
   private nextId = 1;
   private disposed = false;
   private restartTimestamps: number[] = [];
@@ -742,7 +750,27 @@ export class KodeCoreClient {
           clearTimeout(cancelTimer);
           if (missedBothTimers) { this.cancelRequest(id); }
           this.pending.delete(id);
-          reject(new KodeCoreTransportError(`${method} timed out after ${effectiveTimeoutMs}ms`, 'TIMEOUT'));
+          // CORE-DEGRADED-DIAG: hardTimer fires at exactly hardMs; any excess
+          // elapsed time at this point means the host event loop was blocked
+          // past the timer deadline — the timeout itself is suspect, not the
+          // core. Fold that evidence into the rejection so the gate's
+          // "Core: degraded" log line carries the cause, not just the fact.
+          const elapsedAtExpire = Math.floor(performance.now() - sentAt);
+          const loopBlocked = missedBothTimers || elapsedAtExpire >= hardMs + 100;
+          this.timedOutRequests.set(id, {
+            method,
+            sentAt,
+            timeoutFiredAt: performance.now(),
+            loopBlocked,
+          });
+          if (this.timedOutRequests.size > 64) {
+            const oldest = this.timedOutRequests.keys().next().value;
+            if (oldest !== undefined) { this.timedOutRequests.delete(oldest); }
+          }
+          const suffix = loopBlocked
+            ? ` (timer fired ${elapsedAtExpire - effectiveTimeoutMs}ms late: host event loop was blocked; core may have answered within budget)`
+            : '';
+          reject(new KodeCoreTransportError(`${method} timed out after ${effectiveTimeoutMs}ms${suffix}`, 'TIMEOUT'));
         };
         hardTimer = setTimeout(() => {
           if (missedBothTimers) {
@@ -821,12 +849,17 @@ export class KodeCoreClient {
       value => {
         // settle = leave the map, exactly as the old dispatchMessage did;
         // a late library settle after the hard timer finds no entry and is
-        // ignored
+        // ignored — except when the id just timed out: then this is the
+        // single most valuable diagnostic (CORE-DEGRADED-DIAG). It proves
+        // the core DID answer, and pins whether the budget was too tight
+        // or only the host event loop was blocked when the timer fired.
         const pending = entry();
         this.pending.delete(id);
         if (pending) {
           this.trace(`request ${id} ${pending.method} done (span=${pending.span})`);
           pending.resolve(value);
+        } else {
+          this.reportLateSettle(id, value, undefined);
         }
       },
       error => {
@@ -838,8 +871,31 @@ export class KodeCoreClient {
           // server errors both carry the same span)
           this.trace(`request ${id} ${pending.method} failed ${code ?? 'unknown'} (span=${pending.span})`);
           pending.reject(this.toTransportError(method, code, error));
+        } else {
+          this.reportLateSettle(id, undefined, error);
         }
       }
+    );
+  }
+
+  /** CORE-DEGRADED-DIAG: a library settle for an id whose client-side timeout
+   * already fired. Emit the forensic line: how late the response was, and
+   * whether the timer itself fired late (host event loop blocked). */
+  private reportLateSettle(id: number, _value: unknown, _error: unknown): void {
+    const timedOut = this.timedOutRequests.get(id);
+    if (!timedOut) {
+      return;
+    }
+    this.timedOutRequests.delete(id);
+    const settledAt = performance.now();
+    const deltaSend = Math.floor(settledAt - timedOut.sentAt);
+    const deltaTimer = Math.floor(settledAt - timedOut.timeoutFiredAt);
+    const cause = timedOut.loopBlocked
+      ? 'timer fired late (host event loop blocked) — core likely answered within budget'
+      : 'timer fired on time — core answered beyond the budget';
+    this.emitLifecycle(
+      `${timedOut.method} late response arrived ${deltaSend}ms after send, ` +
+      `${deltaTimer}ms after the timeout fired — core DID answer; ${cause}`
     );
   }
 

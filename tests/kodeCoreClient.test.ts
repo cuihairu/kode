@@ -57,6 +57,27 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
     }
   });
 
+  it('CORE-DEGRADED-DIAG: 超时后迟到回包落地取证行,区分 core 慢与宿主事件循环被堵', async () => {
+    const lines: string[] = [];
+    const client = tracked(makeClient({
+      // 3000ms > hardMs(200+2000):硬超时先在 2200ms 落 TIMEOUT,回包 3000ms 迟到
+      args: [FAKE_SERVER, 'delayRpc=3000'],
+      onLifecycle: (line: string) => lines.push(line),
+    }));
+    await client.start();
+    try {
+      await expect(client.request('$/kode/rpc', { method: '$/kode/python/symbols', params: {} }, { timeoutMs: 200 }))
+        .rejects.toMatchObject({ code: 'TIMEOUT', message: expect.stringContaining('timed out after 200ms') });
+      await vi.waitFor(() => {
+        expect(lines.some(l => l.includes('late response arrived') && l.includes('core DID answer'))).toBe(true);
+      });
+      // 计时器未被宿主堵过 → 取证行归因为预算/宿主侧,不是 core 挂死
+      expect(lines.some(l => l.includes('timer fired on time'))).toBe(true);
+    } finally {
+      await client.dispose();
+    }
+  }, 10_000);
+
   it('initialize 握手:serverInfo/capabilities 协商', async () => {
     const client = tracked(makeClient());
     const result = await client.start();

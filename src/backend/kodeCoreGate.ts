@@ -597,11 +597,17 @@ export class KodeCoreGate {
           (error as { code?: string })?.code === 'TIMEOUT') {
         this.commandTimeoutStreak += 1;
         this.commandCircuitOpen = this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD;
+        const detail = (error as Error).message;
         this.lastCommandTimeout = [
           `TIMEOUT method=${method} phase=${phase}`,
           `elapsed=${now() - started}ms budget=${timeoutMs}ms`,
           `streak=${this.commandTimeoutStreak}/${COMMAND_TRIP_THRESHOLD}`,
-          this.commandCircuitOpen ? 'circuit OPEN, TS fallback' : 'circuit closed'
+          this.commandCircuitOpen ? 'circuit OPEN, TS fallback' : 'circuit closed',
+          // CORE-DEGRADED-DIAG: the transport enriches TIMEOUT rejections with
+          // the timer-lateness evidence ("host event loop was blocked") when
+          // the timer itself fired late — surface it verbatim here so the
+          // degraded log names the cause, not just the fact
+          `detail=${detail}`
         ].join(' ');
         indexLog('server', `Core: degraded | ${this.lastCommandTimeout}`);
         if (this.commandCircuitOpen) {
@@ -609,6 +615,15 @@ export class KodeCoreGate {
             `rust 命令级 RPC 连续超时 ${this.commandTimeoutStreak} 次,熔断开放(本进程周期内命令走 TS 回落;重启 Core 复位)`
           );
         }
+        // CORE-DEGRADED-DIAG: on-the-spot evidence, one probe right after the
+        // timeout. Does not touch the circuit. A fast answer points back at
+        // the host (event loop / budget), a slow or failing probe at the core.
+        void this.probeHealth(Math.max(timeoutMs, 2_000)).then(outcome => {
+          indexLog('server', `Core: degraded follow-up | method=${method} ` +
+            `probe=${outcome.ok ? 'ok' : 'fail'} latencyMs=${outcome.latencyMs}` +
+            `${outcome.reason ? ` reason=${outcome.reason}` : ''} ` +
+            `circuit=${this.commandCircuitOpen ? 'OPEN' : 'closed'} streak=${this.commandTimeoutStreak}`);
+        }).catch(() => { /* probe never throws, keep the void chain total */ });
       }
       return { ok: false, reason: (error as Error).message };
     }
