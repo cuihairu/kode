@@ -2117,7 +2117,13 @@ export class PythonClassIndex {
       // loading/partial criterion is unchanged (a half-finished index does not
       // serve outside prematurely).
       const filePaths = files.map(uri => uri.fsPath);
-      const resume = this.scanProgress ? this.scanProgress.loadResumePlan(filePaths) : null;
+      // SCAN-RESUME-002: the async resume path -- the checkpoint read (one readFileSync +
+      // JSON.parse per chunk) and the per-file fingerprint stat loop both yield to the host
+      // between iterations. The sync face of the same work (loadResumePlan) blocked the event
+      // loop for the whole checkpoint+stat duration on slow-disk machines (user incident
+      // 2026-12-25: ~90s watchdog delay -> live lint / codeAction watchdogs past budget ->
+      // Core degraded circuit tripped on parsing the repo itself).
+      const resume = this.scanProgress ? await this.scanProgress.loadResumePlanAsync(filePaths) : null;
       const adoptedEntries = resume ? [...resume.adopt.values()] : [];
       const scanFiles = resume ? resume.scan : filePaths;
       this.lastScanResumeStats = { adopted: adoptedEntries.length, scanned: scanFiles.length };
@@ -2166,9 +2172,16 @@ export class PythonClassIndex {
           run: async () => {
             // Invalidated generation change: a stale chunk is dropped outright (an old generation's results must not overwrite the new generation's state)
             if (scanGeneration !== this.scanGeneration) { return; }
-            for (const entry of adoptedEntries) {
+            for (let i = 0; i < adoptedEntries.length; i += 1) {
+              const entry = adoptedEntries[i];
               this.commitParsedFile(
                 entry.path, restoreSerializedParsedPythonFile(entry.parsed), entry.version, 0);
+              if ((i + 1) % 32 === 0) {
+                // yield to the host between commit batches: the restore is a
+                // synchronous Map rebuild per file, hundreds of them back to
+                // back would hold the event loop again (SCAN-RESUME-002)
+                await new Promise<void>(resolve => setImmediate(resolve));
+              }
             }
             pyProgress.step(adoptedEntries.length);
             jumpLog('info', () =>

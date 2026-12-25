@@ -281,6 +281,94 @@ export function planResume(
   return { adopt, scan };
 }
 
+/** Cooperative yield for the async resume path (setImmediate = one macrotask turn). */
+const yieldToHost = (): Promise<void> => new Promise<void>(resolve => setImmediate(resolve));
+
+/**
+ * Async resume read (SCAN-RESUME-002): identical gates and all-or-null validation
+ * to readScanProgress, but the per-chunk read+JSON.parse loop yields to the host
+ * every `yieldEveryChunks` chunks. The checkpoint payload holds the serialized
+ * parse trees of a whole corpus — a 700+ file project's checkpoint is tens of
+ * readFileSync + JSON.parse round-trips, and doing all of them in one synchronous
+ * block froze the extension host's event loop for the entire duration (user
+ * incident 2026-12-25: watchdog "timer delayed by ~90s", dragging live lint /
+ * codeAction RPC watchdogs past their budgets and tripping the Core degraded
+ * circuit on a slow-disk machine).
+ */
+export async function readScanProgressAsync(
+  dir: string,
+  expected: { schemaVersion: string; kodeVersion: string },
+  io: ScanProgressIo = defaultScanProgressIo,
+  yieldEveryChunks = 8
+): Promise<{ meta: ScanProgressMetaFile; entries: ScanProgressEntry[] } | null> {
+  const meta = parseJson<ScanProgressMetaFile>(io.readText(path.join(dir, META_FILE)));
+  if (!meta || typeof meta !== 'object' || typeof meta.schema !== 'string') {
+    return null;
+  }
+  // Version gate (2026-11-18 user ruling, correcting 2fe69ff3): the only eviction
+  // key = the schema format constant, the same ruling as readScanProgress.
+  if (meta.schema !== expected.schemaVersion) {
+    return null;
+  }
+  if (!Array.isArray(meta.chunks)) {
+    return null;
+  }
+  const entries: ScanProgressEntry[] = [];
+  for (let i = 0; i < meta.chunks.length; i += 1) {
+    const index = meta.chunks[i];
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) {
+      return null;
+    }
+    const chunk = parseJson<ScanProgressEntry[]>(io.readText(path.join(dir, chunkFileOf(index))));
+    if (!Array.isArray(chunk) || !chunk.every(isEntryShape)) {
+      return null;
+    }
+    entries.push(...chunk);
+    if ((i + 1) % yieldEveryChunks === 0) {
+      await yieldToHost();
+    }
+  }
+  return { meta, entries };
+}
+
+/**
+ * Async resume plan (SCAN-RESUME-002): identical ruling to planResume, but the
+ * per-file fingerprint stat loop yields every `statBatch` stats — on a
+ * slow-disk (antivirus-scanned) machine one statSync can take ~70ms, and 700+
+ * of them back to back blocked the host event loop for tens of seconds (same
+ * incident as readScanProgressAsync). Each stat stays synchronous (one bounded
+ * slow op per tick); the interleaved yields let timers and RPC I/O keep running.
+ */
+export async function planResumeAsync(
+  entries: ScanProgressEntry[],
+  files: string[],
+  statOf: (file: string) => { mtimeMs: number; size: number } | null,
+  statBatch = 32
+): Promise<{ adopt: Map<string, ScanProgressEntry>; scan: string[] }> {
+  const byPath = new Map<string, ScanProgressEntry>();
+  for (const entry of entries) {
+    if (!byPath.has(entry.path)) {
+      byPath.set(entry.path, entry);
+    }
+  }
+  const adopt = new Map<string, ScanProgressEntry>();
+  const scan: string[] = [];
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i];
+    const entry = byPath.get(file);
+    const stat = entry ? statOf(file) : null;
+    if (entry && stat && stat.mtimeMs === entry.mtimeMs && stat.size === entry.size) {
+      adopt.set(file, entry);
+    } else {
+      scan.push(file);
+    }
+    if ((i + 1) % statBatch === 0) {
+      await yieldToHost();
+    }
+  }
+  return { adopt, scan };
+}
+
 /** recordChunk input: the version+parse of a committed file (the fingerprint is probed from disk by the controller) */
 export interface ScanChunkCommit {
   path: string;
@@ -325,6 +413,25 @@ export class ScanProgressController {
       return null;
     }
     return planResume(loaded.entries, files, file => this.io.stat(file));
+  }
+
+  /**
+   * Async face of loadResumePlan (SCAN-RESUME-002): the same plan, but the chunk
+   * read+parse loop and the per-file fingerprint stat loop both yield to the host
+   * between iterations — see readScanProgressAsync / planResumeAsync for the
+   * incident this face exists for. The sync face stays for tests / small cases.
+   */
+  async loadResumePlanAsync(files: string[]): Promise<{ adopt: Map<string, ScanProgressEntry>; scan: string[] } | null> {
+    const loaded = await readScanProgressAsync(this.dir, {
+      schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION,
+      kodeVersion: this.kodeVersion
+    }, this.io);
+    clearScanProgressDir(this.dir, this.io);
+    this.chunksRecorded = new Set();
+    if (!loaded || loaded.entries.length === 0) {
+      return null;
+    }
+    return planResumeAsync(loaded.entries, files, file => this.io.stat(file));
   }
 
   /** Chunk complete: the payload is written first, the meta afterwards (meta = the commit point); serialized on the

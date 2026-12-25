@@ -23,7 +23,9 @@ import {
   defaultScanProgressIo,
   parsedPythonFileEqualsRoundtrip,
   planResume,
+  planResumeAsync,
   readScanProgress,
+  readScanProgressAsync,
   restoreSerializedParsedPythonFile,
   SCAN_PROGRESS_DIR_NAME,
   SCAN_PROGRESS_SCHEMA_VERSION,
@@ -442,4 +444,102 @@ describe('SCAN-RESUME-001 索引面七钉子', () => {
     expect(fs.readdirSync(progressDir)).toEqual([]);
     void SCAN_PROGRESS_DIR_NAME;
   }, 20000);
+
+describe('SCAN-RESUME-002 async resume path (cooperative yields)', () => {
+  /** Handcraft a checkpoint dir from per-chunk entry batches (meta last = commit point). */
+  const writeCheckpoint = (dir: string, entriesByChunk: ScanProgressEntry[][]): void => {
+    const { writeTextAtomic } = defaultScanProgressIo;
+    entriesByChunk.forEach((entries, index) => {
+      writeTextAtomic(p(dir, `chunk-${index}.json`), JSON.stringify(entries));
+    });
+    const meta: ScanProgressMetaFile = {
+      schema: SCAN_PROGRESS_SCHEMA_VERSION,
+      kodeVersion: 'test',
+      chunks: entriesByChunk.map((_, index) => index),
+      chunksDone: entriesByChunk.length
+    };
+    writeTextAtomic(p(dir, 'progress.json'), JSON.stringify(meta));
+  };
+
+  const makeEntries = (fixture: Fixture, from: number, to: number): ScanProgressEntry[] => {
+    const out: ScanProgressEntry[] = [];
+    for (let n = from; n <= to; n += 1) {
+      const file = fixture.files[n - 1];
+      const parsed = parsePythonFile(pyFileContent(n), file);
+      const stat = defaultScanProgressIo.stat(file)!;
+      out.push({ path: file, mtimeMs: stat.mtimeMs, size: stat.size, version: 1, parsed: serializeParsedPythonFile(parsed) });
+    }
+    return out;
+  };
+
+  it('readScanProgressAsync parity with readScanProgress (same gates, same result)', async () => {
+    const fixture = makeFixture();
+    try {
+      const dir = makeProgressDir();
+      writeCheckpoint(dir, [makeEntries(fixture, 1, 8), makeEntries(fixture, 9, 20)]);
+      const expected = { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' };
+      expect(await readScanProgressAsync(dir, expected)).toEqual(readScanProgress(dir, expected));
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it('readScanProgressAsync yields to the host between chunk reads (event loop stays live)', async () => {
+    const fixture = makeFixture();
+    try {
+      const dir = makeProgressDir();
+      writeCheckpoint(dir, [makeEntries(fixture, 1, 8), makeEntries(fixture, 9, 20)]);
+      let hostTurned = false;
+      const turn = setTimeout(() => { hostTurned = true; }, 0);
+      // yieldEveryChunks=1: one macrotask turn per chunk read; the checkpoint has
+      // 2 chunks, so the scheduled host turn MUST run before the read completes
+      await readScanProgressAsync(
+        dir,
+        { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' },
+        defaultScanProgressIo,
+        1
+      );
+      clearTimeout(turn);
+      expect(hostTurned).toBe(true);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it('planResumeAsync parity with planResume (same adopt/scan classification)', async () => {
+    const fixture = makeFixture();
+    try {
+      const entries = makeEntries(fixture, 1, 12);
+      // file 12 drifted on disk after checkpointing -> must fall to scan
+      fs.utimesSync(fixture.files[11], new Date(Date.now() + 50_000), new Date(Date.now() + 50_000));
+      const files = fixture.files;
+      const expected = planResume(entries, files, file => defaultScanProgressIo.stat(file));
+      expect(await planResumeAsync(entries, files, file => defaultScanProgressIo.stat(file))).toEqual(expected);
+      expect(expected.adopt.size).toBe(11);
+      // scan = drifted file 12 + the 8 files the checkpoint never covered (13..20)
+      expect(expected.scan).toEqual([
+        fixture.files[11],
+        ...fixture.files.slice(12)
+      ]);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it('controller loadResumePlanAsync parity with loadResumePlan', async () => {
+    const fixture = makeFixture();
+    try {
+      const dir = makeProgressDir();
+      writeCheckpoint(dir, [makeEntries(fixture, 1, 20)]);
+      const controller = new ScanProgressController(dir, 'test');
+      // loadResumePlan CONSUMES the checkpoint (clears the dir), so build the
+      // expectation from the non-consuming pure faces instead:
+      const loaded = readScanProgress(dir, { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' });
+      const expected = planResume(loaded!.entries, fixture.files, file => defaultScanProgressIo.stat(file));
+      expect(await controller.loadResumePlanAsync(fixture.files)).toEqual(expected);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+});
 });
