@@ -347,7 +347,9 @@ export async function runScheduledScan(index: PythonClassIndex, scanGeneration: 
                 commits.push({ path: file, version: cached.version, parsed: cached.parsed });
               }
             }
-            index.scanProgress.recordChunk(chunkIndex, commits);
+            // SCAN-RESUME-003: async persistence (fs.promises stat/write) --
+            // the sync face froze the host per chunk on slow disks
+            void index.scanProgress.recordChunkAsync(chunkIndex, commits);
           }
         }
       }));
@@ -386,11 +388,12 @@ export async function runScheduledScan(index: PythonClassIndex, scanGeneration: 
       for (const file of [...index.pendingScanRetries.keys()]) {
         if (covered.has(file)) { index.pendingScanRetries.delete(file); }
       }
-      // SCAN-RESUME-001: a zero-failure full wrap-up -- the checkpoint's
+      // SCAN-RESUME-001/003: a zero-failure full wrap-up -- the checkpoint's
       // mission is done, clear the field (a partial failure / cancellation does
       // not complete: the recorded chunks stay on disk and the next round
-      // resumes from the checkpoint)
-      index.scanProgress?.complete();
+      // resumes from the checkpoint). Async face: ~183 unlinkSync froze the
+      // host on slow disks.
+      void index.scanProgress?.completeAsync();
     }
     jumpLog('info', () =>
       `py 全仓索引完成 ${files.length} 个文件(断点采纳 ${adoptedEntries.length}/实扫 ${scanFiles.length})`

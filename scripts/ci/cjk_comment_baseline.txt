@@ -1,10 +1,10 @@
-35 crates/kode-mcp/tests/e2e.rs
+30 crates/kode-mcp/tests/e2e.rs
 9 crates/kode-mcp/tests/git_state_large_batch.rs
 33 crates/kode-mcp/tests/kb_edges.rs
 49 crates/kode-mcp/tests/kb_index_behavior.rs
 25 crates/kode-mcp/tests/kb_reconcile_integrity.rs
 7 crates/kode-mcp/tests/probe_mode.rs
-23 crates/kode-mcp/tests/units.rs
+21 crates/kode-mcp/tests/units.rs
 3 crates/kode-parser/tests/bins_units.rs
 12 crates/kode-parser/tests/blind.rs
 48 crates/kode-parser/tests/config_derive_units.rs
@@ -24,7 +24,7 @@
 20 crates/kode-server/tests/callgraph_pagination_e2e.rs
 52 crates/kode-server/tests/client_sdk_dispatch.rs
 16 crates/kode-server/tests/client_sdk_gen_bin.rs
-22 crates/kode-server/tests/client_sdk_headless.rs
+18 crates/kode-server/tests/client_sdk_headless.rs
 8 crates/kode-server/tests/code_action_assembly_golden.rs
 22 crates/kode-server/tests/code_action_dispatch.rs
 7 crates/kode-server/tests/code_action_golden.rs
@@ -61,7 +61,7 @@
 6 crates/kode-server/tests/hover_golden.rs
 56 crates/kode-server/tests/hover_units.rs
 11 crates/kode-server/tests/index_discipline_dispatch.rs
-38 crates/kode-server/tests/index_gaps_dispatch.rs
+37 crates/kode-server/tests/index_gaps_dispatch.rs
 26 crates/kode-server/tests/index_queue_e2e.rs
 12 crates/kode-server/tests/ingest_classification_dispatch.rs
 19 crates/kode-server/tests/lane_gate_e2e.rs
@@ -115,7 +115,10 @@
 2 src/activate/languageServices.ts
 19 src/backend/debugConfigBootstrap.ts
 1 src/backend/entityCreateCallSites.ts
-180 src/backend/pythonClassIndex.ts
+110 src/backend/pythonClassIndex.ts
+57 src/backend/pythonCompositionRoots.ts
+4 src/backend/pythonIndexAdoption.ts
+12 src/backend/pythonScanEngine.ts
 10 src/configVisualizerPanelHtml.ts
 4 src/databaseManagementWebViewHtml.ts
 1 src/defCallChainProvider.ts
@@ -402,8 +405,8 @@
 20 tests/definitionWorkspaceGaps.test.ts
 10 tests/definitionWorkspaceLines.test.ts
 5 tests/demoGameScaffoldPrompt.test.ts
-5 tests/demoGameTemplate.test.ts
-45 tests/dependencyGraphParity.test.ts
+2 tests/demoGameTemplate.test.ts
+43 tests/dependencyGraphParity.test.ts
 21 tests/dependencyGraphRust.test.ts
 7 tests/destroyedEntityCaptureDiagnostics.test.ts
 71 tests/diagnosticScheduler.test.ts
@@ -491,7 +494,7 @@
 9 tests/extensionIdentity.test.ts
 10 tests/extensionTestShared.ts
 7 tests/extensionWarmup.test.ts
-27 tests/extensionWorkspaceGate.test.ts
+23 tests/extensionWorkspaceGate.test.ts
 9 tests/fake-vscode/commandRegistry.ts
 94 tests/fake-vscode/core.ts
 5 tests/fake-vscode/extensionsState.ts
@@ -563,7 +566,7 @@
 18 tests/gitRunner.test.ts
 29 tests/gitSelectionMap.test.ts
 14 tests/globalDataIndex.keyparse.test.ts
-104 tests/globalDataIndex.lifecycle.test.ts
+103 tests/globalDataIndex.lifecycle.test.ts
 10 tests/globalDataIndex.provider.test.ts
 4 tests/globalDataIndex.scan.test.ts
 2 tests/globalDataIndex.typeinfer.test.ts
@@ -727,7 +730,7 @@
 26 tests/indexScheduler.test.ts
 7 tests/indexStatusHealth.test.ts
 30 tests/inferPipeline.test.ts
-2 tests/inferredEnrichment.test.ts
+1 tests/inferredEnrichment.test.ts
 7 tests/inferredEnrichmentProviders.test.ts
 14 tests/integrationTagWiring.test.ts
 25 tests/interactiveDeadlineMeasure.test.ts
@@ -871,7 +874,7 @@
 6 tests/perf/defPerf.bench.ts
 16 tests/perf/discoverySync.bench.ts
 15 tests/perf/documentStore.bench.ts
-25 tests/perf/execModesBaseline.test.ts
+21 tests/perf/execModesBaseline.test.ts
 5 tests/perf/fixtures/kode-null-stub.mjs
 37 tests/perf/gate.bench.ts
 5 tests/perf/gateBounds.test.ts
@@ -1012,7 +1015,6 @@
 7 tests/pythonSignatureGateSurfaces.test.ts
 9 tests/pythonStubDir.test.ts
 15 tests/pythonStubExport.test.ts
-8 tests/pythonSymbolsParity.test.ts
 12 tests/pythonSyncParseRevisionGuard.test.ts
 22 tests/pythonTarget.test.ts
 8 tests/pythonTestDiscovery.test.ts

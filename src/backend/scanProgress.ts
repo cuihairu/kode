@@ -93,6 +93,21 @@ export interface ScanProgressIo {
   ensureDir(dir: string): void;
   deleteFile(file: string): void;
   stat(target: string): { mtimeMs: number; size: number } | null;
+  /**
+   * SCAN-RESUME-003 async faces (optional, real-async fs.promises): a checkpoint
+   * write reads/writes megabytes of serialized parse trees and the resume plan
+   * stats hundreds of files -- on a slow-disk (antivirus-scanned) machine every
+   * one of those sync ops froze the host event loop for tens to hundreds of ms,
+   * dragging live lint / codeAction watchdogs past budget and tripping the Core
+   * degraded circuit (user incident 2026-12-25). When present, the async resume
+   * / record paths prefer these; the sync faces remain the fallback (and the
+   * only face on injected fake IOs).
+   */
+  readTextAsync?(file: string): Promise<string | null>;
+  writeTextAtomicAsync?(file: string, content: string): Promise<void>;
+  ensureDirAsync?(dir: string): Promise<void>;
+  deleteFileAsync?(file: string): Promise<void>;
+  statAsync?(target: string): Promise<{ mtimeMs: number; size: number } | null>;
 }
 
 export const defaultScanProgressIo: ScanProgressIo = {
@@ -117,6 +132,28 @@ export const defaultScanProgressIo: ScanProgressIo = {
   stat: target => {
     try {
       const stats = fs.statSync(target);
+      return { mtimeMs: stats.mtimeMs, size: stats.size };
+    } catch {
+      return null;
+    }
+  },
+  readTextAsync: async file => {
+    try {
+      return await fs.promises.readFile(file, 'utf8');
+    } catch {
+      return null;
+    }
+  },
+  writeTextAtomicAsync: async (file, content) => {
+    const temp = `${file}.kode-tmp-${process.pid}-${Date.now()}`;
+    await fs.promises.writeFile(temp, content, 'utf8');
+    await fs.promises.rename(temp, file);
+  },
+  ensureDirAsync: dir => fs.promises.mkdir(dir, { recursive: true }).then(() => undefined),
+  deleteFileAsync: file => fs.promises.unlink(file).then(() => undefined),
+  statAsync: async target => {
+    try {
+      const stats = await fs.promises.stat(target);
       return { mtimeMs: stats.mtimeMs, size: stats.size };
     } catch {
       return null;
@@ -251,6 +288,31 @@ export function clearScanProgressDir(dir: string, io: ScanProgressIo = defaultSc
   }
 }
 
+/**
+ * SCAN-RESUME-003 async face of clearScanProgressDir: a 700+ file checkpoint is
+ * ~183 files to unlink -- unlinkSync on a slow disk froze the host for seconds
+ * (user incident 2026-12-25). Real-async unlink when available; each await is a
+ * host turn, so timers keep running. Silent failure per file (same ruling).
+ */
+export async function clearScanProgressDirAsync(dir: string, io: ScanProgressIo = defaultScanProgressIo): Promise<void> {
+  const meta = parseJson<ScanProgressMetaFile>(
+    io.readTextAsync
+      ? await io.readTextAsync(path.join(dir, META_FILE))
+      : io.readText(path.join(dir, META_FILE))
+  );
+  const remove = async (file: string): Promise<void> => {
+    if (io.deleteFileAsync) { await io.deleteFileAsync(file); } else { io.deleteFile(file); }
+  };
+  if (meta && Array.isArray(meta.chunks)) {
+    for (const index of meta.chunks) {
+      if (typeof index === 'number') {
+        await remove(path.join(dir, chunkFileOf(index))).catch(() => undefined);
+      }
+    }
+  }
+  await remove(path.join(dir, META_FILE)).catch(() => undefined);
+}
+
 /** Resume plan: fingerprint match (the current stat equals the checkpoint fingerprint field by field) -> adopt; drifted/new/
  * checkpoint absent -> scan as usual; a file present in the checkpoint but missing from the discovery list (deleted) -> drop, never reused. */
 export function planResume(
@@ -299,9 +361,11 @@ export async function readScanProgressAsync(
   dir: string,
   expected: { schemaVersion: string; kodeVersion: string },
   io: ScanProgressIo = defaultScanProgressIo,
-  yieldEveryChunks = 8
+  yieldEveryChunks = 4
 ): Promise<{ meta: ScanProgressMetaFile; entries: ScanProgressEntry[] } | null> {
-  const meta = parseJson<ScanProgressMetaFile>(io.readText(path.join(dir, META_FILE)));
+  const read = (file: string): Promise<string | null> =>
+    io.readTextAsync ? io.readTextAsync(file) : Promise.resolve(io.readText(file));
+  const meta = parseJson<ScanProgressMetaFile>(await read(path.join(dir, META_FILE)));
   if (!meta || typeof meta !== 'object' || typeof meta.schema !== 'string') {
     return null;
   }
@@ -319,7 +383,10 @@ export async function readScanProgressAsync(
     if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) {
       return null;
     }
-    const chunk = parseJson<ScanProgressEntry[]>(io.readText(path.join(dir, chunkFileOf(index))));
+    // SCAN-RESUME-003: real-async read when available (fs.promises.readFile) --
+    // readFileSync of a multi-MB chunk payload froze the host event loop. The
+    // JSON.parse stays synchronous (pure CPU, one bounded op per chunk).
+    const chunk = parseJson<ScanProgressEntry[]>(await read(path.join(dir, chunkFileOf(index))));
     if (!Array.isArray(chunk) || !chunk.every(isEntryShape)) {
       return null;
     }
@@ -332,17 +399,18 @@ export async function readScanProgressAsync(
 }
 
 /**
- * Async resume plan (SCAN-RESUME-002): identical ruling to planResume, but the
- * per-file fingerprint stat loop yields every `statBatch` stats — on a
- * slow-disk (antivirus-scanned) machine one statSync can take ~70ms, and 700+
- * of them back to back blocked the host event loop for tens of seconds (same
- * incident as readScanProgressAsync). Each stat stays synchronous (one bounded
- * slow op per tick); the interleaved yields let timers and RPC I/O keep running.
+ * Async resume plan (SCAN-RESUME-002/003): identical ruling to planResume, with
+ * real-async stats. On a slow-disk (antivirus-scanned) machine one statSync takes
+ * ~70ms and 700+ of them back to back blocked the host event loop for tens of
+ * seconds (user incident 2026-12-25). `statOf` may return a plain value (the
+ * sync face; batched yields kept for fairness) or a Promise (the real-async fs
+ * face): the batch is probed concurrently, so the wall clock drops from
+ * files × 70ms to batches × ~70ms while the event loop never freezes.
  */
 export async function planResumeAsync(
   entries: ScanProgressEntry[],
   files: string[],
-  statOf: (file: string) => { mtimeMs: number; size: number } | null,
+  statOf: (file: string) => { mtimeMs: number; size: number } | null | Promise<{ mtimeMs: number; size: number } | null>,
   statBatch = 32
 ): Promise<{ adopt: Map<string, ScanProgressEntry>; scan: string[] }> {
   const byPath = new Map<string, ScanProgressEntry>();
@@ -353,18 +421,25 @@ export async function planResumeAsync(
   }
   const adopt = new Map<string, ScanProgressEntry>();
   const scan: string[] = [];
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i];
-    const entry = byPath.get(file);
-    const stat = entry ? statOf(file) : null;
-    if (entry && stat && stat.mtimeMs === entry.mtimeMs && stat.size === entry.size) {
-      adopt.set(file, entry);
-    } else {
-      scan.push(file);
+  for (let i = 0; i < files.length; i += statBatch) {
+    const probed = await Promise.all(files.slice(i, i + statBatch).map(async file => {
+      const entry = byPath.get(file);
+      if (!entry) { return { file, entry: null, adoptable: false }; }
+      const stat = await statOf(file);
+      return {
+        file,
+        entry,
+        adoptable: stat !== null && stat.mtimeMs === entry.mtimeMs && stat.size === entry.size
+      };
+    }));
+    for (const probe of probed) {
+      if (probe.adoptable) {
+        adopt.set(probe.file, probe.entry as ScanProgressEntry);
+      } else {
+        scan.push(probe.file);
+      }
     }
-    if ((i + 1) % statBatch === 0) {
-      await yieldToHost();
-    }
+    await yieldToHost();
   }
   return { adopt, scan };
 }
@@ -416,22 +491,25 @@ export class ScanProgressController {
   }
 
   /**
-   * Async face of loadResumePlan (SCAN-RESUME-002): the same plan, but the chunk
-   * read+parse loop and the per-file fingerprint stat loop both yield to the host
-   * between iterations — see readScanProgressAsync / planResumeAsync for the
-   * incident this face exists for. The sync face stays for tests / small cases.
+   * Async face of loadResumePlan (SCAN-RESUME-002/003): the same plan, with
+   * real-async IO when the injected face offers it -- chunk reads via
+   * fs.promises.readFile, the fingerprint probes via fs.promises.stat
+   * (concurrent per batch), and the checkpoint cleanup via async unlink.
+   * The sync face stays for tests / small cases.
    */
   async loadResumePlanAsync(files: string[]): Promise<{ adopt: Map<string, ScanProgressEntry>; scan: string[] } | null> {
     const loaded = await readScanProgressAsync(this.dir, {
       schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION,
       kodeVersion: this.kodeVersion
     }, this.io);
-    clearScanProgressDir(this.dir, this.io);
+    await clearScanProgressDirAsync(this.dir, this.io);
     this.chunksRecorded = new Set();
     if (!loaded || loaded.entries.length === 0) {
       return null;
     }
-    return planResumeAsync(loaded.entries, files, file => this.io.stat(file));
+    return planResumeAsync(loaded.entries, files, file => this.io.statAsync
+      ? this.io.statAsync(file)
+      : this.io.stat(file));
   }
 
   /** Chunk complete: the payload is written first, the meta afterwards (meta = the commit point); serialized on the
@@ -482,6 +560,61 @@ export class ScanProgressController {
     }));
   }
 
+  /**
+   * SCAN-RESUME-003 async face of recordChunk: identical payload/commit-point
+   * semantics to recordChunk, but the fingerprint stat and the chunk+meta
+   * writes run on fs.promises -- a 32-file chunk's serialized payload is
+   * megabytes, and writeFileSync+renameSync on a slow disk froze the host event
+   * loop for seconds per chunk, repeatedly, for the whole scan (user incident
+   * 2026-12-25: watchdog delays -> Core degraded circuit -> F12 dead). Same
+   * write chain serialization, same silent failure.
+   */
+  recordChunkAsync(chunkIndex: number, commits: ScanChunkCommit[]): Promise<void> {
+    if (commits.length === 0) {
+      return this.writeChain;
+    }
+    const statOf = (file: string): Promise<{ mtimeMs: number; size: number } | null> =>
+      this.io.statAsync ? this.io.statAsync(file) : Promise.resolve(this.io.stat(file));
+    const write = async (file: string, content: string): Promise<void> => {
+      if (this.io.ensureDirAsync) { await this.io.ensureDirAsync(this.dir); } else { this.io.ensureDir(this.dir); }
+      if (this.io.writeTextAtomicAsync) { await this.io.writeTextAtomicAsync(file, content); } else { this.io.writeTextAtomic(file, content); }
+    };
+    this.writeChain = this.writeChain.then(async () => {
+      try {
+        const entries: ScanProgressEntry[] = [];
+        for (const commit of commits) {
+          const stat = await statOf(commit.path);
+          if (!stat) {
+            continue; // no honest fingerprint: not in the checkpoint, scanned as usual next time
+          }
+          entries.push({
+            path: commit.path,
+            mtimeMs: stat.mtimeMs,
+            size: stat.size,
+            version: commit.version,
+            parsed: serializeParsedPythonFile(commit.parsed)
+          });
+        }
+        if (entries.length === 0) {
+          return;
+        }
+        await write(path.join(this.dir, chunkFileOf(chunkIndex)), JSON.stringify(entries));
+        this.chunksRecorded.add(chunkIndex);
+        const chunks = [...this.chunksRecorded].sort((a, b) => a - b);
+        const meta: ScanProgressMetaFile = {
+          schema: SCAN_PROGRESS_SCHEMA_VERSION,
+          kodeVersion: this.kodeVersion,
+          chunks,
+          chunksDone: chunks.length
+        };
+        await write(path.join(this.dir, META_FILE), JSON.stringify(meta));
+      } catch {
+        // silent: a checkpoint write failure does not affect the scan itself
+      }
+    });
+    return this.writeChain;
+  }
+
   /** Write-chain settle observation face (for tests / flushing before closing) */
   settle(): Promise<void> {
     return this.writeChain;
@@ -496,5 +629,17 @@ export class ScanProgressController {
         resolve();
       });
     }));
+  }
+
+  /**
+   * SCAN-RESUME-003 async face of complete: real-async unlink of the whole
+   * checkpoint dir (~183 files on a 700+-file corpus) instead of unlinkSync.
+   */
+  completeAsync(): Promise<void> {
+    this.writeChain = this.writeChain.then(async () => {
+      await clearScanProgressDirAsync(this.dir, this.io);
+      this.chunksRecorded = new Set();
+    });
+    return this.writeChain;
   }
 }

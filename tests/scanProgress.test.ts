@@ -543,3 +543,65 @@ describe('SCAN-RESUME-002 async resume path (cooperative yields)', () => {
   });
 });
 });
+
+describe('SCAN-RESUME-003 real-async persistence (fs.promises faces)', () => {
+  /** Local entry builder (independent of the SCAN-RESUME-002 describe scope). */
+  const buildEntries = (fixture: Fixture, from: number, to: number): Array<{ commit: { path: string; version: number; parsed: ReturnType<typeof parsePythonFile> } }> => {
+    const out: Array<{ commit: { path: string; version: number; parsed: ReturnType<typeof parsePythonFile> } }> = [];
+    for (let n = from; n <= to; n += 1) {
+      const file = fixture.files[n - 1];
+      out.push({ commit: { path: file, version: 1, parsed: parsePythonFile(pyFileContent(n), file) } });
+    }
+    return out;
+  };
+
+  it('recordChunkAsync + completeAsync lifecycle parity: payload identical, cleanup identical', async () => {
+    const fixture = makeFixture();
+    try {
+      const dir = makeProgressDir();
+      const controller = new ScanProgressController(dir, 'test');
+      const commitsA = buildEntries(fixture, 1, 6).map(x => x.commit);
+      const commitsB = buildEntries(fixture, 7, 12).map(x => x.commit);
+      controller.recordChunkAsync(0, commitsA);
+      controller.recordChunkAsync(1, commitsB);
+      await controller.settle();
+      const loaded = readScanProgress(dir, { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' });
+      expect(loaded).not.toBeNull();
+      expect(loaded!.meta.chunks).toEqual([0, 1]);
+      expect(loaded!.entries.map(entry => entry.path)).toEqual(fixture.files.slice(0, 12));
+      // payload equality face: the async path serializes the same projection
+      const expected = commitsA.map(commit => ({
+        path: commit.path,
+        mtimeMs: defaultScanProgressIo.stat(commit.path)!.mtimeMs,
+        size: defaultScanProgressIo.stat(commit.path)!.size,
+        version: commit.version,
+        parsed: serializeParsedPythonFile(commit.parsed)
+      }));
+      expect(JSON.parse(defaultScanProgressIo.readText(p(dir, 'chunk-0.json')))).toEqual(expected);
+      // complete = clean field: zero chunks left, the read face returns null
+      await controller.completeAsync();
+      await controller.settle();
+      expect(readScanProgress(dir, { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' })).toBeNull();
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it('planResumeAsync accepts a Promise-returning statOf (real-async probes), same classification', async () => {
+    const fixture = makeFixture();
+    try {
+      const entries: ScanProgressEntry[] = buildEntries(fixture, 1, 12).map(({ commit }) => {
+        const stat = defaultScanProgressIo.stat(commit.path)!;
+        return { path: commit.path, mtimeMs: stat.mtimeMs, size: stat.size, version: 1, parsed: serializeParsedPythonFile(commit.parsed) };
+      });
+      // file 12 drifted -> scan; the rest adopt
+      fs.utimesSync(fixture.files[11], new Date(Date.now() + 50_000), new Date(Date.now() + 50_000));
+      const expected = planResume(entries, fixture.files, file => defaultScanProgressIo.stat(file));
+      const actual = await planResumeAsync(entries, fixture.files, async file => defaultScanProgressIo.stat(file));
+      expect(actual).toEqual(expected);
+      expect(actual.adopt.size).toBe(11);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+});
