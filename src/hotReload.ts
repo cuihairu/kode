@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { getSharedFileTextCache } from './backend/sharedFileTextCache';
+import { HotReloadPrewarmScheduler } from './backend/hotReloadPrewarm';
 import { normalizeDocumentKey } from './backend/documentStore';
 
 import * as vscode from 'vscode';
@@ -1557,6 +1558,19 @@ export function setupHotReload(
     options.onPipelineQueueChanged?.();
     runFire(triggers);
   }, timers);
+  // HR-WATCH-007 companion (2026-12-26): watcher-driven prewarm — a save or
+  // disk event is the earliest change signal; invalidate the shared-cache
+  // entry (closing the same-mtime+same-size stat blind spot for observed
+  // writes) and re-read in the background so the stability window's snapshot
+  // reads hit the warm cache instead of the (potentially slow) first disk
+  // read. Hint only: the stat gate + double-hash compare remain the truth —
+  // a missed event degrades to the pre-existing slower path, never a stale one.
+  const prewarmScheduler = new HotReloadPrewarmScheduler({
+    read: async file => {
+      getSharedFileTextCache().invalidate(file);
+      await readScriptSnapshot(file);
+    }
+  });
   let pipeline: HotReloadSavePipeline | undefined;
   if (options.pipelineQueue) {
     // HR-UI-004 live queue face: latch the pipeline instance once (read `let pipeline`), and still operate the current
@@ -1959,6 +1973,9 @@ export function setupHotReload(
       // HOT-VER: watcher hot-reload domain events (.py/.def, including create/change/delete) → version ledger
       // sampling (file/build/skip-number); shares the same ledger as the manual trigger path. Files outside the domain do not enter the ledger.
       options.onWatchedFileChange?.(uri.fsPath);
+      if (pipeline) {
+        prewarmScheduler.notify(uri.fsPath);
+      }
       pipeline?.offer(uri.fsPath, 'save');
       // The merge window reschedules together with the feed-level window (tail-window semantics same feel as the old global debounce): schedule the pipeline
       // debounce first, then the merge window; same-tick timers follow insertion order — finalize first then merge
@@ -2027,6 +2044,9 @@ export function setupHotReload(
             return; // Honestly does not enter outside the hot-reload domain (explicit narrowing globs are not amplified by the disk face)
           }
           options.onWatchedFileChange?.(file);
+          if (pipeline) {
+            prewarmScheduler.notify(file);
+          }
           pipeline?.offer(file, diskSource);
           // The merge-window rescheduling keeps the same order as scheduleHot (feed first, merge second, same-tick finalize first then merge)
           trigger.schedule(diskDebounceMs);
@@ -2109,6 +2129,7 @@ export function setupHotReload(
       diskWatch = undefined;
       diskScope = null;
       providerHost.dispose();
+      prewarmScheduler.dispose();
       pipeline?.dispose();
       pipeline = undefined;
       // RUST-002: the resident interpreter is released with the assembly, no orphan process left
