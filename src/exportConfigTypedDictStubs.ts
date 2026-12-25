@@ -21,8 +21,9 @@
  * priority stubPath → extraPaths → sibling (extraPaths `.pyi` are NOT stubs,
  * verified). A stub-root copy covers the settings-only (non-process) channel
  * whose `python.analysis.stubPath` is the stub root itself. The legacy
- * sibling landing is swept one-time: kode-signed shadows are removed, any
- * other file in the user's config dir is a user asset and stays put.
+ * sibling landing is NOT swept (2026-12-25 user ruling): kode never deletes
+ * anything inside the user's config directory — a signed sibling from an
+ * older build is left exactly where it is; removing it is the user's call.
  *
  * Scope discipline: only config-directory sources (settings.configDirGlobs,
  * the same contract as collectConfigTypedDicts) receive shadow stubs — a
@@ -252,20 +253,11 @@ export async function exportConfigTypedDictStubs(
         ?? { signatures: new Map(), bindings: [], classes: [], imports: [] };
       const body = applyConfigShadowAnnotations(target.content, annotations);
       const signed = signedShadow(body);
-      // One-time sweep of the legacy sibling landing (CFG-SHADOW-PYI-STUBPATH
-      // migration): a kode-signed shadow next to the source is a kode artifact
-      // and is removed; anything else in the user's config dir is a user asset
-      // and is never touched.
-      const legacyPath = joinPath(folder.uri.fsPath, target.stubFile);
-      if (deps.deleteFile && deps.exists(legacyPath)) {
-        try {
-          if (isGeneratedConfigShadow(deps.readFile(legacyPath))) {
-            deps.deleteFile(legacyPath);
-          }
-        } catch {
-          // best-effort sweep: a locked/unreadable file is swept next round
-        }
-      }
+      // NO legacy sibling sweep here (2026-12-25 user ruling): the user's
+      // config directory is user territory. A kode-signed sibling from an
+      // older build stays on disk — detection can never be certain enough
+      // to justify deleting a file the user may have written. kode only
+      // ever writes into its own managed dirs.
       if (writeIfChanged(deps, joinPath(sharedDir, target.moduleRelative), signed, false)) {
         folderTouched = true;
       }

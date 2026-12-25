@@ -1,10 +1,12 @@
 // KODE-CFG-TYPEDDICT disk-write / wiring face tests. Verifies the TypedDict
-// export writes two faces: the per-source shadow stub (same-directory
-// `<name>.pyi` next to each config-dir source — the consumable face, since a
-// sibling .pyi replaces the module interface the import resolves) and the
-// merged summary module under the stub dir. Both follow the write discipline
-// of exportPythonTypeStubs: stubExport gate, user-owned no-overwrite,
-// drift-only rewrite (identical content -> zero write), no TypedDict -> no file.
+// export writes two faces (CFG-SHADOW-PYI-STUBPATH): the per-source shadow
+// stub under the managed stub root mirrored by module path (the _shared copy
+// plus a stub-root copy) and the merged summary module under the stub dir.
+// The user's config directory is NEVER written or deleted behind their back —
+// a legacy sibling .pyi there survives untouched. Both faces follow the write
+// discipline of exportPythonTypeStubs: stubExport gate, user-owned
+// no-overwrite, drift-only rewrite (identical content -> zero write), no
+// TypedDict -> no file.
 
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -19,6 +21,7 @@ import {
   exportConfigTypedDictStubs
 } from '../src/exportConfigTypedDictStubs';
 import { CONFIG_DATA_SETTINGS_DEFAULT, type ConfigSourceInput } from '../src/configDataMutation';
+import { signedShadow } from '../src/backend/configShadowOwnership';
 import {
   configurationOverrides,
   messages,
@@ -332,11 +335,16 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
         GAME_ITEMS: { keys: { itemId: 'str' } }
       } });
       const options = { silent: true, sources: () => [{ file, text: readFileSync(source, 'utf8') }] };
+      // a kode-signed sibling from an older build sits next to the source:
+      // the one artifact the old sweep would have deleted
+      writeFileSync(source + 'i', signedShadow('# legacy shadow from a pre-migration build\nGAME_ITEMS = {1: {}}\n'));
       await exportConfigTypedDictStubs(undefined, options);
       expect(readFileSync(join(root, '.kbengine/stubs/config_gen_types.pyi'), 'utf8')).toContain('itemId: str');
       expect(readFileSync(join(root, '.kbengine/stubs/_shared/assets/scripts/data/config/GameTables.pyi'), 'utf8')).toContain('itemId: str');
-      // the legacy sibling is swept: the source's config dir stays clean
-      expect(existsSync(source + 'i')).toBe(false);
+      // NO sweep (2026-12-25 user ruling): the user's config dir is never
+      // written behind their back — kode never deletes anything there, the
+      // legacy sibling survives byte-for-byte
+      expect(readFileSync(source + 'i', 'utf8')).toBe(signedShadow('# legacy shadow from a pre-migration build\nGAME_ITEMS = {1: {}}\n'));
     } finally {
       stubWorkspace.workspaceFolders = [];
       configurationOverrides.clear();
