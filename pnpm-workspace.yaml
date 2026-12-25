@@ -8,6 +8,10 @@
 minimumReleaseAge: 0
 
 # 依赖版本钉死（原 package.json 的 pnpm.overrides，安全修补用）
+# domutils 安全告警（3 条 DoS，<4.1.0 受影响）刻意不钉 4.1.x：cheerio-select@2.1.0
+# 的 adapter 在 domutils 4 下崩（isTag 已移除），cheerio 上游未迁移 domhandler 6，
+# 钉 4 会直接打断 @vscode/vsce 打包（实测 EXIT_1）。vsce 仅构建期跑、解析的是
+# 仓库自己的可信文件且不进 VSIX 运行时，风险面为零；cheerio 迁移后可重试钉版。
 overrides:
   '@tootallnate/once': '3.0.1'
   '@vue/server-renderer': '3.5.42'
