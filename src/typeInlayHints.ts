@@ -50,7 +50,7 @@ import { getCallArgTypeStore } from './callArgTypes';
 import { findDictValueAccessesOnLine } from './backend/dictValueTypeCore';
 import { wireMethodInlayAnnotations, type WireMethodName } from './backend/runtimeWireSignature';
 import { diffGeneratedStubAnnotations } from './backend/inferredEnrichment';
-import { readGeneratedStub } from './inferredMirrorLookup';
+import { readGeneratedStub } from './generatedStubLookup';
 
 /**
  * KSEM-CELL-06 cellData key universe cache: keyed by document version (flowVersionKey) it remembers
@@ -244,7 +244,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     if (!workspaceRoot) {
       return;
     }
-    // Dedup against InferredMirrorTypeInlayHintsProvider: it fills the same
+    // Dedup against GeneratedStubTypeInlayHintsProvider: it fills the same
     // missing `-> X` / `: X` slots from the pyrefly stub. Positions already
     // covered there are skipped here so one slot never renders twice.
     let inferredReturnLines: Set<number> | null = null;

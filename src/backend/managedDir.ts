@@ -48,3 +48,23 @@ export function resolveManagedDirName(setting?: unknown): ResolvedManagedDirName
     ? { name: raw, fromDefault: false }
     : { name: MANAGED_DIR_DEFAULT, fromDefault: true };
 }
+
+/**
+ * RED-LINE-NO-USER-CODE-MIRROR (docs/red-lines.md): the deleted `inferred/`
+ * mirror feature used to copy user source trees under the managed dir. The
+ * writer is long gone, but workspaces touched by old builds may still carry
+ * the copied trees on disk — those copies are red-line residue and must be
+ * swept. This face only REPORTS existing legacy trees (the caller decides the
+ * deletion IO); it never creates anything.
+ */
+export const LEGACY_INFERRED_MIRROR_SEGMENT = 'inferred';
+
+export function legacyInferredMirrorPaths(
+  workspaceRoots: readonly string[],
+  managedDirName: string,
+  exists: (path: string) => boolean
+): string[] {
+  return workspaceRoots
+    .map(root => `${root.replace(/[\\/]+$/, '')}/${managedDirName}/${LEGACY_INFERRED_MIRROR_SEGMENT}`)
+    .filter(candidate => candidate.length > 0 && exists(candidate));
+}

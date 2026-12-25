@@ -4,9 +4,9 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { KBEngineHoverProvider } from '../src/languageProviders';
-import { InferredMirrorTypeInlayHintsProvider } from '../src/languageProviders/inlay';
+import { GeneratedStubTypeInlayHintsProvider } from '../src/languageProviders/inlay';
 import { PythonCompletionProvider } from '../src/languageProviders/completion';
-import { createInferredMirrorHover, queryPyreflyTypeFact } from '../src/inferredMirrorLookup';
+import { createGeneratedStubHover, queryPyreflyTypeFact } from '../src/generatedStubLookup';
 import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady, pyreflyTypeQueries, pyreflyTypeQueryVersion } from '../src/backend/pyreflyTypeFacts';
 import { planPythonExtraPaths } from '../src/pythonExtraPaths';
 import {
@@ -107,10 +107,10 @@ describe('hover 镜像兜底富化', () => {
   });
 });
 
-describe('createInferredMirrorHover 直接面', () => {
+describe('createGeneratedStubHover 直接面', () => {
   it('非标识符词 → null', () => {
     const { document } = makeScene('word-bad', STUB_TEXT);
-    expect(createInferredMirrorHover(document, 'not-a-word')).toBeNull();
+    expect(createGeneratedStubHover(document, 'not-a-word')).toBeNull();
   });
 
   it('非 python 文档也可读镜像(调用方闸语言;本面只管词与镜像)', () => {
@@ -124,18 +124,18 @@ describe('createInferredMirrorHover 直接面', () => {
     fs.writeFileSync(mirPath, 'x: int = 1\n');
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     const document = makeTextDocument('x = 1\n', { fileName: srcPath, languageId: 'python' });
-    const hover = createInferredMirrorHover(document, 'x');
+    const hover = createGeneratedStubHover(document, 'x');
     expect(hover).not.toBeNull();
     expect(hoverValue(hover!)).toContain('**推断类型**: `int`');
   });
 });
 
-describe('InferredMirrorTypeInlayHintsProvider', () => {
+describe('GeneratedStubTypeInlayHintsProvider', () => {
   const WHOLE = new Range(new Position(0, 0), new Position(64, 0));
 
   it('源缺注解而镜像同行有 → 形参/返回/赋值三类提示', () => {
     const { document } = makeScene('inlay', STUB_TEXT);
-    const hints = new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE);
+    const hints = new GeneratedStubTypeInlayHintsProvider().provideInlayHints(document, WHOLE);
     expect(hints.map(h => [h.position.line, h.position.character, h.label])).toEqual([
       [0, 13, '-> int'],
       [4, 5, ': int']
@@ -145,7 +145,7 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
 
   it('可视区外行不出提示', () => {
     const { document } = makeScene('inlay-window', STUB_TEXT);
-    const hints = new InferredMirrorTypeInlayHintsProvider().provideInlayHints(
+    const hints = new GeneratedStubTypeInlayHintsProvider().provideInlayHints(
       document,
       new Range(new Position(4, 0), new Position(4, 10))
     );
@@ -163,7 +163,7 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
     fs.writeFileSync(generated, 'def foo(self) -> int: ...\n');
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     const document = makeTextDocument(source, { fileName: file, languageId: 'python', version: 1 });
-    expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+    expect(new GeneratedStubTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
   });
 
   it('缺少成员或只有 Incomplete 时不产生提示，也不覆盖原符号', () => {
@@ -181,8 +181,8 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
       fs.writeFileSync(generated, stub);
       stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
       const document = makeTextDocument(source, { fileName: file, languageId: 'python', version: 1 });
-      expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
-      expect(createInferredMirrorHover(document, 'value', 1)).toBeNull();
+      expect(new GeneratedStubTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+      expect(createGeneratedStubHover(document, 'value', 1)).toBeNull();
     }
   });
   it('限定符号进入 TypeQuery，dirty 文档和依赖失效期间拒绝旧磁盘桩', () => {
@@ -213,21 +213,21 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
       fs.writeFileSync(file, source);
       fs.writeFileSync(stub, `from _typeshed import Incomplete\n\nclass Player:\n    def value(self, arg: Incomplete) -> ${type}: ...\n`);
       const document = makeTextDocument(source, { fileName: file, languageId: 'python' });
-      const provider = new InferredMirrorTypeInlayHintsProvider();
+      const provider = new GeneratedStubTypeInlayHintsProvider();
       expect(provider.provideInlayHints(document, WHOLE).map(h => [h.position.line, h.label])).toEqual([[3, `-> ${type}`]]);
-      expect(hoverValue(createInferredMirrorHover(document, 'value', 1)!)).toContain(`-> ${type}`);
+      expect(hoverValue(createGeneratedStubHover(document, 'value', 1)!)).toContain(`-> ${type}`);
     }
   });
 
   it('infer.enabled=false(镜像生产总闸)→ 空', () => {
     configurationOverrides.set('kbengine', { 'infer.enabled': false });
     const { document } = makeScene('inlay-off', STUB_TEXT);
-    expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+    expect(new GeneratedStubTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
   });
 
   it('镜像缺失 → 空', () => {
     const { document } = makeScene('inlay-miss', null);
-    expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
+    expect(new GeneratedStubTypeInlayHintsProvider().provideInlayHints(document, WHOLE)).toEqual([]);
   });
 
   it('非 python 文档 → 空', () => {
@@ -236,7 +236,7 @@ describe('InferredMirrorTypeInlayHintsProvider', () => {
       fileName: path.join(path.dirname(document.fileName), 'Avatar.def'),
       languageId: 'kbengine-def'
     });
-    expect(new InferredMirrorTypeInlayHintsProvider().provideInlayHints(defDoc, WHOLE)).toEqual([]);
+    expect(new GeneratedStubTypeInlayHintsProvider().provideInlayHints(defDoc, WHOLE)).toEqual([]);
   });
 });
 
@@ -285,7 +285,7 @@ describe('T-04 禁遮蔽:镜像绝不进导入解析', () => {
   it('extraPaths/存根导出源码不引用镜像消费面(静态审计)', () => {
     for (const file of ['src/pythonExtraPaths.ts', 'src/pythonStubExport.ts']) {
       const text = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
-      expect(text.match(/inferredDirFor|inferredMirrorLookup|inferredEnrichment/)).toBeNull();
+      expect(text.match(/inferredDirFor|generatedStubLookup|inferredEnrichment/)).toBeNull();
     }
   });
 });

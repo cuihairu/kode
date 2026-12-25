@@ -7,7 +7,7 @@ import { readFileSyncUtf8Recorded } from '../backend/fileReadMetrics';
 import { hasKnownEntityBuiltinPropertyType, resolveEntityComponentFaceFromPath, collectEntityBuiltinPropertyInlayTargets, type EntityComponentFace } from '../backend/entityBuiltinProperties';
 import { getLanguageFeatureConfig } from './shared';
 import { diffGeneratedStubAnnotations } from '../backend/inferredEnrichment';
-import { readGeneratedStub, queryPyreflyTypeFact } from '../inferredMirrorLookup';
+import { readGeneratedStub, queryPyreflyTypeFact } from '../generatedStubLookup';
 import { annotationFromTypeExpression } from '../backend/typeExpressionAnnotation';
 import { onDidGenerateInferredStubs } from '../inferPipeline';
 import {
@@ -80,7 +80,7 @@ export class KBEngineBuiltinTypeInlayHintsProvider implements vscode.InlayHintsP
 }
 
 /** Supply missing annotations from the generated stub at the original source positions. */
-export class InferredMirrorTypeInlayHintsProvider implements vscode.InlayHintsProvider {
+export class GeneratedStubTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   readonly onDidChangeInlayHints = onDidGenerateInferredStubs;
 
   provideInlayHints(

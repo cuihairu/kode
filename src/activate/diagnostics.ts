@@ -41,7 +41,7 @@ import { RPC_ARG_COUNT_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_COUNT_DIAGNOSTIC_COD
 import { RPC_ARG_TYPE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_ARG_TYPE_DIAGNOSTIC_CODE, computeRpcArgTypeCompatFindings } from '../backend/rpcArgTypeCompat';
 import { RPC_RETURN_VALUE_DIAGNOSTICS_ENABLED_DEFAULT, RPC_RETURN_VALUE_DIAGNOSTIC_CODE, computeRpcReturnValueFindings } from '../backend/rpcReturnValueDiagnostics';
 import { flowVersionKeyForDocument } from '../flowVersionKey';
-import { queryPyreflyTypeFact } from '../inferredMirrorLookup';
+import { queryPyreflyTypeFact } from '../generatedStubLookup';
 import {
   DEF_METHOD_MISSING_DIAGNOSTIC_CODE,
   KBENGINE_DEF_METHOD_CONSISTENCY_REVALIDATE_COMMAND,

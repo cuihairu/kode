@@ -13,7 +13,8 @@ import * as vscode from 'vscode';
 import { DEBUG_CONFIG_CHANNEL_NAME, ensureDebugConfig, fileSystemBootstrapDeps, type EnsureDebugConfigResult } from '../backend/debugConfigBootstrap';
 import { GeneratedSourceCodeLensProvider } from '../generatedSourceLenses';
 import { KBEngineCodeGenerator } from '../codeGenerator';
-import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DEFAULT, PYTHON_STUB_EXPORT_SETTING, readManagedDirSetting, resetKbeStubs, resolveKbengineStubTemplateRoot, resolveManagedDirName } from '../pythonStubExport';
+import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DEFAULT, PYTHON_STUB_EXPORT_SETTING, readManagedDirSetting, resetKbeStubs, resolveKbengineStubTemplateRoot, resolveManagedDirName } from '../pythonStubExport'
+import { legacyInferredMirrorPaths } from '../backend/managedDir';
 import { activateInferPipeline } from '../inferPipeline';
 import { bindSdkGenerationToProfile } from '../sdk-gen/sdkGenerationProfile';
 import { buildEntityTypeMethodReturns, buildEntityTypeStubLineMap, buildEntityTypeStubPlan, exportEntityTypeStubs } from '../entityTypeStubs';
@@ -370,6 +371,23 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   });
   const regenerateManagedDirAssets = async (): Promise<void> => {
     if (!(await shouldStartKbEngineIndexing())) { return; }
+    // RED-LINE-NO-USER-CODE-MIRROR (docs/red-lines.md): the deleted inferred/
+    // mirror feature copied user source trees under the managed dir; workspaces
+    // touched by old builds may still carry those copies. Sweep them before the
+    // stub chain runs — the managed dir must hold only tool-derived artifacts.
+    const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
+    for (const legacyTree of legacyInferredMirrorPaths(
+      (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath),
+      managedDirName,
+      candidate => fs.existsSync(candidate)
+    )) {
+      try {
+        fs.rmSync(legacyTree, { recursive: true, force: true });
+        debugConfigChannel.appendLine(`[kbengine] removed legacy user-code mirror tree (red line): ${legacyTree}`);
+      } catch (error) {
+        console.error('[kbengine] legacy mirror sweep failed:', error);
+      }
+    }
     ensureDebugConfig(
       { ...fileSystemBootstrapDeps, log: (line: string): void => debugConfigChannel.appendLine(line) },
       bootstrapOptions()

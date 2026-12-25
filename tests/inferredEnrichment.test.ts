@@ -1,31 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import * as path from 'path';
 import {
-  mirrorRelPathFor,
-  mirrorPathForSource,
   extractReturnAnnotation,
   extractParamAnnotations,
   extractVariableAnnotation,
   diffInferredAnnotations
 } from '../src/backend/inferredEnrichment';
 
-// KODE-CFG-017-R 消费面富化：纯逻辑层注解提取。死臂/边界取证见各用例注释。
-
-describe('mirrorRelPathFor 镜像路径映射', () => {
-  it('scripts 根:相对前缀原样保留', () => {
-    expect(mirrorRelPathFor('/ws', '/ws/scripts', 'base/Avatar.py')).toBe('scripts/base/Avatar.py');
-  });
-
-  it('assets/scripts 根:前缀含路径段', () => {
-    expect(mirrorRelPathFor('/ws', '/ws/assets/scripts', 'cell/kbemain.py')).toBe(
-      'assets/scripts/cell/kbemain.py'
-    );
-  });
-
-  it('根即 scripts:无前缀', () => {
-    expect(mirrorRelPathFor('/ws/scripts', '/ws/scripts', 'a.py')).toBe('a.py');
-  });
-});
+// Consumption-face enrichment: pure logic layer annotation extraction.
+// (The old inferred/ mirror-path-mapping cases were removed together with
+// the RED-LINE-NO-USER-CODE-MIRROR cleanup.)
 
 describe('extractReturnAnnotation 返回注解', () => {
   it('有注解原样透传(含嵌套泛型)', () => {
@@ -96,24 +79,6 @@ describe('extractVariableAnnotation 变量注解', () => {
   it('类型行之后他行的 = 不越行截尾', () => {
     const text = 'count: int\nother = 5\n';
     expect(extractVariableAnnotation(text, 'count')).toBe('int');
-  });
-});
-
-describe('mirrorPathForSource 镜像绝对路径映射', () => {
-  it('工作区内:拼 <managedDir>/inferred/<相对路径>', () => {
-    expect(mirrorPathForSource('/ws', '.kbengine', '/ws/scripts/base/Avatar.py')).toBe(
-      path.join('/ws', '.kbengine', 'inferred', 'scripts/base/Avatar.py')
-    );
-  });
-
-  it('工作区外:返回 null', () => {
-    expect(mirrorPathForSource('/ws', '.kbengine', '/other/a.py')).toBeNull();
-  });
-
-  it('自定义 managedDir 随迁', () => {
-    expect(mirrorPathForSource('/ws', '.kbengine2', '/ws/a.py')).toBe(
-      path.join('/ws', '.kbengine2', 'inferred', 'a.py')
-    );
   });
 });
 

@@ -31,7 +31,7 @@ import type { OperationStatus } from '../languageServiceMetrics';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import {
   EventCodeLensProvider,
-  InferredMirrorTypeInlayHintsProvider,
+  GeneratedStubTypeInlayHintsProvider,
   KBEngineBuiltinTypeInlayHintsProvider,
   KBEngineCallHierarchyProvider,
   KBEngineCompletionProvider,
@@ -893,7 +893,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   // `: <type>` / `-> <type>`; gate = infer.enabled, stubs read-only
   const inferredTypeInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
-    new InferredMirrorTypeInlayHintsProvider()
+    new GeneratedStubTypeInlayHintsProvider()
   );
   context.subscriptions.push(inferredTypeInlayHintsProvider);
 

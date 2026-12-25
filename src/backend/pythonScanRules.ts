@@ -8,15 +8,19 @@ export const PY_SCAN_EXCLUDE =
   `**/{${[...PY_SCAN_EXCLUDED_DIRS].join(',')}}/**`;
 
 /**
- * KODE-CFG-017: drop managed-directory copies (prevents double counting of mirrors). The .py
- * copies of the scripts tree mirrored under `.kbengine/inferred/` would be scanned again as
- * independent files by kode itself; the isolation face only writes search.exclude /
- * files.watcherExclude (findFiles does not honor search.exclude), so the scan exit drops
- * managed-directory paths. Three review rounds, P1: decide by **absolute path prefix**
- * (workspaceRoot ∪ external scan roots + the managedDir relative value assemble the managed
- * roots; multi-segment relative configs such as `tools/.kbengine` are supported), not by
- * dropping any same-named segment globally -- ordinary subdirectories/ancestor directories in
- * the user's workspace that happen to share the name are not collateral damage.
+ * KODE-CFG-017: drop managed-directory copies (prevents double counting). RED
+ * LINE (docs/red-lines.md): the old mirror feature that copied the scripts
+ * tree under `.kbengine/inferred/` is deleted and must never come back; the
+ * copy writer is gone, but stale trees may still exist on disks touched by
+ * old builds (activation sweeps them), so the scan exit still strips
+ * managed-directory paths as residue defense. The isolation face only writes
+ * search.exclude / files.watcherExclude (findFiles does not honor
+ * search.exclude). Three review rounds, P1: decide by **absolute path prefix**
+ * (workspaceRoot ∪ external scan roots + the managedDir relative value
+ * assemble the managed roots; multi-segment relative configs such as
+ * `tools/.kbengine` are supported), not by dropping any same-named segment
+ * globally -- ordinary subdirectories/ancestor directories in the user's
+ * workspace that happen to share the name are not collateral damage.
  */
 export function filterManagedDirCopies(
   paths: readonly string[],

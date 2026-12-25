@@ -145,7 +145,7 @@ export function queryPyreflyTypeFact(document: vscode.TextDocument, word: string
   return candidate ? publishCandidate(candidate) : null;
 }
 
-export function createInferredMirrorHover(
+export function createGeneratedStubHover(
   document: vscode.TextDocument,
   word: string,
   line?: number

@@ -1,13 +1,18 @@
 /**
- * KODE-CFG-017-R consumption-face enrichment: reads the `.kbengine/inferred/`
- * mirror (pyrefly annotation artifacts) to extract inferred annotations for
- * hover/inlay provider enrichment. Pure logic layer, does not import vscode.
+ * Consumption-face enrichment over pyrefly stubgen artifacts: reads the
+ * `<managedDir>/stubs/generated/` tree (pyrefly-derived type-signature stubs)
+ * to extract inferred annotations for hover/inlay provider enrichment. Pure
+ * logic layer, does not import vscode.
  *
- * Iron rule (T-04 no shadowing): the mirror is consumed only on the provider
- * read face and **never** enters extraPaths / import resolution. This module
- * only does the "source .py -> mirror path" mapping and the "mirror full text
- * -> annotations" extraction; it contains no write path and no vscode
- * dependency.
+ * RED LINE (docs/red-lines.md): the old `<managedDir>/inferred/` user-code
+ * mirror was deleted and must never come back — the managed dir only ever
+ * holds tool-DERIVED artifacts (type-signature stubs, hashes, manifests),
+ * never copies of user source. This module only does the "source .py ->
+ * generated-stub path" mapping and the "stub text -> annotation" extraction;
+ * it contains no write path and no vscode dependency.
+ *
+ * Iron rule (T-04 no shadowing): the generated stubs are consumed only on the
+ * provider read face and **never** enter extraPaths / import resolution.
  *
  * Extraction convention: the pythonLexicalMask mask preserves length and line
  * count (column offsets unchanged), so all positioning (def headers, bracket
@@ -39,38 +44,6 @@ export function generatedStubPath(root: string, managedDir: string, source: stri
   return path.join(root, managedDir, 'stubs', 'generated', `${scriptsRelative}i`);
 }
 
-/** The source .py's workspace-relative path (scripts-root prefix kept, so multiple roots never collide). */
-export function mirrorRelPathFor(
-  workspaceRoot: string,
-  scriptsRoot: string,
-  sourceRelPath: string
-): string {
-  const prefix = path.relative(workspaceRoot, scriptsRoot).replace(/\\/g, '/');
-  const rel = sourceRelPath.replace(/\\/g, '/');
-  return prefix === '' ? rel : `${prefix}/${rel}`;
-}
-
-/**
- * Source .py absolute path -> mirror absolute path; returns null when outside
- * the workspace. The mirror layout is
- * `<managedDir>/inferred/<mirrorPrefix>/<scripts-relative path>`, and
- * mirrorPrefix + scripts-relative path == workspace-relative path (when the
- * source is inside the scripts root), so we assemble directly from the
- * workspace-relative path; when the source is outside the scripts root the
- * mirror simply has no such file, the read face misses and silently falls
- * back, so the mapping needs no separate rejection.
- */
-export function mirrorPathForSource(
-  workspaceRoot: string,
-  managedDir: string,
-  sourceFsPath: string
-): string | null {
-  const rel = path.relative(workspaceRoot, sourceFsPath).replace(/\\/g, '/');
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    return null;
-  }
-  return path.join(workspaceRoot, managedDir, 'inferred', rel);
-}
 
 /** Finds the body start of `def <name>(` (returns the ')' index and the def line end index). */
 function findDefHeader(maskedText: string, symbolName: string): { closeParen: number; lineEnd: number } | null {

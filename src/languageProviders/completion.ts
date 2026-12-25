@@ -32,7 +32,7 @@ import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath, pro
 import { EngineApiCatalog } from '../backend/engineApiMetadata';
 import { getEngineVersion } from '../engineVersion';
 import { getLanguageFeatureConfig } from './shared';
-import { queryPyreflyTypeFact } from '../inferredMirrorLookup';
+import { queryPyreflyTypeFact } from '../generatedStubLookup';
 import { inferredElementMembers, inferredMemberContext, inferredMemberProducer } from '../backend/inferredMemberCompletion';
 import {
   getKodeCoreShadowGate,

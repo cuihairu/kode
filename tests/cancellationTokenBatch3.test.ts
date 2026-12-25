@@ -15,7 +15,7 @@ import {
 } from '../src/databaseSchema';
 import { TypesXmlCodeLensProvider } from '../src/languageProviders';
 import {
-  InferredMirrorTypeInlayHintsProvider,
+  GeneratedStubTypeInlayHintsProvider,
   KBEngineBuiltinTypeInlayHintsProvider,
   KBEnginePropertyShadowInlayHintsProvider,
   KBEngineProxyInternalAttrHintsProvider
@@ -277,7 +277,7 @@ describe('同步 provider 入口闸(活令牌出内容 vs 已取消返空)', () 
     expect(provider.provideCodeLenses(doc, { isCancellationRequested: true } as vscode.CancellationToken)).toEqual([]);
   });
 
-  it('InferredMirrorTypeInlayHints:取消返空,活令牌按生成桩差分出提示', () => {
+  it('GeneratedStubTypeInlayHints:取消返空,活令牌按生成桩差分出提示', () => {
     // 车道对齐 17570cb5 现行产品真相:pyrefly 只跑 stubgen,注解产物是
     // `<managedDir>/stubs/generated/<相对路径>.pyi`(镜像目录只收普通副本,
     // 无注解);消费面 readGeneratedStub 读 .pyi 车道。
@@ -292,7 +292,7 @@ describe('同步 provider 入口闸(活令牌出内容 vs 已取消返空)', () 
     fs.writeFileSync(stubPath, stubText, 'utf8');
     workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'b3', index: 0 }];
     const doc = makeTextDocument(sourceText, { fileName: srcPath, languageId: 'python' });
-    const provider = new InferredMirrorTypeInlayHintsProvider();
+    const provider = new GeneratedStubTypeInlayHintsProvider();
     expect(provider.provideInlayHints(doc, WHOLE())).not.toEqual([]);
     expect(provider.provideInlayHints(doc, WHOLE(), { isCancellationRequested: true } as vscode.CancellationToken))
       .toEqual([]);
