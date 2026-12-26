@@ -1,11 +1,12 @@
 import type { SyntaxNode } from '@lezer/common';
 import type { ConfigTypedDict } from './configTypedDict';
+import { renderTypedDictClass } from './configTypedDict';
 import { inferCacheWrites, type Table } from './configCacheWrites';
 import { inferConfigReturn } from './functionReturnBodyInference';
 import { nodeText } from './pythonAst';
 import {
-  argParts, buildExprContext, childByName, childrenByName, expressionChildrenOf,
-  findAllFunctions, functionName, splitMember
+  argParts, assignmentParts, buildExprContext, childByName, childrenByName, expressionChildrenOf,
+  findAllFunctions, functionName, splitMember, stringLiteralText
 } from './typeExpressionAst';
 
 const scalarDefaults: Record<string, string> = { String: 'str', Boolean: 'bool', Number: 'int' };
@@ -98,6 +99,38 @@ export async function inferConfigShadowAnnotations(
   for (const edit of edits) {
     if (edit.value !== '') { bindings.push(edit.value); }
   }
+  // row class name → record (tables now includes the derived cache entries,
+  // so both imported tables and `X = {}` caches resolve their fields here).
+  // A values-derived cache reuses the table's row name with empty fields —
+  // keep the fieldful record under that name (same preference the table face
+  // applies when it falls back across tables).
+  const rowRecords = new Map<string, ConfigTypedDict>();
+  for (const t of tables.values()) {
+    const existing = rowRecords.get(t.row);
+    if (!existing || (!existing.fields.length && t.record.fields.length)) {
+      rowRecords.set(t.row, t.record);
+    }
+  }
+  // per-caller call sites + callee param order for the Any-param
+  // back-propagation pass (filled during the walk, applied after it)
+  const callerSites: Array<{
+    resolve: (node: SyntaxNode) => string | undefined;
+    calls: Array<{ callee: string; argv: SyntaxNode[] }>;
+  }> = [];
+  const paramOrder = new Map<string, string[]>();
+  // shape-derived classes are rendered only if the final signature still
+  // references them (call-site evidence may replace the provisional shape)
+  const paramShapeClasses = new Map<string, ConfigTypedDict>();
+
+  // Two derivation passes (PARAM-USES-DEEP, 2026-12-26): pass 1 fills the
+  // signature table; pass 2 recomputes with module-call resolution enabled —
+  // every pass-1 signature (including forward definitions) is visible, so
+  // `return helper()` resolves to the callee's return type. Depth-2 call
+  // chains whose callee return itself came from a call stay an honest miss.
+  const deriveAll = async (resolveCalls: boolean): Promise<void> => {
+    callerSites.length = 0;
+    paramOrder.clear();
+    const passSeen = new Set<string>();
   for (const fn of findAllFunctions(ctx)) {
     const params = childByName(fn, 'ParamList');
     const body = childByName(fn, 'Body');
@@ -109,14 +142,50 @@ export async function inferConfigShadowAnnotations(
     const keys = new Map<string, Set<string>>();
     const hints = new Map<string, string>();
     const span = (node: SyntaxNode) => node.from + ':' + node.to;
+    // LOCAL-VAR-RELAY (2026-12-26 user order): a function-local holding a
+    // table/cache access result (`row = INDEX[key]`, `.get`, `.values()`, a
+    // for-target) is typed once and every later use — subscript field read,
+    // .get, .values, aliasing through another local — resolves through it.
+    // Forward single pass in document order; re-assignment overwrites.
+    const locals = new Map<string, string>();
     const argumentsByName = new Map<string, SyntaxNode>();
     for (const param of childrenByName(params, 'VariableName')) {
       if (['(', ',', '*', '**'].includes(param.prevSibling?.name ?? '')) {
         argumentsByName.set(text(param), param);
       }
     }
+    const unwrapAnn = (ann: string): string | undefined => {
+      const dict = /^dict\[[^,]+, (.+)\]$/.exec(ann);
+      if (dict) { return dict[1]; }
+      const opt = /^Optional\[(.+)\]$/.exec(ann);
+      if (opt) { return opt[1]; }
+      return /^[\w.]+$/.test(ann) ? ann : undefined;
+    };
+    const fieldOf = (row: string, key: string, call: boolean): string | undefined => {
+      const record = rowRecords.get(row);
+      if (!record) { return; }
+      const field = record.fields.find(f => JSON.stringify(f.name) === key || "'" + f.name + "'" === key);
+      return field?.type.replace(/^NotRequired\[(.*)\]$/, call ? 'Optional[$1]' : '$1');
+    };
+    // local base expression → its annotation; `keyed` marks that one subscript
+    // level has already been peeled (`row[1]["f"]`: base `row[1]`, ann = row)
+    const localRoot = (node: SyntaxNode): { ann: string; keyed: boolean } | undefined => {
+      if (node.name === 'VariableName') {
+        const ann = locals.get(text(node));
+        return ann ? { ann, keyed: false } : undefined;
+      }
+      if (node.name === 'MemberExpression' && childByName(node, 'Subscript') && node.firstChild) {
+        const root = localRoot(node.firstChild);
+        if (!root) { return; }
+        const inner = unwrapAnn(root.ann);
+        return inner ? { ann: inner, keyed: true } : undefined;
+      }
+      return;
+    };
     const hint = (node: SyntaxNode): string | undefined => {
       if (node.name === 'VariableName' && !argumentsByName.has(text(node))) {
+        const local = locals.get(text(node));
+        if (local) { return local.startsWith('@param:') ? undefined : local; }
         const table = tables.get(text(node));
         if (table?.record.kind === 'scalar') { return table.row; }
         if (table?.record.kind === 'table') { return 'dict[' + (table.record.keyType ?? 'int') + ', ' + table.row + ']'; }
@@ -126,6 +195,26 @@ export async function inferConfigShadowAnnotations(
       if (member?.name !== 'MemberExpression') { return; }
       const { base, prop } = splitMember(ctx, member);
       if (!base || argumentsByName.has(text(base))) { return; }
+      // local face: the base resolves through the function-local environment
+      const root = localRoot(base);
+      if (root) {
+        const args = childByName(node, 'ArgList');
+        const sub = childByName(member, 'Subscript');
+        const values = args ? argParts(args) : sub ? expressionChildrenOf(sub) : [];
+        if (call && prop === 'values' && !values.length) {
+          if (root.keyed || !/^dict\[/.test(root.ann)) { return; }
+          const inner = unwrapAnn(root.ann);
+          return inner ? 'ValuesView[' + inner + ']' : undefined;
+        }
+        if (values.length !== 1 || (call ? prop !== 'get' : !sub)) { return; }
+        const key = text(values[0]);
+        if (!root.keyed && /^dict\[/.test(root.ann)) {
+          const inner = unwrapAnn(root.ann);
+          return inner ? (call ? 'Optional[' + inner + ']' : inner) : undefined;
+        }
+        const row = root.keyed ? root.ann : (unwrapAnn(root.ann) ?? '');
+        return fieldOf(row, key, call);
+      }
       let table = tables.get(text(base));
       let indexed = false;
       if (!table && base.name === 'MemberExpression' && childByName(base, 'Subscript') && base.firstChild) {
@@ -154,21 +243,133 @@ export async function inferConfigShadowAnnotations(
         const types = keys.get(key) ?? new Set<string>();
         types.add(record.keyType ?? 'int');
         keys.set(key, types);
+      } else {
+        // param aliased through a local (`tmp = key; TABLE[tmp]`) still counts
+        // as key evidence for that param
+        const alias = locals.get(key);
+        if (alias?.startsWith('@param:')) {
+          const param = alias.slice('@param:'.length);
+          const types = keys.get(param) ?? new Set<string>();
+          types.add(record.keyType ?? 'int');
+          keys.set(param, types);
+        }
       }
       return call ? 'Optional[' + row + ']' : row;
     };
+    // assignment RHS → annotation: an already-typed local aliases its type,
+    // a parameter alias keeps the param linkage for key evidence, everything
+    // else goes through the same hint face
+    const valueAnnotation = (node: SyntaxNode): string | undefined => {
+      if (node.name === 'VariableName') {
+        const local = locals.get(text(node));
+        if (local) { return local; }
+      }
+      return hint(node);
+    };
     let generator = false;
     let hasReturn = false;
+    const calls: Array<{ callee: string; argv: SyntaxNode[] }> = [];
     const visit = (node: SyntaxNode): void => {
       if (['FunctionDefinition', 'ClassDefinition', 'LambdaExpression'].includes(node.name)) { return; }
       if (node.name.startsWith('Yield')) { generator = true; }
       if (node.name === 'ReturnStatement') { hasReturn = true; }
+      if (node.name === 'AssignStatement') {
+        const parts = assignmentParts(ctx, node);
+        if (parts && parts.targets.length === 1) {
+          const target = parts.targets[0];
+          if (target.name === 'VariableName' && !argumentsByName.has(text(target))) {
+            const rhs = parts.rhs;
+            const ann = rhs.name === 'VariableName' && argumentsByName.has(text(rhs))
+              ? '@param:' + text(rhs)
+              : (literalType(ctx, rhs) ?? valueAnnotation(rhs));
+            if (ann) { locals.set(text(target), ann); }
+          }
+        }
+      }
+      if (node.name === 'ForStatement') {
+        const inToken = childByName(node, 'in');
+        const source = inToken?.nextSibling;
+        const iter = source ? /^([\w.]+)\.(items|values)\(\)$/.exec(text(source)) : null;
+        const vars = inToken ? childrenByName(node, 'VariableName').filter(v => v.from < inToken.from) : [];
+        const entry = iter ? tables.get(iter[1]) : undefined;
+        const dictAnn = entry
+          ? (entry.record.kind === 'table' ? 'dict[' + (entry.record.keyType ?? 'int') + ', ' + entry.row + ']' : undefined)
+          : (iter ? locals.get(iter[1]) : undefined);
+        if (dictAnn && /^dict\[/.test(dictAnn)) {
+          const inner = unwrapAnn(dictAnn);
+          const keyAnn = /^dict\[([^,]+), /.exec(dictAnn)?.[1];
+          if (inner && keyAnn && iter![2] === 'items' && vars.length === 2) {
+            locals.set(text(vars[0]), keyAnn);
+            locals.set(text(vars[1]), inner);
+          } else if (inner && iter![2] === 'values' && vars.length === 1) {
+            locals.set(text(vars[0]), inner);
+          }
+        }
+      }
+      if (node.name === 'CallExpression') {
+        // module-level call sites feed the Any-param back-propagation pass
+        const callee = expressionChildrenOf(node).find(c => c.name !== 'ArgList') ?? null;
+        const argList = callee?.name === 'VariableName' ? childByName(node, 'ArgList') : null;
+        if (argList) {
+          calls.push({ callee: text(callee!), argv: argParts(argList) });
+        }
+      }
       const type = hint(node);
       if (type) { hints.set(span(node), type); }
       for (let c = node.firstChild; c; c = c.nextSibling) { visit(c); }
     };
     visit(body);
+    callerSites.push({ resolve: valueAnnotation, calls });
     if (generator) { continue; }
+    // param dict-shape reverse inference: `param['k'] = v` / `param.get('k', v)`
+    // / `param.update({...})` write evidence builds an inline TypedDict class
+    const paramShapes = new Map<string, Array<[string, string]>>();
+    for (const [key, param] of argumentsByName) {
+      if (param.nextSibling?.name === 'TypeDef' || key === 'self' || key === 'cls') { continue; }
+      const fields = new Map<string, Set<string>>();
+      const evidence = (fieldKey: SyntaxNode, rhs: SyntaxNode) => {
+        const name = stringLiteralText(ctx, fieldKey);
+        const type = name === null ? undefined : (literalType(ctx, rhs) ?? valueAnnotation(rhs));
+        if (name === null || !type || type === 'Any') { return; }
+        const set = fields.get(name) ?? new Set<string>();
+        set.add(type);
+        fields.set(name, set);
+      };
+      const walk = (node: SyntaxNode): void => {
+        if (['FunctionDefinition', 'ClassDefinition', 'LambdaExpression'].includes(node.name)) { return; }
+        if (node.name === 'AssignStatement') {
+          const parts = assignmentParts(ctx, node);
+          if (parts && parts.targets.length === 1) {
+            const target = parts.targets[0];
+            const base = target.name === 'MemberExpression' && !childByName(target, 'PropertyName')
+              ? expressionChildrenOf(target)[0] : undefined;
+            if (base?.name === 'VariableName' && text(base) === key) {
+              const sub = childByName(target, 'Subscript');
+              const inner = sub ? expressionChildrenOf(sub) : [];
+              if (inner.length === 1) { evidence(inner[0], parts.rhs); }
+            }
+          }
+        }
+        if (node.name === 'CallExpression') {
+          const callee = expressionChildrenOf(node).find(c => c.name !== 'ArgList') ?? null;
+          const split = callee ? splitMember(ctx, callee) : null;
+          if (split?.base?.name === 'VariableName' && text(split.base) === key) {
+            const argList = childByName(node, 'ArgList');
+            const args = argList ? argParts(argList) : [];
+            if (split.prop === 'get' && args.length === 2) { evidence(args[0], args[1]); }
+            if (split.prop === 'update' && args[0]?.name === 'DictionaryExpression') {
+              const parts = expressionChildrenOf(args[0]);
+              for (let i = 0; i + 1 < parts.length; i += 2) { evidence(parts[i], parts[i + 1]); }
+            }
+          }
+        }
+        for (let c = node.firstChild; c; c = c.nextSibling) { walk(c); }
+      };
+      walk(body);
+      if (fields.size) {
+        paramShapes.set(key, [...fields].map(([fname, types]) => [fname, unionOf(types)]));
+      }
+    }
     const paramTypes: Array<[string, string]> = [];
     for (const [key, param] of argumentsByName) {
       if (param.nextSibling?.name === 'TypeDef' || key === 'self' || key === 'cls') { continue; }
@@ -178,17 +379,85 @@ export async function inferConfigShadowAnnotations(
       if (!type && defaultNode) {
         type = defaultNode.name === 'Number' && /[.eE]/.test(text(defaultNode)) ? 'float' : scalarDefaults[defaultNode.name];
       }
+      if (!type) {
+        const shape = paramShapes.get(key);
+        if (shape?.length) {
+          const className = '_KodeParam_' + name + '_' + key;
+          paramShapeClasses.set(className, {
+            name: className, file, sourceVar: key, line: 0, kind: 'scalar',
+            fields: shape.map(([fname, ftype]) => ({ name: fname, type: ftype }))
+          } as ConfigTypedDict);
+          type = className;
+        }
+      }
       if (type && defaultNode?.name === 'None') { type = 'Optional[' + type + ']'; }
       paramTypes.push([key, type ?? 'Any']);
     }
     const declared = childByName(fn, 'TypeDef');
-    const inferred = declared ? null : await inferConfigReturn(ctx, fn, node => hints.get(span(node)));
+    const inferred = declared ? null : await inferConfigReturn(ctx, fn, node => hints.get(span(node)),
+      resolveCalls ? async callee => signatures.get(callee)?.ret ?? null : undefined);
     const ret = declared ? null : (inferred?.annotation ?? (hasReturn ? 'Any' : 'None'));
-    if (!signatures.has(name)) {
+    if (!passSeen.has(name)) {
+      passSeen.add(name);
       signatures.set(name, { params: paramTypes, ret });
+      paramOrder.set(name, paramTypes.map(([p]) => p));
+    }
+  }
+  };
+  await deriveAll(false);
+  await deriveAll(true);
+  // call-site back-propagation (PARAM-USES-DEEP, 2026-12-26): a callee param
+  // left 'Any' (or carrying only a provisional dict shape) takes the argument
+  // types module-level callers pass — positional, arity-matched, one honest
+  // hop. All call sites contribute; conflicting evidence becomes a Union
+  // instead of letting traversal order pick a winner.
+  const callEvidence = new Map<string, { entry: [string, string]; types: Set<string> }>();
+  for (const caller of callerSites) {
+    for (const call of caller.calls) {
+      const sig = signatures.get(call.callee);
+      const order = paramOrder.get(call.callee);
+      if (!sig || !order || call.argv.length !== order.length) { continue; }
+      call.argv.forEach((argNode, i) => {
+        const paramName = order[i];
+        const entry = sig.params.find(([p]) => p === paramName);
+        if (!entry || (entry[1] !== 'Any' && !entry[1].startsWith('_KodeParam_'))) { return; }
+        const resolved = literalType(ctx, argNode) ?? caller.resolve(argNode);
+        if (!resolved || resolved === 'Any' || resolved.startsWith('@param:')) { return; }
+        const key = call.callee + '\0' + paramName;
+        const evidence = callEvidence.get(key) ?? { entry, types: new Set<string>() };
+        evidence.types.add(resolved);
+        callEvidence.set(key, evidence);
+      });
+    }
+  }
+  for (const { entry, types } of callEvidence.values()) {
+    entry[1] = unionOf(types);
+  }
+  const usedTypes = [...signatures.values()]
+    .flatMap(sig => [...sig.params.map(([, type]) => type), sig.ret ?? ''])
+    .join('\n');
+  for (const [className, record] of paramShapeClasses) {
+    if (usedTypes.includes(className)) {
+      classes.push(...renderTypedDictClass(record), '');
     }
   }
   return { signatures, bindings, classes, imports: [...imports] };
+}
+
+/** literal node → its annotation (numbers/strings/bools/None only). */
+function literalType(ctx: { source: string }, node: SyntaxNode): string | undefined {
+  if (node.name === 'Number') { return /[.eE]/.test(nodeText(ctx.source, node)) ? 'float' : 'int'; }
+  if (node.name === 'Boolean') { return 'bool'; }
+  if (node.name === 'String') { return 'str'; }
+  if (node.name === 'None') { return 'None'; }
+  return undefined;
+}
+
+/** union of a small type set (Any poisons; single stays bare). */
+function unionOf(types: Iterable<string>): string {
+  const list = [...new Set(types)];
+  if (!list.length || list.includes('Any')) { return 'Any'; }
+  return list.length === 1 ? list[0] : 'Union[' + list.join(', ') + ']';
 }
 
 /** Split one parameter list at top-level commas (nested brackets are kept). */

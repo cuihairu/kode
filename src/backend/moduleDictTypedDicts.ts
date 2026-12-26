@@ -10,7 +10,12 @@
  *  2. module-owned empty dicts (`X = {}` / `X = dict()`) filled by subscript
  *     writes / `.update({...})` / `setdefault` — inferCacheWrites, seeded with
  *     the literal records so write-site RHS that subscripts a known table
- *     resolves to that table's row type instead of Any.
+ *     resolves to that table's row type instead of Any;
+ *  3. non-empty dict literals (`CONFIG = {'PORT': 7000}`) enriched by their
+ *     later write sites (`CONFIG['TIMEOUT'] = 30` → NotRequired[int]) — the
+ *     literal keeps its name/kind/keyType identity, literal fields stay
+ *     required, write-site fields land NotRequired; mixed dynamic keys on a
+ *     scalar shape stay an honest drop (seedLiterals face, 2026-12-26).
  *
  * `unsafe` caches (mixed literal/dynamic keys, script-level rebinding) are
  * dropped by inferCacheWrites itself — an absent record is an honest "cannot
@@ -24,10 +29,10 @@ export function collectModuleDictRecords(text: string, file: string): ConfigType
   const literals = collectDictLiteralRecords(text, file);
   const tables = new Map<string, Table>(literals.map(td => [td.sourceVar, { record: td, row: td.name }]));
   const ctx = buildExprContext(text.replace(/\r\n/g, '\n').split('\n'));
-  inferCacheWrites(ctx, file, tables);
+  inferCacheWrites(ctx, file, tables, { seedLiterals: true });
   // inferCacheWrites adds one Table per derivable empty-dict binding; literal
-  // bindings keep their literal-derived record (write sites never shadow them:
-  // the `tables.has` guard skips bindings that already carry a record).
+  // bindings keep their literal-derived name/kind (seeded records overwrite
+  // the table entry with the write-site-enriched fields when derivable).
   return [...tables.values()].map(table => table.record);
 }
 

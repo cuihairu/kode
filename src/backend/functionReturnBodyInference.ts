@@ -203,10 +203,16 @@ export async function inferDefReturnFromBody(
 }
 
 /** Share a single parsed module while keeping each function's evidence isolated. */
-export function inferConfigReturn(context: ExprAstContext, fn: SyntaxNode, hint: ExpressionHint) {
+export function inferConfigReturn(
+  context: ExprAstContext,
+  fn: SyntaxNode,
+  hint: ExpressionHint,
+  resolveImportedCall?: ImportedCallTypeResolver
+) {
   const ctx = { ...context };
   expressionHints.set(ctx, hint);
-  return inferParsedReturn(ctx, fn, async () => null, raw => ({ annotation: raw, reason: null }));
+  return inferParsedReturn(ctx, fn, async () => null, raw => ({ annotation: raw, reason: null }),
+    undefined, undefined, resolveImportedCall);
 }
 
 async function inferParsedReturn(
@@ -391,18 +397,25 @@ async function resolveReturnExprNode(
         visiting.add(fn.from);
         try {
           const results: string[] = [];
+          let recursionMissed = false;
           for (const site of collectReturnNodes(ctx, name, fn)) {
             const result = await resolveReturnSite(ctx, site, locator, annotate, resolveDictValue, resolveRuntimeValueType, depth + 1, resolveImportedCall);
             if (!result) {
-              return null;
+              // body-level recursion missed (no return sites / unresolvable
+              // site) — fall through to the injected call resolver, which may
+              // still answer from the callee's derived signature
+              recursionMissed = true;
+              break;
             }
             results.push(result);
           }
-          const body = childByName(fn, 'Body');
-          if (results.length && body && !alwaysExits(body)) {
-            results.push('None');
+          if (!recursionMissed && results.length) {
+            const body = childByName(fn, 'Body');
+            if (body && !alwaysExits(body)) {
+              results.push('None');
+            }
+            return unionOf(results);
           }
-          return results.length ? unionOf(results) : null;
         } finally {
           visiting.delete(fn.from);
         }

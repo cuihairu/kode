@@ -18,6 +18,16 @@ interface Cache {
   rows: Set<string>[];
   statements: SyntaxNode[];
   unsafe: boolean;
+  /** MODULE-DICT-TYPEDDICT seed: the binding carries a dict-literal record the
+   * write sites now enrich (name/kind/keyType stay the literal's identity). */
+  seed?: {
+    name: string;
+    kind: 'table' | 'scalar';
+    keyType?: string;
+    fields: Set<string>;
+    optionalFields: Set<string>;
+    nested?: ConfigTypedDict[];
+  };
 }
 
 function union(types: Set<string>): string {
@@ -25,9 +35,16 @@ function union(types: Set<string>): string {
   return types.size === 1 ? [...types][0] : 'Union[' + [...types].join(', ') + ']';
 }
 
-// Infer only module-owned empty dictionaries. Keep the index key separate
-// from the fixed field names of its values.
-export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<string, Table>) {
+// Infer module-owned dictionaries: empty bindings filled by write sites, and —
+// with `seedLiterals` (MODULE-DICT-TYPEDDICT-001 enrichment, 2026-12-26) —
+// non-empty dict-literal bindings whose later write sites add fields. Keep the
+// index key separate from the fixed field names of its values.
+export function inferCacheWrites(
+  ctx: ExprAstContext,
+  file: string,
+  tables: Map<string, Table>,
+  options: { seedLiterals?: boolean } = {}
+) {
   const text = (n: SyntaxNode) => ctx.source.slice(n.from, n.to);
   const caches = new Map<string, Cache>();
   const edits: { from: number; to: number; value: string }[] = [];
@@ -36,10 +53,36 @@ export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<
     // `X = {}` and `X = dict()` both declare a module-owned empty dict —
     // MODULE-DICT-TYPEDDICT-001 unlocked this face beyond the config lane, so
     // the constructor form (common in non-config modules) must count too.
-    const binding = /^(\w+)\s*=\s*(?:\{\s*\}|dict\(\s*\))$/.exec(text(stmt));
-    if (!binding || tables.has(binding[1])) { continue; }
-    caches.set(binding[1], { declaration: stmt, fields: new Map(), keys: new Set(),
-      values: new Set(), rows: [], statements: [], unsafe: false });
+    const empty = /^(\w+)\s*=\s*(?:\{\s*\}|dict\(\s*\))$/.exec(text(stmt));
+    if (empty) {
+      if (tables.has(empty[1])) { continue; }
+      caches.set(empty[1], { declaration: stmt, fields: new Map(), keys: new Set(),
+        values: new Set(), rows: [], statements: [], unsafe: false });
+      continue;
+    }
+    // non-empty literal: with seedLiterals the binding's literal record is
+    // enriched by later write sites instead of being frozen as-is
+    if (!options.seedLiterals) { continue; }
+    const literal = /^(\w+)\s*=\s*\{/.exec(text(stmt));
+    const seedRecord = literal ? tables.get(literal[1])?.record : undefined;
+    if (!seedRecord || (seedRecord.kind !== 'table' && seedRecord.kind !== 'scalar')) { continue; }
+    caches.set(literal![1], {
+      declaration: stmt,
+      // NotRequired belongs to the field's presence, not to its value type;
+      // strip it before unioning write-site evidence and restore it below.
+      fields: new Map(seedRecord.fields.map(f => [
+        f.name, new Set([f.type.replace(/^NotRequired\[(.*)\]$/, '$1')])
+      ])),
+      keys: new Set(), values: new Set(), rows: [], statements: [], unsafe: false,
+      seed: {
+        name: seedRecord.name,
+        kind: seedRecord.kind === 'table' ? 'table' : 'scalar',
+        keyType: seedRecord.keyType,
+        fields: new Set(seedRecord.fields.map(f => f.name)),
+        optionalFields: new Set(seedRecord.fields.filter(f => /^NotRequired\[/.test(f.type)).map(f => f.name)),
+        nested: seedRecord.nested
+      }
+    });
   }
   if (!caches.size) { return { edits, classes }; }
 
@@ -77,10 +120,13 @@ export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<
     const literal = stringLiteralText(ctx, key);
     if (literal !== null) {
       if (cache.keys.size) { cache.unsafe = true; }
+      // a quoted key on a seeded int-keyed table mixes index semantics with
+      // field names — honest drop (a str-keyed table enriches fine)
+      else if (cache.seed && cache.seed.kind === 'table' && cache.seed.keyType !== 'str') { cache.unsafe = true; }
       field(cache, literal, infer(rhs, env));
       return;
     }
-    if (!cache.keys.size && cache.fields.size) { cache.unsafe = true; }
+    if (!cache.keys.size && cache.fields.size && cache.seed?.kind !== 'table') { cache.unsafe = true; }
     let keyType = infer(key, env);
     if (keyType === 'Any' && rhs.firstChild) {
       const source = tables.get(text(rhs.firstChild));
@@ -159,7 +205,7 @@ export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<
           const nameNode = expressionChildrenOf(sub)[0];
           const name = nameNode && stringLiteralText(ctx, nameNode);
           if (nested && key && name != null) {
-            if (!nested.keys.size && nested.fields.size) { nested.unsafe = true; }
+            if (!nested.keys.size && nested.fields.size && nested.seed?.kind !== 'table') { nested.unsafe = true; }
             nested.keys.add(infer(key, env));
             if (!nested.rows.length) { nested.rows.push(new Set()); }
             field(nested, name, infer(assignment.rhs, env));
@@ -190,19 +236,28 @@ export function inferCacheWrites(ctx: ExprAstContext, file: string, tables: Map<
   visit(ctx.parsed.root, new Map());
   for (const [sourceVar, c] of caches) {
     if (c.unsafe || (!c.fields.size && !c.values.size) || (c.rows.length && c.values.size)) { continue; }
-    const row = c.values.size ? union(c.values) : '_KodeCache_' + sourceVar;
-    const keyType = union(c.keys);
+    const row = c.seed ? c.seed.name : (c.values.size ? union(c.values) : '_KodeCache_' + sourceVar);
+    const keyType = c.seed?.keyType ?? union(c.keys);
+    const table = c.seed ? c.seed.kind === 'table' : c.keys.size > 0;
     const record: ConfigTypedDict = {
       file, sourceVar, name: row, line: lineOfNode(ctx, c.declaration),
-      kind: c.keys.size ? 'table' : 'scalar', keyType,
+      kind: table ? 'table' : 'scalar', keyType,
       fields: [...c.fields].map(([name, types]) => {
         const type = union(types);
-        return { name, type: !c.keys.size || c.rows.some(r => !r.has(name)) ? 'NotRequired[' + type + ']' : type };
-      })
+        if (c.seed) {
+          // literal fields keep the literal's own optionality; a write-site
+          // field is missing from at least the literal rows → NotRequired
+          const bare = type.replace(/^NotRequired\[(.*)\]$/, '$1');
+          const optional = !c.seed.fields.has(name) || c.seed.optionalFields.has(name);
+          return { name, type: optional ? 'NotRequired[' + bare + ']' : bare };
+        }
+        return { name, type: !table || c.rows.some(r => !r.has(name)) ? 'NotRequired[' + type + ']' : type };
+      }),
+      ...(c.seed?.nested ? { nested: c.seed.nested } : {})
     };
-    if (!c.values.size) { classes.push(...renderTypedDictClass(record), ''); }
+    if (!c.values.size || c.seed) { classes.push(...renderTypedDictClass(record), ''); }
     tables.set(sourceVar, { record, row });
-    const type = c.keys.size ? 'dict[' + keyType + ', ' + row + ']' : row;
+    const type = table ? 'dict[' + keyType + ', ' + row + ']' : row;
     edits.push({ from: c.declaration.from, to: c.declaration.to, value: sourceVar + ': ' + type });
     for (const { from, to } of c.statements) { edits.push({ from, to, value: '' }); }
   }

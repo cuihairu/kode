@@ -35,8 +35,10 @@ describe('KODE-DICTTYPE-001 provider surfaces', () => {
     const md = String((hover?.contents as vscode.MarkdownString)?.value ?? '');
     expect(md).toContain('CONFIG');
     expect(md).toContain('int');
-    expect(md).toContain('固定类型');
-    expect(md).toContain('Test.py:2');
+    // MODULE-DICT-TYPEDDICT-001 field face: module dicts derive from literals
+    // and write sites (not the config-frozen face, so no frozen-type tag)
+    expect(md).toContain('\u5b57\u6bb5 \xb7 \u6765\u81ea');
+    expect(md).toContain('\u5199\u5165\u70b9\u63a8\u5bfc');
   });
 
   it('2. inlay hint at read point shows : int, nothing at write key', async () => {

@@ -264,6 +264,112 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
     // pure projection: function-local statements never travel (RED-LINE)
     expect(stub).not.toContain('LOCAL');
   });
+  it('relays function locals that hold table/cache access results (LOCAL-VAR-RELAY)', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const file = 'scripts/data/config/__init__.py';
+    const text = [
+      'from .GameTables import GAME_ITEMS',
+      'INDEX = {}',
+      'def load():',
+      '    for item_id, row in GAME_ITEMS.items():',
+      '        INDEX[item_id] = row',
+      'def price(key):',
+      '    row = INDEX[key]',
+      '    return row["price"]',
+      'def title(key):',
+      '    row = GAME_ITEMS.get(key)',
+      '    return row["name"]',
+      'def all_rows():',
+      '    rows = GAME_ITEMS.values()',
+      '    return rows',
+      'def alias(key):',
+      '    row = INDEX[key]',
+      '    copy = row',
+      '    return copy["name"]',
+      'def for_row():',
+      '    for _, row in GAME_ITEMS.items():',
+      '        return row["quality"]',
+      'def ok(): return "ok"',
+      'def zero(): return 0',
+      'def ratio(): return 1.5'
+    ].join('\n');
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+      { file, text }, { file: CONFIG_FILE, text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+    ] });
+    const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+    expect(stub).toContain('INDEX: dict[int, _Kode_GameTables_Item]');
+    // local subscript read → row field type
+    expect(stub).toContain('def price(key: int) -> int: ...');
+    // .get unwrap → Optional row, field read still lands
+    expect(stub).toContain('def title(key: int) -> str: ...');
+    // values() alias → ValuesView
+    expect(stub).toContain('def all_rows() -> ValuesView[_Kode_GameTables_Item]: ...');
+    // local-to-local aliasing
+    expect(stub).toContain('def alias(key: int) -> str: ...');
+    // for-target unpacking registers the loop row (loop may complete → None arm)
+    expect(stub).toContain('def for_row() -> int | None: ...');
+    // literal returns (DEF-RETURN face lock)
+    expect(stub).toContain('def ok() -> str: ...');
+    expect(stub).toContain('def zero() -> int: ...');
+    expect(stub).toContain('def ratio() -> float: ...');
+  });
+  it('deepens param evidence: alias keys, dict shapes, call-site back-propagation', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const file = 'scripts/data/config/__init__.py';
+    const text = [
+      'from .GameTables import GAME_ITEMS',
+      'INDEX = {}',
+      'def load():',
+      '    for item_id, row in GAME_ITEMS.items():',
+      '        INDEX[item_id] = row',
+      'def aliased(key):',
+      '    tmp = key',
+      '    return INDEX[tmp]',
+      'def shaped(param):',
+      '    param["port"] = 7000',
+      '    param["name"] = "x"',
+      '    return param["port"]',
+      'def getshaped(param):',
+      '    return param.get("count", 3)',
+      'def caller():',
+      '    return aliased(5)',
+      'def caller2():',
+      '    return INDEX[1]',
+      'def consume(row):',
+      '    row["name"] = "updated"',
+      'def invoke():',
+      '    consume(INDEX[1])',
+      'def flexible(value):',
+      '    return value',
+      'def int_caller():',
+      '    flexible(1)',
+      'def str_caller():',
+      '    flexible("x")'
+    ].join('\n');
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+      { file, text }, { file: CONFIG_FILE, text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+    ] });
+    const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+    // param aliased through a local still carries key evidence
+    expect(stub).toContain('def aliased(key: int) -> _Kode_GameTables_Item: ...');
+    // `param['k'] = v` write evidence builds an inline param TypedDict
+    expect(stub).toMatch(/def shaped\(param: _KodeParam_shaped_param\) -> int: \.\.\./);
+    expect(stub).toContain('class _KodeParam_shaped_param(TypedDict):');
+    expect(stub).toContain('port: int');
+    expect(stub).toContain('name: str');
+    // `.get(k, default)` default carries the same evidence
+    expect(stub).toMatch(/def getshaped\(param: _KodeParam_getshaped_param\) -> int: \.\.\./);
+    expect(stub).toContain('count: int');
+    // a known row argument back-propagates into the callee's Any/shape param
+    expect(stub).toContain('def consume(row: _Kode_GameTables_Item) -> None: ...');
+    expect(stub).not.toContain('class _KodeParam_consume_row');
+    // all call sites contribute: conflicting scalar args become a Union
+    expect(stub).toMatch(/def flexible\(value: Union\[(?:int, str|str, int)\]\) -> Any: \.\.\./);
+    // module-call return resolution still uses the derived callee signature
+    expect(stub).toMatch(/def caller\(\) -> _Kode_GameTables_Item: \.\.\./);
+  });
   it.runIf(process.env.KODE_TEST_PYREFLY)('checks demo package lookups with Pyrefly', async () => {
     const root = mkdtempSync(join(tmpdir(), 'kode-package-'));
     try {
