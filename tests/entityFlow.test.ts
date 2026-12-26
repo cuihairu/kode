@@ -103,6 +103,28 @@ describe('KODE-ENTITYFLOW-001 faces', () => {
     store.reset();
   });
 
+  it('cross-file creation argument feeds the defining file parameter', async () => {
+    const defDoc = docOf([
+      'def heal(target):',
+      '    return target'
+    ].join('\n'));
+    const useDoc = vscode.makeTextDocument([
+      'from Test import heal',
+      'avatar = KBEngine.createEntity("Avatar")',
+      'heal(avatar)'
+    ].join('\n'), {
+      fileName: '/demo/scripts/cell/use.py', languageId: 'python', version: 1
+    });
+    openDocs(defDoc, useDoc);
+    const store = new CallArgTypeStore();
+    await store.ensureStarted();
+    store.syncDocument(useDoc);
+    const query = store.queryParameterAt(defDoc, 0, 9);
+    expect(query?.types).toEqual(['Avatar']);
+    expect(query?.sites).toEqual([{ file: useDoc.uri.fsPath, line: 2, type: 'Avatar' }]);
+    store.reset();
+  });
+
   it('R1: receiver method hover resolves the def method of the created entity', async () => {
     const text = [
       'avatar = KBEngine.createEntity("Avatar")',
