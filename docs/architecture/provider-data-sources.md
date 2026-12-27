@@ -54,7 +54,7 @@ Registration sites are extension.ts line numbers (2026-11-07 真位复核:KODE-A
 | GeneratedSourceCodeLensProvider (entity stubs) | generatedSourceLenses.ts:11 | activate/generators.ts:90 (SRC-001 L7) | Construction-time snapshot buildEntityTypeStubPlan(getAllMappings + getCustomTypeInfos) | Pure read |
 | PythonTypeInlayHintsProvider | typeInlayHints.ts:33 | :1197 | EntityMappingManager | Pure read |
 | KBEngineBuiltinTypeInlayHintsProvider | languageProviders/inlay.ts:16 | :1406 | EntityMappingManager | Pure read |
-| InferredMirrorTypeInlayHintsProvider | languageProviders/inlay.ts:68 | :584 | Inferred mirror annotation files under managed dir (kbengine.infer.enabled gate; definition-point line diff) | Pure read |
+| GeneratedStubTypeInlayHintsProvider | languageProviders/inlay.ts:83 | activate/languageServices.ts:896 | Managed generated stubs (`readGeneratedStub`) + source/stub annotation diff + `queryPyreflyTypeFact` for return annotations (`kbengine.infer.enabled` gate; refreshed by `onDidGenerateInferredStubs`) | Pure read |
 | DefParamInlayHintsProvider | defParamInlayHints.ts:226 | :1217 | EntityMappingManager | Pure read |
 | DefPropsInlayHintsProvider | defPropsInlayHints.ts:126 | :1432 | EntityMappingManager (`listPropertyDefinitionsForFile` root-level properties for the anchor's entity) | Pure read |
 | LocalizedTextInlayHintsProvider | languageProviders/localizedTextInlay.ts:98 | activate/languageServices.ts:915 | Current Python document's visible-range AST references + injected `LocalizedTextReferenceResolver` backed by localized constant bindings | Read-only inlay hints; no Pyrefly query and no source edits |

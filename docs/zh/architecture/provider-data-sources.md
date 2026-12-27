@@ -54,7 +54,7 @@
 | GeneratedSourceCodeLensProvider(entity 桩) | generatedSourceLenses.ts:11 | activate/generators.ts:90(SRC-001 L7) | 构造期快照 buildEntityTypeStubPlan(getAllMappings + getCustomTypeInfos) | 纯读 |
 | PythonTypeInlayHintsProvider | typeInlayHints.ts:33 | :1197 | EntityMappingManager | 纯读 |
 | KBEngineBuiltinTypeInlayHintsProvider | languageProviders.ts:649 | :1207 | EntityMappingManager | 纯读 |
-| InferredMirrorTypeInlayHintsProvider | languageProviders/inlay.ts:68 | :584 | 托管目录推断镜像注解文件(kbengine.infer.enabled 闸;定义点行差分) | 纯读 |
+| GeneratedStubTypeInlayHintsProvider | languageProviders/inlay.ts:83 | activate/languageServices.ts:896 | 托管生成桩(`readGeneratedStub`) + 源码/桩注解差分 + 返回注解的 `queryPyreflyTypeFact`(`kbengine.infer.enabled` 闸;由 `onDidGenerateInferredStubs` 触发刷新) | 纯读 |
 | DefParamInlayHintsProvider | defParamInlayHints.ts:226 | :1217 | EntityMappingManager | 纯读 |
 | DefPropsInlayHintsProvider | defPropsInlayHints.ts:126 | :1432 | EntityMappingManager(`listPropertyDefinitionsForFile` 锚点所属实体的根级属性清单) | 纯读 |
 | LocalizedTextInlayHintsProvider | languageProviders/localizedTextInlay.ts:98 | activate/languageServices.ts:915 | 当前 Python 文档可见区间的 AST 引用 + 注入的 `LocalizedTextReferenceResolver`(解析绑定的国际化常量) | 只读提示;不查询 Pyrefly、不修改源码 |

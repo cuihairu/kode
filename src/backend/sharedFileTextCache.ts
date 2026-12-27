@@ -158,18 +158,27 @@ export class SharedFileTextCache {
       // run IN PARALLEL — cold wall time = max(stat, read), not stat + read.
       // On stat failure the read is still honored (pass-through, not cached);
       // on read failure the error propagates verbatim and nothing is cached.
-      this.misses += 1;
       const statTask = this.deps.statAsync(path).catch(() => null);
-      const readTask = Promise.resolve((loader ?? this.deps.readAsync)(path)).catch(error => {
+      // Settle the read as an outcome so accounting waits for the stat result:
+      // stat-unavailable pass-through means zero misses AND zero failures,
+      // while a fingerprinted read failure keeps the original error verbatim.
+      const readTask = Promise.resolve((loader ?? this.deps.readAsync)(path)).then(
+        text => ({ ok: true as const, text }),
+        (error: unknown) => ({ ok: false as const, error })
+      );
+      const [fingerprint, outcome] = await Promise.all([statTask, readTask]);
+      if (!fingerprint) {
+        if (!outcome.ok) { throw outcome.error; }
+        return { text: outcome.text, bytes: Buffer.byteLength(outcome.text, 'utf8'), fromCache: false };
+      }
+      this.misses += 1;
+      if (!outcome.ok) {
         this.store.delete(path);
         this.failures += 1;
-        throw error;
-      });
-      const [fingerprint, text] = await Promise.all([statTask, readTask]);
-      const bytes = Buffer.byteLength(text, 'utf8');
-      if (!fingerprint) {
-        return { text, bytes, fromCache: false };
+        throw outcome.error;
       }
+      const text = outcome.text;
+      const bytes = Buffer.byteLength(text, 'utf8');
       const entry: SharedFileTextEntry = {
         text,
         mtimeMs: fingerprint.mtimeMs,

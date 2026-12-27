@@ -87,6 +87,11 @@ describe('SharedFileTextCache 读一次扇出多次', () => {
     expect(cache.snapshotStats()).toMatchObject({ hits: 0, misses: 0, entries: 0 });
     expect((await cache.readThroughAsync('/p/locked.py')).fromCache).toBe(false);
     expect(deps.readAsync).toHaveBeenCalledTimes(2);
+    // stat+read both fail: rethrow verbatim with zero pass-through accounting
+    failRead = true;
+    await expect(cache.readThroughAsync('/p/locked.py')).rejects.toThrow('EBUSY');
+    expect(cache.snapshotStats()).toMatchObject({ hits: 0, misses: 0, failures: 0, entries: 0 });
+    failRead = false;
     // stat 恢复:正常入缓存
     failStat = false;
     const ok = await cache.readThroughAsync('/p/locked.py');
