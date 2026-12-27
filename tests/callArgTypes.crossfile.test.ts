@@ -189,7 +189,42 @@ describe('KODE-CALLARG-001 store aggregation', () => {
     }
   });
 
-  it('10. provider faces: parameter hover and inlay show the inferred type', async () => {
+  it('10. visible-range inlay uses one shared fan-in pass and preserves per-def facts', async () => {
+    const libDoc = makeDoc(LIB, [
+      'def parse(x):',
+      '    return x',
+      '',
+      'def heal(target):',
+      '    return target'
+    ].join('\n'));
+    const useDoc = makeDoc(USE, [
+      'from lib import parse, heal',
+      'avatar = KBEngine.createEntity("Avatar")',
+      'parse(1)',
+      'parse("s")',
+      'heal(avatar)'
+    ].join('\n'));
+    openDocs(libDoc, useDoc);
+    const store = makeStore();
+    await store.ensureStarted();
+    store.syncDocument(useDoc);
+
+    const parseHints = store.collectParamHints(libDoc, 0, 0);
+    expect(parseHints).toHaveLength(1);
+    expect(parseHints[0].functionName).toBe('parse');
+    expect(parseHints[0].types).toEqual(['int', 'str']);
+    expect(parseHints[0].sites.map(site => `${site.type}@${site.line}`)).toEqual(['int@2', 'str@3']);
+    expect(parseHints[0].scanReady).toBe(true);
+
+    const healHints = store.collectParamHints(libDoc, 3, 3);
+    expect(healHints).toHaveLength(1);
+    expect(healHints[0].functionName).toBe('heal');
+    expect(healHints[0].types).toEqual(['Avatar']);
+    expect(healHints[0].sites).toEqual([{ file: useDoc.uri.fsPath, line: 4, type: 'Avatar' }]);
+    expect(store.collectParamHints(libDoc, 2, 2)).toEqual([]);
+  });
+
+  it('11. provider faces: parameter hover and inlay show the inferred type', async () => {
     const libDoc = makeDoc(LIB, LIB_TEXT);
     const useDoc = makeDoc(USE, 'from lib import parse\nparse(1)\n');
     openDocs(libDoc, useDoc);

@@ -22,6 +22,7 @@
 // exist. No call sites at all → null (the parameter keeps its ordinary face).
 import {
   analyzeCallArgTypesFile,
+  callFunctionKey,
   findCallFunctionDef,
   type CallArgTypeAnalysis,
   type CallFunctionDef,
@@ -76,6 +77,13 @@ interface MergedParamFacts {
   unknownArgs: number;
 }
 
+interface DocumentMergedFactsEntry {
+  revision: number;
+  /** callFunctionKey(def.className, def.name) → per-param facts. */
+  facts: Map<string, Map<string, MergedParamFacts>>;
+  truncated: boolean;
+}
+
 const fileKey = (fsPath: string): string => fsPath.replace(/\\/g, '/');
 
 /** The def a call site points at (fileKey + class + name). */
@@ -100,6 +108,8 @@ export class CallArgTypeStore {
     string,
     { revision: number; facts: Map<string, MergedParamFacts> | null; truncated: boolean }
   >();
+  /** Whole-document inlay aggregation: one source/call walk shared by all defs. */
+  private readonly documentMergeCache = new Map<string, DocumentMergedFactsEntry>();
   private revision = 0;
   private scanPromise: Promise<void> | null = null;
   private importScanReady = false;
@@ -146,6 +156,7 @@ export class CallArgTypeStore {
     this.importersOf.clear();
     this.targetFileCache.clear();
     this.mergeCache.clear();
+    this.documentMergeCache.clear();
     this.revision += 1;
     this.scanPromise = null;
     this.importScanReady = false;
@@ -190,9 +201,15 @@ export class CallArgTypeStore {
   ): CallParamQuery[] {
     const analysis = this.syncDocument(document);
     const hints: CallParamQuery[] = [];
-    for (const def of analysis.functions) {
-      const merged = this.mergedFacts(analysis.file, def);
-      const facts = merged.facts;
+    // Visible-range first: a small viewport must never pay for the file's
+    // unrelated defs (CALLARG-HOTPATH-001, 2026-12-27).
+    const candidates = analysis.functions.filter(def => def.params.some(param =>
+      param.line >= startLine && param.line <= endLine &&
+      !param.annotated && !param.selfParam && !param.variadic
+    ));
+    const merged = candidates.length > 0 ? this.mergedFactsForDocument(analysis) : null;
+    for (const def of candidates) {
+      const facts = merged?.facts.get(callFunctionKey(def.className, def.name));
       for (const param of def.params) {
         if (param.line < startLine || param.line > endLine) {
           continue;
@@ -211,7 +228,7 @@ export class CallArgTypeStore {
           types: paramFacts.types,
           sites: paramFacts.sites,
           unknownArgs: paramFacts.unknownArgs,
-          scanReady: this.importScanReady && !merged.truncated
+          scanReady: this.importScanReady && !(merged?.truncated ?? false)
         });
       }
     }
@@ -391,6 +408,85 @@ export class CallArgTypeStore {
       }
     }
     return null; // instance call obj.m / deeper chains: honest unknown
+  }
+
+  /** Whole-document aggregation for inlay: each source/call is visited once
+   * and the resolved target is shared by every def in the document. This
+   * replaces the old D × S × C repeated resolution (CALLARG-HOTPATH-001). */
+  private mergedFactsForDocument(analysis: CallArgTypeAnalysis): DocumentMergedFactsEntry {
+    const key = fileKey(analysis.file);
+    const cached = this.documentMergeCache.get(key);
+    if (cached && cached.revision === this.revision) {
+      return cached;
+    }
+    const computed = this.computeMergedFactsForDocument(analysis);
+    const entry = { revision: this.revision, ...computed };
+    this.documentMergeCache.set(key, entry);
+    return entry;
+  }
+
+  private computeMergedFactsForDocument(
+    analysis: CallArgTypeAnalysis
+  ): Omit<DocumentMergedFactsEntry, 'revision'> {
+    const defKey = fileKey(analysis.file);
+    const defsByTarget = new Map<string, CallFunctionDef[]>();
+    for (const def of analysis.functions) {
+      const key = callFunctionKey(def.className, def.name);
+      const defs = defsByTarget.get(key) ?? [];
+      defs.push(def);
+      defsByTarget.set(key, defs);
+    }
+    const allImporters = [...(this.importersOf.get(defKey) ?? [])].sort();
+    const truncated = allImporters.length > CallArgTypeStore.MAX_MERGE_IMPORTERS;
+    const sources = new Set<string>([defKey]);
+    for (const importer of allImporters.slice(0, CallArgTypeStore.MAX_MERGE_IMPORTERS)) {
+      sources.add(importer);
+    }
+    const facts = new Map<string, Map<string, MergedParamFacts>>();
+    for (const sourceKey of [...sources].sort()) {
+      const sourceAnalysis = sourceKey === defKey ? analysis : this.analysisForFile(sourceKey);
+      if (!sourceAnalysis) {
+        continue;
+      }
+      for (const call of sourceAnalysis.calls) {
+        const target = this.resolveCallTarget(sourceAnalysis, call);
+        if (!target || target.fileKey !== defKey) {
+          continue;
+        }
+        const targetKey = callFunctionKey(target.className, target.name);
+        const targetDefs = defsByTarget.get(targetKey);
+        if (!targetDefs || call.args.some(arg => arg.unpacking)) {
+          continue;
+        }
+        for (const def of targetDefs) {
+          const defFacts = facts.get(targetKey) ?? new Map<string, MergedParamFacts>();
+          facts.set(targetKey, defFacts);
+          let positionalIndex = 0;
+          for (const arg of call.args) {
+            const param = arg.keyword
+              ? def.params.find(
+                  candidate =>
+                    candidate.name === arg.keyword && !candidate.selfParam && !candidate.variadic
+                )
+              : def.positional[positionalIndex++];
+            if (!param) {
+              continue;
+            }
+            const merged = defFacts.get(param.name) ?? { types: [], sites: [], unknownArgs: 0 };
+            defFacts.set(param.name, merged);
+            if (arg.type === null) {
+              merged.unknownArgs += 1;
+              continue;
+            }
+            if (!merged.types.includes(arg.type)) {
+              merged.types.push(arg.type);
+            }
+            merged.sites.push({ file: sourceAnalysis.file, line: arg.line, type: arg.type });
+          }
+        }
+      }
+    }
+    return { facts, truncated };
   }
 
   /** Merge the argument facts of every call site that resolves to this def. */
