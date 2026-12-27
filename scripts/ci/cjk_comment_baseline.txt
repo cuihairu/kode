@@ -1026,7 +1026,6 @@
 8 tests/pythonServiceStatus.test.ts
 7 tests/pythonSignatureGateSurfaces.test.ts
 9 tests/pythonStubDir.test.ts
-15 tests/pythonStubExport.test.ts
 12 tests/pythonSyncParseRevisionGuard.test.ts
 22 tests/pythonTarget.test.ts
 8 tests/pythonTestDiscovery.test.ts

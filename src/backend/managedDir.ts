@@ -53,7 +53,7 @@ export interface ResolvedManagedDirName {
  * accounting as the relative value of the stub directory's three-level resolution; absolute
  * paths are not within this key's semantics).
  *
- * Audit 2026-12-27 (越权删除/写入): the name is joined straight onto the
+ * Audit 2026-12-27 (out-of-bounds delete/write): the name is joined straight onto the
  * workspace root by every caller and then handed to `fs.mkdirSync` /
  * `fs.writeFileSync` / `fs.rmSync({recursive:true})`. The old version returned
  * the configured value verbatim, so `managedDir: ".."` made `<workspace>/../inferred`
@@ -88,7 +88,7 @@ export function legacyInferredMirrorPaths(
   managedDirName: string,
   exists: (path: string) => boolean
 ): string[] {
-  // Audit 2026-12-27 (越权删除): this list feeds `fs.rmSync(..., {recursive:true})`
+  // Audit 2026-12-27 (out-of-bounds delete): this list feeds `fs.rmSync(..., {recursive:true})`
   // in activate/generators.ts. The old string join let a traversing managedDirName
   // (`..`, `../x`) escape the workspace and delete a directory the user never
   // nominated. Every candidate is now confined to its own workspace root and the

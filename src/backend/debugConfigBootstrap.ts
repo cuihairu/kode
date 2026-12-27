@@ -99,7 +99,7 @@ export function debugConfigPath(
 }
 
 /**
- * Confined debug.json path (audit 2026-12-27, 越权写入): `<workspaceRoot>/<managedDir>/debug.json`
+ * Confined debug.json path (audit 2026-12-27, out-of-bounds write): `<workspaceRoot>/<managedDir>/debug.json`
  * as an absolute path, but only when it stays inside the workspace root. Returns
  * null when the managed dir name escapes (`..`, absolute, drive letter, UNC) —
  * callers must then skip the read/write, never touch a path outside the
@@ -440,7 +440,7 @@ export function ensureDebugConfig(
     return { status: 'no-workspace', workspaceRoot: '', workspaceSource: null, scannedActions: 0 };
   }
 
-  // Audit 2026-12-27 (越权写入, P1): `<workspace>/<managedDir>/debug.json` used
+  // Audit 2026-12-27 (out-of-bounds write, P1): `<workspace>/<managedDir>/debug.json` used
   // to be a raw string join, so `managedDir: ".."` wrote the file into the
   // workspace's PARENT directory. Both the file and its directory are now
   // confined to the effective workspace root; a null result means nothing is

@@ -1603,6 +1603,7 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 作用：唯一覆盖通道——删除存根目录里与模板集同名的文件后按内置模板重新复制；插件更新带了新模板或项目副本与模板漂移时使用
 - 确认：执行前弹模态确认（`重置` 才动手）；取消零动作
 - 范围：只动与模板集同名的文件；模板集之外的文件（用户自加内容）一律不碰；kode 自管目录里带生成标记的旧 `KBEngine.pyi` 一并回收
+- **边界（2026-12-28 收紧，越权删除修复）**：重置只在**本工作区内**的存根目录动手——存根目录（含 `kbengine.python.stubDir` / `KBENGINE_STUB_DIR` 指到的目录）落在工作区之外时，该文件夹零删零写并如实告警（那棵目录可能被其他项目共享或由你手写）。外部目录请继续用 `kbengine.python.exportStubs` 补齐（copy-if-absent，从不覆盖）
 - 重置成功后链一次 extraPaths 同步
 
 ### `kbengine.python.exportTypeStubs`

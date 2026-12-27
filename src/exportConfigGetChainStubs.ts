@@ -54,7 +54,7 @@ function joinPath(...segments: string[]): string {
 }
 
 /**
- * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * Confined join (audit 2026-12-27, out-of-bounds write): `<root>/<segments...>` as an
  * absolute path, only when every segment is a safe relative path and the
  * result stays inside `root`. null = skip the disk operation.
  */
@@ -185,7 +185,7 @@ export async function exportConfigGetChainStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
-    // Audit 2026-12-27 (越权写入): an escaping stub root aborts this folder —
+    // Audit 2026-12-27 (out-of-bounds write): an escaping stub root aborts this folder —
     // zero writes anywhere, and the folder is not reported as written.
     if (resolved.escapesWorkspace === true) {
       continue;

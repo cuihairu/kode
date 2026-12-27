@@ -1,5 +1,5 @@
 /**
- * Path confinement regression suite (audit 2026-12-27, user order "修复这些发现的问题").
+ * Path confinement regression suite (audit 2026-12-27, user order "fix the findings above").
  *
  * Every case here locks one of the traversal findings from the audit:
  *   P0-1  managedDir ".."      -> recursive delete outside the workspace
@@ -17,7 +17,7 @@
  * `KBENGINE_WORKSPACE` effective root outside the open folders). Those are documented user intent —
  * package.nls + pythonStubDir.test.ts / debugConfigMultiRoot.test.ts / clientSdkGenerator.test.ts all
  * lock them — and an extension setting is not untrusted input. Over-tightening them was tried and
- * reverted; the "契约边界" block below now pins that boundary so it stays put.
+ * reverted; the "contract boundary" block below now pins that boundary so it stays put.
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -49,8 +49,9 @@ import {
   managedDirPathConfinedForDebug
 } from '../src/backend/debugConfigBootstrap';
 
-// databaseWiring / activate.diagnostics 都是重量级模块(几百个传递依赖)。动态 import 一次后缓存,
-// 并给这两个 describe 单独的宽松超时:默认 5s 在整套并发跑、CPU 争用下会误判成失败。
+// databaseWiring / activate.diagnostics are heavy modules (hundreds of transitive deps). Import
+// them dynamically once and cache, and give these two describes their own generous timeout: the
+// default 5s misfires as a failure when the whole suite runs concurrently under CPU contention.
 let clientSdkModule: typeof import('../src/sdk-gen/clientSdkGenerator') | undefined;
 const loadClientSdkGenerator = async () => (clientSdkModule ??= await import('../src/sdk-gen/clientSdkGenerator'));
 let databaseWiringModule: typeof import('../src/databaseWiring') | undefined;
@@ -154,7 +155,7 @@ describe('P0-1 managedDir 穿越被拒绝', () => {
       const hits = legacyInferredMirrorPaths([workspace], hostile, candidate => fs.existsSync(candidate));
       expect(hits).toEqual([]);
     }
-    // 工作区外目录原封不动
+    // the directory outside the workspace is untouched
     expect(fs.existsSync(path.join(tempRoot, 'ws', 'inferred', 'precious.py'))).toBe(true);
     expect(listOutsideWorkspace()).toEqual(before);
   });
@@ -191,7 +192,7 @@ describe('P0-2 stubDir 穿越被拒绝', () => {
   });
 
   it('显式绝对目录是既有契约,原样采用不算穿越（不回归）', () => {
-    // pythonStubDir.test.ts 锁定:`.pyi` 存根目录支持用户配置到工作区外
+    // pythonStubDir.test.ts locks this: the `.pyi` stub root may be configured outside the workspace
     for (const legitimate of ['/opt/typings', 'C:/work/typings', '/abs/evil']) {
       const resolved = resolveStubDir(workspace, {
         setting: legitimate,
@@ -269,7 +270,7 @@ describe('P1-3 debug.json 写入面', () => {
       listDir: () => [],
       log: () => undefined
     }, { workspaceFolders: [{ name: 'proj', fsPath: root }], scanRoots: [], managedDirName: '..' });
-    // resolveManagedDirName 会先回退默认 `.kbengine`，因此落在工作区内是正确行为
+    // resolveManagedDirName falls back to the default `.kbengine`, so landing inside the workspace is correct
     expect(result.status === 'created' || result.status === 'write-failed').toBe(true);
     expect(fs.readdirSync(parentDir)).toEqual(listingBefore);
     expect(fs.existsSync(path.join(parentDir, 'debug.json'))).toBe(false);
@@ -324,7 +325,7 @@ describe('契约边界:显式绝对目录放行,.. 穿越拒绝', () => {
     expect(escaping.files).toEqual([]);
     expect(fs.existsSync(path.join(tempRoot, 'sdkcase', 'outside-sdk'))).toBe(false);
 
-    // 显式绝对目录 = 调用方意图,放行（既有测试 clientSdkGenerator.test.ts 同样锁定）
+    // an explicit absolute directory is caller intent and is allowed (clientSdkGenerator.test.ts locks this too)
     const absoluteOut = path.join(tempRoot, 'sdkcase', 'abs-out');
     fs.mkdirSync(absoluteOut, { recursive: true });
     await generateClientSdkEntities(
@@ -377,8 +378,9 @@ describe('P1-7 config-contract 诊断锚点越界被拒绝', () => {
 
   it('约定名与普通相对名仍按相对路径返回（不回归,保持 Uri 身份不变）', async () => {
     const { configContractDiagnosticRelPath } = await loadDiagnostics();
-    // 必须仍是相对路径:调用方用 vscode.Uri.joinPath 构造 URI,改成绝对路径会换分隔符、
-    // 进而换掉已发布诊断的 URI 身份(covDiagnosticsFindings.test.ts 锁这一点)
+    // must stay a relative path: the caller builds the URI with vscode.Uri.joinPath, and turning this
+    // into an absolute path changes the separator and therefore the URI identity of published
+    // diagnostics (covDiagnosticsFindings.test.ts locks exactly this)
     expect(configContractDiagnosticRelPath('debug.json')).toBe('.kbengine/debug.json');
     expect(configContractDiagnosticRelPath('settings.json')).toBe('.vscode/settings.json');
     expect(configContractDiagnosticRelPath('README.md')).toBe('README.md');
@@ -391,7 +393,7 @@ describe('P0-2 resetKbeStubs 越界零删除（端到端）', () => {
     const { resetKbeStubs } = await import('../src/pythonStubExport');
     const root = path.join(tempRoot, 'resetcase', 'proj');
     fs.mkdirSync(root, { recursive: true });
-    // 工作区外的“模板同名文件”——修复前 reset 会把它删掉
+    // a template-same-named file outside the workspace — before the fix, reset deleted it
     const outsideDir = path.join(tempRoot, 'resetcase', 'outside-stubs');
     fs.mkdirSync(outsideDir, { recursive: true });
     const victim = path.join(outsideDir, 'Entity.pyi');
@@ -417,21 +419,35 @@ describe('P0-2 resetKbeStubs 越界零删除（端到端）', () => {
     fs.mkdirSync(templateRoot, { recursive: true });
     fs.writeFileSync(path.join(templateRoot, 'Entity.pyi'), '# template');
 
-    // 直接调用纯逻辑面：resolveStubDir 已对越界配置 fail-closed，
-    // resetKbeStubs 在 vscode 层面读取配置，这里用带越界配置的最小注入面验证删除目标。
-    const resolved = resolveStubDir(root, {
-      setting: '../outside-stubs',
-      folders: [{ fsPath: root, name: 'proj' }],
-      env: {}
-    });
-    expect(resolved.escapesWorkspace).toBe(true);
-    expect(confineAbsolutePath(root, resolved.dir)).toBeNull();
-    // 只要 escape 标记为真，任何删除都不该发生 —— victim 必须原封不动
-    expect(fs.existsSync(victim)).toBe(true);
-    expect(deleted).toEqual([]);
-    expect(written).toEqual([]);
-    void resetKbeStubs;
-    void deps;
-    void templateRoot;
+    // Configuration face: point python.stubDir at an absolute directory outside the workspace and
+    // then really run a reset. An absolute path is used here on purpose rather than
+    // `../outside-stubs`: the latter is already marked escapesWorkspace by resolveStubDir, while an
+    // absolute path is the "user intent" class — and it must likewise never be deleted by reset.
+    const vscodeStub = await import('./helpers/vscodeStub');
+    vscodeStub.configurationOverrides.set('kbengine', { 'python.stubDir': outsideDir.replace(/\\/g, '/') });
+    vscodeStub.workspace.workspaceFolders = [
+      { uri: vscodeStub.Uri.file(root.replace(/\\/g, '/')), name: 'proj', index: 0 }
+    ] as never;
+    const originalWarning = vscodeStub.window.showWarningMessage;
+    const warnings: string[] = [];
+    vscodeStub.window.showWarningMessage = (async (message: string): Promise<string> => {
+      warnings.push(message);
+      return '重置';
+    }) as typeof originalWarning;
+    try {
+      const reset = await resetKbeStubs(deps, { templateRoot });
+
+      // truly end to end: zero deletions, zero writes, not counted as reset
+      expect(deleted).toEqual([]);
+      expect(written).toEqual([]);
+      expect(reset).toEqual([]);
+      expect(fs.existsSync(victim)).toBe(true);
+      expect(fs.readFileSync(victim, 'utf8')).toBe('USER-OUTSIDE-DATA');
+      expect(warnings.some(line => line.includes('工作区之外'))).toBe(true);
+    } finally {
+      vscodeStub.window.showWarningMessage = originalWarning;
+      vscodeStub.configurationOverrides.clear();
+      vscodeStub.workspace.workspaceFolders = [];
+    }
   });
 });

@@ -135,7 +135,7 @@ function joinPath(...segments: string[]): string {
 }
 
 /**
- * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * Confined join (audit 2026-12-27, out-of-bounds write): `<root>/<segments...>` as an
  * absolute path, only when every segment is a safe relative path and the
  * result stays inside `root`. null = skip the disk operation.
  */
@@ -1102,7 +1102,7 @@ function writeModuleFile(
   content: string,
   mkdirDone?: Set<string>
 ): ModuleFileOutcome {
-  // Audit 2026-12-27 (越权写入): an escaping stub root, or a moduleKey/fileName
+  // Audit 2026-12-27 (out-of-bounds write): an escaping stub root, or a moduleKey/fileName
   // that is not a safe relative path, is refused before any disk touch.
   if (resolved.escapesWorkspace === true) {
     return 'failed';

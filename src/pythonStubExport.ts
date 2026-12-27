@@ -125,7 +125,7 @@ function joinPath(...segments: string[]): string {
 }
 
 /**
- * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * Confined join (audit 2026-12-27, out-of-bounds write): `<root>/<segments...>` as an
  * absolute path, but only when the result stays inside `root` and every
  * segment is a safe relative path. Returns null otherwise — the caller must
  * then skip the disk operation, never fall back to the raw string join.
@@ -214,15 +214,51 @@ export interface ResolvedStubDir {
   origin: string;
   /**
    * Who owns the directory: false = the kode-managed .kbengine/stubs (old artifact migration face);
-   * true = a user-specified directory (existing files are never touched, and reset only touches template same-named files).
+   * true = a user-specified directory. In a user-owned directory the copy lanes never touch existing
+   * files, and the reset lane only removes template same-named files — and only while the directory
+   * itself lands inside the workspace folder (audit 2026-12-28; see resetKbeStubs).
    */
   userOwned: boolean;
   /**
-   * Audit 2026-12-27 (越权写入/删除): true when the configured directory does
-   * not land inside the workspace root. The dir is reported verbatim for the
-   * honest log line, but every caller must refuse to read/write/delete there.
+   * Audit 2026-12-27 (out-of-bounds write/delete): true when the resolved directory must not be trusted as a
+   * disk target for this folder — either the configured value was a `..` traversal spelling, or the
+   * managed dir itself would escape the workspace. The dir is reported verbatim for the honest log
+   * line, and the reset lane refuses to read/write/delete there.
+   *
+   * Note this is NOT the "outside the workspace" test: an explicitly configured absolute directory
+   * (`/opt/typings`) legitimately sits outside the workspace and is still written by the
+   * non-destructive copy lanes. The reset lane has its own, stricter in-workspace gate
+   * (`isPathInsideRoot`) because it is the only lane that deletes.
    */
   escapesWorkspace?: boolean;
+}
+
+/**
+ * Is `candidate` inside `root` (or literally `root`)?
+ *
+ * Used by the reset lane to tell "a directory the extension nominated inside
+ * the workspace" from "a path the user pointed somewhere else". The
+ * comparison normalizes separators, strips trailing slashes and lower-cases a
+ * Windows drive letter so `C:/work` and `c:\work\` compare equal; an empty root
+ * never contains anything (nothing is provably inside an unknown root).
+ *
+ * A path helper — no fs, no path resolution. Symlinks are deliberately not
+ * resolved: the extension only decides from the strings it was given.
+ */
+export function isPathInsideRoot(root: string, candidate: string): boolean {
+  const normalize = (value: string): string => {
+    const slashed = value.replace(/\\/g, '/').replace(/\/+$/, '');
+    return /^[A-Za-z]:\//.test(slashed) ? `${slashed[0].toLowerCase()}${slashed.slice(1)}` : slashed;
+  };
+  const normalizedRoot = normalize(root);
+  const normalizedCandidate = normalize(candidate);
+  if (normalizedRoot === '' || normalizedCandidate === '') {
+    return false;
+  }
+  if (normalizedCandidate === normalizedRoot) {
+    return true;
+  }
+  return normalizedCandidate.startsWith(normalizedRoot.endsWith('/') ? normalizedRoot : `${normalizedRoot}/`);
 }
 
 export interface StubDirReading {
@@ -334,10 +370,11 @@ export function resolveStubDir(
       : joinPath(trimTrailingSlash(workspaceRoot), expanded)
   );
 
-  // Audit 2026-12-27 (越权写入/删除): an explicitly configured stub directory IS allowed to live
-  // outside the workspace — `kbengine.python.stubDir` is documented as "`.pyi` 存根目录,支持
-  // ${workspaceFolder}/${env:NAME} 等 VS Code 变量", and existing tests lock that `/opt/typings`
-  // and `C:\work\typings` are honored verbatim. What must never be honored is a traversal spelling:
+  // Audit 2026-12-27 (out-of-bounds write/delete): an explicitly configured stub directory IS allowed to live
+  // outside the workspace — `kbengine.python.stubDir` is documented as the `.pyi` root directory and
+  // explicitly supports VS Code variables such as ${workspaceFolder}/${env:NAME}, and existing tests
+  // lock that `/opt/typings` and `C:\work\typings` are honored verbatim. What must never be honored is
+  // a traversal spelling:
   // `${workspaceFolder}/../out` or `../shared` walk up out of the directory the user named, so those
   // are rejected with escapesWorkspace=true and every caller refuses to touch disk for them (the
   // user can still express "the sibling directory" as an absolute path).
@@ -430,7 +467,7 @@ function copyTemplateIntoFolder(
   deps: StubExportDeps
 ): FolderCopyOutcome {
   const outcome: FolderCopyOutcome = { folder: folderName, copied: 0, migrated: false, failed: false };
-  // Audit 2026-12-27 (越权写入/删除): refuse the whole folder when the resolved
+  // Audit 2026-12-27 (out-of-bounds write/delete): refuse the whole folder when the resolved
   // stub directory escapes the workspace root. Nothing is written, nothing is
   // deleted, and the caller reports the folder as failed — the honest outcome
   // for "your configuration points outside the workspace".
@@ -607,6 +644,22 @@ export async function exportKbeStubs(
  * Explicit reset (overwriting only goes through this command and requires user confirmation, user directive
  * 2026-11-11): delete the template same-named files, then copy again per template. The managed directory additionally
  * reclaims old kode artifacts; unknown files outside the template set are never touched. Canceling the confirm dialog = zero action.
+ *
+ * Audit 2026-12-28 (tightened, out-of-bounds delete): the reset lane now refuses to delete ANY file outside the
+ * workspace folder it is acting for. Only two targets may be removed:
+ *
+ *  1. the template-named `.pyi` files inside a stub directory that lands INSIDE this workspace
+ *     folder (the default `.kbengine/stubs`, or a `python.stubDir` pointing inside the project);
+ *  2. inside the same in-workspace directory, the single legacy `KBEngine.pyi` that still carries
+ *     the kode generation marker (a legacy sweep of the extension's own artifact).
+ *
+ * When `python.stubDir` / `KBENGINE_STUB_DIR` points at a directory OUTSIDE the workspace
+ * (`/opt/typings`, `C:\work\typings`, a shared typing tree, the home directory...), that tree may be
+ * shared by other projects or written by the user: the reset deletes nothing there and writes
+ * nothing there — it reports the reason and skips the folder. "Reset" is a destructive verb and is
+ * therefore confined to the workspace; the non-destructive `exportStubs` command still honors the
+ * configured external directory (copy-if-absent, never overwrites), so the external setup keeps
+ * working through the lane that cannot lose data.
  */
 export async function resetKbeStubs(
   deps: StubExportDeps = fileSystemStubExportDeps,
@@ -652,15 +705,26 @@ export async function resetKbeStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
-    // Audit 2026-12-27 (越权删除, P0): the reset command deletes template-named files. A stub
+    // Audit 2026-12-28 (tightened, out-of-bounds delete): reset is the only destructive lane, so it is the one lane
+    // that must stay inside the workspace folder it acts for. A stub directory that lands outside
+    // the workspace root (`/opt/typings`, `C:\work\typings`, a `../`-style spelling that already
+    // carries escapesWorkspace, ...) may be shared with other projects — zero deletions AND zero
+    // writes there, reported honestly, folder skipped. See the function doc for the full rule.
+    if (!isPathInsideRoot(folder.uri.fsPath, resolved.dir)) {
+      if (!options.silent) {
+        await vscode.window.showWarningMessage(
+          `KBEngine 桩包重置跳过 ${folder.name}:存根目录 ${resolved.dir} 在工作区之外(重置只删工作区内的文件;请改用「导出 KBEngine 桩包」,或把 python.stubDir 指回工作区内)`
+        );
+      }
+      continue;
+    }
+    // Audit 2026-12-27 (out-of-bounds delete, P0): the reset command deletes template-named files. A stub
     // directory spelled with a traversal (`stubDir = ../out`, `${workspaceFolder}/../out`) aborts
     // this folder entirely — zero deletions, zero writes, and the folder is not counted as reset.
-    // An explicitly configured absolute directory is legitimate user intent and is honored, so the
-    // confine anchor below is the stub directory itself, not the workspace root.
     if (resolved.escapesWorkspace === true) {
       if (!options.silent) {
         await vscode.window.showWarningMessage(
-          `KBEngine 桩包重置跳过 ${folder.name}:存根目录 ${resolved.dir} 含 .. 穿越片段(拒绝删除/写入;如需指向其他目录请写绝对路径)`
+          `KBEngine 桩包重置跳过 ${folder.name}:存根目录 ${resolved.dir} 含 .. 穿越片段(拒绝删除/写入;请把 python.stubDir 指回工作区内的目录)`
         );
       }
       continue;

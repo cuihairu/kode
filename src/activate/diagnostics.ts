@@ -171,7 +171,7 @@ export function getProcessTopologySchedulerForTests(): DiagnosticScheduler | nul
 /**
  * Anchor path for a config-contract finding. `finding.file` is a display name produced by the pure
  * logic layer, so a `..`/absolute/drive-qualified value must never be joined onto the workspace
- * folder (audit 2026-12-27, 越权读): returns null instead, and the caller skips that finding.
+ * folder (audit 2026-12-27, out-of-bounds read): returns null instead, and the caller skips that finding.
  *
  * Returns the RELATIVE path, not an absolute one — the caller builds the URI with
  * `vscode.Uri.joinPath`, and that exact construction is what existing tests match on (rebuilding it
@@ -757,7 +757,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       for (const fileName of new Set(findings.map(f => f.file))) {
         const groupFindings = findings.filter(f => f.file === fileName);
         // finding.file is a display name; the anchoring URI goes back to the real workspace path.
-        // Audit 2026-12-27 (越权读): a `..`/absolute display name must never be anchored outside
+        // Audit 2026-12-27 (out-of-bounds read): a `..`/absolute display name must never be anchored outside
         // the workspace folder — an unsafe name is skipped, and the joined URI is re-confined as the
         // second gate (the join itself is unchanged, so published URI identity is unchanged too).
         const relPath = configContractDiagnosticRelPath(fileName);

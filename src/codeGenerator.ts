@@ -291,7 +291,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * Shared output-root resolution (audit 2026-12-27, 越权写入).
+   * Shared output-root resolution (audit 2026-12-27, out-of-bounds write).
    *
    * The line that matters is traversal, not "inside the workspace":
    * - a value that SPELLS `..` is refused outright — `<root>/../../..` used to escape and mkdir/write
@@ -389,7 +389,7 @@ export class KBEngineCodeGenerator {
       }
     }
     for (const filePath of [...ledger.createdFiles].reverse()) {
-      // Audit 2026-12-27 (越权删除): the ledger's paths are absolute and are also
+      // Audit 2026-12-27 (out-of-bounds delete): the ledger's paths are absolute and are also
       // read back from workspaceState (undoLastGeneration). A path that does not
       // sit inside one of the open workspace folders is never deleted — the
       // ledger may predate this fix or have been produced by a traversing
@@ -1377,7 +1377,7 @@ export class KBEngineCodeGenerator {
    */
   private async generateFromTemplate(entity: EntityDefinition): Promise<void> {
     // Step 1: enter the entity name
-    // Audit 2026-12-27 (越权写入, P1): this prompt used to have NO validator —
+    // Audit 2026-12-27 (out-of-bounds write, P1): this prompt used to have NO validator —
     // the wizard (line 757) and the defs-dir command (line 968) both enforce
     // `^[A-Z][a-zA-Z0-9_]*$`, but here the raw text went straight into
     // `${name}.def` / `${name}.py`, so `../../evil` wrote outside the output

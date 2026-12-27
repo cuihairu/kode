@@ -1816,6 +1816,7 @@ The flow graph panel supports:
 - Purpose: the only overwrite channel — delete the stub-directory files whose names match the template set and copy them fresh from the built-in template; use it when a plugin update ships a newer template or the project copies drifted from the template
 - Confirmation: a modal dialog asks before acting (`Reset` to proceed); declining performs nothing
 - Scope: only files whose names match the template set; files outside the template set (user's own additions) are never touched; in the kode-managed directory the legacy marker-matched `KBEngine.pyi` is reclaimed as well
+- **Boundary (tightened 2026-12-28, traversal-delete fix)**: reset only acts inside the stub directory that lands **inside this workspace** — when the stub directory (including whatever `kbengine.python.stubDir` / `KBENGINE_STUB_DIR` points at) is outside the workspace, that folder gets zero deletions and zero writes plus an honest warning (the tree may be shared with other projects or hand-written by you). Keep maintaining an external directory with `kbengine.python.exportStubs` (copy-if-absent, never overwrites)
 - After a successful reset it chains one extraPaths sync
 
 ### `kbengine.python.exportTypeStubs`

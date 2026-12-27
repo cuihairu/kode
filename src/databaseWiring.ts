@@ -85,7 +85,7 @@ export interface DatabaseWiringDeps {
  * default 5s). The export execution timeout is unaffected by this setting (probe and execution have independent tiers).
  */
 /**
- * Audit 2026-12-27 (越权写入/读取, P1): the clone-audit file name is built from `plan.entity_name`,
+ * Audit 2026-12-27 (out-of-bounds write/read, P1): the clone-audit file name is built from `plan.entity_name`,
  * which originates in an archive / user input. `vscode.Uri.joinPath(dir, name)` followed `../../`
  * straight out of `.kode/clone-runs` (and an absolute / drive-letter name escaped the audit dir
  * altogether). The name must now be a plain file name (no separators, no `..`, no drive letter) and

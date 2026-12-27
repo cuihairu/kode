@@ -478,7 +478,7 @@ function generateClientSdkEntitiesFallback(
     const extension = CLIENT_SDK_LANGUAGE_EXTENSIONS[language];
 
     for (const entity of entities) {
-      // Audit 2026-12-27 (越权写入): entity.name comes from entities.xml and was
+      // Audit 2026-12-27 (out-of-bounds write): entity.name comes from entities.xml and was
       // concatenated straight into the file name — `../../evil` in a registration
       // entry wrote outside outputDir. The name must be a single safe segment;
       // an unsafe entry is skipped (and reported by the caller's skip count).
@@ -540,7 +540,7 @@ export async function generateClientSdkEntities(
   }
 
   const generatedAt = options.generatedAt ?? new Date().toISOString();
-  // Audit 2026-12-27 (越权写入, P1): an explicitly passed absolute `outputDir` is the caller's
+  // Audit 2026-12-27 (out-of-bounds write, P1): an explicitly passed absolute `outputDir` is the caller's
   // intent (the command layer passes what the user picked; existing tests drive it with a temp dir
   // outside the workspace) and is honored verbatim — but a value that SPELLS a traversal is refused,
   // because `<root>/../evil` walks up out of the directory that was named. A relative value is

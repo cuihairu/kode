@@ -1,5 +1,4 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'fs';
-import * as fs from 'fs';
 import * as os from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,10 +9,12 @@ import {
   KBE_STUB_GENERATED_MARKER,
   PYTHON_STUB_COPY_ENABLED_DEFAULT,
   PYTHON_STUB_COPY_SETTING,
+  PYTHON_STUB_DIR_ENV,
   PYTHON_STUB_EXPORT_ENABLED_DEFAULT,
   collectKbengineStubTemplateFiles,
   exportKbeStubs,
   fileSystemStubExportDeps,
+  isPathInsideRoot,
   kbeStubDir,
   kbeStubFilePath,
   kbeStubPackageInitPath,
@@ -31,12 +32,13 @@ import {
   workspaceState
 } from './helpers/vscodeStub';
 
-// 批 ③(用户令 2026-11-11 静态模板定案):插件内置模板(顶层 typings/,
-// 派生自 fork typings)copy-if-absent 复制到存根目录。铁律=零覆盖:目标
-// 已存在一个字节不动,覆盖只走显式 reset 且要用户确认。模板侧用真 tmpdir
-// (collect 走真 fs 判目录),项目侧全内存注入,不碰真盘。
+// Batch 3 (user order 2026-11-11, static templates finalized): the built-in templates (top-level
+// typings/, derived from the fork typings) are copied copy-if-absent into the stub directory. Iron
+// rule = zero overwrite: an existing target is not touched by a byte; overwriting only goes through
+// the explicit reset and needs user confirmation. The template side uses a real tmpdir (collect
+// walks the real fs), the project side is fully in-memory and never touches disk.
 
-// ── 模板夹具(真 tmpdir;形状对齐内置 typings/ 的最小子集)──────────
+// -- template fixture (real tmpdir; shape is a minimal subset of the built-in typings/) --
 const makeTemplateRoot = (): string => {
   const root = mkdtempSync(join(os.tmpdir(), 'kode-stub-template-'));
   mkdirSync(join(root, 'KBEngine'), { recursive: true });
@@ -62,7 +64,7 @@ const templateRealDeps = (templateRoot: string): Pick<StubExportDeps, 'exists' |
   listDir: (dir: string): string[] => readdirSync(dir)
 });
 
-// ── 项目侧内存 fs ────────────────────────────────────────────────
+// -- in-memory fs for the project side --
 const memory = new Map<string, string>();
 let writes: Array<{ path: string; content: string }> = [];
 let mkdirs: string[] = [];
@@ -101,7 +103,12 @@ const makeDeps = (templateRoot?: string): StubExportDeps => {
       deleted.push(candidate);
       memory.delete(candidate);
     },
-    listDir: (dir: string): string[] => real ? real.listDir(dir) : readdirSync(dir)
+    // Only the template root is a real tmpdir (a real readdir is needed to collect template
+    // files); the project side is a pure in-memory double and always enumerates empty. Otherwise
+    // collectKbengineStubTemplateFiles would run a real readdirSync against a stub directory that
+    // exists only in memory (e.g. /opt/typings), throw an ENOENT that gets swallowed, and the whole
+    // lane would bail out early with "template unreadable" - leaving the assertions seeing nothing.
+    listDir: (dir: string): string[] => (real && dir.startsWith(templateRoot!) ? real.listDir(dir) : [])
   };
 };
 
@@ -193,8 +200,9 @@ describe('collectKbengineStubTemplateFiles(内置模板清单)', () => {
 });
 
 describe('exportKbeStubs(copy-if-absent 复制)', () => {
-  // 窄闸 stubCopy(默认开)在本组用全局覆写常开:本组钉的是复制行为面本身;
-  // 窄闸自己的默认开/显式关/manual 绕不过在下方专属 describe 里钉。
+  // The narrow stubCopy gate (default on) is forced on here via a global override: this group
+  // pins the copy behavior itself; the gate's own default-on / explicit-off / manual-bypass cases
+  // are pinned in their own describe below.
   beforeEach(() => {
     globalConfigurationOverrides.set('kbengine', { 'python.stubCopy': true });
   });
@@ -210,7 +218,7 @@ describe('exportKbeStubs(copy-if-absent 复制)', () => {
     try {
       const deps = makeDeps(root);
       await exportKbeStubs(deps, { templateRoot: root });
-      // 总闸先行:报 stubExport(窄闸的文案报 stubCopy,两者可区分)
+      // master gate first: reports stubExport (the narrow gate reports stubCopy, so they differ)
       expect(messages.info[0]).toContain('stubExport');
       expect(writes).toHaveLength(0);
 
@@ -434,13 +442,13 @@ describe('resetKbeStubs(显式重置,唯一覆盖通道)', () => {
     try {
       await resetKbeStubs(makeDeps(root), { templateRoot: root });
 
-      // 模板集同名文件:删后重建
+      // template-same-named file: deleted and rebuilt
       expect(deleted).toContain('/ws/.kbengine/stubs/KBEngine/Entity.pyi');
       expect(memory.get('/ws/.kbengine/stubs/KBEngine/Entity.pyi')).toContain('# entity template');
-      // 模板集之外:不碰
+      // outside the template set: untouched
       expect(deleted).not.toContain('/ws/.kbengine/stubs/KBEngine/unknown_extra.pyi');
       expect(memory.get('/ws/.kbengine/stubs/KBEngine/unknown_extra.pyi')).toBe('# 模板集之外\n');
-      // 旧生成物:回收且不再重建
+      // legacy artifact: reclaimed and not rebuilt
       expect(deleted).toContain('/ws/.kbengine/stubs/KBEngine.pyi');
       expect(memory.has('/ws/.kbengine/stubs/KBEngine.pyi')).toBe(false);
       expect(messages.info[0]).toContain('重置');
@@ -448,6 +456,162 @@ describe('resetKbeStubs(显式重置,唯一覆盖通道)', () => {
       vscode.window.showWarningMessage = original;
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  // -- tightened 2026-12-28 (out-of-bounds delete): reset only deletes inside the workspace --
+  // The command is called "Reset" and is the only lane that deletes files, so it is also the only
+  // lane that must be locked inside the workspace. When python.stubDir points outside the
+  // workspace, that directory tree may be shared by other projects or hand-written by the user -
+  // reset performs zero deletions and zero writes there. An external directory keeps being
+  // maintained by "Export KBEngine Stubs" (copy-if-absent, never overwrites), a lane that cannot
+  // lose data.
+
+  const confirmReset = (): (() => void) => {
+    const original = vscode.window.showWarningMessage;
+    // fake-vscode's showWarningMessage records into messages.warning from inside the function body
+    // (rather than via an external wrapper), so the double has to record too or the "honest warning"
+    // assertions see nothing. Note the first entry is the confirmation dialog itself (resetKbeStubs
+    // uses showWarningMessage for it) and the real skip warning comes after - assert on the shape
+    // instead of treating the dialog text as the warning.
+    vscode.window.showWarningMessage = (async (message: string): Promise<string> => {
+      messages.warning.push(message);
+      return '重置';
+    }) as typeof original;
+    return () => {
+      vscode.window.showWarningMessage = original;
+    };
+  };
+
+  /** Warnings left after dropping the confirmation dialog text (i.e. what resetKbeStubs itself reports) */
+  const resetWarnings = (): string[] => messages.warning.filter(line => line.includes('跳过'));
+
+  it('stubDir 指向工作区外(绝对路径):零删零写,工作区外同名文件原封不动,如实告警', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    configurationOverrides.set('kbengine', { 'python.stubDir': '/opt/typings' });
+    const root = makeTemplateRoot();
+    // a template-same-named file outside the workspace - before tightening, reset deleted it
+    memory.set('/opt/typings/KBEngine/Entity.pyi', '# 外部目录里的用户文件\n');
+    const restore = confirmReset();
+    try {
+      const reset = await resetKbeStubs(makeDeps(root), { templateRoot: root });
+
+      expect(deleted).toEqual([]);
+      expect(writes).toEqual([]);
+      expect(memory.get('/opt/typings/KBEngine/Entity.pyi')).toBe('# 外部目录里的用户文件\n');
+      expect(reset).toEqual([]);
+      expect(resetWarnings()).toHaveLength(1);
+      expect(resetWarnings()[0]).toContain('工作区之外');
+      expect(resetWarnings()[0]).toContain('/opt/typings');
+    } finally {
+      restore();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('stubDir 指向工作区外(环境变量 KBENGINE_STUB_DIR):同样零删零写', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const root = makeTemplateRoot();
+    memory.set('/srv/shared-typings/KBEngine/Entity.pyi', '# 共享目录\n');
+    const previousEnv = process.env[PYTHON_STUB_DIR_ENV];
+    process.env[PYTHON_STUB_DIR_ENV] = '/srv/shared-typings';
+    const restore = confirmReset();
+    try {
+      await resetKbeStubs(makeDeps(root), { templateRoot: root });
+
+      expect(deleted).toEqual([]);
+      expect(writes).toEqual([]);
+      expect(memory.get('/srv/shared-typings/KBEngine/Entity.pyi')).toBe('# 共享目录\n');
+      expect(resetWarnings()).toHaveLength(1);
+      expect(resetWarnings()[0]).toContain('工作区之外');
+      expect(resetWarnings()[0]).toContain('/srv/shared-typings');
+    } finally {
+      restore();
+      if (previousEnv === undefined) {
+        delete process.env[PYTHON_STUB_DIR_ENV];
+      } else {
+        process.env[PYTHON_STUB_DIR_ENV] = previousEnv;
+      }
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('stubDir 在工作区内(相对配置):重置照旧删除并重建(不回归)', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    configurationOverrides.set('kbengine', { 'python.stubDir': 'typings' });
+    const root = makeTemplateRoot();
+    memory.set('/ws/typings/KBEngine/Entity.pyi', '# 用户魔改版\n');
+    const restore = confirmReset();
+    try {
+      const reset = await resetKbeStubs(makeDeps(root), { templateRoot: root });
+
+      expect(deleted).toEqual(['/ws/typings/KBEngine/Entity.pyi']);
+      expect(memory.get('/ws/typings/KBEngine/Entity.pyi')).toContain('# entity template');
+      expect(reset).toEqual(['ws']);
+      // a normal in-workspace reset emits no warning besides the confirmation dialog
+      expect(resetWarnings()).toHaveLength(0);
+    } finally {
+      restore();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('stubDir 在工作区内但写成绝对路径:同样照旧重置(不回归)', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    configurationOverrides.set('kbengine', { 'python.stubDir': '/ws/shared-typings' });
+    const root = makeTemplateRoot();
+    memory.set('/ws/shared-typings/KBEngine/Entity.pyi', '# 用户魔改版\n');
+    const restore = confirmReset();
+    try {
+      await resetKbeStubs(makeDeps(root), { templateRoot: root });
+
+      expect(deleted).toEqual(['/ws/shared-typings/KBEngine/Entity.pyi']);
+      expect(memory.get('/ws/shared-typings/KBEngine/Entity.pyi')).toContain('# entity template');
+    } finally {
+      restore();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('指向工作区外的重置被拒后,copy-if-absent 的导出通道仍照常服务该目录(不回归)', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    configurationOverrides.set('kbengine', { 'python.stubDir': '/opt/typings' });
+    const root = makeTemplateRoot();
+    const restore = confirmReset();
+    try {
+      await resetKbeStubs(makeDeps(root), { templateRoot: root, silent: true });
+      expect(deleted).toEqual([]);
+
+      const copied = await exportKbeStubs(makeDeps(root), { templateRoot: root, silent: true, manual: true });
+      expect(copied).toEqual(['ws']);
+      expect(writes.map(write => write.path).every(path => path.startsWith('/opt/typings/'))).toBe(true);
+    } finally {
+      restore();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('isPathInsideRoot(重置的工作区边界判定)', () => {
+  it('同一目录与其子路径判定为在工作区内', () => {
+    expect(isPathInsideRoot('/ws', '/ws')).toBe(true);
+    expect(isPathInsideRoot('/ws', '/ws/.kbengine/stubs')).toBe(true);
+    expect(isPathInsideRoot('/ws/', '/ws/a/b/c')).toBe(true);
+  });
+
+  it('工作区外、前缀相似但不同名的目录一律判否', () => {
+    expect(isPathInsideRoot('/ws', '/opt/typings')).toBe(false);
+    // `/ws-other` is not a subdirectory of `/ws`: compare on the directory boundary, not a string prefix
+    expect(isPathInsideRoot('/ws', '/ws-other/stubs')).toBe(false);
+    expect(isPathInsideRoot('/ws', '/w')).toBe(false);
+    expect(isPathInsideRoot('', '/ws/stubs')).toBe(false);
+    expect(isPathInsideRoot('/ws', '')).toBe(false);
+  });
+
+  it('分隔符与盘符大小写归一后比较(windows 形态)', () => {
+    expect(isPathInsideRoot('C:\\work', 'C:\\work\\typings')).toBe(true);
+    expect(isPathInsideRoot('C:/work', 'c:\\work\\typings\\')).toBe(true);
+    expect(isPathInsideRoot('C:/work', 'C:/work-other/x')).toBe(false);
+    expect(isPathInsideRoot('\\\\srv\\share', '\\\\srv\\share\\typings')).toBe(true);
   });
 });
 
@@ -480,9 +644,10 @@ describe('fileSystemStubExportDeps.writeFile(RUST-163 存根输出原子写)', (
   it('rename 故障注入:目标位被目录占住→rename 必败,抛错+零临时件残留(原子路径已接线:错误面是 rename 而非 write)', () => {
     const target = join(dir, 'KBEngine.pyi');
     mkdirSync(target);
-    // 原子写先落 `<target>.kode-tmp` 再 rename——rename 撞目录报 EISDIR
-    // (错误面含 "rename");直写路径会在 write 阶段就报错,此断言同时钉住
-    // 「写走的是临时件+换名」与「失败清理不残留」。
+    // the atomic write lands `<target>.kode-tmp` and then renames - the rename hits the directory
+    // and reports EISDIR (the error mentions "rename"); a direct write would already fail during the
+    // write phase, so this assertion pins both "writes go through a temp file plus rename" and
+    // "failure cleanup leaves nothing behind".
     expect(() => fileSystemStubExportDeps.writeFile(target, '# x\n')).toThrow(/rename/);
     expect(readdirSync(dir).filter(name => name.includes('.kode-tmp'))).toEqual([]);
   });

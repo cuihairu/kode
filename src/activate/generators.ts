@@ -380,7 +380,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     // touched by old builds may still carry those copies. Sweep them before the
     // stub chain runs — the managed dir must hold only tool-derived artifacts.
     //
-    // Audit 2026-12-27 (越权删除, P0): `managedDir: ".."` used to make this loop
+    // Audit 2026-12-27 (out-of-bounds delete, P0): `managedDir: ".."` used to make this loop
     // recursively delete `<workspace>/../inferred` — a directory outside every
     // workspace folder, never nominated by the user. Two independent guards now
     // stand between the setting and `fs.rmSync`: resolveManagedDirName rejects

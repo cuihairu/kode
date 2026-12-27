@@ -304,7 +304,7 @@ export class DebugConfigManager {
     const resolved = resolveManagedDirName(
       vscode.workspace.getConfiguration('kbengine').get(MANAGED_DIR_SETTING_KEY, MANAGED_DIR_DEFAULT)
     );
-    // Audit 2026-12-27 (越权写入): `vscode.Uri.joinPath(root, dirName, 'debug.json')`
+    // Audit 2026-12-27 (out-of-bounds write): `vscode.Uri.joinPath(root, dirName, 'debug.json')`
     // follows this name. resolveManagedDirName now rejects `..`/absolute/drive
     // forms and falls back to `.kbengine`, so the Uri join can no longer walk
     // out of the workspace — the rejection is surfaced once per read here.
@@ -609,7 +609,7 @@ export class DebugConfigManager {
     if (root === null || root === '') {
       return { ok: false, detail: '没有打开的工作区,未写 launch.json', entryName };
     }
-    // Audit 2026-12-27 (越权写入): the effective root may sit outside the open folders
+    // Audit 2026-12-27 (out-of-bounds write): the effective root may sit outside the open folders
     // (RUST-065 — user intent, locked by tests), so the gate is on the joined
     // target instead: `<root>/.vscode/launch.json` must stay inside that root.
     const launchJsonPath = this.launchJsonUriFor(root);
@@ -669,7 +669,7 @@ export class DebugConfigManager {
       return false;
     }
 
-    // Audit 2026-12-27 (越权写入): same gate as writePortLaunchEntry — the joined
+    // Audit 2026-12-27 (out-of-bounds write): same gate as writePortLaunchEntry — the joined
     // `<root>/.vscode/launch.json` must stay inside the effective root (which
     // itself may legitimately live outside the open folders, RUST-065).
     const launchJsonPath = this.launchJsonUriFor(root);
@@ -726,7 +726,7 @@ export class DebugConfigManager {
     }
 
     const dirName = this.managedDirName();
-    // Audit 2026-12-27 (越权写入): the example config must land inside the root.
+    // Audit 2026-12-27 (out-of-bounds write): the example config must land inside the root.
     const configUri = this.debugConfigUriFor(root);
     if (configUri === null) {
       vscode.window.showErrorMessage(

@@ -365,7 +365,7 @@ pyrefly 二进制本体要求 python >= 3.8(PyPI 元数据 `requires-python >= 3
 | `kbengine.types.aliasDiscovery` | boolean | `true` | 从 `scripts/entity_defs/alias.xml` 发现自定义类型并入类型表(默认开);关掉回落只认 `types.xml` |
 | `kbengine.types.inlineFixedDict` | boolean | `true` | def 属性内联 `FIXED_DICT` 直写(`<Type>FIXED_DICT<Properties>`)注册为合成类型进统一注册表(展平名 `<实体>_<属性>`):`self.<属性>` 的 hover/inlay 注解、成员钻取、字典键面诊断与 `kbe_types.pyi`/`kbe_runtime.py` 发射全部打通;关闭回落旧口径(注解如实落 `Any`,桩面无合成类) |
 
-`kbengine.python.stubDir` 留空(默认)时目录是 kode 自管的 `.kbengine/stubs`:内容一致零写、陈旧(索引更新后)自动重写、手改不保留,建议在 `.gitignore` 里忽略。**配了目录则目录归用户所有**:kode 只扫描不覆盖——目录里已有任何 `.pyi` 一律当用户资产不碰,没有 `.pyi` 才生成一份;目录读不到(不存在/无权限)如实提示,不盲写。
+`kbengine.python.stubDir` 留空(默认)时目录是 kode 自管的 `.kbengine/stubs`:内容一致零写、陈旧(索引更新后)自动重写、手改不保留,建议在 `.gitignore` 里忽略。**配了目录则目录归用户所有**:kode 只扫描不覆盖——目录里已有任何 `.pyi` 一律当用户资产不碰,没有 `.pyi` 才生成一份;目录读不到(不存在/无权限)如实提示,不盲写。**「重置 KBEngine Python Stubs」命令只在本工作区内的存根目录删除并重建**:指向工作区外的目录不会被重置(不删也不写,仅提示),外部目录继续用「导出 KBEngine 桩包」补齐(copy-if-absent,从不覆盖)。
 
 边界:extraPaths 的管理段只认默认约定目录 `.kbengine/stubs`(导出开且 `KBEngine.pyi` 或 `kbe_types.py` 在盘时并入,两份生成物同居一个目录);用户配置的 `kbengine.python.stubDir` 目录不并入管理段,需要时自行加入 `python.analysis.extraPaths`。
 
