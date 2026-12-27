@@ -55,6 +55,12 @@ export function confinePath(root: string, candidate: string): string | null {
   }
   const api = pathApiFor(root);
   const rootAbs = api.resolve(root);
+  // A candidate that spells an absolute path in the *other* platform's
+  // vocabulary (drive letter, UNC, or a rootless win absolute) must not be
+  // re-anchored as a relative segment — reject it up front (contract above).
+  if (isAbsolutePathLike(candidate) && !api.isAbsolute(candidate)) {
+    return null;
+  }
   const candidateAbs = api.isAbsolute(candidate)
     ? api.resolve(candidate)
     : api.resolve(rootAbs, candidate);
