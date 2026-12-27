@@ -467,8 +467,12 @@ const ANCHORS: Array<[string, number, string]> = [
   // follows baseline lockstep.
   // 2026-12-18: source anchors re-probed after the diagnostics timing wrappers
   // changed from direct calls to named `*Timed` closures.
-  ['src/activate/diagnostics.ts', 249, 'const validateDocumentTimed'],
-  ['src/activate/diagnostics.ts', 262, 'const validateEntitiesXmlDocumentTimed'],
+  // 2026-12-27 (path-confine audit): diagnostics.ts gained one top import
+  // (pathConfine) and the exported `configContractDiagnosticRelPath` helper (+18,
+  // both above these anchors) -> both anchors +19 (249/262 -> 268/281),
+  // re-probed at HEAD; the baseline §7 CALC citation follows lockstep.
+  ['src/activate/diagnostics.ts', 268, 'const validateDocumentTimed'],
+  ['src/activate/diagnostics.ts', 281, 'const validateEntitiesXmlDocumentTimed'],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的

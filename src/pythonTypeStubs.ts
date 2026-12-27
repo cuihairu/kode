@@ -41,6 +41,7 @@ import {
   resolveStubDir,
   type StubExportDeps
 } from './pythonStubExport';
+import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 import { PYTHON_FAMILY_BASE, inferPythonLiteralAnnotation } from './backend/pythonLiteralTypes';
 import { FIXED_DICT_TYPE_NAME } from './backend/kbengineMetadata';
 
@@ -131,6 +132,22 @@ export interface PythonTypeStubPlan {
 
 function joinPath(...segments: string[]): string {
   return segments.join('/').replace(/\\/g, '/');
+}
+
+/**
+ * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * absolute path, only when every segment is a safe relative path and the
+ * result stays inside `root`. null = skip the disk operation.
+ */
+function joinPathConfined(root: string, ...segments: string[]): string | null {
+  if (segments.some(segment => !isSafeRelativePath(segment))) {
+    return null;
+  }
+  const joined = joinPath(root, ...segments);
+  // Confine as a CHECK, but return the joined string: this module's established contract is
+  // forward-slash normalized paths (joinPath), and confineAbsolutePath would re-resolve to the
+  // platform separator (backslashes on Windows) and silently change every emitted path.
+  return confineAbsolutePath(root, joined) === null ? null : joined;
 }
 
 /** Type stub conventional path: root-level partition under the typings root (kode-managed default dir, fallback layout) */
@@ -1079,15 +1096,34 @@ type ModuleFileOutcome = 'written' | 'unchanged' | 'user-owned' | 'failed';
  */
 function writeModuleFile(
   deps: StubExportDeps,
-  resolved: { dir: string; userOwned?: boolean },
+  resolved: { dir: string; userOwned?: boolean; escapesWorkspace?: boolean },
   moduleKey: string,
   fileName: string,
   content: string,
   mkdirDone?: Set<string>
 ): ModuleFileOutcome {
+  // Audit 2026-12-27 (越权写入): an escaping stub root, or a moduleKey/fileName
+  // that is not a safe relative path, is refused before any disk touch.
+  if (resolved.escapesWorkspace === true) {
+    return 'failed';
+  }
+  if (moduleKey !== '' && !isSafeRelativePath(moduleKey)) {
+    return 'failed';
+  }
+  if (!isSafeRelativePath(fileName)) {
+    return 'failed';
+  }
   const target = moduleKey === ''
-    ? joinPath(resolved.dir, fileName)
-    : joinPath(resolved.dir, moduleKey, fileName);
+    ? joinPathConfined(resolved.dir, fileName)
+    : joinPathConfined(resolved.dir, moduleKey, fileName);
+  if (target === null) {
+    return 'failed';
+  }
+  // The confine anchor is the resolved stub dir itself: a user-configured absolute directory is
+  // legitimate (see resolveStubDir), so what must hold is "nothing lands outside that directory".
+  if (confineAbsolutePath(resolved.dir, target) === null) {
+    return 'failed';
+  }
   if (resolved.userOwned && deps.exists(target)) {
     return 'user-owned';
   }
@@ -1101,7 +1137,10 @@ function writeModuleFile(
     return 'unchanged';
   }
   try {
-    const moduleDir = moduleKey === '' ? resolved.dir : joinPath(resolved.dir, moduleKey);
+    const moduleDir = moduleKey === '' ? resolved.dir : joinPathConfined(resolved.dir, moduleKey);
+    if (moduleDir === null) {
+      return 'failed';
+    }
     // One mkdir per module dir per folder pass: the .pyi and the runtime
     // companion share the dir, a second mkdir call would pollute call logs
     // that tests pin exactly.
@@ -1169,6 +1208,11 @@ export async function exportPythonTypeStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
+    // Audit 2026-12-27: an escaping stub root is reported, never written to.
+    if (resolved.escapesWorkspace === true) {
+      failed.push(`${folder.name}(存根目录 ${resolved.dir} 含 .. 穿越片段,拒绝写入)`);
+      continue;
+    }
     let folderWritten = false;
     let folderFailed = false;
     // One mkdir per directory (see writeModuleFile): .pyi and kbe_runtime.py share a directory,

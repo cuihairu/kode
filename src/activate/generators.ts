@@ -15,6 +15,7 @@ import { GeneratedSourceCodeLensProvider } from '../generatedSourceLenses';
 import { KBEngineCodeGenerator } from '../codeGenerator';
 import { exportKbeStubs, fileSystemStubExportDeps, PYTHON_STUB_EXPORT_ENABLED_DEFAULT, PYTHON_STUB_EXPORT_SETTING, readManagedDirSetting, resetKbeStubs, resolveKbengineStubTemplateRoot, resolveManagedDirName } from '../pythonStubExport'
 import { legacyInferredMirrorPaths } from '../backend/managedDir';
+import { confineAbsolutePath } from '../backend/pathConfine';
 import { activateInferPipeline } from '../inferPipeline';
 import { bindSdkGenerationToProfile } from '../sdk-gen/sdkGenerationProfile';
 import { buildEntityTypeMethodReturns, buildEntityTypeStubLineMap, buildEntityTypeStubPlan, exportEntityTypeStubs } from '../entityTypeStubs';
@@ -345,6 +346,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
           .map(folder => resolveAssetsRootForWorkspace(folder.uri.fsPath))
           .filter((root): root is string => root.length > 0),
         managedDirName: resolveManagedDirName(readManagedDirSetting()).name
+        // resolveManagedDirName rejects traversing values (audit 2026-12-27);
+        // ensureDebugConfig re-checks the joined path against the workspace
+        // root before any mkdir/write, so a rejected value can never escape.
       }
     );
     const firstRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
@@ -375,15 +379,42 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     // mirror feature copied user source trees under the managed dir; workspaces
     // touched by old builds may still carry those copies. Sweep them before the
     // stub chain runs — the managed dir must hold only tool-derived artifacts.
-    const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
+    //
+    // Audit 2026-12-27 (越权删除, P0): `managedDir: ".."` used to make this loop
+    // recursively delete `<workspace>/../inferred` — a directory outside every
+    // workspace folder, never nominated by the user. Two independent guards now
+    // stand between the setting and `fs.rmSync`: resolveManagedDirName rejects
+    // traversing names (falls back to `.kbengine`), and every delete target must
+    // re-prove it is inside one of the open workspace folders. A target that
+    // fails either check is skipped with an honest log line — zero deletion
+    // always wins over "cleaned up".
+    const resolvedManagedDir = resolveManagedDirName(readManagedDirSetting());
+    if (resolvedManagedDir.rejected) {
+      debugConfigChannel.appendLine(
+        `[kbengine] managedDir 配置值已拒绝并回退默认 ${resolvedManagedDir.name}: ${resolvedManagedDir.rejectedRaw ?? ''}(不得含 .. / 绝对路径 / 盘符 / UNC)`
+      );
+    }
+    const workspaceRoots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
     for (const legacyTree of legacyInferredMirrorPaths(
-      (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath),
-      managedDirName,
+      workspaceRoots,
+      resolvedManagedDir.name,
       candidate => fs.existsSync(candidate)
     )) {
+      // Second, independent gate: the resolved absolute path must still be
+      // inside a currently-open workspace folder (belt and braces — the list
+      // builder already confines, this catches any future caller regression).
+      const confinedTo = workspaceRoots
+        .map(root => confineAbsolutePath(root, legacyTree))
+        .find(candidate => candidate !== null);
+      if (!confinedTo) {
+        debugConfigChannel.appendLine(
+          `[kbengine] 跳过疑似越界的 legacy 镜像清理(不在任何工作区内,零删除): ${legacyTree}`
+        );
+        continue;
+      }
       try {
-        fs.rmSync(legacyTree, { recursive: true, force: true });
-        debugConfigChannel.appendLine(`[kbengine] removed legacy user-code mirror tree (red line): ${legacyTree}`);
+        fs.rmSync(confinedTo, { recursive: true, force: true });
+        debugConfigChannel.appendLine(`[kbengine] removed legacy user-code mirror tree (red line): ${confinedTo}`);
       } catch (error) {
         console.error('[kbengine] legacy mirror sweep failed:', error);
       }
@@ -395,6 +426,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     await generatePythonStubs();
   };
   const createManagedDirWatcher = (): vscode.FileSystemWatcher => {
+    // The name is already confined by resolveManagedDirName (audit 2026-12-27);
+    // a rejected value falls back to `.kbengine`, so the glob can never be used
+    // to watch (and react to) a directory outside the workspace.
     const name = resolveManagedDirName(readManagedDirSetting()).name;
     // Watch both patterns: `**/<dir>` (the dir itself deleted) + `**/<dir>/**` (files inside added/removed/changed)
     const watchers = [`**/${name}`, `**/${name}/**`].map(pattern =>

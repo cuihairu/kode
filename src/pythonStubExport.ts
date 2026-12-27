@@ -16,10 +16,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  MANAGED_DIR_DEFAULT,
-  MANAGED_DIR_SETTING_KEY,
-  resolveManagedDirName
+ MANAGED_DIR_DEFAULT,
+ MANAGED_DIR_SETTING_KEY,
+ resolveManagedDirName
 } from './backend/managedDir';
+import {
+ confineAbsolutePath,
+ containsParentTraversal,
+ isSafeRelativePath
+} from './backend/pathConfine';
 import { substituteVariables, type VariableFolderRef } from './backend/variableSubstitution';
 
 // The managed directory resolution face also comes out of here (single import site; callers no longer need to import managedDir)
@@ -120,12 +125,48 @@ function joinPath(...segments: string[]): string {
 }
 
 /**
+ * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * absolute path, but only when the result stays inside `root` and every
+ * segment is a safe relative path. Returns null otherwise — the caller must
+ * then skip the disk operation, never fall back to the raw string join.
+ */
+function joinPathConfined(root: string, ...segments: string[]): string | null {
+  if (segments.some(segment => !isSafeRelativePath(segment))) {
+    return null;
+  }
+  const joined = joinPath(root, ...segments);
+  // Confine as a CHECK, but return the joined string: this module's established contract is
+  // forward-slash normalized paths (joinPath), and confineAbsolutePath would re-resolve to the
+  // platform separator (backslashes on Windows) and silently change every emitted path.
+  return confineAbsolutePath(root, joined) === null ? null : joined;
+}
+
+/**
  * Managed directory setting read port (assembly layer): `kbengine.managedDir`, default `.kbengine`.
  * The managed directory gathers debug.json and all stubs/ parts (task B, user directive); the old keys
  * kbengine.python.stubDir / KBENGINE_STUB_DIR keep their semantics verbatim and take precedence.
  */
 export function readManagedDirSetting(): unknown {
   return vscode.workspace.getConfiguration('kbengine').get(MANAGED_DIR_SETTING_KEY, MANAGED_DIR_DEFAULT);
+}
+
+/**
+ * Managed directory absolute path: `<workspace root>/<managedDir>` (managedDirName absent falls back to the default).
+ * Audit 2026-12-27: `resolveManagedDirName` now rejects traversing names, and the joined
+ * result is confined to the workspace root.
+ *
+ * Fail-closed contract for callers that must know whether the CONFIGURED value
+ * was acceptable: a traversing configured value (`..`, absolute, drive letter)
+ * returns **null** — the caller reports "rejected, nothing done" instead of
+ * silently writing to the default directory. An empty/unset value legitimately
+ * resolves to the default and returns its (confined) path.
+ */
+export function managedDirPathConfined(workspaceRoot: string, managedDirName: string = MANAGED_DIR_DEFAULT): string | null {
+  const resolved = resolveManagedDirName(managedDirName);
+  if (resolved.rejected === true) {
+    return null;
+  }
+  return joinPathConfined(workspaceRoot, resolved.name);
 }
 
 /** Managed directory absolute path: `<workspace root>/<managedDir>` (managedDirName absent falls back to the default) */
@@ -136,6 +177,19 @@ export function managedDirPath(workspaceRoot: string, managedDirName: string = M
 /** Stub directory convention: `<managedDir>/stubs` (kode-managed directory, lives alongside debug.json) */
 export function kbeStubDir(workspaceRoot: string, managedDirName: string = MANAGED_DIR_DEFAULT): string {
   return joinPath(managedDirPath(workspaceRoot, managedDirName), 'stubs');
+}
+
+/**
+ * Confined form of kbeStubDir: null when the managed dir would escape the
+ * workspace (including when the configured name was rejected as traversing).
+ */
+export function kbeStubDirConfined(workspaceRoot: string, managedDirName: string = MANAGED_DIR_DEFAULT): string | null {
+  const managed = managedDirPathConfined(workspaceRoot, managedDirName);
+  if (managed === null) {
+    return null;
+  }
+  const joined = joinPath(managed, 'stubs');
+  return confineAbsolutePath(workspaceRoot, joined) === null ? null : joined;
 }
 
 export function kbeStubFilePath(workspaceRoot: string): string {
@@ -163,6 +217,12 @@ export interface ResolvedStubDir {
    * true = a user-specified directory (existing files are never touched, and reset only touches template same-named files).
    */
   userOwned: boolean;
+  /**
+   * Audit 2026-12-27 (越权写入/删除): true when the configured directory does
+   * not land inside the workspace root. The dir is reported verbatim for the
+   * honest log line, but every caller must refuse to read/write/delete there.
+   */
+  escapesWorkspace?: boolean;
 }
 
 export interface StubDirReading {
@@ -224,8 +284,36 @@ export function resolveStubDir(
     // Default convention: the managed directory (stubs) consolidates the three tiers (task B) — when managedDir is unconfigured
     // it is the existing .kbengine/stubs and the source label is unchanged; once configured it migrates with the new directory.
     const managed = resolveManagedDirName(reading.managedDir);
+    // Audit 2026-12-27: the default lane is confined too. Two cases must be told
+    // apart:
+    //  - the configured managedDir was REJECTED as traversing (`..`, absolute,
+    //    drive letter): report escapesWorkspace=true and keep the raw join for
+    //    the log line, so no caller writes or deletes anywhere for this folder;
+    //  - otherwise the name is safe and the joined path is confined as the
+    //    second gate (a null there also means "do not touch disk").
+    if (managed.rejected === true) {
+      return {
+        dir: kbeStubDir(workspaceRoot, managed.rejectedRaw ?? ''),
+        raw: managed.rejectedRaw ?? null,
+        source: 'default',
+        origin: `${managed.rejectedRaw ?? ''}/stubs`,
+        userOwned: false,
+        escapesWorkspace: true
+      };
+    }
+    const dir = kbeStubDirConfined(workspaceRoot, managed.name);
+    if (dir === null) {
+      return {
+        dir: kbeStubDir(workspaceRoot, managed.name),
+        raw: null,
+        source: 'default',
+        origin: `${managed.name}/stubs`,
+        userOwned: false,
+        escapesWorkspace: true
+      };
+    }
     return {
-      dir: kbeStubDir(workspaceRoot, managed.name),
+      dir,
       raw: null,
       source: 'default',
       origin: `${managed.name}/stubs`,
@@ -245,6 +333,17 @@ export function resolveStubDir(
       ? expanded
       : joinPath(trimTrailingSlash(workspaceRoot), expanded)
   );
+
+  // Audit 2026-12-27 (越权写入/删除): an explicitly configured stub directory IS allowed to live
+  // outside the workspace — `kbengine.python.stubDir` is documented as "`.pyi` 存根目录,支持
+  // ${workspaceFolder}/${env:NAME} 等 VS Code 变量", and existing tests lock that `/opt/typings`
+  // and `C:\work\typings` are honored verbatim. What must never be honored is a traversal spelling:
+  // `${workspaceFolder}/../out` or `../shared` walk up out of the directory the user named, so those
+  // are rejected with escapesWorkspace=true and every caller refuses to touch disk for them (the
+  // user can still express "the sibling directory" as an absolute path).
+  if (containsParentTraversal(dir)) {
+    return { dir, raw, source, origin, userOwned: true, escapesWorkspace: true };
+  }
 
   return { dir, raw, source, origin, userOwned: true };
 }
@@ -331,6 +430,14 @@ function copyTemplateIntoFolder(
   deps: StubExportDeps
 ): FolderCopyOutcome {
   const outcome: FolderCopyOutcome = { folder: folderName, copied: 0, migrated: false, failed: false };
+  // Audit 2026-12-27 (越权写入/删除): refuse the whole folder when the resolved
+  // stub directory escapes the workspace root. Nothing is written, nothing is
+  // deleted, and the caller reports the folder as failed — the honest outcome
+  // for "your configuration points outside the workspace".
+  if (resolved.escapesWorkspace === true) {
+    outcome.failed = true;
+    return outcome;
+  }
   let dirReadable = true;
   try {
     deps.exists(resolved.dir);
@@ -341,13 +448,23 @@ function copyTemplateIntoFolder(
     outcome.failed = true;
     return outcome;
   }
+  // The confine anchor for everything below is the resolved stub directory ITSELF — a user-configured
+  // absolute directory is legitimate (see resolveStubDir), so the invariant to enforce is "nothing
+  // lands outside the directory this operation already targets", not "inside the workspace root".
+  // Anchor on the resolved stub dir verbatim (resolveStubDir already rejected `..`); re-resolving it
+  // through path would rewrite this module's forward-slash contract into platform separators.
+  const confinedDir = resolved.dir;
+  if (confinedDir === '') {
+    outcome.failed = true;
+    return outcome;
+  }
   // Migration face (managed directory only): the old single-file KBEngine.pyi is removed only when it carries the kode generation marker;
   // no marker = user asset, not a single byte touched.
   if (!resolved.userOwned) {
-    const legacyPath = joinPath(resolved.dir, KBE_STUB_FILE_NAME);
+    const confinedLegacy = joinPathConfined(confinedDir, KBE_STUB_FILE_NAME);
     try {
-      if (deps.exists(legacyPath) && deps.readFile(legacyPath).startsWith(KBE_STUB_GENERATED_MARKER)) {
-        deps.deleteFile?.(legacyPath);
+      if (confinedLegacy !== null && deps.exists(confinedLegacy) && deps.readFile(confinedLegacy).startsWith(KBE_STUB_GENERATED_MARKER)) {
+        deps.deleteFile?.(confinedLegacy);
         outcome.migrated = true;
       }
     } catch {
@@ -355,7 +472,16 @@ function copyTemplateIntoFolder(
     }
   }
   for (const file of templateFiles) {
-    const target = joinPath(resolved.dir, file.relativePath);
+    // Audit 2026-12-27: the template's relativePath is joined onto the stub
+    // root. It ships with the extension, but it is still an input to a write
+    // (and, in resetKbeStubs, to a delete) — a `../../` or absolute entry
+    // must never escape. isSafeRelativePath rejects `..`/absolute/drive forms,
+    // and the join is re-confined as the second gate.
+    const target = joinPathConfined(confinedDir, file.relativePath);
+    if (target === null) {
+      outcome.failed = true;
+      continue;
+    }
     try {
       if (deps.exists(target)) {
         continue;
@@ -444,6 +570,12 @@ export async function exportKbeStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
+    // Audit 2026-12-27: a stub directory spelled with `..` is reported, not written to.
+    if (resolved.escapesWorkspace === true && !options.silent) {
+      await vscode.window.showWarningMessage(
+        `KBEngine 桩包复制跳过 ${folder.name}:存根目录 ${resolved.dir} 含 .. 穿越片段(拒绝写入;如需指向其他目录请写绝对路径)`
+      );
+    }
     outcomes.push(
       copyTemplateIntoFolder(folder.name, folder.uri.fsPath, resolved, templateFiles, deps)
     );
@@ -520,9 +652,38 @@ export async function resetKbeStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
+    // Audit 2026-12-27 (越权删除, P0): the reset command deletes template-named files. A stub
+    // directory spelled with a traversal (`stubDir = ../out`, `${workspaceFolder}/../out`) aborts
+    // this folder entirely — zero deletions, zero writes, and the folder is not counted as reset.
+    // An explicitly configured absolute directory is legitimate user intent and is honored, so the
+    // confine anchor below is the stub directory itself, not the workspace root.
+    if (resolved.escapesWorkspace === true) {
+      if (!options.silent) {
+        await vscode.window.showWarningMessage(
+          `KBEngine 桩包重置跳过 ${folder.name}:存根目录 ${resolved.dir} 含 .. 穿越片段(拒绝删除/写入;如需指向其他目录请写绝对路径)`
+        );
+      }
+      continue;
+    }
+    // Anchor on the resolved stub dir verbatim (resolveStubDir already rejected `..`); re-resolving it
+    // through path would rewrite this module's forward-slash contract into platform separators.
+    const confinedDir = resolved.dir;
+    if (confinedDir === '') {
+      if (!options.silent) {
+        await vscode.window.showWarningMessage(
+          `KBEngine 桩包重置跳过 ${folder.name}:存根目录不可用(拒绝删除/写入)`
+        );
+      }
+      continue;
+    }
     let touched = false;
     for (const file of templateFiles) {
-      const target = joinPath(resolved.dir, file.relativePath);
+      // Same gate as the copy lane: a traversing/absolute template relativePath
+      // is skipped entirely — reset must never delete outside the stub dir.
+      const target = joinPathConfined(confinedDir, file.relativePath);
+      if (target === null) {
+        continue;
+      }
       try {
         if (deps.exists(target)) {
           deps.deleteFile?.(target);
@@ -533,10 +694,10 @@ export async function resetKbeStubs(
       }
     }
     if (!resolved.userOwned) {
-      const legacyPath = joinPath(resolved.dir, KBE_STUB_FILE_NAME);
+      const confinedLegacy = joinPathConfined(confinedDir, KBE_STUB_FILE_NAME);
       try {
-        if (deps.exists(legacyPath) && deps.readFile(legacyPath).startsWith(KBE_STUB_GENERATED_MARKER)) {
-          deps.deleteFile?.(legacyPath);
+        if (confinedLegacy !== null && deps.exists(confinedLegacy) && deps.readFile(confinedLegacy).startsWith(KBE_STUB_GENERATED_MARKER)) {
+          deps.deleteFile?.(confinedLegacy);
           touched = true;
         }
       } catch {

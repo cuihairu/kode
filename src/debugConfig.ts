@@ -8,6 +8,7 @@ import {
 } from './backend/debugAttachGuard';
 import { parseDebugConfigText, resolveManagerWorkspaceRoot } from './backend/debugConfigBootstrap';
 import { MANAGED_DIR_DEFAULT, MANAGED_DIR_SETTING_KEY, resolveManagedDirName } from './backend/managedDir';
+import { confineAbsolutePath } from './backend/pathConfine';
 import {
   DEBUGPY_PORT_PROBE_TIMEOUT_MS,
   PORT_NEXT_STEP_ACTION_LIST,
@@ -216,7 +217,11 @@ export class DebugConfigManager {
       return;
     }
 
-    const configPath = vscode.Uri.joinPath(vscode.Uri.file(root), this.managedDirName(), 'debug.json');
+    // Audit 2026-12-27: confined join — never read a debug.json outside the root.
+    const configPath = this.debugConfigUriFor(root);
+    if (configPath === null) {
+      return;
+    }
 
     try {
       const configData = await vscode.workspace.fs.readFile(configPath);
@@ -296,9 +301,47 @@ export class DebugConfigManager {
 
   /** Managed dir name (effective value of kbengine.managedDir; default .kbengine, same chain as the stub export) */
   private managedDirName(): string {
-    return resolveManagedDirName(
+    const resolved = resolveManagedDirName(
       vscode.workspace.getConfiguration('kbengine').get(MANAGED_DIR_SETTING_KEY, MANAGED_DIR_DEFAULT)
-    ).name;
+    );
+    // Audit 2026-12-27 (越权写入): `vscode.Uri.joinPath(root, dirName, 'debug.json')`
+    // follows this name. resolveManagedDirName now rejects `..`/absolute/drive
+    // forms and falls back to `.kbengine`, so the Uri join can no longer walk
+    // out of the workspace — the rejection is surfaced once per read here.
+    if (resolved.rejected === true) {
+      console.warn(
+        `[kbengine] managedDir 配置值已拒绝并回退默认 ${resolved.name}: ${resolved.rejectedRaw ?? ''}(不得含 .. / 绝对路径 / 盘符 / UNC)`
+      );
+    }
+    return resolved.name;
+  }
+
+  /**
+   * Confined `<root>/<managedDir>/debug.json` path (audit 2026-12-27): returns
+   * null when the join would leave the root. Callers must skip the operation
+   * rather than read/write outside the workspace.
+   */
+  private debugConfigUriFor(root: string): vscode.Uri | null {
+    const rootUri = vscode.Uri.file(root);
+    const dirName = this.managedDirName();
+    const dirUri = vscode.Uri.joinPath(rootUri, dirName);
+    const configUri = vscode.Uri.joinPath(dirUri, 'debug.json');
+    const confined = confineAbsolutePath(root, configUri.fsPath);
+    return confined === null ? null : vscode.Uri.file(confined);
+  }
+
+  /**
+   * Confined `<root>/.vscode/launch.json` (audit 2026-12-27). The *effective* root may legitimately
+   * live outside the open workspace folders — RUST-065 (`KBENGINE_WORKSPACE` / the config file's
+   * `workspaceRoot` / an injected resolver) is user intent and the existing tests lock that the
+   * write lands there. What must never happen is a *segment* walking back out of that root, so the
+   * joined path is confined to `root` itself and a null result means "do not touch disk".
+   */
+  private launchJsonUriFor(root: string): vscode.Uri | null {
+    const rootUri = vscode.Uri.file(root);
+    const launchJsonPath = vscode.Uri.joinPath(rootUri, '.vscode', 'launch.json');
+    const confined = confineAbsolutePath(root, launchJsonPath.fsPath);
+    return confined === null ? null : vscode.Uri.file(confined);
   }
 
   getComponentConfig(componentName: string): ComponentDebugConfig {
@@ -566,10 +609,16 @@ export class DebugConfigManager {
     if (root === null || root === '') {
       return { ok: false, detail: '没有打开的工作区,未写 launch.json', entryName };
     }
+    // Audit 2026-12-27 (越权写入): the effective root may sit outside the open folders
+    // (RUST-065 — user intent, locked by tests), so the gate is on the joined
+    // target instead: `<root>/.vscode/launch.json` must stay inside that root.
+    const launchJsonPath = this.launchJsonUriFor(root);
+    if (launchJsonPath === null) {
+      return { ok: false, detail: `拒绝写入越界的 launch.json: ${root}`, entryName };
+    }
     const workspaceUri = vscode.Uri.file(root);
     return this.queueLaunchWrite(async () => {
       const vscodeDir = vscode.Uri.joinPath(workspaceUri, '.vscode');
-      const launchJsonPath = vscode.Uri.joinPath(workspaceUri, '.vscode', 'launch.json');
       try {
         await vscode.workspace.fs.createDirectory(vscodeDir);
         const read = await this.readLaunchConfig(launchJsonPath);
@@ -620,9 +669,16 @@ export class DebugConfigManager {
       return false;
     }
 
+    // Audit 2026-12-27 (越权写入): same gate as writePortLaunchEntry — the joined
+    // `<root>/.vscode/launch.json` must stay inside the effective root (which
+    // itself may legitimately live outside the open folders, RUST-065).
+    const launchJsonPath = this.launchJsonUriFor(root);
+    if (launchJsonPath === null) {
+      vscode.window.showErrorMessage(`拒绝写入越界的 launch.json: ${root}`);
+      return false;
+    }
     const workspaceUri = vscode.Uri.file(root);
     const vscodeDir = vscode.Uri.joinPath(workspaceUri, '.vscode');
-    const launchJsonPath = vscode.Uri.joinPath(workspaceUri, '.vscode', 'launch.json');
 
     return this.queueLaunchWrite(async () => {
       try {
@@ -670,7 +726,15 @@ export class DebugConfigManager {
     }
 
     const dirName = this.managedDirName();
-    const kbengineDir = vscode.Uri.joinPath(vscode.Uri.file(root), dirName);
+    // Audit 2026-12-27 (越权写入): the example config must land inside the root.
+    const configUri = this.debugConfigUriFor(root);
+    if (configUri === null) {
+      vscode.window.showErrorMessage(
+        `managedDir 配置值越界(${dirName}),拒绝在工作区外创建示例调试配置`
+      );
+      return false;
+    }
+    const kbengineDir = vscode.Uri.joinPath(configUri, '..');
 
     try {
       await vscode.workspace.fs.createDirectory(kbengineDir);
@@ -712,7 +776,7 @@ export class DebugConfigManager {
         }
       };
 
-      const configPath = vscode.Uri.joinPath(kbengineDir, 'debug.json');
+      const configPath = configUri;
       await vscode.workspace.fs.writeFile(
         configPath,
         Buffer.from(JSON.stringify(exampleConfig, null, 2), 'utf8')

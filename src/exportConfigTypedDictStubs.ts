@@ -68,13 +68,14 @@ import {
   mergeConfigSchemas
 } from './backend/configSchema';
 import {
-  fileSystemStubExportDeps,
-  readManagedDirSetting,
-  readStubDirSetting,
-  resolveManagedDirName,
-  resolveStubDir,
-  type StubExportDeps
+ fileSystemStubExportDeps,
+ readManagedDirSetting,
+ readStubDirSetting,
+ resolveManagedDirName,
+ resolveStubDir,
+ type StubExportDeps
 } from './pythonStubExport';
+import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 
 /** Merged-module artifact name under the stub dir (summary face, one per workspace). */
 export const CONFIG_TYPEDICT_STUB_FILE_NAME = 'config_gen_types.pyi';
@@ -102,6 +103,22 @@ export function partitionConfigSources(root: string, sources: readonly ConfigSou
 
 function joinPath(...segments: string[]): string {
   return segments.join('/').replace(/\\/g, '/');
+}
+
+/**
+ * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * absolute path, only when every segment is a safe relative path and the
+ * result stays inside `root`. null = skip the disk operation.
+ */
+function joinPathConfined(root: string, ...segments: string[]): string | null {
+  if (segments.some(segment => !isSafeRelativePath(segment))) {
+    return null;
+  }
+  const joined = joinPath(root, ...segments);
+  // Confine as a CHECK, but return the joined string: this module's established contract is
+  // forward-slash normalized paths (joinPath), and confineAbsolutePath would re-resolve to the
+  // platform separator (backslashes on Windows) and silently change every emitted path.
+  return confineAbsolutePath(root, joined) === null ? null : joined;
 }
 
 /** Landing path under the resolved stub dir (kode-managed default: .kbengine/stubs). */
@@ -218,6 +235,19 @@ export async function exportConfigTypedDictStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
+    // Audit 2026-12-27 (越权写入): an escaping stub root aborts this folder —
+    // zero writes anywhere, and the folder is not reported as written.
+    if (resolved.escapesWorkspace === true) {
+      continue;
+    }
+    // The confine anchor is the resolved stub dir itself: a user-configured absolute directory is
+    // legitimate (see resolveStubDir), so what must hold is "nothing lands outside that directory".
+    // Anchor on the resolved stub dir verbatim (resolveStubDir already rejected `..`); re-resolving it
+    // through path would rewrite this module's forward-slash contract into platform separators.
+    const confinedDir = resolved.dir;
+    if (confinedDir === '') {
+      continue;
+    }
     // CFG-SHADOW-PYI-STUBPATH (2026-12-25 user ruling): shadow stubs land in
     // the managed stub root mirrored by module path — `_shared/` copy (the
     // pyrightconfig global stubPath / process-mode settings.json stubPath the
@@ -226,7 +256,10 @@ export async function exportConfigTypedDictStubs(
     // the user's config dir stays clean, and the shadow text is a pure
     // interface projection (RED-LINE-NO-USER-CODE-MIRROR) — only signatures
     // travel into the managed dir.
-    const sharedDir = joinPath(resolved.dir, '_shared');
+    const sharedDir = joinPathConfined(confinedDir, '_shared');
+    if (sharedDir === null) {
+      continue;
+    }
     const shadowTargets = buildConfigShadowStubTargets(sources, settings, plan.typedDicts);
     // CFG-SHADOW-PYI-STUBPATH two-phase annotation: derive from the SOURCE
     // text (write sites live in the bodies), apply to the pure projection.
@@ -258,16 +291,22 @@ export async function exportConfigTypedDictStubs(
       // older build stays on disk — detection can never be certain enough
       // to justify deleting a file the user may have written. kode only
       // ever writes into its own managed dirs.
-      if (writeIfChanged(deps, joinPath(sharedDir, target.moduleRelative), signed, false)) {
+      // Audit 2026-12-27: the shadow path is joined onto the stub root. The
+      // regex above already rejects `..`/absolute/drive forms; the confined join
+      // is the second gate (defense in depth — a rejected target is skipped,
+      // never written).
+      const sharedTarget = joinPathConfined(sharedDir, target.moduleRelative);
+      if (sharedTarget !== null && writeIfChanged(deps, sharedTarget, signed, false)) {
         folderTouched = true;
       }
-      if (writeIfChanged(deps, joinPath(resolved.dir, target.moduleRelative), signed, false)) {
+      const stubRootTarget = joinPathConfined(confinedDir, target.moduleRelative);
+      if (stubRootTarget !== null && writeIfChanged(deps, stubRootTarget, signed, false)) {
         folderTouched = true;
       }
     }
-    const mergedTarget = configTypedDictStubFilePath(resolved.dir);
+    const mergedTarget = joinPathConfined(confinedDir, CONFIG_TYPEDICT_STUB_FILE_NAME);
     // user-owned dir: existing same-name file is a user asset, never touched
-    if (plan.content && !resolved.userOwned && writeIfChanged(deps, mergedTarget, plan.content, false)) {
+    if (plan.content && !resolved.userOwned && mergedTarget !== null && writeIfChanged(deps, mergedTarget, plan.content, false)) {
       folderTouched = true;
     }
     if (folderTouched) {

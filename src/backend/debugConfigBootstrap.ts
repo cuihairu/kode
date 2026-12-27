@@ -35,10 +35,11 @@ import {
   type DirectoryEntry
 } from './quickActionScanner';
 import {
-  MANAGED_DIR_DEFAULT,
-  MANAGED_DIR_DEBUG_CONFIG_FILE,
-  resolveManagedDirName
+ MANAGED_DIR_DEFAULT,
+ MANAGED_DIR_DEBUG_CONFIG_FILE,
+ resolveManagedDirName
 } from './managedDir';
+import { confineAbsolutePath } from './pathConfine';
 import { SOURCE_DEFAULT_COMPONENTS } from '../debugConfig';
 
 /** The effective working directory and its trade-off explanations land on this OUTPUT channel */
@@ -95,6 +96,38 @@ export function debugConfigPath(
   managedDirName: string = MANAGED_DIR_DEFAULT
 ): string {
   return joinPath(workspaceRoot, ...debugConfigRelativeSegments(managedDirName));
+}
+
+/**
+ * Confined debug.json path (audit 2026-12-27, 越权写入): `<workspaceRoot>/<managedDir>/debug.json`
+ * as an absolute path, but only when it stays inside the workspace root. Returns
+ * null when the managed dir name escapes (`..`, absolute, drive letter, UNC) —
+ * callers must then skip the read/write, never touch a path outside the
+ * workspace. `resolveManagedDirName` already rejects such names; this is the
+ * second, independent gate for callers that pass a raw name.
+ */
+export function debugConfigPathConfined(
+  workspaceRoot: string,
+  managedDirName: string = MANAGED_DIR_DEFAULT
+): string | null {
+  const resolvedName = resolveManagedDirName(managedDirName);
+  if (resolvedName.rejected === true) {
+    return null;
+  }
+  return confineAbsolutePath(workspaceRoot, debugConfigPath(workspaceRoot, resolvedName.name));
+}
+
+/** Confined `<workspaceRoot>/<managedDir>` directory (the mkdir target); null when it escapes. */
+export function managedDirPathConfinedForDebug(
+  workspaceRoot: string,
+  managedDirName: string = MANAGED_DIR_DEFAULT
+): string | null {
+  const resolvedName = resolveManagedDirName(managedDirName);
+  if (resolvedName.rejected === true) {
+    return null;
+  }
+  const dir = joinPath(workspaceRoot, resolvedName.name);
+  return confineAbsolutePath(workspaceRoot, dir);
 }
 
 /**
@@ -407,7 +440,25 @@ export function ensureDebugConfig(
     return { status: 'no-workspace', workspaceRoot: '', workspaceSource: null, scannedActions: 0 };
   }
 
-  const target = debugConfigPath(resolved.root, managedDirName);
+  // Audit 2026-12-27 (越权写入, P1): `<workspace>/<managedDir>/debug.json` used
+  // to be a raw string join, so `managedDir: ".."` wrote the file into the
+  // workspace's PARENT directory. Both the file and its directory are now
+  // confined to the effective workspace root; a null result means nothing is
+  // read, created or written outside the workspace, and the outcome is
+  // reported honestly.
+  const target = debugConfigPathConfined(resolved.root, managedDirName);
+  const targetDir = managedDirPathConfinedForDebug(resolved.root, managedDirName);
+  if (target === null || targetDir === null) {
+    deps.log(
+      `managedDir 配置值越界,已回退默认 ${MANAGED_DIR_DEFAULT} 后仍无法落在工作区内,跳过 debug.json 生成(零写入):${String(options.managedDirName ?? '')}`
+    );
+    return {
+      status: 'write-failed',
+      workspaceRoot: resolved.root,
+      workspaceSource: resolved.source,
+      scannedActions: 0
+    };
+  }
   if (deps.exists(target)) {
     return {
       status: 'exists',
@@ -430,7 +481,7 @@ export function ensureDebugConfig(
     deps.log(`  按脚本扫描写入 ${actions.length} 条快速执行动作:${actions.map(action => action.name).join('、')}`);
   }
   try {
-    deps.mkdir(joinPath(resolved.root, managedDirName));
+    deps.mkdir(targetDir);
     deps.writeFile(target, buildDebugConfigSkeleton({ workspace: resolved, actions }));
   } catch {
     deps.log(`  写入失败(${target}):目录不可写?已如实回报,其余能力不受影响`);
@@ -457,8 +508,9 @@ function readWorkspaceConfig(
   if (root === '') {
     return null;
   }
-  const target = debugConfigPath(root, managedDirName);
-  if (!deps.exists(target)) {
+  // Audit 2026-12-27: never read a debug.json outside the workspace root.
+  const target = debugConfigPathConfined(root, managedDirName);
+  if (target === null || !deps.exists(target)) {
     return null;
   }
   let content: string;

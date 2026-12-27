@@ -20,6 +20,8 @@
  * extension.ts).
  */
 
+import { isSafeNameSegment, isSafeRelativePath } from './pathConfine';
+
 /** Setting key (the section name under getConfiguration('kbengine'); the full key is kbengine.managedDir) */
 export const MANAGED_DIR_SETTING_KEY = 'managedDir';
 /** Full setting key (for display) */
@@ -34,6 +36,15 @@ export interface ResolvedManagedDirName {
   name: string;
   /** true = not configured, falls back to the default .kbengine */
   fromDefault: boolean;
+  /**
+   * true = a value was configured but rejected because it would escape the
+   * workspace (`..`, absolute path, drive letter, UNC); the default is used
+   * instead. Callers surface this in the log — the extension never silently
+   * follows a traversing setting (audit 2026-12-27).
+   */
+  rejected?: boolean;
+  /** The raw configured value that was rejected (for the honest log line). */
+  rejectedRaw?: string;
 }
 
 /**
@@ -41,12 +52,25 @@ export interface ResolvedManagedDirName {
  * has leading/trailing whitespace and trailing slashes stripped (relative form, the same
  * accounting as the relative value of the stub directory's three-level resolution; absolute
  * paths are not within this key's semantics).
+ *
+ * Audit 2026-12-27 (越权删除/写入): the name is joined straight onto the
+ * workspace root by every caller and then handed to `fs.mkdirSync` /
+ * `fs.writeFileSync` / `fs.rmSync({recursive:true})`. The old version returned
+ * the configured value verbatim, so `managedDir: ".."` made `<workspace>/../inferred`
+ * the target of a recursive delete. A name is now accepted only when it is a
+ * single safe segment or a safe relative path with no `..`, no drive letter and
+ * no UNC prefix — anything else falls back to the default and reports
+ * `rejected: true`.
  */
 export function resolveManagedDirName(setting?: unknown): ResolvedManagedDirName {
   const raw = typeof setting === 'string' ? setting.trim().replace(/\/+$/, '') : '';
-  return raw.length > 0
-    ? { name: raw, fromDefault: false }
-    : { name: MANAGED_DIR_DEFAULT, fromDefault: true };
+  if (raw.length === 0) {
+    return { name: MANAGED_DIR_DEFAULT, fromDefault: true };
+  }
+  if (isSafeNameSegment(raw) || isSafeRelativePath(raw)) {
+    return { name: raw, fromDefault: false };
+  }
+  return { name: MANAGED_DIR_DEFAULT, fromDefault: true, rejected: true, rejectedRaw: raw };
 }
 
 /**
@@ -64,7 +88,58 @@ export function legacyInferredMirrorPaths(
   managedDirName: string,
   exists: (path: string) => boolean
 ): string[] {
+  // Audit 2026-12-27 (越权删除): this list feeds `fs.rmSync(..., {recursive:true})`
+  // in activate/generators.ts. The old string join let a traversing managedDirName
+  // (`..`, `../x`) escape the workspace and delete a directory the user never
+  // nominated. Every candidate is now confined to its own workspace root and the
+  // final segment must literally be `inferred` — a candidate that fails either
+  // test is dropped (fail-closed: the caller deletes nothing rather than
+  // deleting somewhere unexpected).
   return workspaceRoots
-    .map(root => `${root.replace(/[\\/]+$/, '')}/${managedDirName}/${LEGACY_INFERRED_MIRROR_SEGMENT}`)
-    .filter(candidate => candidate.length > 0 && exists(candidate));
+    .map(root => confinedLegacyMirrorPath(root, managedDirName))
+    .filter((candidate): candidate is string => candidate !== null && exists(candidate));
+}
+
+/**
+ * Pure confinement face for the legacy-mirror delete list (exported for tests):
+ * `<workspace root>/<managedDir>/inferred` resolved, and only when the result
+ * still sits inside the workspace root and ends in the legacy segment. Returns
+ * null when the managed dir name is unsafe or the join escapes.
+ */
+export function confinedLegacyMirrorPath(
+  workspaceRoot: string,
+  managedDirName: string
+): string | null {
+  if (typeof workspaceRoot !== 'string' || workspaceRoot.length === 0) {
+    return null;
+  }
+  const name = typeof managedDirName === 'string' ? managedDirName.trim() : '';
+  if (name.length === 0 || name === '.' || name === '..') {
+    return null;
+  }
+  if (!isSafeNameSegment(name) && !isSafeRelativePath(name)) {
+    return null;
+  }
+  const root = workspaceRoot.replace(/[\\/]+$/, '');
+  if (root.length === 0) {
+    return null;
+  }
+  const candidate = `${root}/${name}/${LEGACY_INFERRED_MIRROR_SEGMENT}`;
+  // Confinement is judged with the same helper the rest of the fix uses, but
+  // the helper lives in pathConfine and this module must stay import-light for
+  // the pure-logic tests; the local check below is the identical rule.
+  return isConfinedTo(root, candidate) ? candidate : null;
+}
+
+/** `<root>` + `/`-prefix containment test on the raw string, used only as the legacy-mirror guard. */
+function isConfinedTo(root: string, candidate: string): boolean {
+  const normalizedRoot = root.replace(/\\/g, '/');
+  const normalizedCandidate = candidate.replace(/\\/g, '/');
+  if (!normalizedCandidate.startsWith(`${normalizedRoot}/`)) {
+    return false;
+  }
+  return !normalizedCandidate
+    .slice(normalizedRoot.length + 1)
+    .split('/')
+    .some(segment => segment === '..' || segment === '');
 }

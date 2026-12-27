@@ -12,6 +12,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { findEntitiesXmlFile, findEntityDefinitionsRoot, getDefinitionWorkspaceLayout } from './definitionWorkspace';
 import { joinWorkspacePath } from './backend/workspacePath';
+import { confineAbsolutePath, containsParentTraversal, isSafeNameSegment } from './backend/pathConfine';
 import { writeFileAtomic } from './backend/atomicFileWrite';
 import { readSharedFileSnapshot } from './sharedFileSnapshot';
 import { confirmGenerationPlanItems, type GenerationPlanItem } from './generationConfirm';
@@ -279,9 +280,55 @@ export class KBEngineCodeGenerator {
  * Resolve def output root (generation/precheck/plan-preview share the same source, preview path = write path)
  */
   private resolveDefOutputRoot(workspaceRoot: string): string {
-    return path.isAbsolute(this.config.defOutputPath)
-      ? this.config.defOutputPath
-      : joinWorkspacePath(workspaceRoot, this.config.defOutputPath);
+    return this.resolveOutputRoot('defOutputPath', this.config.defOutputPath, workspaceRoot);
+  }
+
+  /** Honest log line for a rejected output-path setting (audit 2026-12-27). */
+  private reportEscapingOutputPath(settingName: string, raw: string, fallbackRoot: string): void {
+    console.warn(
+      `[kbengine] kbengine.generator.${settingName} 含 .. 穿越片段(${raw}),已改用 ${fallbackRoot};如需指向其他目录请使用绝对路径`
+    );
+  }
+
+  /**
+   * Shared output-root resolution (audit 2026-12-27, 越权写入).
+   *
+   * The line that matters is traversal, not "inside the workspace":
+   * - a value that SPELLS `..` is refused outright — `<root>/../../..` used to escape and mkdir/write
+   *   anywhere, and there is no reading under which that is intent;
+   * - an EXPLICIT ABSOLUTE value is honored verbatim. That covers both the profile lane, where the
+   *   active profile's assets root is authoritative and deliberately outside the open workspace
+   *   folder (IDE-PRJ-013, locked by tests/generatorProfileSwitch), and a user who configured an
+   *   absolute output directory (monorepo layouts). Refusing those would break documented intent;
+   * - a RELATIVE value (the settings chain, default `scripts/entity_defs`) is anchored to the
+   *   workspace root and must stay inside it.
+   */
+  private resolveOutputRoot(
+    settingName: 'defOutputPath' | 'pythonOutputPath',
+    raw: string,
+    workspaceRoot: string
+  ): string {
+    const profileAssetsRoot = resolveActiveProfile(this.context.workspaceState)?.assetsRoot;
+    const fallbackRoot = profileAssetsRoot && profileAssetsRoot.trim().length > 0
+      ? profileAssetsRoot
+      : workspaceRoot;
+    const value = typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : '';
+    if (value.length === 0) {
+      return workspaceRoot;
+    }
+    if (containsParentTraversal(value)) {
+      this.reportEscapingOutputPath(settingName, raw, fallbackRoot);
+      return fallbackRoot;
+    }
+    if (path.isAbsolute(value)) {
+      return path.normalize(value);
+    }
+    const confined = confineAbsolutePath(workspaceRoot, joinWorkspacePath(workspaceRoot, value));
+    if (confined === null) {
+      this.reportEscapingOutputPath(settingName, raw, fallbackRoot);
+      return fallbackRoot;
+    }
+    return confined;
   }
 
   /**
@@ -289,9 +336,7 @@ export class KBEngineCodeGenerator {
  * scripts root), used directly; the settings chain keeps relative values based at the workspace root
  */
   private resolvePythonOutputRoot(workspaceRoot: string): string {
-    return path.isAbsolute(this.config.pythonOutputPath)
-      ? this.config.pythonOutputPath
-      : joinWorkspacePath(workspaceRoot, this.config.pythonOutputPath);
+    return this.resolveOutputRoot('pythonOutputPath', this.config.pythonOutputPath, workspaceRoot);
   }
 
   /**
@@ -344,14 +389,42 @@ export class KBEngineCodeGenerator {
       }
     }
     for (const filePath of [...ledger.createdFiles].reverse()) {
+      // Audit 2026-12-27 (越权删除): the ledger's paths are absolute and are also
+      // read back from workspaceState (undoLastGeneration). A path that does not
+      // sit inside one of the open workspace folders is never deleted — the
+      // ledger may predate this fix or have been produced by a traversing
+      // setting. Zero deletion always wins over a "complete" rollback.
+      const confinedTarget = this.confinedDeletionTarget(filePath);
+      if (confinedTarget === null) {
+        console.warn(`[kbengine] 跳过疑似越界的回滚删除(不在任何工作区内,零删除): ${filePath}`);
+        continue;
+      }
       try {
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
+        if (fs.existsSync(confinedTarget)) {
+          fs.unlinkSync(confinedTarget);
         }
       } catch {
         // Reclaim failure does not mask the original error
       }
     }
+  }
+
+  /**
+   * Resolve a ledger path to something inside an open workspace folder, or null
+   * (audit 2026-12-27). Used before every rollback/undo deletion.
+   */
+  private confinedDeletionTarget(filePath: string): string | null {
+    if (typeof filePath !== 'string' || filePath.trim().length === 0) {
+      return null;
+    }
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    for (const folder of folders) {
+      const confined = confineAbsolutePath(folder.uri.fsPath, filePath);
+      if (confined !== null && confined !== confineAbsolutePath(folder.uri.fsPath, folder.uri.fsPath)) {
+        return confined;
+      }
+    }
+    return null;
   }
 
   /**
@@ -1304,13 +1377,32 @@ export class KBEngineCodeGenerator {
    */
   private async generateFromTemplate(entity: EntityDefinition): Promise<void> {
     // Step 1: enter the entity name
+    // Audit 2026-12-27 (越权写入, P1): this prompt used to have NO validator —
+    // the wizard (line 757) and the defs-dir command (line 968) both enforce
+    // `^[A-Z][a-zA-Z0-9_]*$`, but here the raw text went straight into
+    // `${name}.def` / `${name}.py`, so `../../evil` wrote outside the output
+    // root. Same validator as the other two entry points, plus a post-check on
+    // the joined path below.
     const entityName = await vscode.window.showInputBox({
       prompt: '输入实体名称',
       placeHolder: entity.config.name,
-      value: entity.config.name
+      value: entity.config.name,
+      validateInput: (value) => {
+        if (!value || !/^[A-Z][a-zA-Z0-9_]*$/.test(value)) {
+          return '实体名称必须以大写字母开头，只能包含字母、数字和下划线';
+        }
+        return null;
+      }
     });
 
     if (!entityName) {
+      return;
+    }
+    // Belt and braces: the input box validator is UI-only (a programmatic or
+    // injected value can still arrive here), so the name is re-checked before
+    // it ever becomes a file name.
+    if (!isSafeNameSegment(entityName) || !/^[A-Z][a-zA-Z0-9_]*$/.test(entityName)) {
+      vscode.window.showErrorMessage(`实体名称不合法，已拒绝生成: ${entityName}`);
       return;
     }
 

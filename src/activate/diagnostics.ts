@@ -15,6 +15,7 @@ import {
   ensureAnchorScanRoot, findFilesForKbengineSurfaces, getKbengineScanScope, resetScanRootCache
 } from '../scanRoots';
 import { normalizeFileIdentity } from '../backend/pathIdentity';
+import { confineAbsolutePath, isSafeRelativePath } from '../backend/pathConfine';
 import { readConfigScanSourceText } from '../backend/configDataScanSource';
 import { ConfigSourceDiscovery, ConfigSourceWatchScope, shouldDiscoverConfigSources, type ConfigSourceFile } from '../backend/configSourceDiscovery';
 import { BaseInputReadinessStore } from '../backend/baseInputReadiness';
@@ -165,6 +166,24 @@ export function setProcessTopologySchedulerForTests(
 }
 export function getProcessTopologySchedulerForTests(): DiagnosticScheduler | null {
   return processTopologySchedulerForTests;
+}
+
+/**
+ * Anchor path for a config-contract finding. `finding.file` is a display name produced by the pure
+ * logic layer, so a `..`/absolute/drive-qualified value must never be joined onto the workspace
+ * folder (audit 2026-12-27, 越权读): returns null instead, and the caller skips that finding.
+ *
+ * Returns the RELATIVE path, not an absolute one — the caller builds the URI with
+ * `vscode.Uri.joinPath`, and that exact construction is what existing tests match on (rebuilding it
+ * from a re-resolved absolute path changes the separator and therefore the URI identity).
+ */
+export function configContractDiagnosticRelPath(findingFile: string): string | null {
+  const relPath = findingFile === 'debug.json'
+    ? '.kbengine/debug.json'
+    : findingFile === 'settings.json'
+      ? '.vscode/settings.json'
+      : findingFile;
+  return isSafeRelativePath(relPath) ? relPath : null;
 }
 
 export interface DiagnosticsDeps {
@@ -737,13 +756,18 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       const nextUris = new Set<string>();
       for (const fileName of new Set(findings.map(f => f.file))) {
         const groupFindings = findings.filter(f => f.file === fileName);
-        // finding.file is a display name; the anchoring URI goes back to the real workspace path
-        const relPath = fileName === 'debug.json'
-          ? '.kbengine/debug.json'
-          : fileName === 'settings.json'
-            ? '.vscode/settings.json'
-            : fileName;
+        // finding.file is a display name; the anchoring URI goes back to the real workspace path.
+        // Audit 2026-12-27 (越权读): a `..`/absolute display name must never be anchored outside
+        // the workspace folder — an unsafe name is skipped, and the joined URI is re-confined as the
+        // second gate (the join itself is unchanged, so published URI identity is unchanged too).
+        const relPath = configContractDiagnosticRelPath(fileName);
+        if (relPath === null) {
+          continue;
+        }
         const uri = vscode.Uri.joinPath(configContractRootFolder.uri, relPath);
+        if (confineAbsolutePath(configContractRootFolder.uri.fsPath, uri.fsPath) === null) {
+          continue;
+        }
         nextUris.add(uri.toString());
         configContractCollection.set(uri, groupFindings.map(f => {
           const diagnostic = new vscode.Diagnostic(

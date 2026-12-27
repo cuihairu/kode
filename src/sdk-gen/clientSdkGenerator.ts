@@ -30,6 +30,7 @@ import {
 } from '../definitionWorkspace';
 import { parseDefFileSemantics } from '../backend/defRenamer';
 import { getKodeCoreShadowGate } from '../backend/kodeCoreShadowFaces';
+import { confineAbsolutePath, containsParentTraversal, isSafeNameSegment } from '../backend/pathConfine';
 import type { SdkEngineTrace } from './sdkGenerationTrace';
 import {
   buildClientSdkTypeMap,
@@ -441,7 +442,12 @@ async function generateClientSdkInRust(
       return null;
     }
     for (const item of response.result) {
+      // Audit 2026-12-27: the Rust core supplies fileName; confine it too — a
+      // generated name that escapes outputDir is skipped, never written.
       const filePath = path.join(outputDir, item.fileName);
+      if (confineAbsolutePath(outputDir, filePath) === null) {
+        continue;
+      }
       files.push(
         writeClientSdkFile(
           describeRustGeneratedFile(item.fileName, filePath, language),
@@ -472,7 +478,17 @@ function generateClientSdkEntitiesFallback(
     const extension = CLIENT_SDK_LANGUAGE_EXTENSIONS[language];
 
     for (const entity of entities) {
+      // Audit 2026-12-27 (越权写入): entity.name comes from entities.xml and was
+      // concatenated straight into the file name — `../../evil` in a registration
+      // entry wrote outside outputDir. The name must be a single safe segment;
+      // an unsafe entry is skipped (and reported by the caller's skip count).
+      if (!isSafeNameSegment(entity.name)) {
+        continue;
+      }
       const filePath = path.join(outputDir, `${entity.name}.${extension}`);
+      if (confineAbsolutePath(outputDir, filePath) === null) {
+        continue;
+      }
       files.push(
         writeClientSdkFile(
           { path: filePath, kind: 'entity', language, entityName: entity.name },
@@ -524,9 +540,31 @@ export async function generateClientSdkEntities(
   }
 
   const generatedAt = options.generatedAt ?? new Date().toISOString();
-  const outputDir = path.isAbsolute(options.outputDir)
-    ? options.outputDir
-    : path.join(root, options.outputDir);
+  // Audit 2026-12-27 (越权写入, P1): an explicitly passed absolute `outputDir` is the caller's
+  // intent (the command layer passes what the user picked; existing tests drive it with a temp dir
+  // outside the workspace) and is honored verbatim — but a value that SPELLS a traversal is refused,
+  // because `<root>/../evil` walks up out of the directory that was named. A relative value is
+  // anchored to the generation root and must stay inside it.
+  const rawOutputDir = typeof options.outputDir === 'string' ? options.outputDir.trim() : '';
+  if (containsParentTraversal(rawOutputDir)) {
+    vscode.window.showErrorMessage(
+      `客户端实体 SDK 输出目录含 .. 穿越片段(${rawOutputDir}),已拒绝生成;如需指向其他目录请使用绝对路径`
+    );
+    return { files: [], entities: [], skipped: 0 };
+  }
+  let outputDir: string;
+  if (path.isAbsolute(rawOutputDir)) {
+    outputDir = path.normalize(rawOutputDir);
+  } else {
+    const confined = confineAbsolutePath(root, path.join(root, rawOutputDir));
+    if (confined === null) {
+      vscode.window.showErrorMessage(
+        `客户端实体 SDK 输出目录越界(${rawOutputDir}),拒绝在生成根之外写入`
+      );
+      return { files: [], entities: [], skipped: 0 };
+    }
+    outputDir = confined;
+  }
 
   // IDE-AUD-062: pre-check before writing, helper fixed members vs business member name clashes; a clash refuses early,
   // never silently generating artifacts with duplicate members (TS 2300/2687/2717). Parse failures (malformed defs etc.)

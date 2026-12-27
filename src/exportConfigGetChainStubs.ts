@@ -44,12 +44,29 @@ import {
   resolveStubDir,
   type StubExportDeps
 } from './pythonStubExport';
+import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 
 /** Generated artifact name under the stub dir (a single merged module, one per workspace). */
 export const CONFIG_GETCHAIN_STUB_FILE_NAME = 'config_gen.pyi';
 
 function joinPath(...segments: string[]): string {
   return segments.join('/').replace(/\\/g, '/');
+}
+
+/**
+ * Confined join (audit 2026-12-27, 越权写入): `<root>/<segments...>` as an
+ * absolute path, only when every segment is a safe relative path and the
+ * result stays inside `root`. null = skip the disk operation.
+ */
+function joinPathConfined(root: string, ...segments: string[]): string | null {
+  if (segments.some(segment => !isSafeRelativePath(segment))) {
+    return null;
+  }
+  const joined = joinPath(root, ...segments);
+  // Confine as a CHECK, but return the joined string: this module's established contract is
+  // forward-slash normalized paths (joinPath), and confineAbsolutePath would re-resolve to the
+  // platform separator (backslashes on Windows) and silently change every emitted path.
+  return confineAbsolutePath(root, joined) === null ? null : joined;
 }
 
 /** Landing path under the resolved stub dir (kode-managed default: .kbengine/stubs). */
@@ -168,7 +185,23 @@ export async function exportConfigGetChainStubs(
       folders: [{ fsPath: folder.uri.fsPath, name: folder.name }],
       filePath: vscode.window.activeTextEditor?.document.fileName
     });
-    const target = configGetChainStubFilePath(resolved.dir);
+    // Audit 2026-12-27 (越权写入): an escaping stub root aborts this folder —
+    // zero writes anywhere, and the folder is not reported as written.
+    if (resolved.escapesWorkspace === true) {
+      continue;
+    }
+    // The confine anchor is the resolved stub dir itself: a user-configured absolute directory is
+    // legitimate (see resolveStubDir), so what must hold is "nothing lands outside that directory".
+    // Anchor on the resolved stub dir verbatim (resolveStubDir already rejected `..`); re-resolving it
+    // through path would rewrite this module's forward-slash contract into platform separators.
+    const confinedDir = resolved.dir;
+    if (confinedDir === '') {
+      continue;
+    }
+    const target = joinPathConfined(confinedDir, CONFIG_GETCHAIN_STUB_FILE_NAME);
+    if (target === null) {
+      continue;
+    }
     // user-owned dir: existing same-name file is a user asset, never touched
     if (resolved.userOwned && deps.exists(target)) {
       continue;
@@ -183,7 +216,7 @@ export async function exportConfigGetChainStubs(
       continue;
     }
     try {
-      deps.mkdir(resolved.dir);
+      deps.mkdir(confinedDir);
       deps.writeFile(target, content);
       written.push(folder.name);
     } catch {

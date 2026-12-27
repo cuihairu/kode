@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { l10nText } from './nlsRuntime';
+import { joinConfinedPath, isSafeNameSegment } from './backend/pathConfine';
 import { onDidChangeActiveProfile, resolveActiveProfile } from './activeProfile';
 import { findEngineRoot } from './backend/engineCompatibility';
 import { getRegisteredEntities, getWorkspaceRootForDocument } from './definitionWorkspace';
@@ -83,6 +84,20 @@ export interface DatabaseWiringDeps {
  * UX-2026-11-22 rework 2: probes read a separate short timeout tier (kbengine.clone.probeTimeoutMs,
  * default 5s). The export execution timeout is unaffected by this setting (probe and execution have independent tiers).
  */
+/**
+ * Audit 2026-12-27 (越权写入/读取, P1): the clone-audit file name is built from `plan.entity_name`,
+ * which originates in an archive / user input. `vscode.Uri.joinPath(dir, name)` followed `../../`
+ * straight out of `.kode/clone-runs` (and an absolute / drive-letter name escaped the audit dir
+ * altogether). The name must now be a plain file name (no separators, no `..`, no drive letter) and
+ * the joined path is confined to the audit directory. `null` = refuse to touch the disk.
+ */
+export function resolveAuditFilePath(dirFsPath: string, name: unknown): string | null {
+  if (!isSafeNameSegment(name) || (typeof name === 'string' && name.includes('..'))) {
+    return null;
+  }
+  return joinConfinedPath(dirFsPath, String(name));
+}
+
 export const cloneProbeTimeoutMs = (): number =>
   vscode.workspace
     .getConfiguration('kbengine.clone')
@@ -663,10 +678,13 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
       if (!dir) {
         throw new Error('Player Clone 审计需要至少一个工作区文件夹(.kode/clone-runs)。');
       }
+      const confined = resolveAuditFilePath(dir.fsPath, name);
+      if (confined === null) {
+        throw new Error(`审计文件名不合法或路径越界，已拒绝写入: ${String(name)}`);
+      }
       await vscode.workspace.fs.createDirectory(dir);
-      const file = vscode.Uri.joinPath(dir, name);
-      await vscode.workspace.fs.writeFile(file, Buffer.from(content, 'utf8'));
-      return file.fsPath;
+      await vscode.workspace.fs.writeFile(vscode.Uri.file(confined), Buffer.from(content, 'utf8'));
+      return confined;
     },
     listAuditFiles: async () => {
       const dir = cloneRunsDir();
@@ -689,8 +707,14 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
       if (!dir) {
         return null;
       }
+      // Audit 2026-12-27: read face of the same traversal — the name must stay
+      // inside the audit directory (and not be a path at all).
+      const confined = resolveAuditFilePath(dir.fsPath, name);
+      if (confined === null) {
+        return null;
+      }
       try {
-        const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(dir, name));
+        const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(confined));
         return Buffer.from(bytes).toString('utf8');
       } catch {
         return null;

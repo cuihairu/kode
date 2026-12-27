@@ -117,6 +117,7 @@
 > 2026-12-11 (IDXRECON-15/18 follow-up): pythonDefinition.ts boot-trace rewrite and pythonClassIndex.ts composition-root fingerprint rework re-probed by symbol identity — §7.2 AD2 provideDefinitionTracedImpl 415→**418**, L0 receiver gate 1306→**1309**, WAITB 950→**953**, WAITC ensureCompositionRoots 660→**661** (joinWait 打点 1629→**1644**), CB2 resolveClassBase 2726→**2745**→**2768**, MRO 两段 2923→**2942**→**2969** (joinWait 打点 1629→**1644**→**1667**; IDXRECON-20 version-graph state face, 与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-12-14 (341531cf 双语 hook 批): completion.ts hook 补全取 zh/en 文案(hoverLocale import + 两处装配块,锚前净 +14)→ §7.3 CP 出处 provideCompletionItems 1244→**1258**(真位重探,与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 > 2026-12-14 (raceWithBudget 负预算早臂,修 CI 49197423659 hover 挂死): hoverBudget.ts raceWithBudget 锚前净 +5(负预算即到期早臂 + JSDoc 改写)→ §7.1 RA1 出处 hoverBudget.ts:73→**78**(真位重探,与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
+> 2026-12-27 (越权读写审计修复): diagnostics.ts 顶部 import +1(pathConfine)与导出助手 configContractDiagnosticPath +17(均在两处打点锚之前)→ 两锚 249/262→**267/280**(真位重探);同批把 §7.4 CALC 出处一并校准到打点真位——图内旧值 243/256 在 HEAD 已漂(243 为空行、256 落在 operation.end),现锁 **269/282**(与 tests/perfCallChainDoc.test.ts ANCHORS 表锁步)。
 
 ### 7.1 Hover(Python → 实体标注 → 同步回退)
 
@@ -263,7 +264,7 @@ flowchart TD
   DROP["staleDropped 丢弃,不发布"]
   GEN{"同版本+同诊断输入代<br/>已发布?(A6-2 零重算)"}
   SKIP["skippedCurrentVersion 跳过"]
-  CALC["computeAndPublish<br/>def 侧打点 activate/diagnostics.ts:243 / entities 侧 :256"]
+  CALC["computeAndPublish<br/>def 侧打点 activate/diagnostics.ts:269 / entities 侧 :282"]
   VD["validateDocument(languageProviders/validation.ts:20)<br/>parseDefAst 一次结果共用标量+结构校验(languageProviders/validation.ts:20,批92)"]
   VEX["validateEntitiesXmlDocument(languageProviders/validation.ts:329)<br/>documentStore 'entities-analysis' 命名空间缓存(languageProviders/validation.ts:342,A6-3)"]
   SHDD["kode2 shadow 对拍+语料镜像腿<br/>shadowObserveDefDocument(:1873,fire-and-forget)"]
