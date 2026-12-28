@@ -31,6 +31,7 @@
 //! buildDefChain and compares field by field against the golden produced by [`dump_hover_golden`]
 //! (a bidirectional gate, isomorphic with PR-005/007/008).
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
@@ -616,6 +617,10 @@ pub struct HoverEngine {
     /// Path -> owning root (RUST-069-W): the path-keyed corpus views do not record roots, so the root-purge fan-out relies on this
     /// ownership table to scope the clearing; update registers, remove/invalidate_root removes.
     path_roots: BTreeMap<String, RootId>,
+    /// workspace/symbol folded-symbol cache (P1): the folding closures of the def corpus are derived once and
+    /// reused across queries; update/remove/invalidate_root invalidate exactly the roots the change touched.
+    /// Interior-mutable because the query entry point is `&self` (the whole hover face is a read surface).
+    pub(crate) workspace_symbols: RefCell<crate::workspace_symbol_cache::WorkspaceSymbolCache>,
 }
 
 impl Default for HoverEngine {
@@ -649,6 +654,9 @@ impl HoverEngine {
             alias_files: BTreeMap::new(),
             texts: BTreeMap::new(),
             path_roots: BTreeMap::new(),
+            workspace_symbols: RefCell::new(
+                crate::workspace_symbol_cache::WorkspaceSymbolCache::default(),
+            ),
         }
     }
 
@@ -679,9 +687,10 @@ impl HoverEngine {
                 if let Some(name) = def_entity_name(&path) {
                     let candidates = self.def_by_name.entry((key.root, name)).or_default();
                     if !candidates.contains(&path) {
-                        candidates.push(path);
+                        candidates.push(path.clone());
                     }
                 }
+                self.invalidate_workspace_symbols_for(&path);
                 ChangeCategory::Signature
             }
             FileKind::Entities => {
@@ -693,7 +702,10 @@ impl HoverEngine {
                 if let Some(dir) = parent_dir(&path) {
                     self.entities_dirs.insert(dir.to_string());
                 }
-                self.entities_files.insert(path, parsed);
+                self.entities_files.insert(path.clone(), parsed);
+                // The entities.xml anchor decides what a defs_root is, so this edit can add, remove or
+                // re-attribute workspace-symbol roots that never listed this path as an input.
+                self.invalidate_workspace_symbols_for(&path);
                 ChangeCategory::Signature
             }
             FileKind::Types => {
@@ -738,7 +750,22 @@ impl HoverEngine {
             paths.retain(|p| p != &path);
             !paths.is_empty()
         });
+        self.invalidate_workspace_symbols_for(&path);
         removed
+    }
+
+    /// P1 (workspace/symbol folded-index cache): a corpus path changed. Invalidates exactly the cached root
+    /// derivations that read this path, plus the derived root set when the path is a `entities.xml` anchor --
+    /// adding or removing that file moves `defs_root()` for everything beneath it, so roots can appear,
+    /// disappear or re-attribute without ever having listed it as an input.
+    fn invalidate_workspace_symbols_for(&self, path: &str) {
+        let moves_root_set = path
+            .rsplit('/')
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case("entities.xml"));
+        self.workspace_symbols
+            .borrow_mut()
+            .invalidate_path(path, moves_root_set);
     }
 
     /// Same-root same-name def candidates (filing order). KBUG-ROOT: the caller's DocumentKey.root scopes it,
@@ -822,6 +849,9 @@ impl HoverEngine {
             .keys()
             .filter_map(|path| parent_dir(path).map(|dir| dir.to_string()))
             .collect();
+        // The whole root is gone, so no cached workspace-symbol derivation can survive it: this is the one
+        // case that drops the cache wholesale rather than per path.
+        self.workspace_symbols.borrow_mut().clear();
         cleared
     }
 

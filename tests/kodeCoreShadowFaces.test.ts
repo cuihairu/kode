@@ -1143,7 +1143,11 @@ describe('serveWorkspaceSymbolsFromRust(RUST-139 批 4)', () => {
     const { client, responses } = makeStubClient();
     responses.set('workspace/symbol', { symbols: [okHit] });
     setKodeCoreShadowGate(makeGate(client, 'rust').gate);
-    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual([okHit]);
+    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual({
+      symbols: [okHit],
+      partial: false,
+      readiness: null
+    });
     expect(client.calls.some(c => c.method === 'request:workspace/symbol')).toBe(true);
     expect(client.calls.some(c => c.method === 'openDocument')).toBe(false);
   });
@@ -1161,7 +1165,11 @@ describe('serveWorkspaceSymbolsFromRust(RUST-139 批 4)', () => {
     const { client, responses } = makeStubClient();
     responses.set('workspace/symbol', { symbols: [] });
     setKodeCoreShadowGate(makeGate(client, 'rust').gate);
-    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual([]);
+    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual({
+      symbols: [],
+      partial: false,
+      readiness: null
+    });
   });
 
   it('应答非对象/symbols 缺失或非数组/立即取消:整面作废返回 null', async () => {
@@ -1195,9 +1203,11 @@ describe('serveWorkspaceSymbolsFromRust(RUST-139 批 4)', () => {
     }
     // 合法束含 method 也是合法 kind
     responses.set('workspace/symbol', { symbols: [{ ...okHit, kind: 'method' }] });
-    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual([
-      { ...okHit, kind: 'method' }
-    ]);
+    await expect(serveWorkspaceSymbolsFromRust('hp')).resolves.toEqual({
+      symbols: [{ ...okHit, kind: 'method' }],
+      partial: false,
+      readiness: null
+    });
   });
 });
 

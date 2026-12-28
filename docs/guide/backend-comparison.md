@@ -33,7 +33,7 @@ Every face below is **Rust-first with TS fallback** when `backend=rust` and the 
 | Completion item resolve | |
 | Find references | |
 | Document symbols (outline) | |
-| Workspace symbols | |
+| Workspace symbols (Ctrl+T) | the answer carries a readiness face (IDXRECON-17): while the corpus is still catching up with the index, Rust reports `partial` itself — an empty set then means "not found *yet*", not "not in the project", and that answer falls back to the resident TS index |
 | Prepare rename | |
 | Rename | `.def` entity rename drives the def↔py full-corpus rename pipeline |
 | Code actions | |

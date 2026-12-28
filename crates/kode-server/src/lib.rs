@@ -67,6 +67,7 @@ pub mod user_type_contract;
 pub mod warm_gate;
 pub mod wire_codec;
 pub mod workspace_discovery;
+pub mod workspace_symbol_cache;
 pub mod workspace_symbols;
 
 pub use code_action::dump_code_action_golden;

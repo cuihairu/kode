@@ -70,6 +70,18 @@ pub fn request_freshen_budget() -> ReadinessBudget {
     }
 }
 
+/// The search surface's own catch-up window. `workspace/symbol` carries no document key, so it has
+/// nothing to freshen and only catches the ingest queue up; that catch-up is deliberately a **pure
+/// count bound** (the 4ms wall bound made the CI dispatch cases answer from an empty corpus under
+/// llvm-cov load), so its wall bound is the anti-hang guard, not the 4ms entry window. A partial
+/// answer from this arm must report the window that actually bounded it.
+pub fn global_search_freshen_budget() -> ReadinessBudget {
+    ReadinessBudget {
+        max_requests: REQUEST_DRAIN_BUDGET,
+        budget_ms: crate::index_queue::GLOBAL_REQUEST_DRAIN_GUARD_SECS * 1000,
+    }
+}
+
 /// The readiness face (same JSON as the TS `ReadinessFace`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

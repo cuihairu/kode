@@ -1330,25 +1330,77 @@ const isWorkspaceSymbolHitFace = (value: unknown): value is WorkspaceSymbolHitFa
 };
 
 /**
+ * IDXRECON-17 readiness face of a workspace/symbol answer (P1). Mirrors the Rust
+ * `ReadinessFace` verbatim; `state` is `ready` | `partial` | `degraded` and only
+ * `ready` is `authoritative`.
+ */
+export interface WorkspaceSymbolReadinessFace {
+  state: string;
+  missing: string[];
+  reason: string | null;
+  authoritative: boolean;
+  budget: { maxRequests: number; budgetMs: number } | null;
+}
+
+/** A workspace/symbol answer: the hits plus how much of the corpus they speak for. */
+export interface WorkspaceSymbolAnswer {
+  symbols: WorkspaceSymbolHitFace[];
+  /** True when the server said its corpus view is still catching up (never an authoritative negative). */
+  partial: boolean;
+  /** The full readiness face, or null when the server did not send one (older build). */
+  readiness: WorkspaceSymbolReadinessFace | null;
+}
+
+const isWorkspaceSymbolReadinessFace = (
+  value: unknown
+): value is WorkspaceSymbolReadinessFace => {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const face = value as Record<string, unknown>;
+  const budget = face.budget;
+  return (
+    typeof face.state === 'string' &&
+    Array.isArray(face.missing) &&
+    face.missing.every(layer => typeof layer === 'string') &&
+    (face.reason === null || typeof face.reason === 'string') &&
+    typeof face.authoritative === 'boolean' &&
+    (budget === null ||
+      (typeof budget === 'object' &&
+        typeof (budget as Record<string, unknown>).maxRequests === 'number' &&
+        typeof (budget as Record<string, unknown>).budgetMs === 'number'))
+  );
+};
+
+/**
  * workspace/symbol lookup face rust service (RUST-139 batch 4 wiring): under
  * the serve track, request kode-server workspace/symbol. Rust face = the
  * corpus entity-kind def root set + the effective folding closure
  * (first-wins dedup) + the component-slot standalone face + case-insensitive /
  * trimmed prefix + the three-key sort rootName -> symbolName -> line;
- * returning {symbols:[hit faces]}. The corpus enters through didOpen; the
- * lookup face does not mirror documents (there is no document context).
+ * returning {symbols:[hit faces], readiness:{...}}. The corpus enters through
+ * didOpen; the lookup face does not mirror documents (there is no document
+ * context).
+ *
+ * IDXRECON-17 (P1): the answer now carries its readiness face. The server's
+ * catch-up is bounded, so on a large corpus or during a didOpen storm it can
+ * answer from a corpus that is still being refilled -- `partial: true` then
+ * means "not found *yet*", never "not in the project" (IDE-IDX-018). The caller
+ * decides what to do with that; this layer only reports it faithfully.
+ *
  * Honest boundary: vscode.SymbolInformation/Location/Position construction
  * belongs to the TS thin shell; truncating the result set (the LSP limit)
  * belongs to the TS request side. A non-serve track / unwired gate /
  * cancellation / any failure / malformed response -> null, and the caller
  * takes its existing TS searchDefSymbolsByPrefix chain (no partial adoption);
  * an empty set {symbols:[]} is a legal response (resolvable but no hits) and
- * is returned as usual.
+ * is returned as usual. An absent readiness face (older server build) is not a
+ * malformed answer: it reads as `partial: false`, which is the pre-P1 contract.
  */
 export async function serveWorkspaceSymbolsFromRust(
   query: string,
   isCancelled?: () => boolean
-): Promise<WorkspaceSymbolHitFace[] | null> {
+): Promise<WorkspaceSymbolAnswer | null> {
   const gate = shadowGate;
   if (!gate || !gate.serveFromRust()) {
     return null;
@@ -1365,7 +1417,21 @@ export async function serveWorkspaceSymbolsFromRust(
   if (!Array.isArray(symbols) || !symbols.every(isWorkspaceSymbolHitFace)) {
     return null;
   }
-  return symbols;
+  const rawReadiness = (result as { readiness?: unknown }).readiness;
+  if (rawReadiness === undefined || rawReadiness === null) {
+    // Older server build: no readiness face. Keep the pre-P1 contract verbatim.
+    return { symbols, partial: false, readiness: null };
+  }
+  if (!isWorkspaceSymbolReadinessFace(rawReadiness)) {
+    // A readiness face that is present but malformed is a malformed answer: the
+    // honesty signal cannot be guessed, so the whole surface is discarded.
+    return null;
+  }
+  return {
+    symbols,
+    partial: !rawReadiness.authoritative,
+    readiness: rawReadiness
+  };
 }
 
 /**

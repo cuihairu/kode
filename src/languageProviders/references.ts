@@ -825,23 +825,33 @@ export class KBEngineWorkspaceSymbolProvider implements vscode.WorkspaceSymbolPr
     // no gate/gate closed/cancel/malformed answer/serve throws → null falls back to the existing TS searchDefSymbolsByPrefix
     // chain (no partial adoption); the empty set {symbols:[]} is a legal answer, used as is.
     // vscode.SymbolInformation/Location/Position construction stays in this side's thin shell.
-    const rustHits = await serveWorkspaceSymbolsFromRust(
+    //
+    // IDXRECON-17 (P1): a `partial` answer means the rust corpus is still catching up, so its empty set is
+    // "not found *yet*" rather than "not in the project". vscode's WorkspaceSymbolProvider has no partial
+    // channel, and an empty quick-pick entry list is indistinguishable from a real miss to the user — so a
+    // partial answer falls back to the TS index, which is resident and independent of the rust ingest queue
+    // and can therefore answer the same prefix completely. A non-empty partial answer is still used as is:
+    // those hits are real, and dropping them would be strictly worse than showing them.
+    const rustAnswer = await serveWorkspaceSymbolsFromRust(
       query,
       () => token?.isCancellationRequested === true
     );
-    if (rustHits) {
+    if (rustAnswer) {
       if (token?.isCancellationRequested) {
         return null;
       }
-      return rustHits.map(hit => new vscode.SymbolInformation(
-        hit.symbolName,
-        hit.kind === 'property' ? vscode.SymbolKind.Field : vscode.SymbolKind.Method,
-        hit.section ? `${hit.rootName} · ${hit.section}` : hit.rootName,
-        new vscode.Location(
-          vscode.Uri.file(hit.defFile),
-          new vscode.Position(Math.max(0, hit.line - 1), 0)
-        )
-      ));
+      const { symbols: rustHits, partial } = rustAnswer;
+      if (!partial || rustHits.length > 0) {
+        return rustHits.map(hit => new vscode.SymbolInformation(
+          hit.symbolName,
+          hit.kind === 'property' ? vscode.SymbolKind.Field : vscode.SymbolKind.Method,
+          hit.section ? `${hit.rootName} · ${hit.section}` : hit.rootName,
+          new vscode.Location(
+            vscode.Uri.file(hit.defFile),
+            new vscode.Position(Math.max(0, hit.line - 1), 0)
+          )
+        ));
+      }
     }
     const hits = this.entityMappingManager.searchDefSymbolsByPrefix(query, token);
     if (token?.isCancellationRequested) {

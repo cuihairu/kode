@@ -730,9 +730,10 @@ fn drain_index_for_request(state: &mut ServerState, key: &DocumentKey) {
     );
 }
 
-/// Wall-clock guard for search-surface catch-up (seconds): far above any single query's reasonable wait, only prevents hangs —
-/// Isolation is guaranteed by the count bound (REQUEST_DRAIN_BUDGET), not by wall clock.
-const GLOBAL_REQUEST_DRAIN_GUARD_SECS: u64 = 30;
+/// Wall-clock guard for search-surface catch-up: see [`crate::index_queue::GLOBAL_REQUEST_DRAIN_GUARD_SECS`]
+/// (it lives with the other queue budgets, because the readiness face reports it as the window that
+/// bounded a partial search answer).
+use crate::index_queue::GLOBAL_REQUEST_DRAIN_GUARD_SECS;
 
 /// Request-entry refresh without document context (RUST-139 batch 4: workspace/symbol): the search surface
 /// carries no document key, nothing to freshen, so it can only catch up the ingest queue — otherwise while didOpen's ingest task
@@ -742,11 +743,14 @@ const GLOBAL_REQUEST_DRAIN_GUARD_SECS: u64 = 30;
 /// under llvm-cov instrumentation load the 4ms wall bound necessarily stops early; CI workspace_symbol_dispatch
 /// three cases always empty, locally uninstrumented always green = load family). Worst no-response interval is still bounded by count bound + per-task
 /// capped parse duration (RESP-001b disk reads already offline); the document-key arm is untouched and still uses the 4ms wall bound.
-fn drain_index_for_global_request(state: &mut ServerState) {
+/// Returns how many refresh tasks are still queued after the catch-up (the readiness input: a non-zero
+/// remainder means the corpus this answer reads is still being refilled, so the answer is `partial`).
+fn drain_index_for_global_request(state: &mut ServerState) -> u64 {
     state.index.pump_budgeted_until(
         crate::index_queue::REQUEST_DRAIN_BUDGET,
         std::time::Instant::now() + std::time::Duration::from_secs(GLOBAL_REQUEST_DRAIN_GUARD_SECS),
     );
+    state.index.snapshot().queued
 }
 
 /// textDocument/hover (PR-010/LSP-003): the document must be open (open overlay takes priority,
@@ -1323,8 +1327,17 @@ fn handle_signature_help(state: &mut ServerState, request: Request) -> Response 
 /// call it textDocument/workspaceSymbol): Ctrl+T def symbol prefix search surface. Decision core =
 /// workspace_symbols.rs batch 2 (corpus entity-class def root set + effective fold
 /// closure + independent component-slot face, sorted by rootName→symbolName→line three keys); this arm adds zero decision input.
-/// Response `{symbols:[WorkspaceSymbolHit...]}`; empty prefix = full set; no hits return an empty set, not
-/// null (same criteria as documentSymbol's "empty set = parseable, no symbol sections" distinction).
+/// Response `{symbols:[WorkspaceSymbolHit...], readiness:{state,missing,reason,authoritative,budget}}`;
+/// empty prefix = full set; no hits return an empty set, not null (same criteria as documentSymbol's
+/// "empty set = parseable, no symbol sections" distinction).
+///
+/// IDXRECON-17 (P1): the readiness face is the honesty half of the answer. The catch-up above is bounded,
+/// so on a large corpus (or during a didOpen storm) the queue still holds work when this answers -- an
+/// empty `symbols` then means "not found *yet*", never "not in the project" (IDE-IDX-018). The face says
+/// so: `state:"partial"`, `missing:["python-index"]`, `authoritative:false`, plus the count bound and the
+/// anti-hang guard that actually bounded it. The symbols array itself stays best-effort -- a partial
+/// answer is still the honest best answer available right now, and consumers that know how to re-query
+/// (the TS thin shell falls back to its own resident index) can act on the face.
 fn handle_workspace_symbol(state: &mut ServerState, request: Request) -> Response {
     let params: WorkspaceSymbolParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -1338,12 +1351,16 @@ fn handle_workspace_symbol(state: &mut ServerState, request: Request) -> Respons
             }
         };
     // The search surface has no document key; just catch up backlog ingest (see drain_index_for_global_request).
-    drain_index_for_global_request(state);
+    let leftover = drain_index_for_global_request(state);
     let hits = state
         .hover
         .borrow()
         .workspace_symbols_by_prefix(&params.query);
-    Response::success(request.id, serde_json::json!({ "symbols": hits }))
+    let readiness = crate::index_queue::global_request_readiness(leftover);
+    Response::success(
+        request.id,
+        serde_json::json!({ "symbols": hits, "readiness": readiness }),
+    )
 }
 
 /// RUST-142/RESP-001: diagnostic flush slice budget — at most this many dirty documents **and** never past the wall-clock bound.

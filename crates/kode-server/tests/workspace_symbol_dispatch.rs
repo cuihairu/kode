@@ -162,6 +162,15 @@ fn symbols_of(result: &serde_json::Value) -> &[serde_json::Value] {
     result["symbols"].as_array().expect("symbols array")
 }
 
+/// IDXRECON-17: the readiness face every workspace/symbol answer now carries.
+fn readiness_of(result: &serde_json::Value) -> &serde_json::Value {
+    assert!(
+        result.get("readiness").is_some(),
+        "workspace/symbol answer must carry a readiness face: {result}"
+    );
+    &result["readiness"]
+}
+
 /// fixture 行号自推导(1 基),改 fixture 不漂。
 fn def_line_of(text: &str, marker: &str) -> u32 {
     text.split('\n')
@@ -318,8 +327,23 @@ fn workspace_symbol_unknown_prefix_returns_empty_array_not_null() {
     let (root_uri, avatar_uri, hero_uri) = make_workspace();
     let mut state = ServerState::new();
     seed_workspace(&mut state, &root_uri, &avatar_uri, &hero_uri);
+    // Drain the seeded ingest first, so this empty set is an authoritative negative
+    // rather than a "not found yet" one -- the distinction IDXRECON-17 exists for.
+    state.index.pump_budgeted(kode_server::index_queue::REQUEST_DRAIN_BUDGET * 4);
     let result = workspace_symbol_request(&mut state, 11, "zzz");
-    assert_eq!(result, json!({ "symbols": [] }), "{result}");
+    let symbols = symbols_of(&result);
+    assert!(symbols.is_empty(), "empty set, not null: {result}");
+    assert!(
+        !result["symbols"].is_null(),
+        "no hits return an empty set rather than null: {result}"
+    );
+    let readiness = readiness_of(&result);
+    assert_eq!(
+        readiness["state"],
+        json!("ready"),
+        "queue drained -> the empty set is an authoritative negative: {result}"
+    );
+    assert_eq!(readiness["authoritative"], json!(true), "{result}");
     cleanup_workspace(&root_uri);
 }
 
@@ -369,5 +393,98 @@ fn workspace_symbol_invalid_params_is_rejected() {
         request(14, "workspace/symbol", json!({"query": 42})),
     );
     assert_eq!(error_code_of(&out), error_codes::INVALID_PARAMS);
+    cleanup_workspace(&root_uri);
+}
+
+// ---------------------------------------------------------------------------
+// IDXRECON-17 (P1): the readiness face of a workspace/symbol answer.
+// ---------------------------------------------------------------------------
+
+/// With the queue drained the search face is authoritative: state=ready, authoritative=true, missing empty.
+#[test]
+fn workspace_symbol_reports_ready_when_the_ingest_queue_is_drained() {
+    let (root_uri, avatar_uri, hero_uri) = make_workspace();
+    let mut state = ServerState::new();
+    seed_workspace(&mut state, &root_uri, &avatar_uri, &hero_uri);
+    // Drain what seeding enqueued before asking.
+    state.index.pump_budgeted(kode_server::index_queue::REQUEST_DRAIN_BUDGET * 4);
+    let result = workspace_symbol_request(&mut state, 20, "hp");
+    let readiness = readiness_of(&result);
+    assert_eq!(readiness["state"], json!("ready"), "{result}");
+    assert_eq!(readiness["authoritative"], json!(true), "{result}");
+    assert_eq!(readiness["missing"], json!([]), "{result}");
+    assert_eq!(readiness["reason"], serde_json::Value::Null, "{result}");
+    // The budget face reports the search surface's own window (count bound + anti-hang guard),
+    // not the document-key arm's 4ms.
+    assert_eq!(
+        readiness["budget"]["maxRequests"],
+        json!(kode_server::index_queue::REQUEST_DRAIN_BUDGET),
+        "{result}"
+    );
+    assert_eq!(
+        readiness["budget"]["budgetMs"],
+        json!(kode_server::index_queue::GLOBAL_REQUEST_DRAIN_GUARD_SECS * 1000),
+        "{result}"
+    );
+    cleanup_workspace(&root_uri);
+}
+
+/// While the queue still holds work the search face must report partial itself: an empty set then
+/// means "not found yet", never "not in the project".
+/// This is the core honesty face of P1 -- before the fix the answer was just {symbols:[]}, and no
+/// consumer could tell the two apart.
+#[test]
+fn workspace_symbol_reports_partial_when_ingest_is_still_queued() {
+    let (root_uri, avatar_uri, hero_uri) = make_workspace();
+    let mut state = ServerState::new();
+    seed_workspace(&mut state, &root_uri, &avatar_uri, &hero_uri);
+    // Flood the queue with didOpen: the search surface's catch-up is a pure count bound
+    // (REQUEST_DRAIN_BUDGET), so work is necessarily still queued and this answer reads a
+    let flood = kode_server::index_queue::REQUEST_DRAIN_BUDGET + 8;
+    for i in 0..flood {
+        let uri = format!("{root_uri}/scripts/entity_defs/Bulk{i}.def");
+        open_doc(
+            &mut state,
+            &uri,
+            "kbengine-def",
+            &format!("<root>\n\t<Properties>\n\t\t<bulk{i}>\n\t\t\t<Type> UINT32 </Type>\n\t\t</bulk{i}>\n\t</Properties>\n</root>\n"),
+        );
+    }
+    let result = workspace_symbol_request(&mut state, 21, "definitelyNotThere");
+    let readiness = readiness_of(&result);
+    assert_eq!(readiness["state"], json!("partial"), "{result}");
+    assert_eq!(readiness["missing"], json!(["python-index"]), "{result}");
+    assert_eq!(
+        readiness["authoritative"],
+        json!(false),
+        "partial is never an authoritative negative: {result}"
+    );
+    // A partial answer is still a legal answer: the symbols array is there, just best-effort.
+    assert!(result["symbols"].is_array(), "{result}");
+    cleanup_workspace(&root_uri);
+}
+
+/// partial only downgrades authority, it never swallows results: defs already in the corpus are
+/// still found in the same answer.
+#[test]
+fn workspace_symbol_partial_still_serves_the_symbols_it_has() {
+    let (root_uri, avatar_uri, hero_uri) = make_workspace();
+    let mut state = ServerState::new();
+    seed_workspace(&mut state, &root_uri, &avatar_uri, &hero_uri);
+    state.index.pump_budgeted(kode_server::index_queue::REQUEST_DRAIN_BUDGET * 4);
+    // Pump the real corpus in first, then build backlog: hp is certainly present while the
+    // queue is still non-empty.
+    let flood = kode_server::index_queue::REQUEST_DRAIN_BUDGET + 8;
+    for i in 0..flood {
+        let uri = format!("{root_uri}/scripts/entity_defs/Bulk{i}.def");
+        open_doc(&mut state, &uri, "kbengine-def", "<root/>\n");
+    }
+    let result = workspace_symbol_request(&mut state, 22, "hp");
+    assert_eq!(readiness_of(&result)["state"], json!("partial"), "{result}");
+    let names: Vec<&str> = symbols_of(&result)
+        .iter()
+        .map(|hit| hit["symbolName"].as_str().expect("name"))
+        .collect();
+    assert_eq!(names, vec!["hp", "hp"], "partial does not mean an empty answer: {result}");
     cleanup_workspace(&root_uri);
 }

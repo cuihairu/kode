@@ -71,6 +71,18 @@ impl HoverEngine {
     /// The full set of corpus entity class defs is the root set (deterministic path order; the TS root discovery order is
     /// normalized after final sorting, and both the mirror and golden iterate in path order).
     pub(crate) fn workspace_symbol_roots(&self) -> Vec<(String, String)> {
+        if let Some(roots) = self.workspace_symbols.borrow().roots() {
+            return roots.to_vec();
+        }
+        let roots = self.compute_workspace_symbol_roots();
+        self.workspace_symbols
+            .borrow_mut()
+            .store_roots(roots.clone());
+        roots
+    }
+
+    /// The uncached root-set walk (the reference implementation the cache is filled from).
+    fn compute_workspace_symbol_roots(&self) -> Vec<(String, String)> {
         let mut roots = Vec::new();
         for path in self.corpus_defs.iter() {
             let Some(defs_root) = self.defs_root(path) else {
@@ -89,6 +101,17 @@ impl HoverEngine {
     /// Component slots on the host chain (local + parent chain Components section, slot names deduped lowercased
     /// first-wins -- same stance as the TS semantics.components fold; interface defs produce no slots).
     pub(crate) fn component_slot_defs(&self, root_def: &str) -> Vec<(String, String)> {
+        self.component_slot_defs_recording(root_def, None)
+    }
+
+    /// Same walk, optionally recording every path it consulted. A component def that
+    /// is added later must invalidate the host root, so a *miss* is recorded too --
+    /// otherwise the root would keep its stale (slot-less) derivation forever.
+    fn component_slot_defs_recording(
+        &self,
+        root_def: &str,
+        mut inputs: Option<&mut BTreeSet<String>>,
+    ) -> Vec<(String, String)> {
         let mut out = Vec::new();
         let mut seen_slots = BTreeSet::new();
         for node in self.parent_chain_paths(root_def) {
@@ -106,6 +129,9 @@ impl HoverEngine {
                     continue;
                 }
                 let candidate = format!("{defs_root}/components/{component_type}.def");
+                if let Some(inputs) = inputs.as_deref_mut() {
+                    inputs.insert(candidate.clone());
+                }
                 if self.corpus_defs.contains(&candidate) {
                     out.push((comp.name.clone(), candidate));
                 }
@@ -116,21 +142,96 @@ impl HoverEngine {
 
     /// Prefix search (quick-search decision core). Empty prefix = full set; needle is trimmed + lowercased,
     /// and the symbol name must satisfy toLowerCase().startsWith(needle) (same stance as TS).
+    ///
+    /// P1 (folded-index cache): the universe is derived once and then filtered in place, cloning only the
+    /// hits. The answer is identical to the pre-cache walk -- same hits, same order -- because the universe
+    /// is stored in the published `rootName -> symbolName -> line` order and the filter preserves order.
     pub fn workspace_symbols_by_prefix(&self, prefix: &str) -> Vec<WorkspaceSymbolHit> {
         let needle = prefix.trim().to_lowercase();
+        // Hot path: filter the cached universe where it lives. Borrowing ends with this statement, so the
+        // accounting write below cannot collide with it.
+        let cached = self.workspace_symbols.borrow().filtered_by_prefix(&needle);
+        if let Some(hits) = cached {
+            self.workspace_symbols.borrow_mut().note_universe_hit();
+            return hits;
+        }
+        let universe = self.rebuild_workspace_symbol_universe();
+        let hits = crate::workspace_symbol_cache::filter_by_prefix(&universe, &needle);
+        self.workspace_symbols.borrow_mut().note_universe_hit();
+        hits
+    }
+
+    /// Build the full folded symbol set in `rootName -> symbolName -> line` order and store it (the cold path).
+    fn rebuild_workspace_symbol_universe(&self) -> Vec<WorkspaceSymbolHit> {
+        self.workspace_symbols.borrow_mut().note_universe_build();
+        let roots = self.workspace_symbol_roots();
+        let mut all: Vec<WorkspaceSymbolHit> = Vec::new();
+        for (root_name, root_def) in &roots {
+            all.extend(self.workspace_symbol_fold_for(root_name, root_def).hits);
+        }
+        // Roots arrive in path order, so this is the same total order the uncached walk produced.
+        all.sort_by(compare_hits);
+        self.workspace_symbols.borrow_mut().store_universe(all.clone());
+        all
+    }
+
+    /// One root's cached folded derivation (own folding closure + every component slot's).
+    fn workspace_symbol_fold_for(
+        &self,
+        root_name: &str,
+        root_def: &str,
+    ) -> crate::workspace_symbol_cache::RootFoldCache {
+        // The cached lookup takes its own borrow scope: the engine hands out the same RefCell to
+        // every query, and a borrow held across the accounting write would panic on a warm cache.
+        let cached = self
+            .workspace_symbols
+            .borrow()
+            .root_fold(root_def)
+            .cloned();
+        if let Some(fold) = cached {
+            self.workspace_symbols.borrow_mut().note_root_reuse();
+            return fold;
+        }
+        let fold = self.compute_root_fold(root_name, root_def);
+        self.workspace_symbols
+            .borrow_mut()
+            .store_root_fold(root_def.to_string(), fold.clone());
+        fold
+    }
+
+    /// The uncached per-root derivation (the reference implementation the cache is filled from).
+    fn compute_root_fold(
+        &self,
+        root_name: &str,
+        root_def: &str,
+    ) -> crate::workspace_symbol_cache::RootFoldCache {
         let mut hits = Vec::new();
-        for (root_name, root_def) in self.workspace_symbol_roots() {
-            self.push_fold_hits(&mut hits, &root_name, &root_def, &root_def, &needle);
+        let mut inputs = BTreeSet::new();
+        inputs.insert(root_def.to_string());
+        self.push_fold_hits(&mut hits, root_name, root_def, root_def, "", &mut inputs);
+        for (_slot, comp_path) in self.component_slot_defs_recording(root_def, Some(&mut inputs)) {
+            inputs.insert(comp_path.clone());
+            self.push_fold_hits(&mut hits, root_name, root_def, &comp_path, "", &mut inputs);
+        }
+        // The universe is a concatenation of per-root slices, so each slice must already carry the
+        // published order for the merged vector to be identical to the uncached sort.
+        hits.sort_by(compare_hits);
+        crate::workspace_symbol_cache::RootFoldCache { hits, inputs }
+    }
+
+    /// The uncached full walk (kept as the equivalence reference for the cached path and for the golden
+    /// generator's universe face; production queries go through [`HoverEngine::workspace_symbols_by_prefix`]).
+    pub fn workspace_symbols_by_prefix_uncached(&self, prefix: &str) -> Vec<WorkspaceSymbolHit> {
+        let needle = prefix.trim().to_lowercase();
+        let mut hits = Vec::new();
+        for (root_name, root_def) in self.compute_workspace_symbol_roots() {
+            let mut ignored = BTreeSet::new();
+            self.push_fold_hits(&mut hits, &root_name, &root_def, &root_def, &needle, &mut ignored);
             for (_slot, comp_path) in self.component_slot_defs(&root_def) {
-                self.push_fold_hits(&mut hits, &root_name, &root_def, &comp_path, &needle);
+                self.push_fold_hits(&mut hits, &root_name, &root_def, &comp_path, &needle, &mut ignored);
             }
         }
-        hits.sort_by(|a, b| {
-            a.root_name
-                .cmp(&b.root_name)
-                .then_with(|| a.symbol_name.cmp(&b.symbol_name))
-                .then_with(|| a.line.cmp(&b.line))
-        });
+        hits.sort_by(compare_hits);
         hits
     }
 
@@ -141,6 +242,9 @@ impl HoverEngine {
     /// (TS pushProperty has no recursive dedup); the method key = section + method name (same shape as the TS
     /// effectiveMethodMaps). Dedup happens before prefix filtering (fold first, filter later,
     /// which is equivalent for same-named symbols).
+    ///
+    /// `inputs` records every corpus path this closure actually read -- a later edit to any of them changes
+    /// this derivation, which is what makes the cached entry invalid.
     fn push_fold_hits(
         &self,
         hits: &mut Vec<WorkspaceSymbolHit>,
@@ -148,10 +252,12 @@ impl HoverEngine {
         root_def: &str,
         start_def: &str,
         needle: &str,
+        inputs: &mut BTreeSet<String>,
     ) {
         let mut seen_props = BTreeSet::new();
         let mut seen_methods = BTreeSet::new();
         for path in self.def_fold_paths(start_def) {
+            inputs.insert(path.clone());
             let Some(cdef) = self.corpus_def(&path) else {
                 break;
             };
@@ -230,6 +336,16 @@ impl HoverEngine {
 /// Empty needle is always true; otherwise the lowercased symbol name must startWith it (same case-insensitive stance as TS).
 fn symbol_matches_prefix(symbol_name: &str, needle: &str) -> bool {
     needle.is_empty() || symbol_name.to_lowercase().starts_with(needle)
+}
+
+/// The published hit order: `rootName -> symbolName -> line` (byte order; the corpus is all ASCII, so byte
+/// order = locale order). One definition so the cached path, the uncached reference walk and the golden
+/// generator cannot drift apart.
+fn compare_hits(a: &WorkspaceSymbolHit, b: &WorkspaceSymbolHit) -> std::cmp::Ordering {
+    a.root_name
+        .cmp(&b.root_name)
+        .then_with(|| a.symbol_name.cmp(&b.symbol_name))
+        .then_with(|| a.line.cmp(&b.line))
 }
 
 // ---------------------------------------------------------------------------
@@ -842,6 +958,164 @@ mod tests {
             files_of(&role),
             vec!["/proj-a/scripts/entity_defs/interfaces/ROLE.def"],
             "文本形态接口条目不回归"
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Folded-index cache (P1): the cached answer must be the uncached answer, and
+    // a warm query must not re-derive anything.
+    // -----------------------------------------------------------------------
+
+    /// The cached path and the uncached reference walk agree, hit for hit and in the
+    /// same order, over every probe shape the synthetic corpus distinguishes.
+    #[test]
+    fn cached_and_uncached_paths_agree() {
+        let (_registry, engine) = build();
+        for prefix in ["", " ", "\t", "hp", "on", "ONTA", "shared", "zz", "roleExtra"] {
+            assert_eq!(
+                engine.workspace_symbols_by_prefix(prefix),
+                engine.workspace_symbols_by_prefix_uncached(prefix),
+                "cached vs uncached diverge at prefix {prefix:?}"
+            );
+            // Second call is the warm path and must still agree.
+            assert_eq!(
+                engine.workspace_symbols_by_prefix(prefix),
+                engine.workspace_symbols_by_prefix_uncached(prefix),
+                "warm cached vs uncached diverge at prefix {prefix:?}"
+            );
+        }
+    }
+
+    /// The point of the cache: a second query re-derives nothing. Every root is folded
+    /// exactly once across the whole probe sequence, and the universe is built once.
+    #[test]
+    fn warm_queries_reuse_the_folded_index_instead_of_re_folding() {
+        let (_registry, engine) = build();
+        let root_count = engine.workspace_symbol_roots().len() as u64;
+        let _ = engine.workspace_symbols_by_prefix("hp");
+        let after_first = engine.workspace_symbols.borrow().stats;
+        assert_eq!(after_first.universe_builds, 1, "the universe is built once");
+        assert_eq!(
+            after_first.root_folds, root_count,
+            "each root is folded once for the first query"
+        );
+
+        for prefix in ["on", "zz", "", "shared", "ONTA"] {
+            let _ = engine.workspace_symbols_by_prefix(prefix);
+        }
+        let after_warm = engine.workspace_symbols.borrow().stats;
+        assert_eq!(
+            after_warm.universe_builds, 1,
+            "warm queries must not rebuild the universe"
+        );
+        assert_eq!(
+            after_warm.root_folds, root_count,
+            "warm queries must not re-fold any root"
+        );
+        assert!(
+            after_warm.universe_hits >= 6,
+            "warm queries are served from the cached universe"
+        );
+    }
+
+    /// A def edit invalidates only the roots that derived from it, and the next query
+    /// both reports the new symbol and leaves every unrelated root's fold untouched.
+    #[test]
+    fn def_edit_re_folds_only_the_affected_roots() {
+        let (registry, mut engine) = build();
+        let _ = engine.workspace_symbols_by_prefix("");
+        let baseline_folds = engine.workspace_symbols.borrow().stats.root_folds;
+
+        // proj-b's Avatar gains a property; nothing in proj-a changed.
+        let key = key_for(&registry, "/proj-b/scripts/entity_defs/Avatar.def");
+        engine.update(
+            key,
+            "<root>\n  <Properties>\n    <renamed>\n      <Type> UINT64 </Type>\n    </renamed>\n  </Properties>\n</root>\n",
+        );
+        let hits = engine.workspace_symbols_by_prefix("");
+        assert!(hits.iter().any(|hit| hit.symbol_name == "renamed"));
+        assert!(!hits.iter().any(|hit| hit.root_def_file.starts_with("/proj-b")
+            && hit.symbol_name == "hp"));
+        assert_eq!(
+            hits,
+            engine.workspace_symbols_by_prefix_uncached(""),
+            "the invalidated cache must re-derive the same answer"
+        );
+        let folds_after = engine.workspace_symbols.borrow().stats.root_folds;
+        assert_eq!(
+            folds_after,
+            baseline_folds + 1,
+            "exactly the one affected root is re-folded, not the whole corpus"
+        );
+    }
+
+    /// Removing a def must drop it from the answer immediately -- the cache may never
+    /// keep serving a symbol whose file is gone.
+    #[test]
+    fn removing_a_def_drops_its_symbols_from_a_warm_cache() {
+        let (registry, mut engine) = build();
+        assert!(engine
+            .workspace_symbols_by_prefix("roleExtra")
+            .iter()
+            .any(|hit| hit.symbol_name == "roleExtra"));
+        let key = key_for(&registry, "/proj-a/scripts/entity_defs/interfaces/ROLE.def");
+        engine.remove(&key);
+        assert!(
+            engine.workspace_symbols_by_prefix("roleExtra").is_empty(),
+            "a removed interface must not keep contributing symbols"
+        );
+        assert_eq!(
+            engine.workspace_symbols_by_prefix(""),
+            engine.workspace_symbols_by_prefix_uncached("")
+        );
+    }
+
+    /// Root purge is the wholesale drop: nothing cached survives it.
+    #[test]
+    fn root_purge_clears_the_folded_index() {
+        let (registry, mut engine) = build();
+        let _ = engine.workspace_symbols_by_prefix("");
+        assert!(!engine.workspace_symbols.borrow().is_empty());
+        let root = registry.root_for(&CanonicalUri::from_path("/proj-b/scripts/entities.xml"));
+        engine.invalidate_root(root);
+        assert!(
+            engine.workspace_symbols.borrow().is_empty(),
+            "a root purge must not leave cached derivations behind"
+        );
+        assert_eq!(
+            engine.workspace_symbols_by_prefix("hp"),
+            engine.workspace_symbols_by_prefix_uncached("hp")
+        );
+    }
+
+    /// An `entities.xml` edit can move `defs_root()` for every def beneath it, so the cached
+    /// root set must not survive it. Moving the anchor up one directory changes what
+    /// `defs_root()` answers for `/proj-b/scripts/entity_defs/Avatar.def`, and that is
+    /// exactly a change no def edit would ever have announced to the cache.
+    #[test]
+    fn entities_xml_edit_rederives_the_root_set() {
+        let (registry, mut engine) = build();
+        assert_eq!(
+            engine.workspace_symbol_roots().len(),
+            7,
+            "baseline: seven entity roots across the two projects"
+        );
+        // Drop the anchor proj-b's defs were resolving against...
+        engine.remove(&key_for(&registry, "/proj-b/scripts/entities.xml"));
+        // ...and file a new one one level up. defs_root now answers "/proj-b" for the same
+        // def, so the root set is re-derived rather than served from the cache.
+        engine.update(
+            key_for(&registry, "/proj-b/entities.xml"),
+            "<root>\n  <Avatar> scripts/entity_defs/Avatar.def </Avatar>\n</root>\n",
+        );
+        assert!(
+            engine.workspace_symbols.borrow().roots().is_none(),
+            "an entities.xml change must not leave a cached root set standing"
+        );
+        assert_eq!(
+            engine.workspace_symbols_by_prefix(""),
+            engine.workspace_symbols_by_prefix_uncached(""),
+            "the re-derived root set must agree with the uncached walk"
         );
     }
 }

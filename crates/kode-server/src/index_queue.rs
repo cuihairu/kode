@@ -63,9 +63,32 @@ pub fn request_entry_readiness(leftover: u64) -> crate::query_contract::Readines
     )
 }
 
+/// IDXRECON-17 for the search surface: the readiness of a request that carries **no document key**
+/// (`workspace/symbol`). Same contract as [`request_entry_readiness`], but two honest differences:
+///
+/// - the ingest it waits on is the **def corpus** the search face reads, so the missing layer is named
+///   `python-index` only when the queue actually still holds work; and
+/// - the window that bounded the catch-up is the search surface's own count bound, not the document-key
+///   arm's 4ms wall bound (`drain_index_for_global_request` is deliberately a pure count bound -- see
+///   `GLOBAL_REQUEST_DRAIN_GUARD_SECS`), so the reported budget must say that, not the other arm's.
+pub fn global_request_readiness(leftover: u64) -> crate::query_contract::ReadinessFace {
+    crate::query_contract::ReadinessFace::fold(
+        &[("python-index", Some(leftover == 0))],
+        crate::query_contract::ReadinessNeeds::of(Some(true), Some(false)),
+        None,
+        Some(crate::query_contract::global_search_freshen_budget()),
+    )
+}
+
 /// RESP-001: idle-tick large-slice wall-clock cap (ms). Idle catch-up can push harder but stays bounded likewise
 /// (the 64-entry count is kept as the upper bound).
 pub const IDLE_SLICE_BUDGET_MS: u64 = 16;
+
+/// Wall-clock guard for the search surface's catch-up (seconds): far above any single query's reasonable
+/// wait, it only prevents hangs -- isolation is guaranteed by the count bound ([`REQUEST_DRAIN_BUDGET`]),
+/// not by wall clock. Lives here with the other queue budgets (the readiness face reports it verbatim as
+/// the window that bounded a partial `workspace/symbol` answer).
+pub const GLOBAL_REQUEST_DRAIN_GUARD_SECS: u64 = 30;
 
 /// didChange debounce time window (CORE-017 max latency): multiple versions of the same file within the window merge into one,
 /// and the whole batch is handed over on window expiry -- worst-case latency = the window duration; under continuous input, at most one batch per window

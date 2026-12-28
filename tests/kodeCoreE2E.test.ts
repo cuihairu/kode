@@ -313,4 +313,47 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
     },
     30_000
   );
+
+  it(
+    'IDXRECON-17: workspace/symbol carries a readiness face and reports partial while catching up',
+    async () => {
+      const client = makeClient();
+      await client.start();
+      // Flood it with defs so the ingest queue has a real backlog; the search surface's
+      // catch-up is a pure count bound (16), so this answer necessarily reads a corpus
+      const flood = 40;
+      for (let i = 0; i < flood; i += 1) {
+        client.openDocument(
+          `file:///workspace/demo/scripts/entity_defs/Bulk${i}.def`,
+          'kbengine-def',
+          1,
+          `<root>\n\t<Properties>\n\t\t<bulk${i}>\n\t\t\t<Type> UINT32 </Type>\n\t\t</bulk${i}>\n\t</Properties>\n</root>\n`
+        );
+      }
+      const answer = (await client.request('workspace/symbol', {
+        query: 'definitelyNotThere'
+      })) as {
+        symbols: unknown[];
+        readiness: {
+          state: string;
+          missing: string[];
+          reason: string | null;
+          authoritative: boolean;
+          budget: { maxRequests: number; budgetMs: number } | null;
+        };
+      };
+      // that is still being refilled. Before the fix this answer was just {symbols:[]}, and
+      expect(Array.isArray(answer.symbols)).toBe(true);
+      expect(answer.readiness).toBeDefined();
+      expect(answer.readiness.state).toBe('partial');
+      expect(answer.readiness.missing).toEqual(['python-index']);
+      expect(answer.readiness.authoritative).toBe(false);
+      expect(answer.readiness.reason).toBeNull();
+      // The budget face reports the search surface's own window (count bound + anti-hang guard),
+      expect(answer.readiness.budget?.maxRequests).toBe(16);
+      expect(answer.readiness.budget?.budgetMs).toBe(30000);
+      await client.dispose();
+    },
+    30_000
+  );
 });

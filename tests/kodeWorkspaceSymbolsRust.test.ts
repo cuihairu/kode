@@ -76,7 +76,7 @@ describe('serveWorkspaceSymbolsFromRust 桥契约', () => {
     const { gate, served, mirrored } = makeServingGate({ symbols: [PROPERTY_HIT, HIT] });
     setKodeCoreShadowGate(gate);
     const result = await serveWorkspaceSymbolsFromRust('on');
-    expect(result).toEqual([PROPERTY_HIT, HIT]);
+    expect(result).toEqual({ symbols: [PROPERTY_HIT, HIT], partial: false, readiness: null });
     expect(served).toHaveLength(1);
     expect(served[0].method).toBe('workspace/symbol');
     expect(served[0].params).toEqual({ query: 'on' });
@@ -85,7 +85,11 @@ describe('serveWorkspaceSymbolsFromRust 桥契约', () => {
 
   it('空集 {symbols:[]} 是合法应答照返([]≠失败回退)', async () => {
     setKodeCoreShadowGate(makeServingGate({ symbols: [] }).gate);
-    expect(await serveWorkspaceSymbolsFromRust('zzz')).toEqual([]);
+    expect(await serveWorkspaceSymbolsFromRust('zzz')).toEqual({
+      symbols: [],
+      partial: false,
+      readiness: null
+    });
   });
 
   it('无门/门关 → null 且零请求', async () => {
@@ -134,6 +138,85 @@ describe('serveWorkspaceSymbolsFromRust 桥契约', () => {
     setKodeCoreShadowGate(makeServingGate(null).gate);
     expect(await serveWorkspaceSymbolsFromRust('on')).toBeNull();
   });
+
+  // IDXRECON-17 (P1): the readiness face of an answer. partial means "not found yet",
+  // never "not in the project", so it must reach the caller verbatim rather than be
+  describe('readiness face (IDXRECON-17)', () => {
+    const READY = {
+      state: 'ready',
+      missing: [],
+      reason: null,
+      authoritative: true,
+      budget: { maxRequests: 16, budgetMs: 30000 }
+    };
+    const PARTIAL = {
+      state: 'partial',
+      missing: ['python-index'],
+      reason: null,
+      authoritative: false,
+      budget: { maxRequests: 16, budgetMs: 30000 }
+    };
+
+    it('authoritative answer -> partial:false, readiness carried through verbatim', async () => {
+      setKodeCoreShadowGate(makeServingGate({ symbols: [HIT], readiness: READY }).gate);
+      expect(await serveWorkspaceSymbolsFromRust('on')).toEqual({
+        symbols: [HIT],
+        partial: false,
+        readiness: READY
+      });
+    });
+
+    it('catching-up answer -> partial:true, symbols still carried (partial is not empty)', async () => {
+      setKodeCoreShadowGate(
+        makeServingGate({ symbols: [], readiness: PARTIAL }).gate
+      );
+      expect(await serveWorkspaceSymbolsFromRust('zz')).toEqual({
+        symbols: [],
+        partial: true,
+        readiness: PARTIAL
+      });
+      setKodeCoreShadowGate(
+        makeServingGate({ symbols: [HIT], readiness: PARTIAL }).gate
+      );
+      expect(await serveWorkspaceSymbolsFromRust('on')).toEqual({
+        symbols: [HIT],
+        partial: true,
+        readiness: PARTIAL
+      });
+    });
+
+    it('no readiness (older build) -> partial:false, the pre-P1 contract', async () => {
+      setKodeCoreShadowGate(makeServingGate({ symbols: [HIT] }).gate);
+      expect(await serveWorkspaceSymbolsFromRust('on')).toEqual({
+        symbols: [HIT],
+        partial: false,
+        readiness: null
+      });
+    });
+
+    it('malformed readiness -> the whole answer is discarded (the honesty signal cannot be guessed)', async () => {
+      const badReadiness: unknown[] = [
+        'partial',
+        42,
+        {},
+        { ...PARTIAL, state: 7 },
+        { ...PARTIAL, missing: 'python-index' },
+        { ...PARTIAL, missing: [7] },
+        { ...PARTIAL, reason: 42 },
+        { ...PARTIAL, authoritative: 'no' },
+        { ...PARTIAL, budget: 7 },
+        { ...PARTIAL, budget: { maxRequests: 'x', budgetMs: 1 } },
+        { ...PARTIAL, budget: { maxRequests: 16 } }
+      ];
+      for (const bad of badReadiness) {
+        setKodeCoreShadowGate(
+          makeServingGate({ symbols: [HIT], readiness: bad }).gate
+        );
+        expect(await serveWorkspaceSymbolsFromRust('on')).toBeNull();
+        setKodeCoreShadowGate(null);
+      }
+    });
+  });
 });
 
 describe('workspaceSymbol provider 切流', () => {
@@ -173,6 +256,78 @@ describe('workspaceSymbol provider 切流', () => {
     ]));
     setKodeCoreShadowGate(makeServingGate({ symbols: [] }).gate);
     expect(await provider.provideWorkspaceSymbols('zzz')).toEqual([]);
+  });
+
+  // IDXRECON-17 (P1): a partial empty set is "not found yet", not "not in the project".
+  // vscode's WorkspaceSymbolProvider has no partial channel, and an empty quick-pick entry
+  // list is indistinguishable from a real miss, so such an answer falls back to the resident
+  // TS index chain, which is independent of the rust ingest queue and can answer the same
+  const PARTIAL_READINESS = {
+    state: 'partial',
+    missing: ['python-index'],
+    reason: null,
+    authoritative: false,
+    budget: { maxRequests: 16, budgetMs: 30000 }
+  };
+  const READY_READINESS = { ...PARTIAL_READINESS, state: 'ready', missing: [], authoritative: true };
+
+  const TS_HP = {
+    symbolName: 'hp',
+    kind: 'property',
+    rootName: 'Avatar',
+    rootDefFile: '/a.def',
+    defFile: '/a.def',
+    line: 3
+  };
+
+  it('rust partial empty set -> fall back to the TS index ("not found yet" is not "absent")', async () => {
+    let managerCalls = 0;
+    const provider = new KBEngineWorkspaceSymbolProvider({
+      searchDefSymbolsByPrefix: (prefix: string) => {
+        managerCalls += 1;
+        return prefix === 'hp' ? [TS_HP] : [];
+      }
+    } as unknown as EntityMappingManager);
+    setKodeCoreShadowGate(
+      makeServingGate({ symbols: [], readiness: PARTIAL_READINESS }).gate
+    );
+    const symbols = await provider.provideWorkspaceSymbols('hp');
+    expect(managerCalls).toBe(1);
+    expect(symbols).not.toBeNull();
+    expect(symbols!).toHaveLength(1);
+    expect(symbols![0].name).toBe('hp');
+  });
+
+  it('rust authoritative empty set -> no fallback (a ready empty set really means absent)', async () => {
+    let managerCalls = 0;
+    const provider = new KBEngineWorkspaceSymbolProvider({
+      searchDefSymbolsByPrefix: () => {
+        managerCalls += 1;
+        return [TS_HP];
+      }
+    } as unknown as EntityMappingManager);
+    setKodeCoreShadowGate(
+      makeServingGate({ symbols: [], readiness: READY_READINESS }).gate
+    );
+    expect(await provider.provideWorkspaceSymbols('zzz')).toEqual([]);
+    expect(managerCalls).toBe(0);
+  });
+
+  it('rust partial but non-empty -> the rust hits are used (real hits are not thrown away)', async () => {
+    let managerCalls = 0;
+    const provider = new KBEngineWorkspaceSymbolProvider({
+      searchDefSymbolsByPrefix: () => {
+        managerCalls += 1;
+        return [];
+      }
+    } as unknown as EntityMappingManager);
+    setKodeCoreShadowGate(
+      makeServingGate({ symbols: [HIT], readiness: PARTIAL_READINESS }).gate
+    );
+    const symbols = await provider.provideWorkspaceSymbols('on');
+    expect(managerCalls).toBe(0);
+    expect(symbols!).toHaveLength(1);
+    expect(symbols![0].name).toBe('onTalk');
   });
 
   it('serve 抛错 → 回 TS searchDefSymbolsByPrefix 既有链(同构直构)', async () => {
@@ -233,7 +388,11 @@ describe('workspaceSymbol provider 切流', () => {
     vi.useFakeTimers();
     vi.setSystemTime(1700000000000);
     setKodeCoreShadowGate(makeServingGate({ symbols: [HIT] }).gate);
-    expect(await serveWorkspaceSymbolsFromRust('on')).toEqual([HIT]);
+    expect(await serveWorkspaceSymbolsFromRust('on')).toEqual({
+      symbols: [HIT],
+      partial: false,
+      readiness: null
+    });
     // serveError stub: its rejection handler runs before the race settles, so
     // the hard trip lands while settled is still false.
     setKodeCoreShadowGate(makeServingGate({ symbols: [HIT] }, { serveError: true }).gate);
