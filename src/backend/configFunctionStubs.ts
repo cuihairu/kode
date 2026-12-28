@@ -31,6 +31,10 @@ export interface ConfigFnSignature {
 export interface ConfigShadowAnnotations {
   /** Module-level function name → signature (first wins on same name). */
   signatures: Map<string, ConfigFnSignature>;
+  derived?: Map<string, Table>;
+  unresolved?: string[];
+  calls?: Map<string, string[][]>;
+  outgoing?: Map<string, Table>;
   /** Module-level binding declarations (`INDEX: dict[int, _KodeCache_INDEX]`). */
   bindings: string[];
   /** Derived cache-write TypedDict class lines (appended to the shadow). */
@@ -49,19 +53,30 @@ export interface ConfigShadowAnnotations {
 export async function inferConfigShadowAnnotations(
   file: string,
   sourceText: string,
-  records: readonly ConfigTypedDict[]
+  records: readonly ConfigTypedDict[],
+  flow: {
+    previous?: ConfigShadowAnnotations;
+    imported?: ReadonlyMap<string, Table>;
+    incoming?: ReadonlyMap<string, Table[]>;
+    foreign?: ReadonlySet<string>;
+    returns?: ReadonlyMap<string, string>;
+    imports?: string[];
+    ctx?: ReturnType<typeof buildExprContext>;
+    active?: Set<string>;
+    externalArgs?: ReadonlyMap<string, string[][]>;
+    expectedArgs?: ReadonlyMap<string, string[]>;
+  } = {}
 ): Promise<ConfigShadowAnnotations> {
   const signatures = new Map<string, ConfigFnSignature>();
   const bindings: string[] = [];
   const classes: string[] = [];
-  const imports = new Set<string>();
-  if (!/^\s*(?:async\s+)?def\s+/m.test(sourceText) && !/^\w+\s*=\s*\{\s*\}/m.test(sourceText)) {
+  const imports = new Set<string>(flow.imports);
+  if (!/^\s*(?:async\s+)?def\s+/m.test(sourceText) && !/^\w+\s*=\s*(?:\{\s*\}|dict\(\s*\))/m.test(sourceText)) {
     return { signatures, bindings, classes, imports: [...imports] };
   }
-  const lines = sourceText.split('\n');
-  const ctx = buildExprContext(lines);
+  const ctx = flow.ctx ?? buildExprContext(sourceText.split('\n'));
   const text = (node: SyntaxNode) => nodeText(sourceText, node);
-  const tables = new Map<string, Table>();
+  const tables = new Map<string, Table>(flow.imported);
   const folder = file.slice(0, file.lastIndexOf('/') + 1);
   const statements = childrenByName(ctx.parsed.root, 'ImportStatement').map(text);
   for (const record of records) {
@@ -73,6 +88,11 @@ export async function inferConfigShadowAnnotations(
     const module = record.file.slice(folder.length).replace(/\.py$/, '');
     if (!/^\w+$/.test(module)) { continue; }
     for (const statement of statements) {
+      const direct = /^import\s+((?:data\.)?config\.(\w+))(?:\s+as\s+(\w+))?$/.exec(statement);
+      if (direct && direct[2] === module) {
+        const local = direct[3] ?? direct[1];
+        tables.set(local + '.' + record.sourceVar, { record, row: local + '.' + record.name });
+      }
       const namespace = /^from\s+(\.|config|data\.config)\s+import\s+(\w+)(?:\s+as\s+(\w+))?$/.exec(statement);
       if (namespace && namespace[2] === module) {
         const local = namespace[3] ?? module;
@@ -90,7 +110,28 @@ export async function inferConfigShadowAnnotations(
     }
   }
 
-  const { edits, classes: derivedClasses } = inferCacheWrites(ctx, file, tables);
+  const parameters = new Map<number, string>();
+  const returns = new Map(flow.returns);
+  const functions = findAllFunctions(ctx);
+  for (const fn of functions) {
+    if (fn.parent?.name !== 'Script') { continue; }
+    const name = functionName(ctx, fn);
+    if (!name) { continue; }
+    const prior = flow.previous?.signatures.get(name);
+    const params = childByName(fn, 'ParamList');
+    const declared = childByName(fn, 'TypeDef');
+    if (declared) { returns.set(name, text(declared).replace(/^->\s*/, '')); }
+    else if (prior?.ret) { returns.set(name, prior.ret); }
+    for (const p of params ? childrenByName(params, 'VariableName') : []) {
+      const type = prior?.params.find(([key]) => key === text(p))?.[1];
+      if (type && type !== 'Any') { parameters.set(p.from, type); }
+    }
+  }
+  const known = new Set(tables.keys());
+  const { edits, classes: derivedClasses, unresolved, outgoing } = inferCacheWrites(ctx, file, tables, {
+    parameters, returns, previous: flow.previous?.derived, incoming: flow.incoming, foreign: flow.foreign
+  });
+  const derived = new Map([...tables].filter(([key]) => !known.has(key)));
   classes.push(...derivedClasses);
   // the non-empty edits ARE the binding declarations the old coordinate
   // annotator spliced into the full-text shadow (`INDEX = {}` ->
@@ -126,12 +167,12 @@ export async function inferConfigShadowAnnotations(
   // signature table; pass 2 recomputes with module-call resolution enabled —
   // every pass-1 signature (including forward definitions) is visible, so
   // `return helper()` resolves to the callee's return type. Depth-2 call
-  // chains whose callee return itself came from a call stay an honest miss.
+  // chains spanning more calls are revisited by the outer dependency solver.
   const deriveAll = async (resolveCalls: boolean): Promise<void> => {
     callerSites.length = 0;
     paramOrder.clear();
     const passSeen = new Set<string>();
-  for (const fn of findAllFunctions(ctx)) {
+  for (const fn of functions) {
     const params = childByName(fn, 'ParamList');
     const body = childByName(fn, 'Body');
     const name = functionName(ctx, fn);
@@ -139,6 +180,11 @@ export async function inferConfigShadowAnnotations(
     let outer = fn.parent;
     while (outer && outer.name !== 'FunctionDefinition') { outer = outer.parent; }
     if (outer) { continue; }
+    const prior = flow.previous?.signatures.get(name);
+    if (prior && flow.active && !flow.active.has(name)) {
+      signatures.set(name, prior);
+      continue;
+    }
     const keys = new Map<string, Set<string>>();
     const hints = new Map<string, string>();
     const span = (node: SyntaxNode) => node.from + ':' + node.to;
@@ -183,9 +229,21 @@ export async function inferConfigShadowAnnotations(
       return;
     };
     const hint = (node: SyntaxNode): string | undefined => {
-      if (node.name === 'VariableName' && !argumentsByName.has(text(node))) {
+      if (node.name === 'VariableName' && argumentsByName.has(text(node))) {
+        const param = argumentsByName.get(text(node))!;
+        if (param.nextSibling?.name === 'TypeDef') { return text(param.nextSibling).slice(1).trim(); }
+        return parameters.get(param.from);
+      }
+      if (node.name === 'CallExpression' && node.firstChild && !locals.has(text(node.firstChild))
+          && !argumentsByName.has(text(node.firstChild))) {
+        const ret = returns.get(text(node.firstChild));
+        if (ret && ret !== 'Any') { return ret; }
+      }
+      if (node.name === 'VariableName' || node.name === 'MemberExpression') {
         const local = locals.get(text(node));
         if (local) { return local.startsWith('@param:') ? undefined : local; }
+        const head = text(node).split('.')[0];
+        if (argumentsByName.has(head) || locals.has(head)) { return; }
         const table = tables.get(text(node));
         if (table?.record.kind === 'scalar') { return table.row; }
         if (table?.record.kind === 'table') { return 'dict[' + (table.record.keyType ?? 'int') + ', ' + table.row + ']'; }
@@ -194,7 +252,13 @@ export async function inferConfigShadowAnnotations(
       const member = call ? node.firstChild : node;
       if (member?.name !== 'MemberExpression') { return; }
       const { base, prop } = splitMember(ctx, member);
-      if (!base || argumentsByName.has(text(base))) { return; }
+      if (!base) { return; }
+      if (argumentsByName.has(text(base))) {
+        const param = argumentsByName.get(text(base))!;
+        const sub = childByName(member, 'Subscript');
+        const key = sub && expressionChildrenOf(sub)[0];
+        return key ? fieldOf(parameters.get(param.from) ?? '', text(key), false) : undefined;
+      }
       // local face: the base resolves through the function-local environment
       const root = localRoot(base);
       if (root) {
@@ -215,6 +279,8 @@ export async function inferConfigShadowAnnotations(
         const row = root.keyed ? root.ann : (unwrapAnn(root.ann) ?? '');
         return fieldOf(row, key, call);
       }
+      const baseHead = text(base).split('.')[0];
+      if (text(base).includes('.') && (argumentsByName.has(baseHead) || locals.has(baseHead))) { return; }
       let table = tables.get(text(base));
       let indexed = false;
       if (!table && base.name === 'MemberExpression' && childByName(base, 'Subscript') && base.firstChild) {
@@ -279,39 +345,58 @@ export async function inferConfigShadowAnnotations(
           const target = parts.targets[0];
           if (target.name === 'VariableName' && !argumentsByName.has(text(target))) {
             const rhs = parts.rhs;
-            const ann = rhs.name === 'VariableName' && argumentsByName.has(text(rhs))
+            const ann = rhs.name === 'VariableName' && argumentsByName.has(text(rhs)) && !parameters.has(argumentsByName.get(text(rhs))!.from)
               ? '@param:' + text(rhs)
               : (literalType(ctx, rhs) ?? valueAnnotation(rhs));
-            if (ann) { locals.set(text(target), ann); }
+            locals.set(text(target), ann ?? 'Any');
           }
         }
       }
       if (node.name === 'ForStatement') {
         const inToken = childByName(node, 'in');
         const source = inToken?.nextSibling;
-        const iter = source ? /^([\w.]+)\.(items|values)\(\)$/.exec(text(source)) : null;
+        const iter = source ? /^([\w.]+)\.(items|values|keys)\(\)$/.exec(text(source)) : null;
+        const owner = iter ? iter[1] : source ? text(source) : '';
         const vars = inToken ? childrenByName(node, 'VariableName').filter(v => v.from < inToken.from) : [];
-        const entry = iter ? tables.get(iter[1]) : undefined;
+        const entry = !locals.has(owner) && !argumentsByName.has(owner) ? tables.get(owner) : undefined;
         const dictAnn = entry
           ? (entry.record.kind === 'table' ? 'dict[' + (entry.record.keyType ?? 'int') + ', ' + entry.row + ']' : undefined)
-          : (iter ? locals.get(iter[1]) : undefined);
+          : locals.get(owner);
         if (dictAnn && /^dict\[/.test(dictAnn)) {
           const inner = unwrapAnn(dictAnn);
           const keyAnn = /^dict\[([^,]+), /.exec(dictAnn)?.[1];
-          if (inner && keyAnn && iter![2] === 'items' && vars.length === 2) {
+          if (inner && keyAnn && iter?.[2] === 'items' && vars.length === 2) {
             locals.set(text(vars[0]), keyAnn);
             locals.set(text(vars[1]), inner);
-          } else if (inner && iter![2] === 'values' && vars.length === 1) {
+          } else if (inner && iter?.[2] === 'values' && vars.length === 1) {
             locals.set(text(vars[0]), inner);
+          } else if (keyAnn && vars.length === 1 && (!iter || iter[2] === 'keys')) {
+            locals.set(text(vars[0]), keyAnn);
           }
         }
       }
       if (node.name === 'CallExpression') {
         // module-level call sites feed the Any-param back-propagation pass
         const callee = expressionChildrenOf(node).find(c => c.name !== 'ArgList') ?? null;
-        const argList = callee?.name === 'VariableName' ? childByName(node, 'ArgList') : null;
+        const argList = callee && !argumentsByName.has(text(callee)) && !locals.has(text(callee))
+          && (callee.name === 'VariableName' || (callee.name === 'MemberExpression' && flow.returns?.has(text(callee))))
+          ? childByName(node, 'ArgList') : null;
         if (argList) {
-          calls.push({ callee: text(callee!), argv: argParts(argList) });
+          const called = text(callee!);
+          const argv = argParts(argList);
+          calls.push({ callee: called, argv });
+          const expected = flow.expectedArgs?.get(called)
+            ?? flow.previous?.signatures.get(called)?.params.map(([, type]) => type);
+          if (expected && expected.length === argv.length && !childByName(argList, 'AssignOp')) {
+            argv.forEach((arg, i) => {
+              const key = text(arg);
+              const type = expected[i];
+              if (!argumentsByName.has(key) || !type || type === 'Any' || type.startsWith('_KodeParam_')) { return; }
+              const types = keys.get(key) ?? new Set<string>();
+              types.add(type);
+              keys.set(key, types);
+            });
+          }
         }
       }
       const type = hint(node);
@@ -375,7 +460,7 @@ export async function inferConfigShadowAnnotations(
       if (param.nextSibling?.name === 'TypeDef' || key === 'self' || key === 'cls') { continue; }
       const defaultNode = param.nextSibling?.name === 'AssignOp' ? param.nextSibling.nextSibling : null;
       const found = keys.get(key);
-      let type = found?.size === 1 ? [...found][0] : undefined;
+      let type = found?.size === 1 && !found.has('Any') ? [...found][0] : undefined;
       if (!type && defaultNode) {
         type = defaultNode.name === 'Number' && /[.eE]/.test(text(defaultNode)) ? 'float' : scalarDefaults[defaultNode.name];
       }
@@ -411,11 +496,17 @@ export async function inferConfigShadowAnnotations(
   // types module-level callers pass — positional, arity-matched, one honest
   // hop. All call sites contribute; conflicting evidence becomes a Union
   // instead of letting traversal order pick a winner.
+  const externalCalls = new Map<string, string[][]>();
   const callEvidence = new Map<string, { entry: [string, string]; types: Set<string> }>();
   for (const caller of callerSites) {
     for (const call of caller.calls) {
       const sig = signatures.get(call.callee);
       const order = paramOrder.get(call.callee);
+      if (!sig) {
+        const args = externalCalls.get(call.callee) ?? [];
+        args.push(call.argv.map(node => literalType(ctx, node) ?? caller.resolve(node) ?? 'Any'));
+        externalCalls.set(call.callee, args);
+      }
       if (!sig || !order || call.argv.length !== order.length) { continue; }
       call.argv.forEach((argNode, i) => {
         const paramName = order[i];
@@ -426,6 +517,20 @@ export async function inferConfigShadowAnnotations(
         const key = call.callee + '\0' + paramName;
         const evidence = callEvidence.get(key) ?? { entry, types: new Set<string>() };
         evidence.types.add(resolved);
+        callEvidence.set(key, evidence);
+      });
+    }
+  }
+  for (const [callee, sites] of flow.externalArgs ?? []) {
+    const sig = signatures.get(callee);
+    if (!sig || !paramOrder.has(callee)) { continue; }
+    for (const args of sites) {
+      if (sig.params.length !== args.length) { continue; }
+      sig.params.forEach((entry, i) => {
+        if (entry[1] !== 'Any' || !args[i] || args[i] === 'Any' || args[i].startsWith('@')) { return; }
+        const key = callee + '\0' + entry[0];
+        const evidence = callEvidence.get(key) ?? { entry, types: new Set<string>() };
+        evidence.types.add(args[i]);
         callEvidence.set(key, evidence);
       });
     }
@@ -441,7 +546,12 @@ export async function inferConfigShadowAnnotations(
       classes.push(...renderTypedDictClass(record), '');
     }
   }
-  return { signatures, bindings, classes, imports: [...imports] };
+  const emitted = [...bindings, ...classes, usedTypes].join('\n');
+  const needed = ['Any', 'Optional', 'Union', 'ValuesView', 'Iterator', 'TypedDict']
+    .filter(type => new RegExp('\\b' + type + '\\b').test(emitted));
+  if (needed.length) { imports.add('from typing import ' + needed.join(', ')); }
+  if (emitted.includes('NotRequired[')) { imports.add('from typing_extensions import NotRequired'); }
+  return { signatures, bindings, classes, imports: [...imports], derived, unresolved, outgoing, calls: externalCalls };
 }
 
 /** literal node → its annotation (numbers/strings/bools/None only). */
@@ -457,7 +567,7 @@ function literalType(ctx: { source: string }, node: SyntaxNode): string | undefi
 function unionOf(types: Iterable<string>): string {
   const list = [...new Set(types)];
   if (!list.length || list.includes('Any')) { return 'Any'; }
-  return list.length === 1 ? list[0] : 'Union[' + list.join(', ') + ']';
+  return list.length === 1 ? list[0] : 'Union[' + list.sort().join(', ') + ']';
 }
 
 /** Split one parameter list at top-level commas (nested brackets are kept). */

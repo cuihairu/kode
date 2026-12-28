@@ -546,22 +546,35 @@ describe('runInfer(推断执行器)', () => {
     expect(runs).toBeGreaterThan(firstRun);
   });
 
-  it('preserves signed package signatures in generated outputs but skips manual siblings', async () => {
+  it('mirrors managed config interfaces on fresh and reused runs without touching siblings', async () => {
     const { root, scriptsRoot, files } = makeTmpWorkspace();
     const dir = path.join(scriptsRoot, 'data', 'config');
+    const stubs = path.join(root, '.kbengine', 'stubs');
+    const shared = path.join(stubs, '_shared', path.relative(root, dir));
     fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(shared, { recursive: true });
     const signature = signedShadow('def get_goods(goodsId: int) -> int: ...\n');
-    for (const name of ['__init__', 'manual']) {
+    const legacy = signedShadow('def get_goods(goodsId: Any) -> Any: ...\n');
+    for (const name of ['__init__', 'manual', 'fresh']) {
       fs.writeFileSync(path.join(dir, name + '.py'), 'def get_goods(goodsId): return goodsId\n');
-      fs.writeFileSync(path.join(dir, name + '.pyi'), name === 'manual' ? '# manual\n' : signature);
+      if (name !== 'fresh') { fs.writeFileSync(path.join(dir, name + '.pyi'), name === 'manual' ? '# manual\n' : legacy); }
+      if (name !== 'manual') { fs.writeFileSync(path.join(shared, name + '.pyi'), signature); }
     }
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
     configurationOverrides.set('kbengine', { 'infer.pyreflyPath': process.execPath });
-    await runInfer(makeContext(), { ...fileSystemInferDeps, spawn: makeDeps({ files }).spawn
-    }, { silent: true });
-    const output = path.join(root, '.kbengine/stubs/generated/data/config');
-    expect(fs.readFileSync(path.join(output, '__init__.pyi'), 'utf8')).toBe(signature);
-    expect(fs.readFileSync(path.join(output, 'manual.pyi'), 'utf8')).toBe('# generated\n');
+    const context = makeContext();
+    const deps = { ...fileSystemInferDeps, spawn: makeDeps({ files }).spawn };
+    const output = path.join(stubs, 'generated/data/config');
+    for (const reuse of [false, true]) {
+      if (reuse) { fs.writeFileSync(path.join(output, '__init__.pyi'), legacy); }
+      await runInfer(context, deps, { silent: true, reuse });
+      expect(fs.readFileSync(path.join(output, '__init__.pyi'), 'utf8')).toBe(signature);
+      expect(fs.readFileSync(path.join(output, 'fresh.pyi'), 'utf8')).toBe(signature);
+      expect(fs.readFileSync(path.join(output, 'manual.pyi'), 'utf8')).toBe('# generated\n');
+      expect(fs.readFileSync(path.join(dir, '__init__.pyi'), 'utf8')).toBe(legacy);
+      expect(fs.readFileSync(path.join(dir, 'manual.pyi'), 'utf8')).toBe('# manual\n');
+      expect(fs.existsSync(path.join(dir, 'fresh.pyi'))).toBe(false);
+    }
   });
 
   it('same-type data value edits skip Pyrefly while type and Literal changes rerun', async () => {

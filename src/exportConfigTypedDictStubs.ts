@@ -47,7 +47,9 @@
  *   shadow `.pyi` is inert: nothing imports a module that no longer exists.
  */
 import { isGeneratedConfigShadow, signedShadow } from './backend/configShadowOwnership';
-import { applyConfigShadowAnnotations, inferConfigShadowAnnotations } from './backend/configFunctionStubs';
+import { solveConfigFlow, type ConfigFlowSnapshot } from './backend/configFlow';
+import { indexLog } from './backend/indexLog';
+import { applyConfigShadowAnnotations } from './backend/configFunctionStubs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
@@ -160,7 +162,7 @@ export interface ConfigTypedDictStubPlan {
  * Build the merged summary `.pyi` module text for the config dict literals
  * collected from the given sources (pure: no IO). Returns null content when
  * nothing is emittable. The merged face is a summary only — consumers get
- * their types from the per-source sibling shadow stubs (see file header).
+ * their types from the managed per-module shadow stubs (see file header).
  */
 export function buildConfigTypedDictStubContent(
   sources: readonly ConfigSourceInput[],
@@ -176,24 +178,19 @@ export function buildConfigTypedDictStubContent(
   return { content: renderConfigTypedDictPyi(typedDicts), typedDicts };
 }
 
-/**
- * Per workspace, write the config-dict TypedDict face to disk:
- * - one shadow `<name>.pyi` next to each config-directory source with
- *   emittable bindings (the consumable face — same directory as the source,
- *   preferred by Pylance/pyright over the `.py`);
- * - one merged summary `config_gen_types.pyi` under the resolved stub dir.
- * Same discipline as exportPythonTypeStubs / exportKbeStubs: shares the
- * `kbengine.python.stubExport` master gate; a user-owned dir never overwrites
- * an existing same-name file; kode-managed paths rewrite only on content
- * drift (zero write on identical content). No TypedDict → no file written.
- * Returns the folder names that actually received a write.
- */
+const flowStates = new Map<string, ConfigFlowSnapshot>();
+const generation = new Map<string, symbol>();
+const lastWarning = new Map<string, string>();
+
+/** Export only managed projections and their merged summary after convergence. */
 export async function exportConfigTypedDictStubs(
   deps: StubExportDeps = fileSystemStubExportDeps,
   options: {
     silent?: boolean;
     sources?: (workspaceRoot: string) => readonly ConfigSourceInput[];
     settings?: ConfigDataSettings;
+    cancelled?: () => boolean;
+    onFlow?: (snapshot: ConfigFlowSnapshot) => void;
   } = {}
 ): Promise<string[]> {
   const enabled = vscode.workspace
@@ -211,10 +208,24 @@ export async function exportConfigTypedDictStubs(
   if (folders.length === 0) {
     return [];
   }
+  const activeRoots = new Set(folders.map(folder => folder.uri.fsPath));
+  for (const root of generation.keys()) {
+    if (!activeRoots.has(root)) {
+      generation.delete(root);
+      flowStates.delete(root);
+      lastWarning.delete(root);
+    }
+  }
   const written: string[] = [];
   for (const folder of folders) {
+    const root = folder.uri.fsPath;
+    const version = Symbol();
+    generation.set(root, version);
+    const cancelled = () => version !== generation.get(root) || Boolean(options.cancelled?.());
     const sources = options.sources ? options.sources(folder.uri.fsPath) : [];
     if (sources.length === 0) {
+      flowStates.delete(root);
+      lastWarning.delete(root);
       continue;
     }
     // Settings default mirrors CONFIG_DATA_SETTINGS_DEFAULT; callers that have a
@@ -264,15 +275,32 @@ export async function exportConfigTypedDictStubs(
     // CFG-SHADOW-PYI-STUBPATH two-phase annotation: derive from the SOURCE
     // text (write sites live in the bodies), apply to the pure projection.
     const sourceTextByModule = new Map(sources.map(source => [source.file, source.text]));
-    const annotationsByModule = new Map<string, Awaited<ReturnType<typeof inferConfigShadowAnnotations>>>();
+    const inputs = new Map<string, string>();
     for (const target of shadowTargets) {
-      const modulePath = target.stubFile.slice(0, -1);
-      const sourceText = sourceTextByModule.get(modulePath);
-      if (sourceText !== undefined && !annotationsByModule.has(modulePath)) {
-        annotationsByModule.set(modulePath,
-          await inferConfigShadowAnnotations(modulePath, sourceText, plan.typedDicts));
-      }
+      const file = target.stubFile.slice(0, -1);
+      const source = sourceTextByModule.get(file);
+      if (source !== undefined) { inputs.set(file, source); }
     }
+    let snapshot: ConfigFlowSnapshot;
+    try {
+      snapshot = await solveConfigFlow(root, inputs, plan.typedDicts, flowStates.get(root), { cancelled });
+    } catch (err) {
+      if (cancelled()) { continue; }
+      const reason = err instanceof Error && err.message.startsWith('config-flow ')
+        ? err.message : 'config-flow failed';
+      if (lastWarning.get(root) !== reason) { indexLog('discovery', 'Config inference incomplete ' + reason); }
+      lastWarning.set(root, reason);
+      throw err;
+    }
+    if (cancelled()) { continue; }
+    flowStates.set(root, snapshot);
+    options.onFlow?.(snapshot);
+    const annotationsByModule = snapshot.annotations;
+    const warning = snapshot.issues.slice(0, 12).join(', ');
+    if (warning && lastWarning.get(root) !== warning) {
+      indexLog('discovery', 'Config caches unresolved (' + snapshot.issues.length + ') ' + warning);
+    }
+    lastWarning.set(root, warning);
     let folderTouched = false;
     // a user-owned stub dir is the user's territory: no shadow lands there
     // (same ruling as the merged summary below)
@@ -315,7 +343,7 @@ export async function exportConfigTypedDictStubs(
   }
   if (written.length > 0 && !options.silent) {
     await vscode.window.showInformationMessage(
-      `已为 ${written.join('、')} 导出配置 TypedDict 影子桩(同目录 .pyi,供 Pylance/pyright 解析 GAME_* 配置字段类型;汇总见 ${CONFIG_TYPEDICT_STUB_FILE_NAME})`
+      `已为 ${written.join('、')} 导出配置 TypedDict 影子桩(托管目录 .pyi,供 Pylance/pyright 解析 GAME_* 配置字段类型;汇总见 ${CONFIG_TYPEDICT_STUB_FILE_NAME})`
     );
   }
   return written;

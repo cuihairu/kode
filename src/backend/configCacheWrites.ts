@@ -1,7 +1,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { renderTypedDictClass, type ConfigTypedDict } from './configTypedDict';
 import {
-  assignmentParts, childByName, childrenByName, expressionChildrenOf,
+  argParts, assignmentParts, childByName, childrenByName, expressionChildrenOf,
   lineOfNode, splitMember, stringLiteralText, type ExprAstContext
 } from './typeExpressionAst';
 
@@ -32,7 +32,7 @@ interface Cache {
 
 function union(types: Set<string>): string {
   if (!types.size || types.has('Any')) { return 'Any'; }
-  return types.size === 1 ? [...types][0] : 'Union[' + [...types].join(', ') + ']';
+  return types.size === 1 ? [...types][0] : 'Union[' + [...types].sort().join(', ') + ']';
 }
 
 // Infer module-owned dictionaries: empty bindings filled by write sites, and —
@@ -43,7 +43,14 @@ export function inferCacheWrites(
   ctx: ExprAstContext,
   file: string,
   tables: Map<string, Table>,
-  options: { seedLiterals?: boolean } = {}
+  options: {
+    seedLiterals?: boolean;
+    previous?: ReadonlyMap<string, Table>;
+    foreign?: ReadonlySet<string>;
+    incoming?: ReadonlyMap<string, Table[]>;
+    parameters?: ReadonlyMap<number, string>;
+    returns?: ReadonlyMap<string, string>;
+  } = {}
 ) {
   const text = (n: SyntaxNode) => ctx.source.slice(n.from, n.to);
   const caches = new Map<string, Cache>();
@@ -84,35 +91,83 @@ export function inferCacheWrites(
       }
     });
   }
-  if (!caches.size) { return { edits, classes }; }
+  const outgoing = new Map<string, Table>();
+  for (const name of options.foreign ?? []) {
+    if (!caches.has(name)) {
+      caches.set(name, { declaration: ctx.parsed.root, fields: new Map(), keys: new Set(),
+        values: new Set(), rows: [], statements: [], unsafe: false });
+    }
+  }
+  const unresolved: string[] = [];
+  if (!caches.size) { return { edits, classes, unresolved, outgoing }; }
+  const inputs = new Map([...(options.previous ?? []), ...tables]);
 
   const field = (cache: Cache, name: string, type: string) => {
     const types = cache.fields.get(name) ?? new Set<string>();
     types.add(type);
     cache.fields.set(name, types);
   };
-  const rows = new Map([...tables.values()].map(t => [t.row, t.record]));
+  const rows = new Map<string, ConfigTypedDict>();
+  for (const t of inputs.values()) {
+    if (!rows.has(t.row) || t.record.fields.length) { rows.set(t.row, t.record); }
+  }
   type Env = Map<string, string>;
+  const containers = new Map<string, Table>();
+  for (const table of inputs.values()) {
+    if (table.record.kind === 'table') {
+      containers.set('dict[' + (table.record.keyType ?? 'int') + ', ' + table.row + ']', table);
+    }
+  }
+  function tableOf(name: string, env: Env) {
+    if (name.includes('.') && env.has(name.split('.')[0])) { return; }
+    return env.has(name) ? containers.get(env.get(name)!) : inputs.get(name);
+  }
+  const alternatives = new Map<string, string[]>();
+  const literals = new Map<string, { node: SyntaxNode; env: Env }>();
+  function fieldType(base: string, key: SyntaxNode, env: Env) {
+    const record = tableOf(base, env)?.record ?? rows.get(env.get(base) ?? '');
+    return record?.fields.find(f => f.name === stringLiteralText(ctx, key))?.type;
+  }
   function infer(n: SyntaxNode, env: Env): string {
     const raw = text(n);
-    if (n.name === 'VariableName') { return env.get(raw) ?? 'Any'; }
+    if (n.name === 'CallExpression' && n.firstChild && !env.has(text(n.firstChild))) {
+      const result = options.returns?.get(text(n.firstChild));
+      if (result) { return result; }
+    }
+    const source = tableOf(raw, env);
+    if (source?.record.kind === 'table') { return 'dict[' + (source.record.keyType ?? 'int') + ', ' + source.row + ']'; }
+    if (n.name === 'VariableName') {
+      const type = env.get(raw) ?? 'Any';
+      return literals.has(type) || alternatives.has(type) ? 'Any' : type;
+    }
     if (n.name === 'Number') { return /[.eE]/.test(raw) ? 'float' : 'int'; }
     if (n.name === 'Boolean') { return 'bool'; }
     if (n.name === 'String') { return 'str'; }
     if (n.name === 'None') { return 'None'; }
     if (n.name === 'CallExpression' && /^(int|str|bool|float)\(/.test(raw)) { return raw.split('(')[0]; }
+    if (n.name === 'CallExpression' && n.firstChild) {
+      const { base, prop } = splitMember(ctx, n.firstChild);
+      const args = childByName(n, 'ArgList');
+      const values = args ? argParts(args) : [];
+      if (base && prop === 'get' && values.length) {
+        const table = tableOf(text(base), env);
+        const type = table?.record.kind === 'table' ? table.row : fieldType(text(base), values[0], env);
+        if (!type) { return 'Any'; }
+        const value = type.replace(/^NotRequired\[(.*)\]$/, '$1');
+        if (table?.record.kind !== 'table' && type === value) { return value; }
+        return values[1] ? union(new Set([value, infer(values[1], env)])) : 'Optional[' + value + ']';
+      }
+    }
     if (n.name === 'ArrayExpression') {
       return 'list[' + union(new Set(expressionChildrenOf(n).map(v => infer(v, env)))) + ']';
     }
     const sub = childByName(n, 'Subscript');
     if (sub && n.firstChild) {
       const base = text(n.firstChild);
-      const table = tables.get(base);
+      const table = tableOf(base, env);
       if (table?.record.kind === 'table') { return table.row; }
       const key = expressionChildrenOf(sub)[0];
-      const record = table?.record ?? rows.get(env.get(base) ?? '');
-      return record?.fields.find(f => key && f.name === stringLiteralText(ctx, key))
-        ?.type.replace(/^NotRequired\[(.*)\]$/, '$1') ?? 'Any';
+      return key ? fieldType(base, key, env)?.replace(/^NotRequired\[(.*)\]$/, '$1') ?? 'Any' : 'Any';
     }
     return 'Any';
   }
@@ -129,14 +184,28 @@ export function inferCacheWrites(
     if (!cache.keys.size && cache.fields.size && cache.seed?.kind !== 'table') { cache.unsafe = true; }
     let keyType = infer(key, env);
     if (keyType === 'Any' && rhs.firstChild) {
-      const source = tables.get(text(rhs.firstChild));
+      const source = tableOf(text(rhs.firstChild), env);
       const sub = childByName(rhs, 'Subscript');
       const args = sub && expressionChildrenOf(sub);
       if (source?.record.kind === 'table' && args?.length === 1 && text(args[0]) === text(key)) {
         keyType = source.record.keyType ?? 'int';
       }
     }
+    // A forward reference to another cache has no evidence on the first
+    // round. Do not turn that absence into an explicit Any in a seeded cycle.
+    if (rhs.firstChild && childByName(rhs, 'Subscript') && caches.has(text(rhs.firstChild))
+        && !inputs.has(text(rhs.firstChild)) && !env.has(text(rhs.firstChild))) { return; }
     cache.keys.add(keyType);
+    const id = env.get(text(rhs)) ?? '';
+    const variants = alternatives.get(id);
+    if (variants) {
+      for (const variant of variants) {
+        write(cache, key, rhs, new Map(env).set(text(rhs), variant));
+      }
+      return;
+    }
+    const local = literals.get(id);
+    if (local) { rhs = local.node; env = local.env; }
     if (rhs.name !== 'DictionaryExpression') {
       cache.values.add(infer(rhs, env));
       return;
@@ -159,18 +228,39 @@ export function inferCacheWrites(
       const params = childByName(node, 'ParamList');
       for (const p of params ? childrenByName(params, 'VariableName') : []) {
         const annotation = p.nextSibling?.name === 'TypeDef' ? text(p.nextSibling).slice(1).trim() : '';
-        env.set(text(p), /^(int|str|bool|float)$/.test(annotation) ? annotation : 'Any');
+        if (!['(', ',', '*', '**'].includes(p.prevSibling?.name ?? '')) { continue; }
+        env.set(text(p), annotation || options.parameters?.get(p.from) || 'Any');
       }
+    }
+    if (node.name === 'IfStatement') {
+      const paths: Env[] = [];
+      for (const body of childrenByName(node, 'Body')) {
+        const branch = new Map(env);
+        visit(body, branch);
+        paths.push(branch);
+      }
+      if (!childByName(node, 'else')) { paths.push(new Map(env)); }
+      for (const name of new Set(paths.flatMap(branch => [...branch.keys()]))) {
+        const types = new Set(paths.map(branch => branch.get(name) ?? 'Any'));
+        if (types.size > 1 && [...types].every(type => literals.has(type))) {
+          const id = '#' + node.from + ':' + name;
+          alternatives.set(id, [...types]);
+          env.set(name, id);
+        } else {
+          env.set(name, union(new Set([...types].map(type => types.size > 1 && literals.has(type) ? 'Any' : type))));
+        }
+      }
+      return;
     }
     if (node.name === 'ForStatement') {
       env = new Map(env);
       const source = childByName(node, 'in')?.nextSibling;
-      const iter = source && /^([\w.]+)\.(items|values)\(\)$/.exec(text(source));
-      const table = iter && tables.get(iter[1]);
-      const vars = childrenByName(node, 'VariableName');
-      if (table && vars.length === (iter[2] === 'items' ? 2 : 1)) {
+      const iter = source && /^([\w.]+)\.(items|values|keys)\(\)$/.exec(text(source));
+      const table = source && tableOf(iter ? iter[1] : text(source), env);
+      const vars = childrenByName(node, 'VariableName').filter(v => source && v.from < source.from);
+      if (table && vars.length === (iter?.[2] === 'items' ? 2 : 1)) {
         env.set(text(vars[0]), table.record.keyType ?? 'int');
-        env.set(text(vars[vars.length - 1]), table.row);
+        if (iter && iter[2] !== 'keys') { env.set(text(vars[vars.length - 1]), table.row); }
       } else {
         for (const v of vars) { env.set(text(v), 'Any'); }
       }
@@ -183,6 +273,10 @@ export function inferCacheWrites(
         const cache = caches.get(name);
         if (cache && node.parent?.name === 'Script') {
           if (node.from !== cache.declaration.from) { cache.unsafe = true; }
+        } else if (assignment.rhs.name === 'DictionaryExpression') {
+          const id = '#' + assignment.rhs.from;
+          literals.set(id, { node: assignment.rhs, env: new Map(env) });
+          env.set(name, id);
         } else { env.set(name, infer(assignment.rhs, env)); }
       }
       const sub = childByName(target, 'Subscript');
@@ -216,6 +310,19 @@ export function inferCacheWrites(
     }
     if (node.name === 'CallExpression' && node.firstChild?.name === 'MemberExpression') {
       const { base, prop } = splitMember(ctx, node.firstChild);
+      if (prop === 'append' && base?.name === 'CallExpression' && base.firstChild) {
+        const inner = splitMember(ctx, base.firstChild);
+        const owner = inner.base && text(inner.base);
+        const group = owner && !env.has(owner) && caches.get(owner);
+        const args = childByName(base, 'ArgList');
+        const outer = childByName(node, 'ArgList');
+        const parts = args ? argParts(args) : [];
+        const value = outer && argParts(outer)[0];
+        if (group && inner.prop === 'setdefault' && value && parts.length === 2 && /^\[\s*\]$/.test(text(parts[1]))) {
+          group.keys.add(infer(parts[0], env));
+          group.values.add('list[' + infer(value, env) + ']');
+        }
+      }
       const cache = base && !env.has(text(base)) && caches.get(text(base));
       if (cache && prop === 'update') {
         if (node.parent?.name === 'ExpressionStatement' && node.parent.parent?.name === 'Script') {
@@ -223,6 +330,12 @@ export function inferCacheWrites(
         }
         const args = childByName(node, 'ArgList');
         const dict = args && expressionChildrenOf(args)[0];
+        const source = dict && tableOf(text(dict), env);
+        if (source?.record.kind === 'table') {
+          cache.keys.add(source.record.keyType ?? 'int');
+          cache.values.add(source.row);
+          return;
+        }
         if (dict?.name !== 'DictionaryExpression') { cache.unsafe = true; return; }
         const parts = expressionChildrenOf(dict);
         for (let i = 0; i < parts.length; i += 2) {
@@ -233,12 +346,37 @@ export function inferCacheWrites(
     }
     for (let child = node.firstChild; child; child = child.nextSibling) { visit(child, env); }
   }
+  for (const [name, writes] of options.incoming ?? []) {
+    const cache = caches.get(name);
+    if (!cache) { continue; }
+    for (const { record, row } of writes) {
+      if (record.kind === 'table') {
+        cache.keys.add(record.keyType ?? 'Any');
+        if (!record.fields.length) { cache.values.add(row); }
+        else {
+          cache.rows.push(new Set(record.fields.filter(f => !f.type.startsWith('NotRequired[')).map(f => f.name)));
+        }
+      }
+      for (const f of record.fields) { field(cache, f.name, f.type.replace(/^NotRequired\[(.*)\]$/, '$1')); }
+    }
+  }
   visit(ctx.parsed.root, new Map());
   for (const [sourceVar, c] of caches) {
-    if (c.unsafe || (!c.fields.size && !c.values.size) || (c.rows.length && c.values.size)) { continue; }
+    if (c.unsafe || (c.fields.size && c.values.size)) {
+      unresolved.push(sourceVar + '(conflict)');
+      continue;
+    }
+    if (!c.fields.size && !c.values.size) {
+      if (!options.foreign?.has(sourceVar)) { unresolved.push(sourceVar + '(no-write)'); }
+      continue;
+    }
     const row = c.seed ? c.seed.name : (c.values.size ? union(c.values) : '_KodeCache_' + sourceVar);
     const keyType = c.seed?.keyType ?? union(c.keys);
     const table = c.seed ? c.seed.kind === 'table' : c.keys.size > 0;
+    if (table && keyType === 'Any') { unresolved.push(sourceVar + '(unknown-key)'); }
+    if (/\bAny\b/.test(row) || [...c.fields.values()].some(types => types.has('Any'))) {
+      unresolved.push(sourceVar + '(unknown-value)');
+    }
     const record: ConfigTypedDict = {
       file, sourceVar, name: row, line: lineOfNode(ctx, c.declaration),
       kind: table ? 'table' : 'scalar', keyType,
@@ -255,11 +393,18 @@ export function inferCacheWrites(
       }),
       ...(c.seed?.nested ? { nested: c.seed.nested } : {})
     };
+    if (c.rows.length > 1) {
+      record.fields.sort((a, b) => a.name < b.name ? -1 : a.name === b.name ? 0 : 1);
+    }
+    if (options.foreign?.has(sourceVar)) {
+      outgoing.set(sourceVar, { record, row });
+      continue;
+    }
     if (!c.values.size || c.seed) { classes.push(...renderTypedDictClass(record), ''); }
     tables.set(sourceVar, { record, row });
     const type = table ? 'dict[' + keyType + ', ' + row + ']' : row;
     edits.push({ from: c.declaration.from, to: c.declaration.to, value: sourceVar + ': ' + type });
     for (const { from, to } of c.statements) { edits.push({ from, to, value: '' }); }
   }
-  return { edits, classes };
+  return { edits, classes, unresolved, outgoing };
 }

@@ -838,10 +838,15 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const configSourceDiscovery = new ConfigSourceDiscovery();
     let index: ConfigDataIndex | undefined;
     let schema: readonly ConfigSchemaEntry[] = [];
+    let editVersion = 0;
     const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): Promise<void> => {
       const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
       const sources = partitionConfigSources(root, configSourceDiscovery.snapshot().sources, folders);
-      return exportConfigTypedDictStubs(undefined, { silent: true, sources, settings }).then(() => undefined);
+      const version = generation;
+      const edit = editVersion;
+      return exportConfigTypedDictStubs(undefined, {
+        silent: true, sources, settings, cancelled: () => disposed || generation !== version || edit !== editVersion
+      }).then(() => undefined);
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     const watchScope = new ConfigSourceWatchScope<vscode.Disposable>();
@@ -900,6 +905,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       if (kind === 'change' && changes.get(key)?.deleted) {
         return false;
       }
+      editVersion += 1;
       changes.set(key, { uri, deleted: kind === 'delete' });
       scheduleUpdate();
       return true;
@@ -1052,6 +1058,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           publishFindings(root, index.update([...snapshot.sources]));
           schema = index.schema;
           await exportConfigSnapshot(root, settings);
+          if (disposed || current !== generation || changes.size) { return; }
           baseInputReadiness.publish(root, hasLayout && scanFiles.length > 0
             ? { status: 'ready', version: current, snapshot }
             : { status: 'no-config', version: current });
@@ -1078,6 +1085,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           const settings = readConfigDataSettings();
           await exportConfigSnapshot(root, settings);
         }
+        if (disposed || current !== generation || changes.size) { return; }
         baseInputReadiness.publish(root, update.snapshot.sources.length > 0
           ? { status: 'ready', version: current, snapshot: update.snapshot }
           : { status: 'no-config', version: current });

@@ -175,6 +175,7 @@ export function matchesConfigSource(globs: readonly string[], file: string): boo
   const normalized = file.replace(/\\/g, '/');
   const defaults = CONFIG_DATA_SETTINGS_DEFAULT.configDirGlobs;
   const bundled = globs.length === defaults.length && globs.every((g, i) => g === defaults[i]);
+  if (bundled && normalized.startsWith('data/config/')) { return true; }
   return globs.some(glob => globToRegExp((bundled ? '**/' : '') + glob.replace(/\\/g, '/')).test(normalized));
 }
 

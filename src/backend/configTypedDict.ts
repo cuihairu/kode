@@ -455,7 +455,7 @@ function bracketDelta(line: string): number {
 
 /**
  * Re-export an import statement so a consumer's `from mod import <name>`
- * resolves through the shadow stub: `import a.b` → `import a.b as a.b`,
+ * resolves through the shadow stub: `import a` → `import a as a`,
  * `from x import a, b as c` → `from x import a as a, b as c` (pyright requires
  * the `as` form inside a `.pyi` — a bare `from x import y` is NOT re-exported,
  * verified under pyright 1.1.414). Returns null for shapes this transformer
@@ -498,8 +498,8 @@ function importReExportLine(statement: string): string | null {
       if (!parsed) {
         return null;
       }
-      // already aliased (`import a.b as c`) keeps its own alias; bare gains one
-      reExports.push(parsed[2] ? name : `${parsed[1]} as ${parsed[1]}`);
+      // Dotted imports bind the root module. Python aliases cannot contain dots.
+      reExports.push(parsed[2] || parsed[1].includes('.') ? name : `${parsed[1]} as ${parsed[1]}`);
     }
     return `${plain[1]}import ${reExports.join(', ')}`;
   }

@@ -21,6 +21,7 @@ import {
   exportConfigTypedDictStubs
 } from '../src/exportConfigTypedDictStubs';
 import { CONFIG_DATA_SETTINGS_DEFAULT, type ConfigSourceInput } from '../src/configDataMutation';
+import { getIndexLogRecentLines, clearIndexLogRecentLines } from '../src/backend/indexLog';
 import { signedShadow } from '../src/backend/configShadowOwnership';
 import {
   configurationOverrides,
@@ -366,10 +367,83 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
     expect(stub).toContain('def consume(row: _Kode_GameTables_Item) -> None: ...');
     expect(stub).not.toContain('class _KodeParam_consume_row');
     // all call sites contribute: conflicting scalar args become a Union
-    expect(stub).toMatch(/def flexible\(value: Union\[(?:int, str|str, int)\]\) -> Any: \.\.\./);
+    expect(stub).toMatch(/def flexible\(value: Union\[(int, str|str, int)\]\) -> Union\[\1\]: \.\.\./);
     // module-call return resolution still uses the derived callee signature
     expect(stub).toMatch(/def caller\(\) -> _Kode_GameTables_Item: \.\.\./);
   });
+  const indirect = [
+    'import data.config.GameTables as gt',
+    'BY_ID = {}', 'BY_TITLE = {}', 'PRICE = {}', 'GROUPS = {}', 'COPIED = {}',
+    'def save(key, item):',
+    '    BY_ID[key] = item',
+    'def rebuild():',
+    '    source = gt.GAME_ITEMS',
+    '    COPIED.update(source)',
+    '    for k in source:',
+    '        row = source[k]',
+    '        save(k, row)',
+    '        title = row.get("name", "")',
+    '        entry = {"id": k, "price": row["price"]}',
+    '        BY_TITLE[title] = entry',
+    '        PRICE[k] = row.get("price", 0)',
+    '        GROUPS.setdefault(row["quality"], []).append(row)',
+    'def find(key): return BY_ID[key]',
+    'def by_title(title): return BY_TITLE[title]',
+    'def group(quality): return GROUPS[quality]'
+  ].join('\n');
+  it.each(['scripts/', '', 'server_assets/scripts/'])('tracks indirect demo index writes under %sdata/config', async prefix => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const dir = prefix + 'data/config/';
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+      { file: dir + '__init__.py', text: indirect },
+      { file: dir + 'GameTables.py', text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+    ] });
+    const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+    expect(stub).toContain('BY_ID: dict[int, gt.Item]');
+    expect(stub).toContain('COPIED: dict[int, gt.Item]');
+    expect(stub).toContain('PRICE: dict[int, int]');
+    expect(stub).toContain('GROUPS: dict[int, list[gt.Item]]');
+    expect(stub).toContain('BY_TITLE: dict[str, _KodeCache_BY_TITLE]');
+    expect(stub).toContain('class _KodeCache_BY_TITLE(TypedDict):\n    id: int\n    price: int');
+    expect(stub).toContain('def save(key: int, item: gt.Item) -> None: ...');
+    expect(stub).toContain('def group(quality: int) -> list[gt.Item]: ...');
+    expect(stub).not.toContain('Any, Any');
+  });
+  it('keeps a dotted module import valid and uses its row for cache writes', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const text = 'import data.config.GameTables\nINDEX = {}\ndef load():\n' +
+      '    for row in data.config.GameTables.GAME_ITEMS.values():\n        INDEX[row["name"]] = row\n';
+    await exportConfigTypedDictStubs(deps, { silent: true, sources: () => [
+      { file: 'scripts/data/config/__init__.py', text },
+      { file: CONFIG_FILE, text: readFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), 'utf8') }
+    ] });
+    const stub = writes.find(w => w.path.endsWith('/config/__init__.pyi'))?.content;
+    expect(stub).toContain('import data.config.GameTables\n');
+    expect(stub).toContain('INDEX: dict[str, data.config.GameTables.Item]');
+  });
+  it('only publishes the latest save and reports unresolved identifiers without source data', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const { deps, writes } = makeDeps();
+    const file = 'scripts/data/config/__init__.py';
+    const send = (text: string) => exportConfigTypedDictStubs(deps, { silent: true, sources: () => [{file,text}] });
+    await Promise.all([send('INDEX = {}\nINDEX[1] = "stale"'),send('INDEX = {}\nINDEX[1] = 42')]);
+    const packages = writes.filter(w => w.path.endsWith('/config/__init__.pyi'));
+    expect(packages).toHaveLength(2);
+    expect(packages.every(w => w.content.includes('INDEX: dict[int, int]'))).toBe(true);
+    clearIndexLogRecentLines();
+    const code = 'MISS = {}\nMIX = {}\nBAD = {}\ndef put(k,v):\n    MIX["sensitive"] = 1\n    MIX[1] = 1\n    BAD[k] = v';
+    await send(code);
+    await send(code);
+    const logs = getIndexLogRecentLines().filter(line => line.includes('Config caches unresolved'));
+    expect(logs).toHaveLength(1);
+    for (const token of [file, 'MISS(no-write)', 'MIX(conflict)', 'BAD(unknown-key)', 'BAD(unknown-value)']) {
+      expect(logs[0]).toContain(token);
+    }
+    expect(logs[0]).not.toMatch(/sensitive|def put/);
+  });
+
   it.runIf(process.env.KODE_TEST_PYREFLY)('checks demo package lookups with Pyrefly', async () => {
     const root = mkdtempSync(join(tmpdir(), 'kode-package-'));
     try {
@@ -377,7 +451,7 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
       mkdirSync(dir, { recursive: true });
       const file = 'scripts/data/config/__init__.py';
       const text = readFileSync(join(DEMO_ASSETS_ROOT, 'scripts/common/mall.py'), 'utf8') +
-        '\nfrom .GameTables import GAME_ITEMS\ndef lookup(key): return GAME_ITEMS[key]\n' + cacheSource;
+        '\nfrom .GameTables import GAME_ITEMS\ndef lookup(key): return GAME_ITEMS[key]\n' + cacheSource + '\n' + indirect.replace('import data.config.', 'import config.');
       writeFileSync(join(root, file), text);
       copyFileSync(join(DEMO_ASSETS_ROOT, CONFIG_FILE), join(root, CONFIG_FILE));
       stubWorkspace.workspaceFolders = [folder(root)];
@@ -394,16 +468,24 @@ describe('exportConfigTypedDictStubs(装配层)', () => {
         'valid: str = cached(1)["title"]',
         'bad: str = cached(1)["price"]',
         'cached("bad")',
-        'bad_flag: str = FLAGS.get("loaded", False)'
+        'bad_flag: str = FLAGS.get("loaded", False)',
+        'from config import find, by_title, group, PRICE',
+        'good_id: int = by_title("ore")["id"]',
+        'good_name: str = group(1)[0]["name"]',
+        'bad_name: int = find(1)["name"]',
+        'bad_field = by_title("ore")["missing"]',
+        'bad_key = PRICE["ore"]',
+        'bad_group: str = group(1)[0]["price"]'
       ].join('\n'));
       const result = spawnSync(process.env.KODE_TEST_PYREFLY!, ['check', '--preset', 'default', '--python-version', '3.7',
-        '--search-path', 'scripts/data', 'use.py', 'scripts/data/config/__init__.pyi', 'scripts/data/config/GameTables.pyi'],
+        '--search-path', '.kbengine/stubs/_shared/scripts/data', 'use.py',
+        '.kbengine/stubs/_shared/scripts/data/config/__init__.pyi', '.kbengine/stubs/_shared/scripts/data/config/GameTables.pyi'],
       { cwd: root, encoding: 'utf8', timeout: 20000 });
       const output = result.stdout + result.stderr;
       expect(output).toMatch(/use.py:4:/);
       expect(output).toMatch(/use.py:5:/);
-      for (const line of [8, 9, 10]) { expect(output).toContain('use.py:' + line + ':'); }
-      expect(output).not.toMatch(/(?:\.pyi:\d+:|use.py:[12367]:)/);
+      for (const line of [8, 9, 10, 14, 15, 16, 17]) { expect(output).toContain('use.py:' + line + ':'); }
+      expect(output).not.toMatch(/(?:\.pyi:\d+:|use.py:(?:[12367]|11|12|13):)/);
     } finally {
       stubWorkspace.workspaceFolders = [];
       rmSync(root, { recursive: true, force: true });
