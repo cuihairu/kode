@@ -347,6 +347,23 @@ export function planResume(
 const yieldToHost = (): Promise<void> => new Promise<void>(resolve => setImmediate(resolve));
 
 /**
+ * Host-turn seam for the async resume paths, overridable by tests (SCAN-RESUME-004).
+ * The cooperative yield is the face that keeps the extension host's event loop alive
+ * while a checkpoint drains, and it is the face that regressed before (2026-12-25
+ * watchdog incident). A test cannot pin it from the outside -- the real-async chunk
+ * read already yields through the poll phase, so an observable "the loop stayed live"
+ * assertion stays green even with the explicit yield deleted (verified: mutation
+ * testing kept every such assertion green). The seam makes the turn count observable.
+ */
+let hostTurnSeam: () => Promise<void> = yieldToHost;
+
+/** Test-only: replace the cooperative yield used by the async resume paths.
+ *  Pass null to restore the real setImmediate yield. Not part of the runtime API. */
+export function setScanProgressYieldForTests(turn: (() => Promise<void>) | null): void {
+  hostTurnSeam = turn ?? yieldToHost;
+}
+
+/**
  * Async resume read (SCAN-RESUME-002): identical gates and all-or-null validation
  * to readScanProgress, but the per-chunk read+JSON.parse loop yields to the host
  * every `yieldEveryChunks` chunks. The checkpoint payload holds the serialized
@@ -392,7 +409,7 @@ export async function readScanProgressAsync(
     }
     entries.push(...chunk);
     if ((i + 1) % yieldEveryChunks === 0) {
-      await yieldToHost();
+      await hostTurnSeam();
     }
   }
   return { meta, entries };
@@ -439,7 +456,7 @@ export async function planResumeAsync(
         scan.push(probe.file);
       }
     }
-    await yieldToHost();
+    await hostTurnSeam();
   }
   return { adopt, scan };
 }

@@ -31,6 +31,7 @@ import {
   SCAN_PROGRESS_SCHEMA_VERSION,
   ScanProgressController,
   serializeParsedPythonFile,
+  setScanProgressYieldForTests,
   type ScanProgressEntry,
   type ScanProgressIo,
   type ScanProgressMetaFile
@@ -484,13 +485,22 @@ describe('SCAN-RESUME-002 async resume path (cooperative yields)', () => {
     }
   });
 
+  // The yield under test is setImmediate (check phase), so the probe has to be
+  // scheduled in that same phase. The previous probe was setTimeout(..., 0) (timers
+  // phase), which is NOT guaranteed to run: the loop's awaits resolve from the poll
+  // phase, and a timers callback registered while the loop is already past its timers
+  // turn only fires on the NEXT turn. The assertion therefore depended on whether the
+  // 0ms timeout had come due by the time the loop reached its first await -- a coin
+  // flip that passed on an idle box (the timeout is long overdue after the setup)
+  // and failed on a loaded CI runner. Measured over the real fixture: 229 failures
+  // out of 400 runs. Same-phase probe below: 0 out of 400.
   it('readScanProgressAsync yields to the host between chunk reads (event loop stays live)', async () => {
     const fixture = makeFixture();
     try {
       const dir = makeProgressDir();
       writeCheckpoint(dir, [makeEntries(fixture, 1, 8), makeEntries(fixture, 9, 20)]);
       let hostTurned = false;
-      const turn = setTimeout(() => { hostTurned = true; }, 0);
+      const turn = setImmediate(() => { hostTurned = true; });
       // yieldEveryChunks=1: one macrotask turn per chunk read; the checkpoint has
       // 2 chunks, so the scheduled host turn MUST run before the read completes
       await readScanProgressAsync(
@@ -499,8 +509,46 @@ describe('SCAN-RESUME-002 async resume path (cooperative yields)', () => {
         defaultScanProgressIo,
         1
       );
-      clearTimeout(turn);
+      clearImmediate(turn);
       expect(hostTurned).toBe(true);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  // The cooperative host turn itself (SCAN-RESUME-004). "The event loop stayed live" is
+  // not observable from outside the read: the real-async chunk read already yields
+  // through the poll phase, so deleting the explicit setImmediate leaves every
+  // loop-liveness assertion green (verified by mutation). The turn count is pinned
+  // through the host-turn seam instead: yieldEveryChunks=1 over a 2-chunk checkpoint
+  // must take exactly 2 host turns, and the default (4) must take none for 2 chunks.
+  it('readScanProgressAsync takes one host turn per yieldEveryChunks boundary', async () => {
+    const fixture = makeFixture();
+    try {
+      const dir = makeProgressDir();
+      writeCheckpoint(dir, [makeEntries(fixture, 1, 8), makeEntries(fixture, 9, 20)]);
+      let turns = 0;
+      setScanProgressYieldForTests(async () => { turns += 1; });
+      try {
+        await readScanProgressAsync(
+          dir,
+          { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' },
+          defaultScanProgressIo,
+          1
+        );
+        expect(turns).toBe(2);
+
+        turns = 0;
+        await readScanProgressAsync(
+          dir,
+          { schemaVersion: SCAN_PROGRESS_SCHEMA_VERSION, kodeVersion: 'test' },
+          defaultScanProgressIo,
+          4
+        );
+        expect(turns).toBe(0);
+      } finally {
+        setScanProgressYieldForTests(null);
+      }
     } finally {
       fixture.cleanup();
     }
