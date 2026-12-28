@@ -1,3 +1,4 @@
+import { ENTITY_TYPE_ARG_APIS } from './entityTypeArgApis';
 // CREATE-SITE-001 (user order 2026-12-10): entity-creation call-site index face.
 //
 // `KBEngine.createEntity("Swim", ...)` (and the whole entityType-argument family —
@@ -49,17 +50,7 @@ import { normalizeFileIdentity } from './pathIdentity';
  * deleteEntityByDBID/lookUpEntityByDBID — the entityType-literal family after CREATE-SITE-001's
  * P0 extension, design doc system-call-index-coverage.md §3 P0: same literal→entity-definition
  * mapping, only the semantic action differs). */
-export const ENTITY_TYPE_ARG_APIS: readonly string[] = [
-  'createEntity',
-  'createEntityLocally',
-  'createEntityAnywhere',
-  'createEntityRemotely',
-  'createEntityFromDBID',
-  'createEntityAnywhereFromDBID',
-  'createEntityRemotelyFromDBID',
-  'deleteEntityByDBID',
-  'lookUpEntityByDBID'
-];
+export { ENTITY_TYPE_ARG_APIS };
 
 const CREATION_CALL_PATTERN = new RegExp(
   `\\bKBEngine\\.(${ENTITY_TYPE_ARG_APIS.join('|')})\\s*\\(`,

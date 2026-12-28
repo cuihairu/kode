@@ -47,28 +47,17 @@
  *   shadow `.pyi` is inert: nothing imports a module that no longer exists.
  */
 import { isGeneratedConfigShadow, signedShadow } from './backend/configShadowOwnership';
-import { solveConfigFlow, type ConfigFlowSnapshot } from './backend/configFlow';
+import { runProjection, clearProjection } from './backend/configProjectionHost';
+import type { ProjectionStats } from './backend/configProjection';
+export { buildConfigShadowStubTargets, buildConfigTypedDictStubContent,
+  type ConfigShadowStubTarget, type ConfigTypedDictStubPlan } from './backend/configProjection';
 import { indexLog } from './backend/indexLog';
 import { applyConfigShadowAnnotations } from './backend/configFunctionStubs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import {
-  collectShadowPyiSources,
-  collectConfigTypedDicts,
-  renderConfigTypedDictPyi,
-  fileToImportModule,
-  type ConfigShadowPyiPlan,
-  type ConfigTypedDict
-} from './backend/configTypedDict';
 import type { ConfigSourceInput, ConfigDataSettings } from './configDataMutation';
 import { readConfigGetChainSchemas } from './exportConfigGetChainStubs';
 import { parseConfigGetChainDeclarations } from './backend/configGetChainStubs';
-import {
-  applyMergedConfigSchemas,
-  configTypedDictSchema,
-  declaredConfigSchema,
-  mergeConfigSchemas
-} from './backend/configSchema';
 import {
  fileSystemStubExportDeps,
  readManagedDirSetting,
@@ -128,57 +117,6 @@ export function configTypedDictStubFilePath(resolvedDir: string): string {
   return joinPath(resolvedDir, CONFIG_TYPEDICT_STUB_FILE_NAME);
 }
 
-/**
- * One planned shadow stub for a config-directory source: target path on disk
- * plus the `.pyi` text. Pure: no IO; the assembly layer decides landing +
- * write discipline.
- */
-export type ConfigShadowStubTarget = ConfigShadowPyiPlan;
-
-/**
- * Build the per-source shadow-stub plans for the given sources (pure: no IO).
- * One plan per config-directory source that yielded TypedDicts; sources with no
- * emittable binding get no plan (no file). A root `__main__.py` source is
- * skipped — nothing can `from __main__ import …` from another file, so a
- * re-export line there could only name a module that does not exist.
- */
-export function buildConfigShadowStubTargets(
-  sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings,
-  records?: readonly ConfigTypedDict[]
-): ConfigShadowStubTarget[] {
-  return collectShadowPyiSources(sources, settings, records).filter(
-    target => fileToImportModule(target.stubFile) !== '__main__'
-  );
-}
-
-export interface ConfigTypedDictStubPlan {
-  /** Merged summary module text under the stub dir; null when nothing is emittable. */
-  content: string | null;
-  typedDicts: ConfigTypedDict[];
-}
-
-/**
- * Build the merged summary `.pyi` module text for the config dict literals
- * collected from the given sources (pure: no IO). Returns null content when
- * nothing is emittable. The merged face is a summary only — consumers get
- * their types from the managed per-module shadow stubs (see file header).
- */
-export function buildConfigTypedDictStubContent(
-  sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings,
-  declarations: Parameters<typeof declaredConfigSchema>[0] = []
-): ConfigTypedDictStubPlan {
-  const literalTypedDicts = collectConfigTypedDicts(sources, settings);
-  const schemas = mergeConfigSchemas(configTypedDictSchema(literalTypedDicts), declaredConfigSchema(declarations));
-  const typedDicts = applyMergedConfigSchemas(literalTypedDicts, schemas);
-  if (typedDicts.length === 0) {
-    return { content: null, typedDicts: [] };
-  }
-  return { content: renderConfigTypedDictPyi(typedDicts), typedDicts };
-}
-
-const flowStates = new Map<string, ConfigFlowSnapshot>();
 const generation = new Map<string, symbol>();
 const lastWarning = new Map<string, string>();
 
@@ -190,7 +128,7 @@ export async function exportConfigTypedDictStubs(
     sources?: (workspaceRoot: string) => readonly ConfigSourceInput[];
     settings?: ConfigDataSettings;
     cancelled?: () => boolean;
-    onFlow?: (snapshot: ConfigFlowSnapshot) => void;
+    onFlow?: (snapshot: ProjectionStats) => void;
   } = {}
 ): Promise<string[]> {
   const enabled = vscode.workspace
@@ -212,7 +150,7 @@ export async function exportConfigTypedDictStubs(
   for (const root of generation.keys()) {
     if (!activeRoots.has(root)) {
       generation.delete(root);
-      flowStates.delete(root);
+      clearProjection(root);
       lastWarning.delete(root);
     }
   }
@@ -224,7 +162,7 @@ export async function exportConfigTypedDictStubs(
     const cancelled = () => version !== generation.get(root) || Boolean(options.cancelled?.());
     const sources = options.sources ? options.sources(folder.uri.fsPath) : [];
     if (sources.length === 0) {
-      flowStates.delete(root);
+      clearProjection(root);
       lastWarning.delete(root);
       continue;
     }
@@ -239,7 +177,6 @@ export async function exportConfigTypedDictStubs(
       mutationExclude: []
     };
     const declarations = parseConfigGetChainDeclarations(readConfigGetChainSchemas());
-    const plan = buildConfigTypedDictStubContent(sources, settings, declarations);
     const resolved = resolveStubDir(folder.uri.fsPath, {
       setting: readStubDirSetting(),
       managedDir: resolveManagedDirName(readManagedDirSetting()).name,
@@ -271,19 +208,9 @@ export async function exportConfigTypedDictStubs(
     if (sharedDir === null) {
       continue;
     }
-    const shadowTargets = buildConfigShadowStubTargets(sources, settings, plan.typedDicts);
-    // CFG-SHADOW-PYI-STUBPATH two-phase annotation: derive from the SOURCE
-    // text (write sites live in the bodies), apply to the pure projection.
-    const sourceTextByModule = new Map(sources.map(source => [source.file, source.text]));
-    const inputs = new Map<string, string>();
-    for (const target of shadowTargets) {
-      const file = target.stubFile.slice(0, -1);
-      const source = sourceTextByModule.get(file);
-      if (source !== undefined) { inputs.set(file, source); }
-    }
-    let snapshot: ConfigFlowSnapshot;
+    let plan;
     try {
-      snapshot = await solveConfigFlow(root, inputs, plan.typedDicts, flowStates.get(root), { cancelled });
+      plan = await runProjection({ root, sources, settings, declarations }, cancelled);
     } catch (err) {
       if (cancelled()) { continue; }
       const reason = err instanceof Error && err.message.startsWith('config-flow ')
@@ -293,7 +220,7 @@ export async function exportConfigTypedDictStubs(
       throw err;
     }
     if (cancelled()) { continue; }
-    flowStates.set(root, snapshot);
+    const { snapshot, shadowTargets } = plan;
     options.onFlow?.(snapshot);
     const annotationsByModule = snapshot.annotations;
     const warning = snapshot.issues.slice(0, 12).join(', ');

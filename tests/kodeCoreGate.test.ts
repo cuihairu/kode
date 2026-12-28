@@ -890,6 +890,13 @@ describe('runInRust 命令腿超时封顶 + 熔断(2026-11-24 真机病灶)', ()
     expect(captured).toEqual({ timeoutMs: 1234 });
   });
 
+  it('host-late deadlines still fail the request but do not trip the core circuit', async () => {
+    const { gate } = makeGate(async () => { throw Object.assign(timeoutError(), { hostTimerLate: true }); });
+    for (let i = 0; i < 3; i++) { expect((await gate.runInRust('$/kode/echo', {})).ok).toBe(false); }
+    expect(gate.commandCircuitState()).toMatchObject({ open: false, timeoutStreak: 0,
+      reason: expect.stringContaining('timer=host-late') });
+  });
+
   it('连续 3 次超时开闸:后续直通回落不再驱动 client,重启 Core 复位', async () => {
     const { gate, client } = makeGate(async () => { throw timeoutError(); });
     for (let i = 0; i < 3; i += 1) {

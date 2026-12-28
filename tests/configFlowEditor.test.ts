@@ -1,4 +1,6 @@
-import { it, expect } from 'vitest';
+import { build } from 'esbuild';
+import * as projection from '../src/backend/configProjectionHost';
+import { it, expect, vi } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,9 +64,13 @@ async function checkEditor(root: string, code: string) {
 
 it.runIf(binary)('checks demo managed stubs with real stubgen, hover and completion', async () => {
   const root = mkdtempSync(join(tmpdir(), 'kode-flow-'));
+  const workerPath = join(root, 'pythonParserWorker.js');
+  const worker = new projection.ProjectionHost(workerPath);
+  const dispatch = vi.spyOn(projection, 'runProjection').mockImplementation((job, cancelled) => worker.run(job, cancelled));
   const previous = workspace.workspaceFolders;
   const prior = configurationOverrides.get('kbengine');
   try {
+    await build({ entryPoints: ['src/pythonParserWorker.ts'], outfile: workerPath, bundle: true, platform: 'node', target: 'node18' });
     cpSync(join(DEMO_ASSETS_ROOT, 'scripts'), join(root, 'scripts'), { recursive: true });
     const dir = 'scripts/data/config/';
     writeFileSync(join(root, dir, '__init__.py'), init);
@@ -124,7 +130,10 @@ it.runIf(binary)('checks demo managed stubs with real stubgen, hover and complet
     for (const n of [5,6,7]) { expect(log).toContain('use.py:' + n + ':'); }
     expect(log).not.toMatch(/use.py:[1234]:|\.pyi:\d+:/);
     await checkEditor(root, code);
+    expect(dispatch).toHaveBeenCalled();
   } finally {
+    dispatch.mockRestore();
+    worker.dispose();
     workspace.workspaceFolders = previous;
     if (prior) { configurationOverrides.set('kbengine', prior); } else { configurationOverrides.delete('kbengine'); }
     rmSync(root, {recursive:true,force:true,maxRetries:3});

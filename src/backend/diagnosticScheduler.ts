@@ -1,3 +1,4 @@
+import { BackgroundPool, interactionActive, measureSync } from './hostResponsiveness';
 // Diagnostic task versioning and layered scheduling (PR6 A6-1/A6-2/A6-4):
 //
 // 1. Versioning: every diagnostic task carries a document version token. For
@@ -147,6 +148,7 @@ export class DiagnosticScheduler {
    *  pendingWorkload surface: inside the yield window the map side is empty,
    *  yet the residual gauge must still count unprocessed entries of the
    *  in-flight batch) */
+  private readonly backgroundDiagnostics = new BackgroundPool();
   private drainingCount = 0;
   /** IDE-DIA-008 per-URI release epoch: incremented by releaseDocument; also
    *  incremented when stateFor creates fresh state (reopen/re-request) — all
@@ -324,7 +326,7 @@ export class DiagnosticScheduler {
         if (index === batch.length - 1) {
           break;
         }
-        if (performance.now() - roundStart >= this.sliceMs) {
+        if (performance.now() - roundStart >= (interactionActive() ? Math.min(3, this.sliceMs) : this.sliceMs)) {
           await this.yieldFn();
           // Switch turned off inside the yield window: remaining entries are
           // not computed (re-enable triggers invalidateAll as the recompute
@@ -386,7 +388,7 @@ export class DiagnosticScheduler {
       this.stats.skippedCurrentVersion += 1;
       return;
     }
-    this.computeAndPublish(queued.document, queued.key, queued.version, queued.options);
+    this.computeAndPublish(queued.document, queued.key, queued.version, queued.options, true);
   }
 
   hasQueuedTasks(): boolean {
@@ -466,7 +468,8 @@ export class DiagnosticScheduler {
     document: DiagnosticTaskDocument,
     key: string,
     version: number | undefined,
-    options: DiagnosticTaskOptions<unknown>
+    options: DiagnosticTaskOptions<unknown>,
+    queued = false
   ): void {
     // IDE-DIA-008: capture the current release epoch — a document close during
     // the computation (or close-then-reopen) mismatches, and the late worker
@@ -488,7 +491,13 @@ export class DiagnosticScheduler {
       // phase, publish = publish guards + publish; the sync path uses the same
       // contract
       const startedAt = performance.now();
-      const computation = options.computeAsync().then(items => {
+      const work = queued ? this.backgroundDiagnostics.run(() => {
+        // A queued read may have gone stale while waiting for a slot.
+        if (!this.enabled || this.generation !== startedGeneration || this.epochs.get(key) !== releaseEpoch ||
+          (version !== undefined && versionOf(document) !== version)) { return Promise.resolve(null); }
+        return options.computeAsync!();
+      }) : options.computeAsync();
+      const computation = work.then(items => {
         this.pending.delete(computation);
         this.stats.computed += 1;
         const computeEnd = performance.now();
@@ -582,7 +591,7 @@ export class DiagnosticScheduler {
       return;
     }
     const startedAt = performance.now();
-    const items = options.compute!();
+    const items = measureSync('diagnosticScheduler.compute.' + options.layer, () => options.compute!());
     this.stats.computed += 1;
     const computeEnd = performance.now();
     const record = (

@@ -27,7 +27,7 @@
  * nodes (dotted paths / call argument groups) instead of regex-matching the
  * expression text; a shape the tree does not express stays an honest null.
  */
-import { ENTITY_TYPE_ARG_APIS } from './entityCreateCallSites';
+import { ENTITY_TYPE_ARG_APIS } from './entityTypeArgApis';
 import { nodeText } from './pythonAst';
 import {
   argParts,

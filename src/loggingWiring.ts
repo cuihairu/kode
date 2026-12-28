@@ -1,3 +1,5 @@
+import { monitorHost } from './backend/hostResponsiveness';
+import { indexLog } from './backend/indexLog';
 // KODE-ARCH-002: the extension.ts assembly module — log collector / viewer / LogHub and the language-service panel wiring.
 // Pure move: migrated out of activate line by line; the subscription push order inside the assembly function stays as it was.
 import * as vscode from 'vscode';
@@ -181,6 +183,7 @@ export function wireLogging(
   }));
   // IDE-MET-005/006: host event-loop lag and CPU/RSS sample as soon as they self-activate (the showSummary face)
   startEventLoopDelayMonitor();
+  context.subscriptions.push(monitorHost(line => indexLog('server', line)));
   startHostVitalsMonitor();
   context.subscriptions.push({
     dispose: () => {

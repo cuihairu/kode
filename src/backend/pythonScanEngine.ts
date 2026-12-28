@@ -1,3 +1,4 @@
+import { background } from './hostResponsiveness';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -330,7 +331,7 @@ export async function runScheduledScan(index: PythonClassIndex, scanGeneration: 
           }
           const unmarkReading = index.scheduler.markReading(batch);
           const results = await Promise.all(batch.map(file =>
-            index.loadFile(file, -1).then(committed => (committed ? file : null), () => null)))
+            background.run(async () => scanGeneration === index.scanGeneration && await index.loadFile(file, -1)).then(committed => (committed ? file : null), () => null)))
             .finally(unmarkReading);
           pyProgress.step(results.filter(file => file !== null).length);
           // SCAN-RESUME-001: this chunk's committed files land in the

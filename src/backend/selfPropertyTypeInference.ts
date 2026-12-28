@@ -41,7 +41,7 @@
  * scopes, dotted paths, call/member peels) instead of per-line regex. Word-shaped hover entries parse their word
  * through the same parser, so the whole chain evaluates real syntax nodes; unrecognized shapes stay honest nulls.
  */
-import { PYTHON_TYPE_STUB_FALLBACK } from '../pythonTypeStubs';
+import { PYTHON_TYPE_STUB_FALLBACK } from './pythonTypeFallback';
 import type { PythonSelfAccess } from './pythonLanguageUtils';
 import {
   matchEntityCreate,

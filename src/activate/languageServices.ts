@@ -1,3 +1,5 @@
+import { stopProjectionWorker } from '../backend/configProjectionHost';
+import { prioritizeInteraction, prioritizeDebugAttach } from '../backend/hostResponsiveness';
 // SRC-001 L2 abstraction layer (KODE-ARCH pure move, zero behavior change): language service activator of the composition root.
 // Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L2):
 // completion/signature help/hover/definition/references/rename/CodeLens/inlay/callHierarchy/
@@ -193,7 +195,15 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     },
     '<', ' ', '\t', '>', '/', ':', '.'
   );
-  context.subscriptions.push(completionProvider);
+  context.subscriptions.push(completionProvider, { dispose: stopProjectionWorker });
+  // resolveDebugConfiguration runs before command-variable substitution.
+  if (vscode.debug?.registerDebugConfigurationProvider) {
+    context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('debugpy', {
+      resolveDebugConfiguration(_folder, config) {
+        return prioritizeDebugAttach(config);
+      }
+    }));
+  }
 
   // Batch 159: mirror-chain jumps go through the custom reveal command uniformly (not vscode.open): showTextDocument
   // with selection followed by an explicit revealRange, forcing even already-open, already-located targets to scroll back —
@@ -253,6 +263,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
         position: vscode.Position,
         token: vscode.CancellationToken
       ) {
+        prioritizeInteraction();
         const operation = startLanguageServiceOperation('hover', {
           fileKind: document.languageId,
           documentVersion: document.version
@@ -326,6 +337,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     definitionNavigationSelector,
     {
       async provideDefinition(document: vscode.TextDocument, position: vscode.Position) {
+        prioritizeInteraction();
         const operation = startLanguageServiceOperation('definition', {
           fileKind: document.languageId,
           documentVersion: document.version
@@ -419,6 +431,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     { language: 'python', scheme: 'file' },
     {
       async provideDefinition(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken) {
+        prioritizeInteraction();
         const requestCancellation = createLinkedCancellationToken(token);
         const operation = startLanguageServiceOperation('definition', {
           fileKind: 'python',
@@ -1041,6 +1054,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
         position: vscode.Position,
         token: vscode.CancellationToken
       ) {
+        prioritizeInteraction();
         const operation = startLanguageServiceOperation('definition', {
           fileKind: 'alias',
           documentVersion: document.version

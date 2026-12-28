@@ -90,7 +90,8 @@ export const PYTHON_BUILTIN_TYPE_ANNOTATIONS: Record<string, string> = {
 };
 
 /** Fallback annotation for unrecognized types (lossy but valid, per analysis §2) */
-export const PYTHON_TYPE_STUB_FALLBACK = 'Any';
+import { PYTHON_TYPE_STUB_FALLBACK } from './backend/pythonTypeFallback';
+export { PYTHON_TYPE_STUB_FALLBACK };
 
 export interface PythonTypeStubClassEntry {
   kind: 'class';

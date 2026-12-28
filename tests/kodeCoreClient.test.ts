@@ -48,7 +48,8 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
       vi.advanceTimersByTime(4049);
       expect(client.pendingCountForTests()).toBe(1);
       vi.advanceTimersByTime(1);
-      await expect(reply).rejects.toMatchObject({ code: 'TIMEOUT' });
+      await expect(reply).rejects.toMatchObject({ code: 'TIMEOUT', hostTimerLate: true,
+        message: expect.stringContaining('hardMs=4000 timerLateMs=18000') });
       expect(client.pendingCountForTests()).toBe(0);
     } finally {
       clock.mockRestore();
@@ -67,7 +68,7 @@ describe('kodeCoreClient transport(fake stdio server)', () => {
     await client.start();
     try {
       await expect(client.request('$/kode/rpc', { method: '$/kode/python/symbols', params: {} }, { timeoutMs: 200 }))
-        .rejects.toMatchObject({ code: 'TIMEOUT', message: expect.stringContaining('timed out after 200ms') });
+        .rejects.toMatchObject({ code: 'TIMEOUT', hostTimerLate: false, message: expect.stringContaining('timed out after 200ms') });
       await vi.waitFor(() => {
         expect(lines.some(l => l.includes('late response arrived') && l.includes('core DID answer'))).toBe(true);
       });

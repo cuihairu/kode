@@ -1,3 +1,4 @@
+import { background } from '../backend/hostResponsiveness';
 // SRC-001 L3 abstraction layer (KODE-ARCH pure move, zero behavior change): the composition root's diagnostic scheduling activator.
 // Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L3):
 // main diagnostic collection (.def structure / entities.xml shared) + PR1 timing helper + unified
@@ -2470,7 +2471,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           const open = vscode.workspace.textDocuments.find(doc => doc.uri.fsPath === item.filePath);
           const text = open
             ? open.getText()
-            : ((await readSharedFileSnapshotAsync(item.filePath))?.content ?? null);
+            : ((await background.run(async () => readSharedFileSnapshotAsync(item.filePath)))?.content ?? null);
           if (text === null) {
             continue;
           }

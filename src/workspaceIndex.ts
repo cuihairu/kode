@@ -1,3 +1,4 @@
+import { background, measureSync } from './backend/hostResponsiveness';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { findEventCalls } from './eventApi';
@@ -156,14 +157,18 @@ export class WorkspaceIndex implements EventCallIndex {
     const files = await findFilesAcrossRoots(this.pyGlob, PY_SCAN_EXCLUDE);
     if (this.disposed) return { tookOver: false, restored: 0, rebuilt: 0, dropped: 0 };
     const currentStat = new Map<string, { mtimeMs: number; size: number }>();
-    await Promise.all(files.map(async uri => {
-      try {
-        const st = await fs.promises.stat(uri.fsPath);
-        currentStat.set(uri.fsPath, { mtimeMs: st.mtimeMs, size: st.size });
-      } catch {
-        // stat failure → not entered into the manifest, that file is treated as drifted
+    let cursor = 0;
+    const statNext = async () => {
+      while (!this.disposed && cursor < files.length) {
+        const uri = files[cursor++];
+        try {
+          const st = await background.run(() => fs.promises.stat(uri.fsPath));
+          currentStat.set(uri.fsPath, { mtimeMs: st.mtimeMs, size: st.size });
+        } catch { /* An unreadable file counts as drift. */ }
       }
-    }));
+    };
+    await Promise.all(Array.from({ length: Math.min(INITIAL_SCAN_CONCURRENCY, files.length) }, statNext));
+    if (this.disposed) { return { tookOver: false, restored: 0, rebuilt: 0, dropped: 0 }; }
     const entriesByPath = new Map(entries.map(entry => [entry.path, entry]));
     const rebuildUris: vscode.Uri[] = [];
     let restored = 0;
@@ -193,7 +198,7 @@ export class WorkspaceIndex implements EventCallIndex {
     const rebuildWorker = async (): Promise<void> => {
       while (!this.disposed && nextFile < rebuildUris.length) {
         const uri = rebuildUris[nextFile++];
-        await this.indexFile(uri);
+        await background.run(() => this.indexFile(uri));
         rebuilt += 1;
         rebuildProgress.step();
       }
@@ -228,7 +233,7 @@ export class WorkspaceIndex implements EventCallIndex {
       while (!this.disposed && nextFile < files.length) {
         const uri = files[nextFile++];
         if ((this.revisions.get(uri.fsPath) ?? 0) !== (initialRevisions.get(uri.fsPath) ?? 0)) continue;
-        await this.indexFile(uri);
+        await background.run(() => this.indexFile(uri));
         scanProgress.step();
       }
     };
@@ -454,7 +459,7 @@ export class WorkspaceIndex implements EventCallIndex {
         if (this.disposed || (this.revisions.get(uri.fsPath) ?? 0) !== revision) {
           return this.cache.get(uri.fsPath) ?? null;
         }
-        const eventCalls = findEventCalls(text);
+        const eventCalls = measureSync('workspaceIndex.findEventCalls', () => findEventCalls(text));
         // second guard has no triggering input — shares one synchronous segment with the previous guard (185): between the two checks only
         // findEventCalls is synchronous (pure regex scan, no yield points), so state cannot change between the
         // two checks; the previous guard already passed, and this check passes as well.

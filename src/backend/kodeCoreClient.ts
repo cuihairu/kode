@@ -195,6 +195,7 @@ export interface KodeCoreHealth {
 
 /** transport-layer error: process exit / restart given up / corrupt protocol */
 export class KodeCoreTransportError extends Error {
+  hostTimerLate = false;
   constructor(
     message: string,
     public readonly code:
@@ -746,7 +747,7 @@ export class KodeCoreClient {
           }
           this.cancelRequest(id);
         }, effectiveTimeoutMs);
-        const expire = () => {
+        const expire = (lateMs: number) => {
           clearTimeout(cancelTimer);
           if (missedBothTimers) { this.cancelRequest(id); }
           this.pending.delete(id);
@@ -755,8 +756,7 @@ export class KodeCoreClient {
           // past the timer deadline — the timeout itself is suspect, not the
           // core. Fold that evidence into the rejection so the gate's
           // "Core: degraded" log line carries the cause, not just the fact.
-          const elapsedAtExpire = Math.floor(performance.now() - sentAt);
-          const loopBlocked = missedBothTimers || elapsedAtExpire >= hardMs + 100;
+          const loopBlocked = missedBothTimers || lateMs >= 100;
           this.timedOutRequests.set(id, {
             method,
             sentAt,
@@ -768,15 +768,20 @@ export class KodeCoreClient {
             if (oldest !== undefined) { this.timedOutRequests.delete(oldest); }
           }
           const suffix = loopBlocked
-            ? ` (timer fired ${elapsedAtExpire - effectiveTimeoutMs}ms late: host event loop was blocked; core may have answered within budget)`
+            ? ` (timer fired ${lateMs}ms late: host event loop was blocked; core may have answered within budget)`
             : '';
-          reject(new KodeCoreTransportError(`${method} timed out after ${effectiveTimeoutMs}ms${suffix}`, 'TIMEOUT'));
+          const error = new KodeCoreTransportError(
+            `${method} timed out after ${effectiveTimeoutMs}ms${suffix} hardMs=${hardMs} timerLateMs=${lateMs}`, 'TIMEOUT');
+          error.hostTimerLate = loopBlocked;
+          reject(error);
         };
         hardTimer = setTimeout(() => {
+          // Exclude the intentional cancellation grace and the extra reply-drain turn.
+          const lateMs = Math.max(0, Math.floor(performance.now() - sentAt - hardMs));
           if (missedBothTimers) {
-            hardTimer = setTimeout(expire, 50);
+            hardTimer = setTimeout(() => expire(lateMs), 50);
           } else {
-            expire();
+            expire(lateMs);
           }
         }, hardMs);
       }
@@ -891,7 +896,7 @@ export class KodeCoreClient {
     const deltaSend = Math.floor(settledAt - timedOut.sentAt);
     const deltaTimer = Math.floor(settledAt - timedOut.timeoutFiredAt);
     const cause = timedOut.loopBlocked
-      ? 'timer fired late (host event loop blocked) — core likely answered within budget'
+      ? 'timer fired late (host event loop blocked) — core completion time unknown'
       : 'timer fired on time — core answered beyond the budget';
     this.emitLifecycle(
       `${timedOut.method} late response arrived ${deltaSend}ms after send, ` +

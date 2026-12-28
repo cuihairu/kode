@@ -595,7 +595,8 @@ export class KodeCoreGate {
       // none of their commands and is logged once by the transport.
       if (phase !== 'initialize' && current() && !this.commandCircuitOpen &&
           (error as { code?: string })?.code === 'TIMEOUT') {
-        this.commandTimeoutStreak += 1;
+        const hostLate = (error as { hostTimerLate?: boolean }).hostTimerLate === true;
+        if (!hostLate) { this.commandTimeoutStreak += 1; }
         this.commandCircuitOpen = this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD;
         const detail = (error as Error).message;
         this.lastCommandTimeout = [
@@ -607,6 +608,7 @@ export class KodeCoreGate {
           // the timer-lateness evidence ("host event loop was blocked") when
           // the timer itself fired late — surface it verbatim here so the
           // degraded log names the cause, not just the fact
+          hostLate ? 'timer=host-late excludedFromCircuit=true' : 'timer=deadline',
           `detail=${detail}`
         ].join(' ');
         indexLog('server', `Core: degraded | ${this.lastCommandTimeout}`);
