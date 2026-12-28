@@ -125,6 +125,36 @@ DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修�
 - [x] KTYPE-17 [P0] （KTYPE-16、KAPI-05）隔离低质量业务桩。Incomplete、缺失成员或模块遮蔽不得降低已有精确类型，失败批次保留独立角色结果。（消费端只用源文件映射的候选生成悬停/内联提示，不把 generated 加入 import 搜索路径；按作用域/名称一对一绑定，过滤 Incomplete/Any/Unknown；KAPI-05 已锁定模块不遮蔽；新增缺少成员/Incomplete 不提示、Base 失败不影响 Cell 成功且角色输出独立测试。provider 15/15、inferPipeline 59/60；唯一失败为 Windows `sh -c` 环境测试退出 3221225794。）
 - [x] KTYPE-18 [P0] （KTYPE-04、KTYPE-17）按限定符号将 Pyrefly 候选写入统一查询。未保存缓冲区和更新后的依赖拒收旧磁盘结果。（`queryPyreflyTypeFact` 将候选写入/读取 `TypeQueryService`，键含工作区/资产根、进程、模块与限定符号；source change/save/watcher 立即失效工作区代次，角色批次成功或缓存校验命中后恢复，dirty 文档不读磁盘候选；Service.clear 版本栅栏阻止失效前 pending resolver 回写。新增查询、dirty/依赖失效和 pending 回包测试；TypeQuery/Provider 22/22，inferPipeline 59/60（唯一既有 Windows `sh -c` 失败，3221225794），tsc -p ./ --noEmit 通过。）
 
+### HOST-RESP · 扩展宿主响应性与调试进程选择
+
+以 `5c339ed4` 为基线。已有延迟直方图、RPC 迟到检测和健康探针。历史日志只证明宿主曾经无响应，尚未定位实际 pickProcess 慢在哪一段。禁止记录进程命令行、源码和配置值。
+
+- [x] HOST-RESP-01 [P0] 在已有监测上增加实时宿主延迟告警，限频并随扩展释放，验证正常采样及阻塞。
+- [x] HOST-RESP-02 [P0] 标记超过 50 ms 的同步工作，记录阶段、调用位置、耗时，避免把异步等待算作计算。
+- [x] HOST-RESP-03 [P0] RPC 分开记录硬截止时间、宿主定时器迟到与正常到期。验证迟到与正常超时对熔断的影响，保留健康探针。
+- [x] HOST-RESP-04 [P0] 将配置推导和依赖图合并迁入工作线程，保留增量、取消、失败恢复与托管桩一致性。检查工作线程运行期间宿主仍可处理事件。
+- [x] HOST-RESP-05 [P1] F12、Hover 和 debugpy 解析启动配置时优先让出后台任务，覆盖变量替换前的进程选择，不改写用户调试配置。
+- [x] HOST-RESP-06 [P1] 限制后台索引和诊断并发，交互期间减少新任务，恢复后保证队列继续执行。用 demo 回归并注明真实 IDE 未验证项。
+
+#### HOST-RESP-01 至 06 验收 · `796e7dab`
+
+- 01–02 在 KBEngine Index 查看 `Host lag` 和 `Host slow sync site`。每 250 ms 采样，迟到至少 100 ms 告警。诊断计算、事件调用扫描和工作线程消息复制超过 50 ms 时输出静态调用点，同类消息 5 秒内只报一次。这些标记仅覆盖已埋点的同步段。
+- 03 在 `tests/kodeCoreClient.test.ts` 模拟 2000 ms 预算、4000 ms 硬截止和 22000 ms 回调，记录 18000 ms 迟到。明显迟到的请求仍然失败并探测健康状态，`timer=host-late` 不累计熔断。正常截止仍按连续三次超时开闸，见 `tests/kodeCoreGate.test.ts`。定时器证据不能证明 Rust 何时处理完成。
+- 04 配置工作线程复用打包入口，独立于 Python 解析队列。用 demo 表和 100 个派生缓存模块，5 ms 采样，单次对照的最大回调间隔为同线程 70 ms、工作线程 16 ms，整批用时分别为 86 和 76 ms。工作线程已启动，两组均为首次计算这批模块。
+- 05–06 F12 和 Hover 在请求开始时保留 300 ms 交互窗口，debugpy attach 变量替换前保留 1500 ms，保持原始调试配置。后台批量读取和排队异步诊断分别限 6 路，窗口内各放行 1 路，已在途任务继续执行。见 `tests/hostResponsiveness.test.ts`、`tests/diagnosticScheduler.test.ts`。
+- TypeScript、变更源码 ESLint 和 61 个文件的 930 项回归通过。另跑 `tests/configFlowEditor.test.ts`，真实工作线程与 Pyrefly 联测通过。冷启动、保存配置入口、保存 Avatar 的配置阶段为 112 / 18 / 8 ms，总耗时 5449 / 821 / 1262 ms，目标数 100 / 1 / 1。冷启动包括线程创建开销。
+- 待实机对照。在相同 VS Code 工作区分别于索引期间和空闲时启动 debugpy attach，记录到进程选择框可见的时间，并核对同时段的宿主告警。上述测试未计入真实进程枚举和选择框渲染，不能认定 pickProcess 现象已消失。
+
+复跑（PowerShell）
+
+```powershell
+$env:KODE_HOST_BENCH='1'
+node_modules/.bin/vitest.cmd run hostResponsiveness --reporter=verbose --silent=false
+Remove-Item Env:KODE_HOST_BENCH
+$env:KODE_TEST_PYREFLY=(Get-Command pyrefly).Source; node_modules/.bin/vitest.cmd run --maxWorkers=2 --reporter=dot configData configTypedDict configFlow.test configGetChain configSource configSchema configContract exportConfig moduleDictTypedDicts inferPipeline engineApi kbengineStubTemplate kodeRustFirstDefinitionE2E typeDependencyGraph typeQueryService pyreflyInfer functionReturnBodyInference configFieldAccess baseInputReadiness pathConfine pythonTypeFingerprints configNegativeCorpus typeRegistry kodeCoreGate kodeCoreClient workspaceIndex pythonScanEngine diagnosticScheduler languageServices configFlow.test exportConfigTypedDictStubs pythonParserWorkerHost loggingWiring hostVitals indexScheduler hostResponsiveness entityCreateCallSites entityLookupTypeInference selfPropertyTypeInference pythonTypeStubs pythonClassIndex
+node_modules/.bin/vitest.cmd run configFlowEditor
+```
+
 ### CFG-FLOW · 配置缓存、函数签名与托管桩的一致性
 
 CFG-FLOW-01 至 20 已在 `2fddfdd1` 完成。[验收记录](docs/review/config-flow-validation.md)包含逐组测试、真实 Pyrefly 检查和保存耗时。
