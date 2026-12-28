@@ -125,6 +125,46 @@ DEMO-GAME-026 真机复验（2026-12-17，Windows x64 / VS Code 1.151）：修�
 - [x] KTYPE-17 [P0] （KTYPE-16、KAPI-05）隔离低质量业务桩。Incomplete、缺失成员或模块遮蔽不得降低已有精确类型，失败批次保留独立角色结果。（消费端只用源文件映射的候选生成悬停/内联提示，不把 generated 加入 import 搜索路径；按作用域/名称一对一绑定，过滤 Incomplete/Any/Unknown；KAPI-05 已锁定模块不遮蔽；新增缺少成员/Incomplete 不提示、Base 失败不影响 Cell 成功且角色输出独立测试。provider 15/15、inferPipeline 59/60；唯一失败为 Windows `sh -c` 环境测试退出 3221225794。）
 - [x] KTYPE-18 [P0] （KTYPE-04、KTYPE-17）按限定符号将 Pyrefly 候选写入统一查询。未保存缓冲区和更新后的依赖拒收旧磁盘结果。（`queryPyreflyTypeFact` 将候选写入/读取 `TypeQueryService`，键含工作区/资产根、进程、模块与限定符号；source change/save/watcher 立即失效工作区代次，角色批次成功或缓存校验命中后恢复，dirty 文档不读磁盘候选；Service.clear 版本栅栏阻止失效前 pending resolver 回写。新增查询、dirty/依赖失效和 pending 回包测试；TypeQuery/Provider 22/22，inferPipeline 59/60（唯一既有 Windows `sh -c` 失败，3221225794），tsc -p ./ --noEmit 通过。）
 
+### CFG-FLOW · 配置缓存、函数签名与托管桩的一致性
+
+CFG-FLOW-01 至 20 已在 `2fddfdd1` 完成。[验收记录](docs/review/config-flow-validation.md)包含逐组测试、真实 Pyrefly 检查和保存耗时。
+
+修复前基线 `27737fcf`。用 demo 的 `templates/assets/scripts/data/config/GameTables.py` 和临时构造的 `data/config/__init__.py` 分别验证各类写入。直接遍历 `GAME_ITEMS.items()` 写入行或字典字面量已通过。辅助函数 `save(k, row)` 已能推得 `int` 和 `Item`，但函数体内的 `INDEX[k] = row` 仍导出 `dict[Any, Any]`。下文 `Item` 代表该配置行类型，允许使用等价导入别名。
+
+沿用 KTYPE-02/03 的类型证据与合并规则、KTYPE-19 的依赖关系和已有托管桩投影。配置推导在 Pyrefly 启动前完成，KTYPE-22 的 stubgen 补算不能替代配置内部的传播。以下任务可用 demo 独立验收，无需等待 KTYPE-11/12 的业务管理器样本。括号内为直接依赖。
+
+#### 复现与输入
+
+- [x] CFG-FLOW-01 [P0] 在 `tests/exportConfigTypedDictStubs.test.ts` 固化上述 demo 对照。逐例记录导入方式、写入语句、缓存声明和读取函数签名，区分声明缺失、键未知、值未知。保留直接写入及局部同名变量遮蔽的正反例。
+- [x] CFG-FLOW-02 [P0] （CFG-FLOW-01）修复直接打开 `scripts/` 时默认规则漏掉 `data/config/**` 的问题。分别以项目根、资产根、脚本根运行导出，均能定位同一配置包，自定义 glob 的范围保持不变。
+- [x] CFG-FLOW-03 [P0] （CFG-FLOW-01）解析 `import data.config.GameTables as gt`、无别名的限定导入及现有相对导入。验证三者都能定位原表的 `Item`，生成合法 Python 导入，同名无关模块不串用。
+
+#### 写入点与容器
+
+- [x] CFG-FLOW-04 [P0] （CFG-FLOW-01）让 `configCacheWrites.ts` 追踪 `source = GAME_ITEMS` 的局部别名。遍历 `source.items()` 后导出 `dict[int, Item]`，重赋值或局部遮蔽后不再沿用旧表。
+- [x] CFG-FLOW-05 [P0] （CFG-FLOW-01）补齐直接遍历字典和 `.keys()` 的键类型。验证 `for k in GAME_ITEMS` 中写入 `INDEX[k] = GAME_ITEMS[k]` 得到 `dict[int, Item]`，保留 `.values()` 的行类型。
+- [x] CFG-FLOW-06 [P0] （CFG-FLOW-01）保留局部记录的字段结构。验证 `entry = {"price": row["price"]}` 再写入 `INDEX[k] = entry` 与直接写入字面量得到同等 TypedDict，读取价格返回 `int`。
+- [x] CFG-FLOW-07 [P0] （CFG-FLOW-01）推导 `row.get("price", 0)` 的写入值，验证 `PRICE: dict[int, int]`。覆盖可选字段、无默认值及异型默认值，保留实际可能的 `None` 和联合类型。
+- [x] CFG-FLOW-08 [P1] （CFG-FLOW-04）支持 `COPIED.update(GAME_ITEMS)` 及表别名，验证导出 `dict[int, Item]`。混入不同值类型时按证据合并，不能静默丢失整个绑定。
+- [x] CFG-FLOW-09 [P1] （CFG-FLOW-01）支持 `GROUPS.setdefault(row["quality"], []).append(row)`。验证分组索引为 `dict[int, list[Item]]`，读取函数为 `group(quality: int) -> list[Item]`，元素字段可补全。
+- [x] CFG-FLOW-10 [P1] （CFG-FLOW-06）合并分支和多个写入点的记录。验证只在部分分支出现的字段为 `NotRequired`，同字段异型写入形成联合类型，交换分支顺序结果一致。
+
+#### 参数回传与增量收敛
+
+- [x] CFG-FLOW-11 [P0] （CFG-FLOW-01）打通 `configFunctionStubs.ts` 的调用点参数证据和 `inferCacheWrites` 的形参环境。验证 `load → save(k, row) → INDEX[k] = row` 同时生成 `save(k: int, row: Item)`、`INDEX: dict[int, Item]` 和 `find(key: int) -> Item`。
+- [x] CFG-FLOW-12 [P0] （CFG-FLOW-11）建立配置符号依赖边，覆盖实参到形参、函数返回到赋值、缓存写入到读取及缓存间引用。用两层辅助函数和二级索引验证正反向边，删除写入后移除旧边。
+- [x] CFG-FLOW-13 [P0] （CFG-FLOW-12）按类型变化重新计算受影响符号，稳定后再投影托管桩。验证先定义读取函数或先定义写入函数结果相同，第二轮无变化时停止，显式注解和显式 `Any` 保持原义。
+- [x] CFG-FLOW-14 [P0] （CFG-FLOW-13）为递归和相互引用设置轮数、时间及取消边界。验证有初始类型的循环可收敛，无证据循环可退出且记录原因，取消或超时不发布完整快照。
+- [x] CFG-FLOW-15 [P1] （CFG-FLOW-13）沿已解析的跨模块导入传播写入和返回值。用两个配置模块验证别名导入、同名遮蔽和循环导入，其他资产根的同名缓存保持隔离。
+- [x] CFG-FLOW-16 [P1] （CFG-FLOW-13）接入保存增量失效。价格值 `100 → 200` 不重推类型，字段 `int → str` 只更新依赖的缓存和读取函数，删除写入后旧类型消失，连续保存只发布最新版。
+
+#### 托管桩与消费端验收
+
+- [x] CFG-FLOW-17 [P0] （CFG-FLOW-01）验证并统一 `exportConfigTypedDictStubs.ts` 与 `inferPipeline.ts` 的配置桩来源。在旧签名同目录桩与新托管桩冲突时验证生成树采用当前托管接口，覆盖无旧桩、增量复用和手写桩场景。不得写入、覆盖或删除源码目录内的桩。
+- [x] CFG-FLOW-18 [P1] （CFG-FLOW-11）在 KBEngine Index 汇总未完全推导的缓存。区分未识别写入、键或值未知、类型冲突与传播未收敛。验证可定位模块和变量，限制重复输出，不打印配置值或函数体。
+- [x] CFG-FLOW-19 [P0] （CFG-FLOW-02、CFG-FLOW-03、CFG-FLOW-04、CFG-FLOW-05、CFG-FLOW-06、CFG-FLOW-07、CFG-FLOW-11、CFG-FLOW-17）用真实 Pyrefly 对 demo 消费端做端到端回归。业务原始 import 下正确访问通过，错误键、缺失字段和错误字段类型分别报错。核对托管桩与生成树的导出签名一致，报告声明缺失数和意外 `Any` 数。
+- [x] CFG-FLOW-20 [P1] （CFG-FLOW-08、CFG-FLOW-09、CFG-FLOW-10、CFG-FLOW-14、CFG-FLOW-15、CFG-FLOW-16、CFG-FLOW-19）用 demo 验证二级索引、分组列表及跨模块读取的 Hover、补全与返回类型。对照 KTYPE-36 记录冷启动、单文件保存、传播轮数及重算模块数，复验引擎 API 和实体方法跳转。
+
 ### KTYPE · 增量更新与消费者迁移
 
 - [x] KTYPE-19 [P1] （KTYPE-04）记录表达式到字段及调用方的反向边。删除或改名后旧边清零，其他根不受影响。（新增 `TypeDependencyGraph`，TypeQueryService 支持记录依赖、反查直接/传递调用方、删除/改名淘汰依赖事实、按工作区根独立清理；测试覆盖字段→表达式→调用方传递链、删除后旧边清零和另一根保持。`tests/typeQueryService.test.ts` 5/5。）
