@@ -27,7 +27,7 @@
 4. 诊断共享三个执行槽，交互时限制新后台任务。Rust 至少保留交互、CPU 和 IO 各一个槽。单方法连续三次有效超时后暂停 15 秒，再允许一个探测请求。宿主计时器迟到单独记录。
 5. F12 先检查光标上下文。冷索引等候共享同一截止时间，取消后停止后续探测。使用 KODE_BENCH_R2=1 可记录 RPC 方法、执行队列及排队微秒数，关闭时不输出逐请求计时。
 
-实测范围与限制见 [ARCH-R2 验证记录](../../review/arch-r2-validation.md)。
+实测范围与限制见 [ARCH-R2 验证记录](https://github.com/cuihairu/kode/blob/main/docs/review/arch-r2-validation.md)。
 
 ## 总则
 
