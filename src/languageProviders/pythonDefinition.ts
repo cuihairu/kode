@@ -22,7 +22,7 @@ import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCre
 import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
 import { pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, isKeyInsideLineComment, queryDataDictSitesForAccessMarked, resolveScopeRoot, type KbeDataDictSite } from '../globalDataIndex';
-import { withInteractiveScanBudget } from '../hoverBudget';
+import { withInteractiveScanBudget, createLinkedCancellationToken, INTERACTIVE_INDEX_WAIT_MS } from '../hoverBudget';
 import {
   raceColdIndexReadiness,
   resolveColdIndexReadyBudgetMs,
@@ -162,7 +162,7 @@ export async function resolveDataDictSitesAtPosition(
   if (!access) {
     return null;
   }
-  if ((await awaitDataDictIndexReady(dataDictIndex, token)) === 'cancelled') {
+  if ((await awaitDataDictIndexReady(dataDictIndex, token, coldBudget(token))) === 'cancelled' || token?.isCancellationRequested) {
     return null;
   }
   if (getPythonDataDictIndexGeneration() !== enabledGeneration) {
@@ -221,7 +221,7 @@ export async function resolveSpaceDataSitesAtPosition(
   }
   // RUST-004-W2: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan — use
   // queryFamilySitesMarked for partial real sites, with ready honestly labeled.
-  if ((await awaitSpaceDataIndexReady(index, token)) === 'cancelled') {
+  if ((await awaitSpaceDataIndexReady(index, token, coldBudget(token))) === 'cancelled' || token?.isCancellationRequested) {
     return null;
   }
   index.syncDocument(document); // current document edits enter the index immediately; zero staleness for the file itself
@@ -343,6 +343,23 @@ export function setDefinitionDispatchGateForTests(gate: (() => Promise<void>) | 
   definitionDispatchGateForTests = gate;
 }
 
+function coldBudget(token?: vscode.CancellationToken) {
+  const configured = resolveColdIndexReadyBudgetMs();
+  return token && deadlines.has(token) ? Math.max(1, Math.min(configured, remaining(token))) : configured;
+}
+
+async function waitForDefinitionScan(scan: () => Promise<void>, token?: vscode.CancellationToken) {
+  const ms = remaining(token);
+  if (ms <= 0 || token?.isCancellationRequested) { return false; }
+  return withInteractiveScanBudget(scan(), token, ms);
+}
+
+const deadlines = new WeakMap<vscode.CancellationToken, number>();
+function remaining(token?: vscode.CancellationToken) {
+  const deadline = token && deadlines.get(token);
+  return deadline === undefined ? INTERACTIVE_INDEX_WAIT_MS : deadline - Date.now();
+}
+
 export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   constructor(
     private entityMappingManager: EntityMappingManager,
@@ -410,8 +427,10 @@ bootTrace('entry');
       fileKind: 'python',
       documentVersion: document.version
     });
+    const request = createLinkedCancellationToken(token);
+    deadlines.set(request.token, Date.now() + INTERACTIVE_INDEX_WAIT_MS);
     try {
-      const traced = await this.provideDefinitionTracedImpl(document, position, token);
+      const traced = await this.provideDefinitionTracedImpl(document, position, request.token);
       if (token?.isCancellationRequested) {
         metrics.end('cancelled');
         return cancelledDefinitionResult();
@@ -421,7 +440,7 @@ bootTrace('entry');
     } catch (error) {
       metrics.end('error');
       throw error;
-    }
+    } finally { request.dispose(); }
   }
 
   private async provideDefinitionTracedImpl(
@@ -448,7 +467,11 @@ bootTrace('entry');
     // the signature-normalized index interlinks the write/read points within the key family: a read point F12 -> first write point; a write point F12
     // -> first same-key different-kind point; if none, the first same-key same-kind point; the key family has no points (only itself)
     // falls back to the regular chain.
-    if (isPythonDataDictIndexEnabled() && this.dataDictIndex) {
+    // Classify against the whole buffer so multiline key accesses still participate.
+    const text = document.getText();
+    const dictionary = /\b(?:globalData|baseAppData|cellAppData)\b/.test(text);
+    const space = /\b(?:get|set|del)SpaceData\b/.test(text);
+    if (dictionary && isPythonDataDictIndexEnabled() && this.dataDictIndex) {
       const dataDictHit = await resolveDataDictSitesAtPosition(
         this.dataDictIndex,
         document,
@@ -488,7 +511,8 @@ bootTrace('entry');
     // key identity = (spaceID, key) full equality; get/del F12 -> first write point (set), set F12 ->
     // first different-kind point (get/del); if none, the first same-kind point (including itself, same as the
     // globaldata-key fallback). Dynamic spaceID / non-literal keys build no family and navigate no way (dynamic spaces are not merged).
-    if (isSpaceDataIndexEnabled()) {
+    if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
+    if (space && isSpaceDataIndexEnabled()) {
       const spaceHit = await resolveSpaceDataSitesAtPosition(document, position, token);
       if (spaceHit) {
         const { call, sites } = spaceHit;
@@ -960,7 +984,7 @@ bootTrace('entry');
         waitForInitialScan?: () => Promise<void>;
       };
       if (managerWithScan.waitForInitialScan) {
-        const ready = await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token);
+        const ready = await waitForDefinitionScan(() => managerWithScan.waitForInitialScan!(), token);
         if (token?.isCancellationRequested) { return null; }
         if (ready) {
           property = await this.entityMappingManager.resolvePropertyDefinitionInfo(
@@ -1354,6 +1378,7 @@ bootTrace('entry');
         run: () => manager.resolveMethodDefinition(document.fileName, symbol, receiver.section)
       });
       for (const probe of receiverProbes) {
+        if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
         let hit: { defFile: string; line: number; identity?: DefinitionSymbolIdentity } | null;
         try {
           hit = await probe.run();
@@ -1487,6 +1512,7 @@ bootTrace('entry');
       // requiring a "full scan complete" as a query precondition (the old version waited here 5s for the first scan, even though symbols of already-parsed files were clearly in memory and not queried).
       const runPropertyProbes = async (tag: string): Promise<boolean> => {
         for (const probe of propertyProbes) {
+          if (token?.isCancellationRequested) { return false; }
           let hit: { defFile: string; line: number } | null;
           try {
             hit = await probe.run();
@@ -1525,7 +1551,7 @@ bootTrace('entry');
           waitForInitialScan?: () => Promise<void>;
         };
         if (!token && managerWithScan.isInitialScanComplete?.() === false && managerWithScan.waitForInitialScan) {
-          if (await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token)) {
+          if (await waitForDefinitionScan(() => managerWithScan.waitForInitialScan!(), token)) {
             propertyHit = await runPropertyProbes('');
           }
         } else {
@@ -1533,7 +1559,7 @@ bootTrace('entry');
           // then re-query once; only when still a miss is it judged a miss. When the first scan is already complete the wait returns immediately,
           // zero extra cost — the timeout gate is kept but is no longer the normal 5s delay.
           if (managerWithScan.waitForInitialScan) {
-            const ready = await withInteractiveScanBudget(managerWithScan.waitForInitialScan(), token);
+            const ready = await waitForDefinitionScan(() => managerWithScan.waitForInitialScan!(), token);
             if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
             if (ready) { propertyHit = await runPropertyProbes(' retry'); }
           }
@@ -1580,6 +1606,7 @@ bootTrace('entry');
         run: () => manager.resolveMethodDefinition(document.fileName, symbol)
       });
       for (const probe of methodProbes) {
+        if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
         let hit: { defFile: string; line: number } | null;
         try {
           hit = await probe.run();

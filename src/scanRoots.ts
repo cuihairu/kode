@@ -1,3 +1,4 @@
+import { hasKbEngineProjectEvidence } from './backend/kbEngineProjectEvidence';
 /**
  * Index scan root (user 2026-10-16: "not just the top level, there's also assetsRoot";
  * 2026-11-23: "only start scanning from assetsRoot, if not found don't scan, do not fall back to workspace").
@@ -82,7 +83,7 @@ export function resolveAssetsRootForWorkspace(workspaceRoot: string): string {
   }
   let configured = '';
   try {
-    configured = (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
+    configured = (vscode.workspace.getConfiguration('kbengine', workspaceRoot ? vscode.Uri.file(workspaceRoot) : undefined).get<string>('assetsRoot', '') ?? '').trim();
   } catch {
     configured = '';
   }
@@ -128,6 +129,22 @@ export function resolveAssetsRootForWorkspace(workspaceRoot: string): string {
  * swept into the index (a full-disk 2398 files), narrowed to scripts per the user's repeated requests.
  */
 export function getIndexScanRoots(): string[] {
+  // In mixed workspaces, a plain scripts/ folder is not an engine project.
+  // Keep the legacy generic search fallback only when no KBEngine root exists.
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  if (folders.length > 1) {
+    const recognized = new Set<string>();
+    for (const folder of folders) {
+      try {
+        const root = folder.uri.fsPath;
+        const scripts = path.join(resolveAssetsRootForWorkspace(root) || root, 'scripts');
+        if (hasKbEngineProjectEvidence({
+          entitiesXmlPath: path.join(scripts, 'entities.xml'), entityDefsRoot: path.join(scripts, 'entity_defs')
+        })) { recognized.add(scripts); }
+      } catch { /* A failed probe must not prevent the other roots from indexing. */ }
+    }
+    if (recognized.size) { return [...recognized]; }
+  }
   // 2026-11-23 user order: **index only starts scanning from assetsRoot/scripts, no fallback**.
   // scripts is KBEngine's script source; when assetsRoot resolves but the scripts directory is missing → empty array
   // (callers handle "not found" and report the wrong configuration), **never fall back to the assetsRoot body or

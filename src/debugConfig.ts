@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as child_process from 'child_process';
 import * as vscode from 'vscode';
 import { DEBUGPY_PORT_TABLE, debugpyPortFor } from './autoDebugpy';
@@ -1217,9 +1218,10 @@ export class DebugConfigManager {
           return;
         }
         child_process.execFile(
-          command.slice(0, separator),
+          process.platform === 'win32' && process.env.SystemRoot
+            ? path.join(process.env.SystemRoot, 'System32', 'tasklist.exe') : command.slice(0, separator),
           command.slice(separator + 1).split(' '),
-          { encoding: 'utf8', timeout: 5000 },
+          { encoding: 'utf8', timeout: 5000, windowsHide: true },
           (error, stdout) => {
             if (error) {
               reject(error);

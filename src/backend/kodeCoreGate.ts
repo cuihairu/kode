@@ -82,15 +82,9 @@ const SPAWN_COOLDOWN_MS = 30_000;
  */
 export const COMMAND_RPC_TIMEOUT_MS_DEFAULT = 10_000;
 /**
- * command-leg circuit-breaker threshold: once consecutive timeouts (with no
- * successes in between) hit this point, the circuit opens and later runInRust
- * calls pass through ok:false for the caller to fall back to TS (same judging
- * as the interactive leg: a timeout = server wedged signal, retrying won't
- * help; non-timeout failures are not counted — spawn/exit hard failures fall
- * back quickly anyway, and explicit user commands should not be blocked
- * permanently). Reset = process replacement (stopClient/restartCore/
- * automatic-restart reconciliation); a new process is a new chance for
- * success.
+ * Each RPC method has its own streak. After 15 seconds one probe may
+ * pass. A process replacement resets all streaks. Late host timers do
+ * not count as evidence of a slow server.
  */
 export const COMMAND_TRIP_THRESHOLD = 3;
 
@@ -321,6 +315,18 @@ export interface KodeCoreGateState {
   notices: readonly string[];
 }
 
+export interface CoreCommandOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  context?: {
+    priority: 'interactive' | 'foreground' | 'background';
+    source: 'definition' | 'hover' | 'inlay' | 'diagnostic' | 'index';
+    documentVersion?: number;
+    deadlineMs?: number;
+  };
+}
+type Circuit = { streak: number; reason?: string; retryAt: number; probing: boolean };
+
 export class KodeCoreGate {
   readonly diffLog: ShadowDiffLog;
   private config: KodeCoreGateConfig = { ...DEFAULT_CORE_GATE_CONFIG };
@@ -350,11 +356,15 @@ export class KodeCoreGate {
   /** last observed restart generation (null = not yet reconciled; a change
    * means an automatic restart) */
   private lastRestartGeneration: number | null = null;
-  /** command-leg circuit ledger: consecutive timeout count (cleared on any
-   * success) and the open flag (reset on process replacement) */
-  private commandTimeoutStreak = 0;
-  private lastCommandTimeout?: string;
-  private commandCircuitOpen = false;
+  private readonly circuits = new Map<string, Circuit>();
+  private circuitFor(method: string): Circuit {
+    let state = this.circuits.get(method);
+    if (!state) {
+      state = { streak: 0, retryAt: 0, probing: false };
+      this.circuits.set(method, state);
+    }
+    return state;
+  }
   private readonly notices: string[] = [];
   private readonly now: () => number;
   private readonly options: KodeCoreGateOptions;
@@ -520,7 +530,7 @@ export class KodeCoreGate {
   async runInRust<T = unknown>(
     method: string,
     params?: unknown,
-    opts?: { timeoutMs?: number }
+    opts?: CoreCommandOptions
   ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
     return this.runCommandFace(false, method, params, opts);
   }
@@ -532,13 +542,12 @@ export class KodeCoreGate {
    * registry is fn-pointer-only by design). Same contract as runInRust: bring
    * the client up on demand, ok:true on success, ok:false (with a reason) on
    * any failure so the caller falls back to the TS path; the command-leg
-   * circuit (timeout streak -> open) is shared with runInRust, since both
-   * faces die together when the server wedges.
+   * circuit is scoped to the requested method on either transport.
    */
   async runInRustTopLevel<T = unknown>(
     method: string,
     params?: unknown,
-    opts?: { timeoutMs?: number }
+    opts?: CoreCommandOptions
   ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
     return this.runCommandFace(true, method, params, opts);
   }
@@ -549,11 +558,15 @@ export class KodeCoreGate {
     topLevel: boolean,
     method: string,
     params: unknown,
-    opts?: { timeoutMs?: number }
+    opts?: CoreCommandOptions
   ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
     // circuit open: pass through to fallback (the caller takes TS) instead of
     // spawning a process to burn budget for nothing
-    if (this.commandCircuitOpen) {
+    const now = this.options.now ?? Date.now;
+    if (opts?.signal?.aborted) { return { ok: false, reason: 'cancelled' }; }
+    if (this.client) { this.syncRestartGeneration(this.client); }
+    let circuit = this.circuitFor(method);
+    if (circuit.probing || circuit.retryAt > now()) {
       return {
         ok: false,
         reason: 'rust command circuit open: consecutive timeouts (server wedging?), ts fallback'
@@ -566,8 +579,9 @@ export class KodeCoreGate {
     if (!client) {
       return { ok: false, reason: 'client unavailable' };
     }
-    const now = this.options.now ?? Date.now;
-    const timeoutMs = opts?.timeoutMs ?? COMMAND_RPC_TIMEOUT_MS_DEFAULT;
+    const trial = circuit.retryAt > 0;
+    if (trial) { circuit.probing = true; }
+    const timeoutMs = opts?.timeoutMs ?? opts?.context?.deadlineMs ?? COMMAND_RPC_TIMEOUT_MS_DEFAULT;
     let phase = 'initialize';
     let started = now();
     let generation = client.getRestartGeneration?.();
@@ -579,31 +593,39 @@ export class KodeCoreGate {
       }
       this.syncRestartGeneration(client);
       generation = client.getRestartGeneration?.();
+      circuit = this.circuitFor(method);
+      if (opts?.signal?.aborted) { return { ok: false, reason: 'cancelled' }; }
       phase = topLevel ? 'direct' : '$/kode/rpc';
       started = now();
       const wire = topLevel
         ? client.request(method, params, { timeoutMs })
-        : client.request('$/kode/rpc', { method, params }, { timeoutMs });
-      const result = (await wire) as T;
-      if (current() && !this.commandCircuitOpen) {
-        this.commandTimeoutStreak = 0;
-        this.lastCommandTimeout = undefined;
+        : client.request('$/kode/rpc', { method, params, ...(opts?.context ? { context: opts.context } : {}) }, { timeoutMs });
+      const cancel = () => (wire as { cancel?: () => void }).cancel?.();
+      opts?.signal?.addEventListener('abort', cancel, { once: true });
+      let result: T;
+      try { result = (await wire) as T; }
+      finally { opts?.signal?.removeEventListener('abort', cancel); }
+      if (opts?.signal?.aborted) { return { ok: false, reason: 'cancelled' }; }
+      if (current() && (!circuit.retryAt || trial)) {
+        circuit.retryAt = 0;
+        circuit.streak = 0;
+        circuit.reason = undefined;
       }
       return { ok: true, result };
     } catch (error) {
       // start() is shared across callers. A rejected handshake has sent
       // none of their commands and is logged once by the transport.
-      if (phase !== 'initialize' && current() && !this.commandCircuitOpen &&
+      if (phase !== 'initialize' && current() && (!circuit.retryAt || trial) &&
           (error as { code?: string })?.code === 'TIMEOUT') {
         const hostLate = (error as { hostTimerLate?: boolean }).hostTimerLate === true;
-        if (!hostLate) { this.commandTimeoutStreak += 1; }
-        this.commandCircuitOpen = this.commandTimeoutStreak >= COMMAND_TRIP_THRESHOLD;
+        if (!hostLate) { circuit.streak += 1; }
+        if (circuit.streak >= COMMAND_TRIP_THRESHOLD) { circuit.retryAt = now() + 15000; }
         const detail = (error as Error).message;
-        this.lastCommandTimeout = [
+        circuit.reason = [
           `TIMEOUT method=${method} phase=${phase}`,
           `elapsed=${now() - started}ms budget=${timeoutMs}ms`,
-          `streak=${this.commandTimeoutStreak}/${COMMAND_TRIP_THRESHOLD}`,
-          this.commandCircuitOpen ? 'circuit OPEN, TS fallback' : 'circuit closed',
+          `streak=${circuit.streak}/${COMMAND_TRIP_THRESHOLD}`,
+          circuit.retryAt ? 'circuit OPEN, TS fallback' : 'circuit closed',
           // CORE-DEGRADED-DIAG: the transport enriches TIMEOUT rejections with
           // the timer-lateness evidence ("host event loop was blocked") when
           // the timer itself fired late — surface it verbatim here so the
@@ -611,10 +633,10 @@ export class KodeCoreGate {
           hostLate ? 'timer=host-late excludedFromCircuit=true' : 'timer=deadline',
           `detail=${detail}`
         ].join(' ');
-        indexLog('server', `Core: degraded | ${this.lastCommandTimeout}`);
-        if (this.commandCircuitOpen) {
+        indexLog('server', `Core: degraded | ${circuit.reason}`);
+        if (circuit.retryAt) {
           this.noticeOnce(
-            `rust 命令级 RPC 连续超时 ${this.commandTimeoutStreak} 次,熔断开放(本进程周期内命令走 TS 回落;重启 Core 复位)`
+            `Rust ${method} 连续超时 ${circuit.streak} 次，15 秒后允许单次重试`
           );
         }
         // CORE-DEGRADED-DIAG: on-the-spot evidence, one probe right after the
@@ -624,19 +646,26 @@ export class KodeCoreGate {
           indexLog('server', `Core: degraded follow-up | method=${method} ` +
             `probe=${outcome.ok ? 'ok' : 'fail'} latencyMs=${outcome.latencyMs}` +
             `${outcome.reason ? ` reason=${outcome.reason}` : ''} ` +
-            `circuit=${this.commandCircuitOpen ? 'OPEN' : 'closed'} streak=${this.commandTimeoutStreak}`);
+            `circuit=${circuit.retryAt ? 'OPEN' : 'closed'} streak=${circuit.streak}`);
         }).catch(() => { /* probe never throws, keep the void chain total */ });
       }
       return { ok: false, reason: (error as Error).message };
+    } finally {
+      if (trial) {
+        circuit.probing = false;
+        if (circuit.retryAt) { circuit.retryAt = now() + 15000; }
+      }
     }
   }
 
   /** current state of the command-leg circuit (for diagnostics/tests) */
-  commandCircuitState(): { open: boolean; timeoutStreak: number; reason?: string } {
+  commandCircuitState(method?: string): { open: boolean; timeoutStreak: number; reason?: string } {
+    const circuit = method ? this.circuits.get(method) : [...this.circuits.values()]
+      .sort((a, b) => b.streak - a.streak || Number(Boolean(b.reason)) - Number(Boolean(a.reason)))[0];
     return {
-      open: this.commandCircuitOpen,
-      timeoutStreak: this.commandTimeoutStreak,
-      ...(this.lastCommandTimeout ? { reason: this.lastCommandTimeout } : {})
+      open: Boolean(circuit?.retryAt),
+      timeoutStreak: circuit?.streak ?? 0,
+      ...(circuit?.reason ? { reason: circuit.reason } : {})
     };
   }
 
@@ -791,6 +820,10 @@ export class KodeCoreGate {
           // heartbeat / restart-loop evidence goes into the unified "KBEngine
           // Index" channel.
           onLifecycle: line => { indexLog('server', line); },
+          onStderr: process.env.KODE_BENCH_R2 === '1' ? line => {
+            const timing = /pool job .*? (\$\/kode\/[\w/]+) start .*?queueUs=(\d+) lane=(\w+)/.exec(line);
+            if (timing) { indexLog('server', 'rpc method=' + timing[1] + ' queueUs=' + timing[2] + ' lane=' + timing[3]); }
+          } : undefined,
         });
       // RUST-142: the notification consumer surface is passed through (if the
       // handler was set before the client was wired, re-attach it; late wiring
@@ -820,9 +853,7 @@ export class KodeCoreGate {
     // process replacement (kill-switch / binary swap / manual restart share this
     // path): reset the command-leg circuit — a new process is a new chance for
     // success (the same judging as the interactive leg's manual reset)
-    this.commandCircuitOpen = false;
-    this.commandTimeoutStreak = 0;
-    this.lastCommandTimeout = undefined;
+    this.circuits.clear();
     if (client) {
       void client.dispose().catch(() => undefined);
     }
@@ -857,9 +888,7 @@ export class KodeCoreGate {
     // the command-leg circuit resets under the same rule (the automatic-restart
     // reconciliation point; together with stopClient's manual path this covers
     // both)
-    this.commandCircuitOpen = false;
-    this.commandTimeoutStreak = 0;
-    this.lastCommandTimeout = undefined;
+    this.circuits.clear();
     // RUST-069-W: the new process's root registry is empty (the handshake only
     // carries workspaceFolders) — re-register the roots registered at runtime
     // (external assetsRoot / folders added at runtime) before replaying the

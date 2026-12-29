@@ -196,8 +196,9 @@ describe('DEF-RETURN-STUB entity_types.pyi method-face return annotations', () =
     expect(written).toEqual([]); // unchanged content is correctly zero-write
     expect(resolver).toHaveBeenCalledTimes(1);
     const fact = shared.get('Demo.items')!;
-    expect(fact.key).toMatchObject({ moduleName: 'entity_types', qualifiedSymbol: 'Demo.items' });
+    expect(fact.key).toMatchObject({ moduleName: 'entity_types', qualifiedSymbol: 'Demo.BaseMethods.items', process: 'base' });
     expect(readStub()).toContain(`def items() -> ${fact.annotation}: ...`);
+    expect(shared.get('Demo.BaseMethods.items')).toBe(fact);
     expect(fact.version).toBeGreaterThan(0);
   });
 

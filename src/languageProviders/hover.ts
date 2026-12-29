@@ -1,3 +1,4 @@
+import { publishedMethod } from '../backend/entityMethodTypeFacts';
 // KODE-ARCH-001 pure-move split from src/languageProviders.ts (zero behavior change).
 import * as nodeFs from 'fs';
 import * as path from 'path';
@@ -1371,7 +1372,12 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       const markdown = new vscode.MarkdownString();
       markdown.appendMarkdown(`**${entityType}.${method}** · ${location.section}`);
       markdown.appendMarkdown(`\n\n\`\`\`python\n${signature}\n\`\`\``);
-      if (location.declaredReturnType) {
+      const publication = root && !document.isDirty && !vscode.workspace.textDocuments.some(doc => doc.isDirty && doc.fileName === location.defFile)
+        ? publishedMethod(root, entityType, location.section, method) : undefined;
+      if (publication) {
+        markdown.appendMarkdown('\n\n返回类型 \x60' + publication.annotation + '\x60 · ' +
+          publication.fact.evidence[0].source + ' v' + publication.version);
+      } else if (location.declaredReturnType) {
         markdown.appendMarkdown(`\n\n返回类型 \`${location.declaredReturnType}\``);
       }
       markdown.appendMarkdown(`\n\n声明于 ${path.basename(location.defFile)}:${location.line + 1}`);

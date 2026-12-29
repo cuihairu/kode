@@ -301,7 +301,7 @@ export type PythonIndexVersionKey =
 export type PythonIndexVersions = Record<PythonIndexVersionKey, number>;
 
 /** Node key of the composition-root derived product in the dependency graph (PR4 SemanticDependencyGraph; body in pythonCompositionRoots.ts) */
-import { COMPOSITION_ROOTS_NODE } from './pythonCompositionRoots';
+import { assignmentsByName, COMPOSITION_ROOTS_NODE } from './pythonCompositionRoots';
 export { COMPOSITION_ROOTS_NODE };
 
 /** Scan-chunk shape constants: bodies in pythonScanEngine.ts (tests import through this facade) */
@@ -1769,11 +1769,12 @@ export class PythonClassIndex {
       const scope = [...this.rootsByScope.keys()].filter(root => filePath.startsWith(root + path.sep))
         .sort((left, right) => right.length - left.length)[0];
       const composition = scope ? this.rootsByScope.get(scope) : undefined;
+      const assignments = composition ? assignmentsByName(this) : undefined;
       for (const rootName of composition?.roots ?? []) {
         if (token?.isCancellationRequested) { break; }
         // 根名经当前赋值桥归一(SWR stale 快照的根名可能停留在 implementedBy
         // 实例符号;与 resolveSelfMethodResolution ② / rootsContaining 同口径)
-        const root = this.resolveRootClassName(rootName);
+        const root = assignments?.get(rootName) ?? rootName;
         for (const rootClass of this.byName.get(root) ?? []) {
           if (!this.compatibleContext(rootClass, enclosing)) { continue; }
           const contains = this.mroClasses(rootClass).some(cls => this.classKey(cls) === this.classKey(enclosing));

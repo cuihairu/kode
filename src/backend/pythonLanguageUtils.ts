@@ -344,8 +344,9 @@ export function findPythonReceiverCallArguments(
   text: string,
   callerFace?: PythonCallerFace
 ): PythonReceiverCallWithArguments[] {
+  const lines = text.split(/\r?\n/);
   return findPythonReceiverCalls(text, callerFace).map(call => {
-    const lineText = text.split(/\r?\n/)[call.line] ?? '';
+    const lineText = lines[call.line] ?? '';
     const nameEnd = call.character + call.methodName.length;
     const arguments_ = parseSingleLineCallArguments(lineText, nameEnd);
     return { ...call, arguments: arguments_ ?? [] };

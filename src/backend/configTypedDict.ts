@@ -343,11 +343,11 @@ export function collectConfigTypedDicts(
  * and any consumer that must derive records from an arbitrary `.py` source.
  * Pure: no IO, no settings.
  */
-export function collectDictLiteralRecords(text: string, file: string): ConfigTypedDict[] {
+export function collectDictLiteralRecords(text: string, file: string, preparedMask?: string): ConfigTypedDict[] {
   const out: ConfigTypedDict[] = [];
   const taken = new Set(['Any', 'TypedDict', 'Union', 'NotRequired', 'None', 'True', 'False']);
   const raw = text.replace(/\r\n/g, '\n');
-  const masked = maskPythonNonCode(raw);
+  const masked = preparedMask ?? maskPythonNonCode(raw);
   const lines = raw.split(/\r?\n/);
   const declarations = /^(?:(?:class|def)\s+)?([A-Za-z_]\w*)\s*[:=(]/gm;
   let match: RegExpExecArray | null;

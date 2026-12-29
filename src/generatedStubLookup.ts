@@ -1,12 +1,12 @@
+import { isGeneratedConfigShadow } from './backend/configShadowOwnership';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { getWorkspaceRootForDocument } from './definitionWorkspace';
 import { readManagedDirSetting, resolveManagedDirName } from './pythonStubExport';
-import { generatedInferencesEnabled } from './inferPipeline';
+import { readIndexedStub, generatedInferencesEnabled } from './inferPipeline';
 import { generatedStubPath, generatedStubSymbol } from './backend/inferredEnrichment';
 import { pythonProcessFromPath } from './backend/pythonProcess';
-import { resolveAssetsRootForWorkspace } from './scanRoots';
 import type { TypeExpression, TypeFact } from './backend/typeFact';
 import type { TypeQueryKey } from './backend/typeQueryKey';
 import { pyreflyTypeQueries, pyreflyTypeQueryVersion } from './backend/pyreflyTypeFacts';
@@ -75,7 +75,8 @@ function sourceModule(source: string): { moduleName: string; assetsRoot: string 
   return { moduleName: relative, assetsRoot };
 }
 
-function candidateFor(document: vscode.TextDocument, word: string, line?: number): Candidate | null {
+interface StubView { source: string; stub: string; config: boolean }
+function candidateFor(document: vscode.TextDocument, word: string, line?: number, view?: StubView): Candidate | null {
   if (document.isDirty || !generatedInferencesEnabled() || !/^[A-Za-z_]\w*$/.test(word)) { return null; }
   const root = getWorkspaceRootForDocument(document);
   if (!root) { return null; }
@@ -85,24 +86,21 @@ function candidateFor(document: vscode.TextDocument, word: string, line?: number
   if (version === null) { return null; }
   const location = sourceModule(source);
   if (!location) { return null; }
-  const managedDir = resolveManagedDirName(readManagedDirSetting()).name;
-  const stubPath = generatedStubPath(root, managedDir, source);
-  if (!stubPath) { return null; }
   try {
-    if (fs.statSync(stubPath).mtimeMs < fs.statSync(source).mtimeMs) { return null; }
-    const stub = fs.readFileSync(stubPath, 'utf8');
-    const symbol = generatedStubSymbol(document.getText(), stub, word, line);
+    const stub = view?.stub ?? readGeneratedStub(document);
+    if (stub === null) { return null; }
+    const symbol = generatedStubSymbol(view?.source ?? document.getText(), stub, word, line);
     if (!symbol) { return null; }
     const typeText = symbol.returnType ?? symbol.variableType;
     if (!typeText && symbol.params.length === 0) { return null; }
     const fact: TypeFact = {
       type: typeText ? parsePyreflyType(typeText) : { kind: 'unknown', reason: 'Pyrefly did not infer a value type' },
-      evidence: [{ source: 'pyrefly', uri: document.uri.toString(), line, version, detail: 'generated stub candidate' }]
+      evidence: [{ source: (view?.config ?? isGeneratedConfigShadow(stub)) ? 'config' : 'pyrefly', uri: document.uri.toString(), line, version, detail: 'generated stub candidate' }]
     };
     return {
       key: {
         workspaceRoot: root,
-        assetsRoot: resolveAssetsRootForWorkspace(root) || location.assetsRoot,
+        assetsRoot: location.assetsRoot,
         process,
         moduleName: location.moduleName,
         qualifiedSymbol: symbol.qualifiedSymbol
@@ -123,10 +121,14 @@ export function readGeneratedStub(document: vscode.TextDocument): string | null 
   const root = getWorkspaceRootForDocument(document);
   if (!root) { return null; }
   const process = pythonProcessFromPath(document.fileName) ?? 'base';
-  if (pyreflyTypeQueryVersion(root, process) === null) { return null; }
+  const version = pyreflyTypeQueryVersion(root, process);
+  if (version === null) { return null; }
   const managedDir = resolveManagedDirName(readManagedDirSetting()).name;
   const stub = generatedStubPath(root, managedDir, document.fileName);
   if (!stub) { return null; }
+  const indexed = readIndexedStub(document.fileName, stub, version);
+  if (indexed !== undefined) { return indexed; }
+  // Standalone callers without an activated workspace have no refresh event.
   try {
     if (fs.statSync(stub).mtimeMs < fs.statSync(document.fileName).mtimeMs) { return null; }
     return fs.readFileSync(stub, 'utf8');
@@ -138,6 +140,15 @@ export function readGeneratedStub(document: vscode.TextDocument): string | null 
 function publishCandidate(candidate: Candidate): TypeFact | null {
   pyreflyTypeQueries.write(candidate.key, candidate.version, candidate.fact);
   return pyreflyTypeQueries.read(candidate.key, candidate.version);
+}
+
+/** Reuse the exact source and signed stub for the entire synchronous viewport query. */
+export function queryStubView(document: vscode.TextDocument, source: string, stub: string) {
+  const view = { source, stub, config: isGeneratedConfigShadow(stub) };
+  return (word: string, line: number) => {
+    const candidate = candidateFor(document, word, line, view);
+    return candidate ? publishCandidate(candidate) : null;
+  };
 }
 
 export function queryPyreflyTypeFact(document: vscode.TextDocument, word: string, line?: number): TypeFact | null {

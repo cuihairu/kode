@@ -469,7 +469,8 @@ export class ConfigDataIndex {
     return [...this.schemas.values()].flat();
   }
 
-  update(changed: readonly ConfigSourceInput[], removed: readonly string[] = []): Map<string, ConfigDataFinding[]> {
+  update(changed: readonly ConfigSourceInput[], removed: readonly string[] = [],
+    onConfig?: (source: ConfigSourceInput, masked: string) => void): Map<string, ConfigDataFinding[]> {
     const findings = new Map<string, ConfigDataFinding[]>();
     if (!this.settings.enabled) {
       return findings;
@@ -488,7 +489,8 @@ export class ConfigDataIndex {
       const prepared = prepareConfigSource(source, this.settings);
       this.sources.set(source.file, prepared);
       if (prepared.isConfigFile) {
-        this.schemas.set(source.file, collectConfigSchema([source], this.settings));
+        onConfig?.(source, prepared.lines.join('\n'));
+        this.schemas.set(source.file, collectConfigSchema([source], this.settings, prepared.lines));
       }
       affected.add(source.file);
     }
@@ -672,7 +674,8 @@ function skipWsFrom(src: string, idx: number): number {
 
 export function collectConfigSchema(
   sources: readonly ConfigSourceInput[],
-  settings: ConfigDataSettings
+  settings: ConfigDataSettings,
+  preparedLines?: string[]
 ): ConfigSchemaEntry[] {
   if (!settings.enabled) {
     return [];
@@ -682,7 +685,7 @@ export function collectConfigSchema(
     if (!matchesConfigSource(settings.configDirGlobs, source.file)) {
       continue;
     }
-    const maskedLines = maskPythonNonCode(source.text).split(/\r?\n/);
+    const maskedLines = (sources.length === 1 && preparedLines) || maskPythonNonCode(source.text).split(/\r?\n/);
     maskedLines.forEach((line, idx) => {
       if (indentWidth(line) !== 0) {
         return;

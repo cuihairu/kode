@@ -1,3 +1,4 @@
+import { publishConfigSources } from '../src/backend/configSourceSnapshots';
 import * as vscode from 'vscode';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocalizedTextRuntime } from '../src/backend/localizedTextRuntime';
@@ -66,6 +67,15 @@ describe('localized text runtime settings bridge', () => {
       expect(next).toMatchObject({ status: 'resolved', value: 'Error' });
       expect(scans).toBe(1);
       expect(refreshes).toBe(1);
+      publishConfigSources(root, {
+        root, files: new Map(),
+        sources: [...sourceFiles].map(([file, text]) => ({
+          file: file.slice(root.length + 1), text: text.replace('Error"', 'Updated"')
+        }))
+      });
+      expect((await runtime.hoverResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token))?.originalText).toBe('Updated');
+      expect(scans).toBe(1);
+      expect(refreshes).toBe(2);
       const conflictingDoc = { ...doc, getText: () => 'from scripts.i18n import ERROR_ID\ndef report(flag):\n    if flag:\n        local_id = ERROR_ID\n    else:\n        local_id = OTHER_ID\n    sendError(local_id)\n' } as vscode.TextDocument;
       await expect(runtime.inlayResolver(conflictingDoc, 'local_id', new vscode.CancellationTokenSource().token,
         { functionName: 'sendError', receiver: null, argumentIndex: 0, offset: conflictingDoc.getText().lastIndexOf('local_id') }))
@@ -73,6 +83,7 @@ describe('localized text runtime settings bridge', () => {
     } finally {
       refreshSubscription.dispose();
       runtime.dispose();
+      publishConfigSources(root);
     }
   });
 });

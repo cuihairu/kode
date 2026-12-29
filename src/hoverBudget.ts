@@ -252,7 +252,7 @@ export function createLinkedCancellationToken(parent: vscode.CancellationToken |
   };
   const parentListener = parent?.onCancellationRequested?.(cancel);
   const token: vscode.CancellationToken = {
-    get isCancellationRequested() { return cancelled; },
+    get isCancellationRequested() { return cancelled || !!parent?.isCancellationRequested; },
     onCancellationRequested(listener) {
       if (cancelled) { listener(undefined); return { dispose: () => undefined }; }
       listeners.add(listener);
@@ -280,12 +280,14 @@ export async function withInitialScanTimeout(
  */
 export async function withInteractiveScanBudget(
   scan: Promise<unknown>,
-  token?: vscode.CancellationToken
+  token?: vscode.CancellationToken,
+  remainingMs = INTERACTIVE_INDEX_WAIT_MS
 ): Promise<boolean> {
+  if (remainingMs <= 0 || token?.isCancellationRequested) { return false; }
   const ready = await raceWithBudget(
     'initial-scan-fallback',
     scan.then(() => true),
-    INTERACTIVE_INDEX_WAIT_MS,
+    Math.min(remainingMs, INTERACTIVE_INDEX_WAIT_MS),
     token
   );
   return ready === true;

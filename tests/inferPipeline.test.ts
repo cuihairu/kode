@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { invalidatePyreflyTypeQueries, pyreflyTypeQueryVersion } from '../src/backend/pyreflyTypeFacts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
@@ -693,6 +694,32 @@ describe('runInfer(推断执行器)', () => {
     expect(fs.existsSync(path.join(scriptsRoot, 'base', 'Avatar.py'))).toBe(true);
   });
 
+  it('keeps the last published file when a newer save invalidates a staged batch', async () => {
+    const { root, scriptsRoot, files } = makeTmpWorkspace();
+    const binary = path.join(root, 'pyrefly-late');
+    fs.writeFileSync(binary, 'fake');
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    const published = path.join(root, '.kbengine', 'stubs', 'generated', 'base', 'Avatar.pyi');
+    fs.mkdirSync(path.dirname(published), { recursive: true });
+    fs.writeFileSync(published, 'class Avatar: ...\n');
+    const spawn = async (_cmd: string, args: readonly string[]) => {
+      if (args[0] === '--version') { return { code: 0, stdout: 'pyrefly 1.5.2', stderr: '' }; }
+      if (args[1] === '--help') { return { code: 0, stdout: '--infer-return-types <MODE>', stderr: '' }; }
+      const output = args[args.indexOf('--output-dir') + 1]!;
+      const target = args.at(-1)!;
+      fs.writeFileSync(path.join(output, path.basename(target) + 'i'), 'class Stale: ...\n');
+      if (target === path.join(scriptsRoot, 'base', 'Avatar.py')) { invalidatePyreflyTypeQueries(root); }
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    const deps = { ...makeDeps({ files, exists: candidate => files.has(candidate) || fs.existsSync(candidate), spawn }),
+      listInferenceFiles: fileSystemInferDeps.listInferenceFiles };
+    await runInfer(makeContext(), deps, { silent: true });
+    expect(fs.readFileSync(published, 'utf8')).toBe('class Avatar: ...\n');
+    expect(pyreflyTypeQueryVersion(root, 'base')).toBeNull();
+    expect(fs.readdirSync(path.join(root, '.kbengine')).some(name => name.startsWith('.infer-'))).toBe(false);
+  });
+
   it('a failed role batch does not block a valid sibling role result', async () => {
     const { root, scriptsRoot, files } = makeTmpWorkspace();
     const main = path.join(scriptsRoot, 'main.py');
@@ -853,6 +880,27 @@ describe('runInfer(推断执行器)', () => {
 });
 
 describe('activateInferPipeline(激活接线)', () => {
+  it.each(['watcher', 'manual'])('recovers a failed initial preparation via %s', async mode => {
+    const { root } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.exclusionsSync': false });
+    const context = makeContext();
+    let calls = 0;
+    const ignite = activateInferPipeline(context, async () => {
+      if (++calls === 1) { throw new Error('initial preparation'); }
+    });
+    try {
+      await expect(ignite()).rejects.toThrow('initial preparation');
+      if (mode === 'manual') { await commands.executeCommand('kbengine.infer.run'); }
+      else {
+        const watcher = allFileSystemWatchers.at(-1)!;
+        for (let i = 0; i < 3; i++) { watcher.fireChange(Uri.file(path.join(root, 'scripts', 'base', 'Avatar.py'))); }
+        await vi.waitFor(() => expect(calls).toBe(2), { timeout: 4000 });
+      }
+      expect(calls).toBe(2);
+    } finally { for (const disposable of context.subscriptions) { disposable.dispose?.(); } }
+  });
+
   it('注册两条命令，激活时不创建源码镜像', async () => {
     const { root } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];

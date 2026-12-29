@@ -1157,6 +1157,7 @@ function writeModuleFile(
 }
 
 export interface PythonTypeStubExportOptions {
+  roots?: ReadonlySet<string>;
   /** Pass true for activation-time auto export: zero notifications throughout; manual export from the command palette keeps announcing */
   silent?: boolean;
   /** Custom type source (test injection; the assembly layer uses definitionWorkspace.getCustomTypeInfos) */
@@ -1186,7 +1187,7 @@ export async function exportPythonTypeStubs(
     }
     return [];
   }
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   if (folders.length === 0) {
     if (!options.silent) {
       await vscode.window.showInformationMessage('未打开工作区,跳过 KBEngine 类型桩导出');

@@ -1,3 +1,4 @@
+import type { TypeEvidenceSource } from './typeFact';
 /**
  * RUST-167 type-preview pure core (the RUST-lane sibling of RUST-166): unifies
  * the "API type tree / typing coverage / missing mappings / source jumps" four
@@ -27,7 +28,7 @@ export interface TypePreviewNode {
   jump?: TypePreviewJump;
   children?: TypePreviewNode[];
   /** Internal provenance identity for method returns; keeps preview bound to the exported TypeFact snapshot. */
-  typeFact?: { key: TypeQueryKey; version: number };
+  typeFact?: { key: TypeQueryKey; version: number; source?: TypeEvidenceSource };
 }
 
 /** Typing coverage: the proportion of all annotation slots that resolved (excluding Any); anyCount = the count of missing-mapping candidates */
@@ -191,7 +192,10 @@ export function buildTypePreviewModel(input: TypePreviewInput): TypePreviewModel
       label: `${method.section}.${method.name}(${method.args.length} 参) -> ${method.returnAnnotation ?? 'Any'}`,
       jump: defFile ? { uri: defFile, line: method.sourceLine } : undefined,
       ...(method.returnResolution ? {
-        typeFact: { key: method.returnResolution.key, version: method.returnResolution.version }
+        typeFact: {
+          key: method.returnResolution.key, version: method.returnResolution.version,
+          source: method.returnResolution.fact.evidence[0]?.source
+        }
       } : {})
     }));
     return {

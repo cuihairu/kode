@@ -1,3 +1,4 @@
+import { BackgroundPool } from './hostResponsiveness';
 /**
  * propertyDirection diagnostics absorbed into Rust (AUDIT-005 B2 lane batch 7):
  * the TS wiring face of `$/kode/lint/analyzePropertyDirection`. The three
@@ -31,24 +32,32 @@ const PROPERTY_DIRECTION_RUST_METHOD = '$/kode/lint/analyzePropertyDirection';
 const scans = new WeakMap<object, {
   version: number; result: Promise<PropertyDirectionScanBundle>;
 }>();
+const fallbackPool = new BackgroundPool(undefined, 2);
 const scanning = new WeakSet<object>();
 
 export function propertyScanForDocument(document: {
   version: number; getText(): string;
-}): Promise<PropertyDirectionScanBundle> {
+}, source: 'inlay' | 'diagnostic' = 'diagnostic'): Promise<PropertyDirectionScanBundle> {
   const previous = scans.get(document);
   if (previous && previous.version === document.version) { return previous.result; }
   const text = document.getText();
+  const fallback = () => fallbackPool.run(async () => {
+    return scanBundleOf(text);
+  }, source === 'inlay');
   const gate = getKodeCoreShadowGate();
   const scan = async (): Promise<PropertyDirectionScanBundle> => {
-    if (!gate || scanning.has(gate)) { return scanBundleOf(text); }
+    if (!gate || scanning.has(gate)) { return fallback(); }
     scanning.add(gate);
-    const pending = buildPropertyDirectionScanBundleWithRust(text)
+    const abort = new AbortController();
+    const pending = buildPropertyDirectionScanBundleWithRust(text, {
+      signal: abort.signal, context: { source, priority: source === 'inlay' ? 'foreground' : 'background',
+        documentVersion: document.version, deadlineMs: 500 }
+    })
       .catch(() => null).finally(() => scanning.delete(gate));
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 500); });
-      return (await Promise.race([pending, budget])) ?? scanBundleOf(text);
+      const budget = new Promise<null>(resolve => { timer = setTimeout(() => { abort.abort(); resolve(null); }, 500); });
+      return (await Promise.race([pending, budget])) ?? fallback();
     } finally {
       clearTimeout(timer);
     }
@@ -192,7 +201,7 @@ function convertScanBundle(raw: unknown): PropertyDirectionScanBundle | null {
  * blindly).
  */
 export async function buildPropertyDirectionScanBundleWithRust(
-  text: string
+  text: string, options?: import('./kodeCoreGate').CoreCommandOptions
 ): Promise<PropertyDirectionScanBundle | null> {
   const gate = getKodeCoreShadowGate();
   if (!gate) {
@@ -205,7 +214,7 @@ export async function buildPropertyDirectionScanBundleWithRust(
   // Normalizing CRLF preserves all line and in-line UTF-16 coordinates.
   const response = await gate.runInRust<unknown>(PROPERTY_DIRECTION_RUST_METHOD, {
     text: text.includes('\r\n') ? text.replace(/\r\n/g, '\n') : text
-  });
+  }, options);
   if (!response.ok) {
     return null;
   }

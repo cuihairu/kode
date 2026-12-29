@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { TypeQueryService } from './typeQueryService';
+import { typePublications } from './typeQueryService';
 import type { PythonProcess } from './pythonProcess';
 
 interface RootState {
@@ -9,7 +9,7 @@ interface RootState {
 }
 
 /** Shared in-memory facts used by consumers; disk candidates are re-published after each valid run. */
-export const pyreflyTypeQueries = new TypeQueryService();
+export const pyreflyTypeQueries = typePublications.generated;
 const roots = new Map<string, RootState>();
 let generationClock = 1;
 
@@ -29,16 +29,23 @@ function stateFor(root: string): RootState {
 }
 
 /** Dependency edits invalidate all role facts for the workspace until each role is refreshed. */
-export function invalidatePyreflyTypeQueries(workspaceRoot: string): void {
+export function invalidatePyreflyTypeQueries(workspaceRoot: string): number {
   const state = stateFor(workspaceRoot);
   state.generation = generationClock++;
   state.invalidated = true;
   state.roles.clear();
-  pyreflyTypeQueries.clear();
+  pyreflyTypeQueries.removeWorkspace(workspaceRoot);
+  return state.generation;
 }
 
-export function markPyreflyTypeRoleReady(workspaceRoot: string, role: PythonProcess): void {
-  stateFor(workspaceRoot).roles.set(role, true);
+export function inferenceCurrent(root: string, generation: number): boolean {
+  return stateFor(root).generation === generation;
+}
+
+export function markPyreflyTypeRoleReady(workspaceRoot: string, role: PythonProcess, generation?: number): void {
+  if (generation === undefined || inferenceCurrent(workspaceRoot, generation)) {
+    stateFor(workspaceRoot).roles.set(role, true);
+  }
 }
 
 /** A role with no in-session invalidation may consume timestamp-verified disk artifacts. */

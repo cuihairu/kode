@@ -122,7 +122,7 @@ pub fn rpc_job_kind(inner: &str) -> TaskLane {
 /// is the admission gate and the LaneGate budget is the worker-occupancy gate; the two layers stack). The library's
 /// `LaneBudget::from_total` yields io_max=0 at N=2 (starving the IO faces on a 2-core CI),
 /// so here we override: at >=2 cores io >= 1; with workers=1 both lanes are 0 (all given to interactive) --
-/// since KODE-RESP-005 the production assembly goes through `assembly_pool_budget` with a floor of 2; this branch only
+/// since KODE-RESP-005 the production assembly goes through `assembly_pool_budget` with a floor of 3; this branch only
 /// remains for direct construction (tests / safety net).
 pub fn lane_budget_for_workers(workers: usize) -> LaneBudget {
     let remaining = workers.saturating_sub(1);
@@ -139,17 +139,10 @@ pub fn lane_budget_for_workers(workers: usize) -> LaneBudget {
     }
 }
 
-/// KODE-RESP-005: the assembly-face budget (the sole production entry, used by main.rs).
-///
-/// On a single-core / single-CPU-quota machine (available_parallelism=1), `from_total(1)` yields
-/// background_max=0 and io_max=0 -- background IO faces (dbClone/ruff/scanAnchors; the production background
-/// queue is entirely Io-lane) would never be admitted and requests would never get results; under the draining semantics the
-/// shutdown join would hang forever. The assembly floor is 2: 1 interactive worker + 1 IO-face worker.
-/// Overselling one thread does not violate the intent of "never saturate all cores" -- background jobs block on subprocesses / disk reads,
-/// which are not a CPU saturation source; and the dual hard caps background_max=1/io_max=1 still bound concurrency. With multiple
-/// cores (>=2) the behavior matches from_total exactly; the floor only rescues degenerate budgets.
+/// Reserve one interactive, one IO and one CPU slot even under a small CPU quota.
+/// At two workers the lane budget has cpu_max=0, blocking the FIFO forever.
 pub fn assembly_pool_budget(cores: usize) -> PoolBudget {
-    PoolBudget::from_total(cores.max(2))
+    PoolBudget::from_total(cores.max(3))
 }
 
 /// The execution-ownership decision at the main dispatch-loop entry. `$/kode/rpc` is pooled by inner method; an invalid params
@@ -161,7 +154,18 @@ pub fn execution_lane(method: &str, params: Option<&Value>) -> ExecutionLane {
             .and_then(|p| p.get("method"))
             .and_then(|m| m.as_str())
         {
-            Some(inner) => ExecutionLane::Pool(rpc_pool_lane(inner)),
+            Some(inner) => {
+                let priority = params
+                    .and_then(|p| p.pointer("/context/priority"))
+                    .and_then(Value::as_str);
+                // An IO-bound handler must never borrow the interactive reserve.
+                let lane = match (rpc_job_kind(inner), priority) {
+                    (TaskLane::Cpu, Some("background")) => PoolLane::Background,
+                    (TaskLane::Cpu, Some("interactive" | "foreground")) => PoolLane::Interactive,
+                    _ => rpc_pool_lane(inner),
+                };
+                ExecutionLane::Pool(lane)
+            }
             None => ExecutionLane::Inline,
         };
     }
@@ -187,6 +191,7 @@ pub struct PoolStats {
 /// One pending job (a pure handler call; workers share no state).
 #[derive(Debug)]
 pub struct Job {
+    pub enqueued: std::time::Instant,
     pub id: RequestId,
     pub method: String,
     pub params: Value,
@@ -599,10 +604,12 @@ fn worker_loop(shared: Arc<ExecShared>) {
         kode_python::cancel::set_probe(Some(Arc::clone(&cancel_token)));
         // RUST-068-W: the worker-side start trace (the cross-task tracing face; prints only id/method/span).
         eprintln!(
-            "[kode-server] pool job {} {} start (span={})",
+            "[kode-server] pool job {} {} start (span={}) queueUs={} lane={:?}",
             job.id,
             job.method,
-            job.span.as_deref().unwrap_or("-")
+            job.span.as_deref().unwrap_or("-"),
+            job.enqueued.elapsed().as_micros(),
+            job.lane
         );
         // Ids cancelled before pop (outside the queue-removal window): short-circuit as cancelled, never running the handler.
         let cancelled_before = {
@@ -819,6 +826,7 @@ mod tests {
 
     fn job_with_kind(id: u32, method: &str, lane: PoolLane, kind: TaskLane) -> Job {
         Job {
+            enqueued: std::time::Instant::now(),
             id: RequestId::Number(id as i64),
             method: method.to_string(),
             params: serde_json::json!({ "ticket": id }),
@@ -1344,6 +1352,7 @@ mod tests {
         let (executor, rx) =
             PoolExecutor::spawn(registry_with_test_handlers(), PoolBudget::from_total(1));
         let bare = Job {
+            enqueued: std::time::Instant::now(),
             id: RequestId::Number(811),
             method: "$/kode/test/cancellable".to_string(),
             params: serde_json::json!({ "ticket": 811 }),
@@ -1567,23 +1576,45 @@ mod tests {
         drop(executor);
     }
 
-    /// KODE-RESP-005: the assembly-budget floor -- a single core gets 2 (1 interactive + 1 IO face, with background
-    /// admittable); multiple cores match from_total field for field (the floor only rescues degenerate budgets).
     #[test]
     fn assembly_budget_floors_single_core_and_keeps_multicore() {
-        let single = assembly_pool_budget(1);
+        for cores in [1, 2, 3, 8] {
+            let budget = assembly_pool_budget(cores);
+            assert_eq!(budget, PoolBudget::from_total(cores.max(3)));
+            let lanes = lane_budget_for_workers(budget.total);
+            assert!(lanes.io_max > 0 && lanes.cpu_max > 0);
+        }
+    }
+
+    #[test]
+    fn caller_priority_respects_io_and_legacy_lanes() {
+        let method = "$/kode/lint/analyzePropertyDirection";
+        let rpc = |priority| {
+            let args = serde_json::json!({"method": method, "context": {"priority": priority}});
+            execution_lane("$/kode/rpc", Some(&args))
+        };
+        assert_eq!(rpc("background"), ExecutionLane::Pool(PoolLane::Background));
         assert_eq!(
-            single,
-            PoolBudget {
-                total: 2,
-                interactive_reserved: 1,
-                background_max: 1
-            },
-            "单核装配下限 2:后台 IO 面可准入"
+            rpc("foreground"),
+            ExecutionLane::Pool(PoolLane::Interactive)
         );
-        assert!(single.validate().is_ok());
-        assert_eq!(assembly_pool_budget(8), PoolBudget::from_total(8));
-        assert_eq!(assembly_pool_budget(2), PoolBudget::from_total(2));
+        assert_eq!(rpc("unknown"), ExecutionLane::Pool(rpc_pool_lane(method)));
+        let io =
+            serde_json::json!({"method": IO_TASK_METHODS[0], "context":{"priority":"interactive"}});
+        assert_eq!(
+            execution_lane("$/kode/rpc", Some(&io)),
+            ExecutionLane::Pool(PoolLane::Background)
+        );
+        let mut reg = RpcRegistry::new();
+        reg.register("$/kode/test/echo", Ok);
+        let (executor, rx) = PoolExecutor::spawn(reg.snapshot(), assembly_pool_budget(1));
+        executor.submit(job_with_kind(
+            902,
+            "$/kode/test/echo",
+            PoolLane::Background,
+            TaskLane::Cpu,
+        ));
+        assert!(matches!(recv_outcome(&rx).status, JobStatus::Done(_)));
     }
 
     /// KODE-RESP-005 acceptance arm 1 (pool level): under the single-core-derived assembly budget, a background IO-face

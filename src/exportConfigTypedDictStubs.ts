@@ -125,14 +125,16 @@ export async function exportConfigTypedDictStubs(
   deps: StubExportDeps = fileSystemStubExportDeps,
   options: {
     silent?: boolean;
+    root?: string;
     sources?: (workspaceRoot: string) => readonly ConfigSourceInput[];
     settings?: ConfigDataSettings;
     cancelled?: () => boolean;
     onFlow?: (snapshot: ProjectionStats) => void;
+    onDiagnostics?: (snapshot: Awaited<ReturnType<typeof runProjection>>['diagnostics']) => void;
   } = {}
 ): Promise<string[]> {
   const enabled = vscode.workspace
-    .getConfiguration('kbengine')
+    .getConfiguration('kbengine', options.root ? vscode.Uri.file(options.root) : undefined)
     .get<boolean>('python.stubExport', true);
   if (!enabled) {
     if (!options.silent) {
@@ -157,6 +159,7 @@ export async function exportConfigTypedDictStubs(
   const written: string[] = [];
   for (const folder of folders) {
     const root = folder.uri.fsPath;
+    if (options.root && root !== options.root) { continue; }
     const version = Symbol();
     generation.set(root, version);
     const cancelled = () => version !== generation.get(root) || Boolean(options.cancelled?.());
@@ -176,7 +179,7 @@ export async function exportConfigTypedDictStubs(
       reloadFunctionPatterns: ['reload*', 'hotUpdate*'],
       mutationExclude: []
     };
-    const declarations = parseConfigGetChainDeclarations(readConfigGetChainSchemas());
+    const declarations = parseConfigGetChainDeclarations(readConfigGetChainSchemas(root));
     const resolved = resolveStubDir(folder.uri.fsPath, {
       setting: readStubDirSetting(),
       managedDir: resolveManagedDirName(readManagedDirSetting()).name,
@@ -222,6 +225,7 @@ export async function exportConfigTypedDictStubs(
     if (cancelled()) { continue; }
     const { snapshot, shadowTargets } = plan;
     options.onFlow?.(snapshot);
+    options.onDiagnostics?.(plan.diagnostics);
     const annotationsByModule = snapshot.annotations;
     const warning = snapshot.issues.slice(0, 12).join(', ');
     if (warning && lastWarning.get(root) !== warning) {

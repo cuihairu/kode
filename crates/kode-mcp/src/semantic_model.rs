@@ -456,11 +456,14 @@ fn fact_version(kb: &AssetKnowledge, source_text: &str) -> u64 {
     input.extend_from_slice(kb.types_text.as_deref().unwrap_or("").as_bytes());
     input.push(0);
     input.extend_from_slice(kb.alias_text.as_deref().unwrap_or("").as_bytes());
-    u64::from_le_bytes(
-        blake3::hash(&input).as_bytes()[..8]
-            .try_into()
-            .unwrap_or([0; 8]),
-    ) & ((1_u64 << 53) - 1)
+    declaration_version(&input)
+}
+
+// Same byte framing and JS-safe integer as declarationVersion in typeQueryService.ts.
+fn declaration_version(input: &[u8]) -> u64 {
+    use sha2::{Digest, Sha256};
+    u64::from_le_bytes(Sha256::digest(input)[..8].try_into().unwrap_or([0; 8]))
+        & ((1_u64 << 53) - 1)
 }
 
 fn type_expression_for_property(
@@ -1028,6 +1031,26 @@ pub fn query_xml(kb: &AssetKnowledge, root: &Path, path: &str) -> Result<Value, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn method_evidence_matches_the_extension_projection() {
+        let mut knowledge = AssetKnowledge::default();
+        let text = "<root><BaseMethods><coins><ReturnType>UINT32</ReturnType></coins></BaseMethods></root>";
+        knowledge.defs.insert(
+            "Avatar".into(),
+            crate::kb::ParsedDef {
+                name: "Avatar".into(),
+                category: "entity".into(),
+                rel_path: "scripts/entity_defs/Avatar.def".into(),
+                text: text.into(),
+                model: kode_parser::model::parse_def(text),
+            },
+        );
+        let fact = query_type_fact(&knowledge, &root(), "Avatar.BaseMethods.coins").unwrap();
+        assert_eq!(fact["evidence"][0]["source"], "engine");
+        assert_eq!(fact["version"], 2055967238463461_u64);
+        assert_eq!(fact["version"], fact["evidence"][0]["version"]);
+    }
 
     fn kb() -> AssetKnowledge {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1784,4 +1807,12 @@ mod tests {
             "type-reference edge for present declaration"
         );
     }
+}
+
+#[test]
+fn declaration_version_matches_extension() {
+    assert_eq!(
+        declaration_version(b"Avatar.def\0types\0alias"),
+        5410106738316071
+    );
 }

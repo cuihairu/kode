@@ -7,9 +7,9 @@ import { readFileSyncUtf8Recorded } from '../backend/fileReadMetrics';
 import { hasKnownEntityBuiltinPropertyType, resolveEntityComponentFaceFromPath, collectEntityBuiltinPropertyInlayTargets, type EntityComponentFace } from '../backend/entityBuiltinProperties';
 import { getLanguageFeatureConfig } from './shared';
 import { diffGeneratedStubAnnotations } from '../backend/inferredEnrichment';
-import { readGeneratedStub, queryPyreflyTypeFact } from '../generatedStubLookup';
+import { readGeneratedStub, queryStubView } from '../generatedStubLookup';
 import { annotationFromTypeExpression } from '../backend/typeExpressionAnnotation';
-import { onDidGenerateInferredStubs } from '../inferPipeline';
+import { onDidLoadGeneratedStub } from '../inferPipeline';
 import {
   PROPERTY_DIRECTION_DIAGNOSTICS_ENABLED_DEFAULT,
   propertyDirectionShadowHintItemsAsync,
@@ -81,7 +81,7 @@ export class KBEngineBuiltinTypeInlayHintsProvider implements vscode.InlayHintsP
 
 /** Supply missing annotations from the generated stub at the original source positions. */
 export class GeneratedStubTypeInlayHintsProvider implements vscode.InlayHintsProvider {
-  readonly onDidChangeInlayHints = onDidGenerateInferredStubs;
+  readonly onDidChangeInlayHints = onDidLoadGeneratedStub;
 
   provideInlayHints(
     document: vscode.TextDocument,
@@ -97,6 +97,7 @@ export class GeneratedStubTypeInlayHintsProvider implements vscode.InlayHintsPro
     }
     const source = document.getText();
     const sourceLines = source.split(/\r?\n/);
+    const query = queryStubView(document, source, stub);
     return diffGeneratedStubAnnotations(source, stub)
       .filter(hint => hint.line >= range.start.line && hint.line <= range.end.line)
       .flatMap(hint => {
@@ -108,7 +109,7 @@ export class GeneratedStubTypeInlayHintsProvider implements vscode.InlayHintsPro
             if (symbol) { break; }
           }
           if (!symbol) { return []; }
-          const fact = queryPyreflyTypeFact(document, symbol, hint.line);
+          const fact = query(symbol, hint.line);
           const annotation = fact ? annotationFromTypeExpression(fact.type) : null;
           if (!annotation || annotation === 'Any' || annotation === 'Unknown') { return []; }
           label = `-> ${annotation}`;
@@ -202,7 +203,7 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
       }
     };
     const version = document.version;
-    const bundle = await propertyScanForDocument(document);
+    const bundle = await propertyScanForDocument(document, 'inlay');
     if (cancelled() || document.version !== version) { return []; }
     const items = await propertyDirectionShadowHintItemsAsync(
       document.getText(),

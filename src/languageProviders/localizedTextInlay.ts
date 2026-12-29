@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { descendantsNamed, lineAtOffset, lineStarts, nodeText, parsePythonAst } from '../backend/pythonAst';
+import { lineAtOffset, lineStarts, nodeText, parsePythonAst } from '../backend/pythonAst';
 import type { LocalizedConstantBindingResult } from '../backend/localizedConstantBinding';
 import type { SyntaxNode } from '@lezer/common';
 
@@ -27,15 +27,15 @@ function isDeclarationOrWriteTarget(node: SyntaxNode, root: SyntaxNode): boolean
     // Function/method names are not localized value references (e.g. skip `print` in
     // `print(MESSAGE_ID)` while keeping the argument reference).
     if (parent.name === 'CallExpression') {
-      const args = descendantsNamed(parent, 'ArgList')[0];
+      const args = parent.getChild('ArgList');
       if (args && node.to <= args.from) return true;
     }
     if (parent.name === 'AssignStatement' || parent.name === 'UpdateStatement') {
-      const operator = descendantsNamed(parent, 'AssignOp')[0] ?? descendantsNamed(parent, 'UpdateOp')[0];
+      const operator = parent.getChild('AssignOp') ?? parent.getChild('UpdateOp');
       if (operator && node.from < operator.from) return true;
     }
     if (parent.name === 'FunctionDefinition' || parent.name === 'ClassDefinition') {
-      const declarationName = descendantsNamed(parent, 'VariableName')[0];
+      const declarationName = parent.getChild('VariableName');
       if (declarationName?.from === node.from && declarationName.to === node.to) return true;
     }
     parent = parent.parent;
@@ -49,13 +49,25 @@ export function collectLocalizedTextReferences(
   startLine: number,
   endLine: number
 ): LocalizedTextReference[] {
-  const ast = parsePythonAst(source);
   const starts = lineStarts(source);
+  if (startLine >= starts.length || endLine < startLine) return [];
+  const ast = parsePythonAst(source);
   const refs: LocalizedTextReference[] = [];
-  for (const node of descendantsNamed(ast.root, 'VariableName')) {
-    if (isDeclarationOrWriteTarget(node, ast.root)) continue;
+  // Walk only intersecting subtrees. Looking up a definition's first descendant
+  // for every variable used to walk the entire class for each reference.
+  const from = starts[Math.max(0, startLine)] ?? 0;
+  const to = starts[endLine + 1] ?? source.length;
+  const candidates: SyntaxNode[] = [];
+  const visit = (node: SyntaxNode) => {
+    if (node.to <= from || node.from >= to) return;
+    if (node.name === 'VariableName') { candidates.push(node); return; }
+    for (let child = node.firstChild; child && child.from < to; child = child.nextSibling) visit(child);
+  };
+  visit(ast.root);
+  for (const node of candidates) {
     const line = lineAtOffset(starts, node.from);
-    if (line < startLine || line > endLine) continue;
+    if (line > endLine) break;
+    if (line < startLine || isDeclarationOrWriteTarget(node, ast.root)) continue;
     refs.push({ name: nodeText(source, node), line, endCharacter: node.to - (starts[line] ?? 0), call: callContext(node, source) });
   }
   return refs;
@@ -101,7 +113,7 @@ export class LocalizedTextInlayHintsProvider implements vscode.InlayHintsProvide
   private readonly subscription?: vscode.Disposable;
 
   constructor(private readonly resolve: LocalizedTextReferenceResolver = async () => null,
-    changed?: vscode.Event<void>) {
+    changed?: vscode.Event<void>, private readonly enabled?: (document: vscode.TextDocument) => boolean) {
     if (changed) this.subscription = changed(() => this.changeEmitter.fire());
   }
 
@@ -116,7 +128,7 @@ export class LocalizedTextInlayHintsProvider implements vscode.InlayHintsProvide
     token: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
     const cancelled = (): boolean => token.isCancellationRequested || document.isClosed;
-    if (cancelled() || document.languageId !== 'python') return [];
+    if (cancelled() || document.languageId !== 'python' || this.enabled?.(document) === false) return [];
     const source = document.getText();
     const references = collectLocalizedTextReferences(source, range.start.line, range.end.line);
     const resolvedByName = new Map<string, LocalizedConstantBindingResult | null>();

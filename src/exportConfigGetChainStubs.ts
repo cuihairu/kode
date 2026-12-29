@@ -101,8 +101,8 @@ export function buildConfigGetChainStubContent(
  * Read the `kbengine.configData.schemas` declaration (unknown shape by design:
  * the parser tolerates user-written JSON and drops malformed entries one by one).
  */
-export function readConfigGetChainSchemas(): unknown {
-  return vscode.workspace.getConfiguration('kbengine').get<unknown>('configData.schemas');
+export function readConfigGetChainSchemas(root?: string): unknown {
+  return vscode.workspace.getConfiguration('kbengine', root ? vscode.Uri.file(root) : undefined).get<unknown>('configData.schemas');
 }
 
 /**
@@ -117,12 +117,13 @@ export async function exportConfigGetChainStubs(
   deps: StubExportDeps = fileSystemStubExportDeps,
   options: {
     silent?: boolean;
+    root?: string;
     schemas?: unknown;
     readWorkbook?: (absolutePath: string) => Promise<Uint8Array>;
   } = {}
 ): Promise<string[]> {
   const enabled = vscode.workspace
-    .getConfiguration('kbengine')
+    .getConfiguration('kbengine', options.root ? vscode.Uri.file(options.root) : undefined)
     .get<boolean>('python.stubExport', true);
   if (!enabled) {
     if (!options.silent) {
@@ -132,7 +133,7 @@ export async function exportConfigGetChainStubs(
     }
     return [];
   }
-  const raw = options.schemas === undefined ? readConfigGetChainSchemas() : options.schemas;
+  const raw = options.schemas === undefined ? readConfigGetChainSchemas(options.root) : options.schemas;
   const declarations = parseConfigGetChainDeclarations(raw);
   if (declarations.length === 0) {
     return [];
@@ -140,6 +141,7 @@ export async function exportConfigGetChainStubs(
   const folders = vscode.workspace.workspaceFolders ?? [];
   const written: string[] = [];
   for (const folder of folders) {
+    if (options.root && folder.uri.fsPath !== options.root) { continue; }
     const workspaceRoot = path.resolve(folder.uri.fsPath);
     const resolvedDeclarations = await Promise.all(declarations.map(async declaration => {
       if (declaration.keys.length > 0 || !declaration.source) {

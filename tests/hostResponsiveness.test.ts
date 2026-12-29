@@ -63,6 +63,16 @@ it('bundled config worker preserves demo projections, cancellation and increment
         text: 'from .GameTables import GAME_ITEMS\nINDEX = {}\nfor k,row in GAME_ITEMS.items():\n    INDEX[k] = row\n' }
     ] };
     const expected = await projectConfig(job, () => false);
+    expect(expected.diagnostics.parsed).toBe(2);
+    const hot = await projectConfig(job, () => false);
+    expect(hot.diagnostics.parsed).toBe(0);
+    expect(hot.diagnostics.schema).toEqual(expected.diagnostics.schema);
+    expect(hot.shadowTargets).toEqual(expected.shadowTargets);
+    const edited = await projectConfig({ ...job, sources: [job.sources[0], {
+      ...job.sources[1], text: job.sources[1].text + '\n# edit'
+    }] }, () => false);
+    expect(edited.diagnostics.parsed).toBe(1);
+    job.settings = new Proxy({ ...job.settings, configDirGlobs: new Proxy(job.settings.configDirGlobs, {}) }, {});
     expect(expected.snapshot.recomputed.size).toBeGreaterThan(0);
     let ticks = 0;
     const timer = setInterval(() => ticks++, 2);

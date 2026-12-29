@@ -236,7 +236,7 @@ describe('typePreviewModel 来源跳转族判别', () => {
     expect(methodLeaf).toMatchObject({
       label: 'BaseMethods.onKill(1 参) -> int',
       jump: { uri: '/ws/scripts/entity_defs/Avatar.def', line: 20 },
-      typeFact: { key, version: 7 }
+      typeFact: { key, version: 7, source: 'inference' }
     });
   });
 });

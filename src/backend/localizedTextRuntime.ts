@@ -1,3 +1,5 @@
+import { configSources, onConfigSourcesChanged } from './configSourceSnapshots';
+import { background } from './hostResponsiveness';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildPythonConfigValueSnapshot } from './pythonConfigValueIndex';
@@ -53,14 +55,27 @@ export class LocalizedTextRuntime implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[] = [];
 
   constructor() {
+    this.subscriptions.push(onConfigSourcesChanged(root => {
+      this.roots.delete(pathKey(root));
+      this.snapshots.delete(pathKey(root));
+      this.changeEmitter.fire();
+    }));
     this.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.localization')) {
         this.changeEmitter.fire();
       }
     }));
-    this.subscriptions.push(vscode.workspace.onDidSaveTextDocument(() => this.invalidate()));
+    const invalidateDocument = (document: vscode.TextDocument) => {
+      const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+      if (!folder || document.languageId !== 'python') { return; }
+      const key = pathKey(folder.uri.fsPath);
+      this.roots.delete(key);
+      this.snapshots.delete(key);
+      this.changeEmitter.fire();
+    };
+    this.subscriptions.push(vscode.workspace.onDidSaveTextDocument(invalidateDocument));
     this.subscriptions.push(vscode.workspace.onDidChangeTextDocument(event => {
-      if (event.document.languageId === 'python' && vscode.workspace.getWorkspaceFolder(event.document.uri)) this.invalidate();
+      invalidateDocument(event.document);
     }));
     this.subscriptions.push(vscode.workspace.onDidCreateFiles(() => this.invalidate()));
     this.subscriptions.push(vscode.workspace.onDidDeleteFiles(() => this.invalidate()));
@@ -175,6 +190,7 @@ export class LocalizedTextRuntime implements vscode.Disposable {
       return null;
     }
     if (token.isCancellationRequested || document.isClosed) return null;
+    if (this.roots.get(key) !== cached) { return null; }
     const current = new Map(sources);
     for (const openDocument of vscode.workspace.textDocuments) {
       if (openDocument.languageId !== 'python' || !vscode.workspace.getWorkspaceFolder(openDocument.uri)
@@ -216,11 +232,15 @@ export class LocalizedTextRuntime implements vscode.Disposable {
   }
 
   private async loadSources(folder: vscode.WorkspaceFolder, root: string): Promise<Map<string, string>> {
+    const shared = configSources(root);
+    if (shared) {
+      return new Map(shared.sources.map(({ file, text }) => [pathKey(path.resolve(root, file)), text]));
+    }
     const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.py'),
       '**/{.venv,venv,node_modules,__pycache__}/**');
     const entries = await Promise.all(uris.map(async uri => {
       try {
-        const bytes = await vscode.workspace.fs.readFile(uri);
+        const bytes = await background.run(async () => vscode.workspace.fs.readFile(uri));
         return [pathKey(uri.fsPath), new TextDecoder().decode(bytes)] as const;
       } catch { return null; }
     }));

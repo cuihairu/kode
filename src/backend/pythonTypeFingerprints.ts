@@ -48,7 +48,12 @@ function descendants(node: SyntaxNode, name: string): SyntaxNode[] {
 }
 
 /** Build distinct type-signature, ordinary-value, and explicit Literal fingerprints for one module. */
-export function pythonTypeFingerprints(source: string): PythonTypeFingerprints {
+export interface ModuleSurface {
+  shared: string;
+  functions: [string, string][];
+}
+
+export function pythonTypeFingerprints(source: string, surface?: ModuleSurface): PythonTypeFingerprints {
   const ast = parsePythonAst(source);
   const signatureParts: string[] = [];
   const literalParts: string[] = [];
@@ -96,7 +101,26 @@ export function pythonTypeFingerprints(source: string): PythonTypeFingerprints {
     }
     for (const child of children(node)) { walk(child); }
   };
-  walk(ast.root);
+  if (!surface) { walk(ast.root); }
+  else {
+    // A new top-level function cannot affect existing exports if its name
+    // is not referenced elsewhere in this module. All ambiguous/rebound
+    // declarations, decorators and classes remain in the shared surface.
+    const uses = new Map<string, number>();
+    for (const name of source.match(/[A-Za-z_]\w*/g) ?? []) { uses.set(name, (uses.get(name) ?? 0) + 1); }
+    const shared: string[] = [];
+    for (const node of children(ast.root)) {
+      const start = signatureParts.length;
+      const literalStart = literalParts.length;
+      walk(node);
+      const parts = [...signatureParts.slice(start), ...literalParts.slice(literalStart)];
+      const name = node.name === 'FunctionDefinition'
+        ? /^(?:async\s+)?def\s+([A-Za-z_]\w*)/.exec(nodeText(source, node))?.[1] : undefined;
+      if (name && uses.get(name) === 1) { surface.functions.push([name, hash(JSON.stringify(parts))]); }
+      else { shared.push(...parts); }
+    }
+    surface.shared = hash(JSON.stringify(shared));
+  }
   const signatures = [...new Set(signatureParts)].sort().join('\n');
   const literals = [...new Set(literalParts)].sort().join('\n');
   return {

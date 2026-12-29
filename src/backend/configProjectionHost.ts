@@ -74,7 +74,14 @@ export class ProjectionHost {
       }, 25);
       worker.once('message', receive);
       try {
-        measureSync('configProjectionHost.postMessage', () => worker.postMessage({ job, stop }));
+        // VS Code configuration arrays may be read-only proxies. Structured clone
+        // rejects proxies even though the same values pass in a plain test stub.
+        const settings = JSON.parse(JSON.stringify(job.settings)) as ProjectionJob['settings'];
+        const declarations = job.declarations?.map(d => ({ ...d, keys: d.keys.map(k => ({ ...k })) }));
+        const sources = job.sources.map(({ file, text }) => ({ file, text }));
+        measureSync('configProjectionHost.postMessage', () => worker.postMessage({
+          job: { root: job.root, sources, settings, declarations }, stop
+        }));
       } catch (error) { cleanup(); reject(error); }
     });
   }

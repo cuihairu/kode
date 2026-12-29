@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  entityMethodTypeQueries,
+  entityMethodTypeQueries, publishedMethod,
   normalizeEntityMethodAnnotationForPython37,
   publishEntityMethodReturnFacts
 } from '../src/backend/entityMethodTypeFacts';
@@ -95,4 +95,35 @@ describe('entity and mailbox return TypeFacts', () => {
     expect(content).toContain('from scripts.entity_defs.kbe_types import ITEM_INFO');
     expect(content.match(/def getItem\(\) -> ITEM_INFO: \.\.\./g)).toHaveLength(2);
   });
+});
+
+it('binds the DEF return in hover and generated plans to the MCP declaration version', async () => {
+  const file = '/ws/scripts/entity_defs/Avatar.def';
+  const mapping = {
+    name: 'Avatar', defFile: file, pythonFile: '/ws/scripts/base/Avatar.py', pythonFiles: [],
+    methods: { coins: [{ defFile: file, section: 'BaseMethods', line: 1, declaredReturnType: 'UINT32', args: [] }] },
+    properties: {}
+  } as unknown as EntityMapping;
+  const manager = { resolveMethodImplementation: async () => null } as unknown as EntityMappingManager;
+  const returns = await buildEntityTypeMethodReturns('/ws', [mapping], manager, {
+    readFile: path => path === file ? '<root><BaseMethods><coins><ReturnType>UINT32</ReturnType></coins></BaseMethods></root>' : ''
+  });
+  const hit = publishedMethod('/ws', 'Avatar', 'BaseMethods', 'coins');
+  expect(hit).toEqual(returns.get('Avatar.coins'));
+  expect(hit).toMatchObject({ version: 2055967238463461, annotation: 'int',
+    key: { qualifiedSymbol: 'Avatar.BaseMethods.coins' }, fact: { evidence: [{ source: 'engine' }] } });
+  expect(publishedMethod('/ws', 'Avatar', 'CellMethods', 'coins')).toBeUndefined();
+  const plan = buildEntityTypeStubPlan([mapping], [], { workspaceRoot: '/ws', methodReturns: returns });
+  expect(plan.content).toContain('def coins() -> int');
+  expect(plan.entries[0].methods[0].returnResolution).toEqual(hit);
+});
+
+it('does not mix same-name method returns across DEF sections', () => {
+  const root = '/roles';
+  publishEntityMethodReturnFacts(root, ['BaseMethods', 'CellMethods'].map((section, i) => ({
+    entity: 'Avatar', method: 'items', section, processPath: '', status: 'known', source: 'engine',
+    annotation: i ? 'str' : 'int'
+  })));
+  expect(publishedMethod(root, 'Avatar', 'BaseMethods', 'items')?.annotation).toBe('int');
+  expect(publishedMethod(root, 'Avatar', 'CellMethods', 'items')?.annotation).toBe('str');
 });

@@ -29,6 +29,7 @@ export function measureSync<T>(site: string, fn: () => T): T {
   try { return fn(); }
   finally {
     const ms = performance.now() - start;
+    if (ms > 8 && process.env.KODE_BENCH_R2 === '1') { report?.('sync8 site=' + site + ' ms=' + Math.round(ms)); }
     if (ms > 50) { warn(site, 'Host slow sync site=' + site + ' elapsed=' + Math.round(ms) + 'ms'); }
   }
 }
@@ -49,11 +50,19 @@ export function interactionActive() { return performance.now() < until; }
 export class BackgroundPool {
   private active = 0;
   private readonly pending: (() => void)[] = [];
-  constructor(private readonly busy = interactionActive) {}
+  private readonly foreground: (() => void)[] = [];
+  private burst = 0;
+  constructor(private readonly busy = interactionActive, private readonly limit = 6) {}
   private release = () => {
     this.active--;
-    while (this.pending.length && this.active < (this.busy() ? 1 : 6)) {
-      this.pending.shift()!();
+    while (this.active < this.limit) {
+      if (this.foreground.length && (!this.pending.length || this.burst < 4 || (this.busy() && this.active))) {
+        this.burst++;
+        this.foreground.shift()!();
+      } else if (this.pending.length && (!this.busy() || !this.active)) {
+        this.burst = 0;
+        this.pending.shift()!();
+      } else { break; }
     }
   };
   private start<T>(task: () => Promise<T>): Promise<T> {
@@ -65,10 +74,12 @@ export class BackgroundPool {
     void work.then(this.release, this.release);
     return work;
   }
-  run<T>(task: () => Promise<T>): Promise<T> {
-    if (!this.pending.length && this.active < (this.busy() ? 1 : 6)) { return this.start(task); }
+  run<T>(task: () => Promise<T>, immediate = false): Promise<T> {
+    if ((immediate || !this.pending.length) && this.active < (!immediate && this.busy() ? 1 : this.limit)) {
+      return this.start(task);
+    }
     return new Promise<T>((resolve, reject) => {
-      this.pending.push(() => { void this.start(task).then(resolve, reject); });
+      (immediate ? this.foreground : this.pending).push(() => { void this.start(task).then(resolve, reject); });
     });
   }
 }

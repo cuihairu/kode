@@ -926,7 +926,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   // KVAL-08: translation inlays are read-only and operate on the visible Python range. Until a
   // workspace supplies an explicit localization binding resolver, this provider returns no hints.
   const localizedTextInlayProviderInstance = new LocalizedTextInlayHintsProvider(
-    deps.localizedTextResolver, deps.localizedTextChanged
+    deps.localizedTextResolver, deps.localizedTextChanged, document => {
+      const config = vscode.workspace.getConfiguration('kbengine.localization', document.uri);
+      return config.get<boolean>('enabled', false) && config.get<boolean>('inlayHints', true);
+    }
   );
   const localizedTextInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,

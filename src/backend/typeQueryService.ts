@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { deserializeTypeFact, serializeTypeFact, type TypeFact } from './typeFact';
 import { typeQueryKeyId, type TypeQueryKey } from './typeQueryKey';
 import { normalizeRootPath } from './rootPathNormalize';
@@ -47,8 +48,12 @@ export class TypeQueryService {
     const ids = [...this.facts.keys()].filter(id => {
       try { return JSON.parse(id)[0] === normalized; } catch { return false; }
     });
+    for (const key of this.pending.keys()) {
+      const id = key.slice(0, key.lastIndexOf('\u0000'));
+      if (JSON.parse(id)[0] === normalized) { this.pending.delete(key); }
+    }
     const removedNodes = this.dependencies.removeWorkspace(workspaceRoot);
-    for (const id of ids) { this.deleteFact(id); }
+    for (const id of ids) { this.facts.delete(id); }
     return Math.max(removedNodes, ids.length);
   }
 
@@ -88,7 +93,7 @@ export class TypeQueryService {
     const revision = this.revision;
     const pending = Promise.resolve().then(resolve).then(fact => {
       if (!fact) { return null; }
-      if (revision !== this.revision) { return null; }
+      if (revision !== this.revision || this.pending.get(pendingKey) !== pending) { return null; }
       const current = this.facts.get(id);
       if (current && current.version > version) { return null; }
       if (!current || current.version < version) {
@@ -108,4 +113,16 @@ export class TypeQueryService {
       if (key.startsWith(`${id}\u0000`)) { this.pending.delete(key); }
     }
   }
+}
+
+// Separate invalidation domains: replacing a generated projection must not
+// revoke an independent DEF contract. Both producers use the same key schema.
+export const typePublications = {
+  declarations: new TypeQueryService(),
+  generated: new TypeQueryService()
+};
+
+export function declarationVersion(source: string, types: string, aliases: string): number {
+  const bytes = createHash('sha256').update(source).update('\0').update(types).update('\0').update(aliases).digest();
+  return Number(bytes.readBigUInt64LE() & BigInt(Number.MAX_SAFE_INTEGER));
 }

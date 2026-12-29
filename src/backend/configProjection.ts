@@ -1,8 +1,9 @@
-import type { ConfigSourceInput, ConfigDataSettings } from '../configDataMutation';
+import { ConfigDataIndex, type ConfigDataFinding, type ConfigSourceInput, type ConfigDataSettings } from '../configDataMutation';
 import { solveConfigFlow, type ConfigFlowSnapshot } from './configFlow';
 import {
   collectShadowPyiSources,
   collectConfigTypedDicts,
+  collectDictLiteralRecords,
   renderConfigTypedDictPyi,
   fileToImportModule,
   type ConfigShadowPyiPlan,
@@ -55,7 +56,9 @@ export function buildConfigTypedDictStubContent(
   settings: ConfigDataSettings,
   declarations: Parameters<typeof declaredConfigSchema>[0] = []
 ): ConfigTypedDictStubPlan {
-  const literalTypedDicts = collectConfigTypedDicts(sources, settings);
+  return projectTables(collectConfigTypedDicts(sources, settings), declarations);
+}
+function projectTables(literalTypedDicts: ConfigTypedDict[], declarations: Parameters<typeof declaredConfigSchema>[0]) {
   const schemas = mergeConfigSchemas(configTypedDictSchema(literalTypedDicts), declaredConfigSchema(declarations));
   const typedDicts = applyMergedConfigSchemas(literalTypedDicts, schemas);
   if (typedDicts.length === 0) {
@@ -74,12 +77,50 @@ export interface ProjectionJob {
 }
 export type ProjectionStats = Pick<ConfigFlowSnapshot, 'issues' | 'rounds' | 'recomputed' | 'annotations'>;
 
-export function forgetProjection(root: string) { flowStates.delete(root); }
+interface Analysis {
+  options: string;
+  index: ConfigDataIndex;
+  findings: Map<string, ConfigDataFinding[]>;
+  files: Map<string, { text: string; tables: ConfigTypedDict[] }>;
+}
+const analysisByRoot = new Map<string, Analysis>();
+export function forgetProjection(root: string) {
+  flowStates.delete(root);
+  analysisByRoot.delete(root);
+}
+
+function analyzeSources({ root, sources, settings }: ProjectionJob) {
+  const options = JSON.stringify(settings);
+  let analysis = analysisByRoot.get(root);
+  if (!analysis || analysis.options !== options) {
+    analysis = { options, index: new ConfigDataIndex(settings), findings: new Map(), files: new Map() };
+    analysisByRoot.set(root, analysis);
+  }
+  const cache = analysis.files;
+  const files = new Set(sources.map(source => source.file));
+  const removed = [...analysis.files.keys()].filter(file => !files.has(file));
+  for (const file of removed) { analysis.files.delete(file); }
+  const updated = sources.filter(s => cache.get(s.file)?.text !== s.text);
+  for (const source of updated) {
+    cache.set(source.file, { text: source.text, tables: settings.enabled ? [] : collectConfigTypedDicts([source], settings) });
+  }
+  const changes = analysis.index.update(updated, removed, (source, masked) => {
+    cache.get(source.file)!.tables = collectDictLiteralRecords(source.text, source.file, masked);
+  });
+  for (const [file, findings] of changes) {
+    if (findings.length) { analysis.findings.set(file, findings); } else { analysis.findings.delete(file); }
+  }
+  return {
+    tables: sources.flatMap(s => cache.get(s.file)!.tables),
+    diagnostics: { schema: analysis.index.schema, findings: new Map(analysis.findings), parsed: updated.length }
+  };
+}
 
 export async function projectConfig(job: ProjectionJob, cancelled: () => boolean) {
   if (cancelled()) { throw new Error('config-flow cancelled'); }
   const { root, sources, settings, declarations } = job;
-  const plan = buildConfigTypedDictStubContent(sources, settings, declarations);
+  const { tables, diagnostics } = analyzeSources(job);
+  const plan = projectTables(tables, declarations);
   const shadowTargets = buildConfigShadowStubTargets(sources, settings, plan.typedDicts);
   const texts = new Map(sources.map(source => [source.file, source.text]));
   const inputs = new Map<string, string>();
@@ -93,5 +134,5 @@ export async function projectConfig(job: ProjectionJob, cancelled: () => boolean
   flowStates.set(root, state);
   // Keep ASTs and graph in this thread. Never clone them into the host.
   const { annotations, issues, rounds, recomputed } = state;
-  return { content: plan.content, shadowTargets, snapshot: { annotations, issues, rounds, recomputed } };
+  return { content: plan.content, shadowTargets, diagnostics, snapshot: { annotations, issues, rounds, recomputed } };
 }

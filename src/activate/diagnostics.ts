@@ -1,3 +1,6 @@
+import { ConfigPublication, publishConfigSources } from '../backend/configSourceSnapshots';
+import { resolveAssetsRootForWorkspace } from '../scanRoots';
+import { clearProjection } from '../backend/configProjectionHost';
 import { background } from '../backend/hostResponsiveness';
 // SRC-001 L3 abstraction layer (KODE-ARCH pure move, zero behavior change): the composition root's diagnostic scheduling activator.
 // Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L3):
@@ -32,7 +35,7 @@ import {
 import { ConfigSchemaHoverProvider } from '../configSchemaHover';
 import { exportConfigGetChainStubs, readConfigGetChainSchemas } from '../exportConfigGetChainStubs';
 import { parseConfigGetChainDeclarations } from '../backend/configGetChainStubs';
-import { exportConfigTypedDictStubs, partitionConfigSources } from '../exportConfigTypedDictStubs';
+import { exportConfigTypedDictStubs } from '../exportConfigTypedDictStubs';
 import { RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT, receiverNoneDiagnosticItemsAsync, type ReceiverDiagnosticItem } from '../backend/receiverNoneDiagnostics';
 import { buildReceiverNoneItemsWithRust } from '../backend/receiverNoneRust';
 import { buildAttributeNoneItemsWithRust } from '../backend/attributeNoneRust';
@@ -258,12 +261,12 @@ export interface DiagnosticsShared {
   retriggerCellDataDiagnosticsForDefChange: (defDocument: vscode.TextDocument) => void;
   processTopologyDiagnostics: vscode.DiagnosticCollection;
   processTopologyScheduler: DiagnosticScheduler;
-  prepareConfigTypeStubs: () => Promise<void>;
+  prepareConfigTypeStubs: (root?: string) => Promise<void>;
 }
 
 export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   const { context, entityMappingManager, pythonClassIndex, isDefDocument, isPythonDocument, isTypesXmlDocument, isAliasXmlDocument } = deps;
-  let prepareConfigTypeStubs: () => Promise<void> = async () => undefined;
+  let prepareConfigTypeStubs: (root?: string) => Promise<void> = async () => undefined;
   // PR1 instrumentation: diagnostics = the synchronous time of validateDocument/validateEntitiesXmlDocument
   // (kept synchronous, publishing order unchanged).
   const validateDocumentTimed = (document: vscode.TextDocument, collection: vscode.DiagnosticCollection): void => {
@@ -687,16 +690,16 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   // (same change-recompute pattern as DebugConfigManager.configWatcher).
   // Gating: enabled only for workspaces where the .kbengine managed directory exists on disk (debug.json lives in .kbengine/
   // anyway); pure Python/non-KBEngine workspaces get zero noise.
-  const configContractRootFolder = vscode.workspace.workspaceFolders?.[0];
-  if (configContractRootFolder) {
+  const bindContracts = (configContractRootFolder: vscode.WorkspaceFolder, subscriptions: vscode.Disposable[]) => {
     const configContractCollection = vscode.languages.createDiagnosticCollection(
       'kbengine-config-contract'
     );
-    context.subscriptions.push(configContractCollection);
+    subscriptions.push(configContractCollection);
     const configContractFileBasenames = new Set([
       'debug.json', 'settings.json', '.gitignore', 'CLAUDE.md', 'README.md', 'README.zh.md'
     ]);
     const isConfigContractFile = (document: vscode.TextDocument): boolean =>
+      vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath === configContractRootFolder.uri.fsPath &&
       configContractFileBasenames.has(path.basename(document.uri.fsPath));
     let configContractPublishedUris = new Set<string>();
     let configContractScanSeq = 0;
@@ -709,7 +712,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const scanConfigContractDiagnostics = async (): Promise<void> => {
       const root = configContractRootFolder.uri.fsPath;
       const seq = ++configContractScanSeq;
-      const enabled = vscode.workspace.getConfiguration('kbengine')
+      const enabled = vscode.workspace.getConfiguration('kbengine', configContractRootFolder.uri)
         .get<boolean>('configContractDiagnostics', CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT);
       if (!enabled || !fs.existsSync(path.join(root, '.kbengine'))) {
         // switch off / non-KBEngine managed workspace: clear existing diagnostics, zero output
@@ -790,12 +793,12 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     };
     // activation first scan (fire-and-forget, does not block activation)
     void scanConfigContractDiagnostics();
-    context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => {
+    subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => {
       if (isConfigContractFile(document)) {
         void scanConfigContractDiagnostics();
       }
     }));
-    context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
+    subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
       if (isConfigContractFile(document)) {
         void scanConfigContractDiagnostics();
       }
@@ -811,25 +814,50 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     configContractWatcher.onDidChange(() => void scanConfigContractDiagnostics());
     configContractWatcher.onDidCreate(() => void scanConfigContractDiagnostics());
     configContractWatcher.onDidDelete(() => void scanConfigContractDiagnostics());
-    context.subscriptions.push(configContractWatcher);
+    subscriptions.push(configContractWatcher);
     // switch toggle recomputes immediately (off → clear collection zero output; on → rescan immediately), independent of
     // the diagnosticScheduler's document-level recompute path (this rule is workspace-level)
-    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
+    subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.configContractDiagnostics')) {
         void scanConfigContractDiagnostics();
       }
     }));
-  }
+    subscriptions.push({ dispose() { configContractScanSeq++; } });
+  };
 
   // Config data diagnostics use file changes as inputs. Reading a source must never
   // open a document or start the other document-open diagnostics.
-  if (vscode.workspace.workspaceFolders?.length) {
+  // findFilesForKbengineSurfaces enumerates *all* roots. Share a concurrent
+  // enumeration, but retain independent source versions and ownership filters.
+  let discovering: { key: string; work: Promise<vscode.Uri[]> } | undefined;
+  const discoverConfigFiles = (roots: readonly string[], excluded: string) => {
+    const key = JSON.stringify([roots, excluded]);
+    if (discovering?.key === key) { return discovering.work; }
+    const work = findFilesForKbengineSurfaces('**/*.py', excluded, { legacyMaxResults: 20000 })
+      .finally(() => { if (discovering?.work === work) { discovering = undefined; } });
+    discovering = { key, work };
+    return work;
+  };
+  const bindConfigRoot = (folder: vscode.WorkspaceFolder) => {
+    const subscriptions: vscode.Disposable[] = [];
+    bindContracts(folder, subscriptions);
+    const rootPath = folder.uri.fsPath;
+    const owns = (uri: vscode.Uri) => {
+      const owner = vscode.workspace.getWorkspaceFolder(uri);
+      if (owner) { return owner.uri.fsPath === rootPath; }
+      const relative = path.relative(rootPath, uri.fsPath);
+      if (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)) { return true; }
+      const external = resolveAssetsRootForWorkspace(rootPath);
+      if (!external) { return false; }
+      const rel = path.relative(external, uri.fsPath);
+      return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+    };
     const collection = vscode.languages.createDiagnosticCollection('kbengine-config-data');
     const directories = ['node_modules', 'out', '.kbengine', 'venv', '.venv', '__pycache__'];
     const excluded = `**/{${directories.join(',')}}/**`;
     const excludedDirectories = new Set(directories);
     const readConfigDataSettings = (): ConfigDataSettings => {
-      const raw = vscode.workspace.getConfiguration('kbengine').get<Partial<ConfigDataSettings>>('configData');
+      const raw = vscode.workspace.getConfiguration('kbengine', folder.uri).get<Partial<ConfigDataSettings>>('configData');
       return { ...CONFIG_DATA_SETTINGS_DEFAULT, ...(raw ?? {}) };
     };
 
@@ -837,17 +865,43 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const changes = new Map<string, FileChange>();
     const edited = new Set<string>();
     const configSourceDiscovery = new ConfigSourceDiscovery();
-    let index: ConfigDataIndex | undefined;
+    let fallbackIndex: ConfigDataIndex | undefined;
+    let hasSnapshot = false;
     let schema: readonly ConfigSchemaEntry[] = [];
     let editVersion = 0;
+    const projection = new ConfigPublication();
     const exportConfigSnapshot = (root: string, settings: ConfigDataSettings): Promise<void> => {
-      const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
-      const sources = partitionConfigSources(root, configSourceDiscovery.snapshot().sources, folders);
+      const key = JSON.stringify([generation, editVersion, settings]);
       const version = generation;
       const edit = editVersion;
-      return exportConfigTypedDictStubs(undefined, {
-        silent: true, sources, settings, cancelled: () => disposed || generation !== version || edit !== editVersion
-      }).then(() => undefined);
+      const cancelled = () => disposed || generation !== version || edit !== editVersion;
+      let received = false;
+      return projection.run(key, cancelled, async () => {
+        const snapshot = configSourceDiscovery.snapshot();
+        const sources = () => snapshot.sources;
+        await exportConfigTypedDictStubs(undefined, {
+          root, silent: true, sources, settings, cancelled,
+          onDiagnostics(result) {
+            if (cancelled()) { return; }
+            received = true;
+            fallbackIndex = undefined;
+            schema = result.schema;
+            collection.clear();
+            publishFindings(root, result.findings);
+          }
+        });
+        if (!cancelled()) {
+          if (!received) {
+            // Diagnostics stay available with stub generation disabled.
+            fallbackIndex = new ConfigDataIndex(settings);
+            collection.clear();
+            publishFindings(root, fallbackIndex.update(snapshot.sources));
+            schema = fallbackIndex.schema;
+          }
+          hasSnapshot = true;
+          publishConfigSources(root, snapshot);
+        }
+      });
     };
     let scope: ReturnType<typeof getKbengineScanScope> | undefined;
     const watchScope = new ConfigSourceWatchScope<vscode.Disposable>();
@@ -899,7 +953,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }, 800);
     };
     const queueChange = (uri: vscode.Uri, kind: 'change' | 'create' | 'delete'): boolean => {
-      if (uri.scheme !== 'file' || !uri.fsPath.endsWith('.py') || !scope?.includes(uri.fsPath)) {
+      if (uri.scheme !== 'file' || !uri.fsPath.endsWith('.py') || !scope?.includes(uri.fsPath) || !owns(uri)) {
         return false;
       }
       const key = normalizeFileIdentity(uri.fsPath);
@@ -928,11 +982,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }
       workbookExportTimer = setTimeout(() => {
         workbookExportTimer = undefined;
-        const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const root = rootPath;
         if (!root || !hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root))) {
           return;
         }
-        void exportConfigGetChainStubs(undefined, { silent: true });
+        void exportConfigGetChainStubs(undefined, { silent: true, root: rootPath });
       }, 250);
     };
     const watchConfigWorkbookSources = (root: string | undefined): void => {
@@ -948,7 +1002,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         return;
       }
       const sources = new Set<string>();
-      for (const declaration of parseConfigGetChainDeclarations(readConfigGetChainSchemas())) {
+      for (const declaration of parseConfigGetChainDeclarations(readConfigGetChainSchemas(rootPath))) {
         if (declaration.keys.length > 0 || !declaration.source) {
           continue;
         }
@@ -986,8 +1040,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     const runConfigDataUpdate = async (): Promise<void> => {
       if (disposed) { return; }
       const current = generation;
-      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      let discover = needsDiscovery || index === undefined;
+      const root = rootPath;
+      let discover = needsDiscovery || !hasSnapshot;
       needsDiscovery = false;
       const batch = [...changes];
       changes.clear();
@@ -997,9 +1051,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           scope = undefined;
           watchRoots([]);
           watchConfigWorkbookSources(undefined);
-          index = undefined;
+          hasSnapshot = false; projection.clear();
           projectReady = false;
           configSourceDiscovery.clear();
+          publishConfigSources(rootPath);
           schema = [];
           collection.clear();
           baseInputReadiness.publish(root ?? '', {
@@ -1011,19 +1066,20 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         discover ||= !projectReady;
         if (discover) {
           const settings = readConfigDataSettings();
-          const typedDictExportEnabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
+          const typedDictExportEnabled = vscode.workspace.getConfiguration('kbengine', folder.uri).get<boolean>('python.stubExport', true);
           // CFG-GETCHAIN-003: the declarative config-manager stub reads
           // kbengine.configData.schemas only (no config source snapshot in the
           // content), so it is exported before the configData enabled gate —
           // switching the config diagnostics off must not swallow a declared
           // schema, and it never needs the scanned sources.
-          await exportConfigGetChainStubs(undefined, { silent: true });
+          await exportConfigGetChainStubs(undefined, { silent: true, root: rootPath });
           if (!root || !shouldDiscoverConfigSources(settings.enabled, typedDictExportEnabled)) {
             scope = undefined;
             watchRoots([]);
-            index = undefined;
+            hasSnapshot = false; projection.clear();
             projectReady = false;
             configSourceDiscovery.clear();
+            publishConfigSources(rootPath);
             schema = [];
             collection.clear();
             baseInputReadiness.publish(root ?? '', {
@@ -1037,15 +1093,16 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           }
           const scanFiles: ConfigSourceFile[] = [];
           scope = getKbengineScanScope(excludedDirectories);
-          watchRoots(scope.roots);
+          watchRoots(scope.roots.filter(r => owns(vscode.Uri.file(r))));
           const hasLayout = hasKbEngineProject;
           if (hasLayout) {
-            const uris = await findFilesForKbengineSurfaces('**/*.py', excluded, { legacyMaxResults: 20000 });
-            for (const uri of uris.slice(0, 20000)) {
+            const uris = await discoverConfigFiles(scope.roots, excluded);
+            for (const uri of uris) {
+              if (scanFiles.length >= 20000) { break; }
               if (disposed || current !== generation) {
                 return;
               }
-              scanFiles.push(describeFile(root, uri));
+              if (owns(uri)) { scanFiles.push(describeFile(root, uri)); }
             }
           }
           if (disposed || current !== generation) {
@@ -1053,11 +1110,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           }
           const snapshot = await configSourceDiscovery.discover(root, scanFiles, readSource, () => disposed || current !== generation);
           if (!snapshot || disposed || current !== generation) { return; }
-          index = new ConfigDataIndex(settings);
           projectReady = hasLayout;
-          collection.clear();
-          publishFindings(root, index.update([...snapshot.sources]));
-          schema = index.schema;
           await exportConfigSnapshot(root, settings);
           if (disposed || current !== generation || changes.size) { return; }
           baseInputReadiness.publish(root, hasLayout && scanFiles.length > 0
@@ -1066,7 +1119,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           return;
         }
 
-        if (!root || !index || !projectReady) {
+        if (!root || !hasSnapshot || !projectReady) {
           return;
         }
         const sourceChanges: { file: ConfigSourceFile; deleted: boolean }[] = [];
@@ -1080,8 +1133,6 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         const update = await configSourceDiscovery.update(sourceChanges, readSource, 20000, () => disposed || current !== generation);
         if (!update || disposed || current !== generation) { return; }
-        publishFindings(root, index.update(update.updated, update.removed));
-        schema = index.schema;
         if (update.updated.length > 0 || update.removed.length > 0) {
           const settings = readConfigDataSettings();
           await exportConfigSnapshot(root, settings);
@@ -1093,9 +1144,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       } catch (error) {
         // discovery/update failure keeps the old diagnostics; needsDiscovery/changes consumed this round are not refilled
         // (no automatic full rescan — 2026-11-24 Navigation screen-flood batch ruling); the next input through
-        // index === undefined / changes triggers again. Failures are logged so a missing diagnostic can be located.
+        // !hasSnapshot / changes triggers again. Failures are logged so a missing diagnostic can be located.
         console.log(`[kbengine configData] discovery/update failed, keeping previous diagnostics: ${String(error)}`);
-        if (discover) { index = undefined; }
+        if (discover) { hasSnapshot = false; projection.clear(); }
         if (root) {
           baseInputReadiness.publish(root, { status: 'failed', version: current, reason: String(error) });
         }
@@ -1113,9 +1164,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       return running;
     };
 
-    prepareConfigTypeStubs = async (): Promise<void> => {
+    const prepare = async (): Promise<void> => {
       if (disposed) { return; }
-      const currentRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const currentRoot = rootPath;
       if (currentRoot && baseInputReadiness.getState(currentRoot)?.status === 'failed') {
         needsDiscovery = true;
       }
@@ -1131,17 +1182,17 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
       }
       if (disposed) { return; }
-      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const root = rootPath;
       const readiness = baseInputReadiness.getState(root ?? '');
       if (readiness?.status === 'failed') {
         throw new Error(`Config base inputs failed: ${readiness.reason}`);
       }
       const hasKbEngineProject = Boolean(root && hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root)));
       if (hasKbEngineProject) {
-        await exportConfigGetChainStubs(undefined, { silent: true });
+        await exportConfigGetChainStubs(undefined, { silent: true, root: rootPath });
       }
       const settings = readConfigDataSettings();
-      const enabled = vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
+      const enabled = vscode.workspace.getConfiguration('kbengine', folder.uri).get<boolean>('python.stubExport', true);
       if (root && hasKbEngineProject && enabled && shouldDiscoverConfigSources(settings.enabled, enabled)) {
         await exportConfigSnapshot(root, settings);
       }
@@ -1151,16 +1202,18 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       generation += 1;
       needsDiscovery = true;
       resetScanRootCache();
-      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const root = rootPath;
       const isKbengineProject = Boolean(root && hasKbEngineProjectEvidence(getDefinitionWorkspaceLayout(root)));
       watchConfigWorkbookSources(isKbengineProject ? root : undefined);
       void updateConfigData();
     };
     const hover = new ConfigSchemaHoverProvider(() => schema, readConfigDataSettings);
-    context.subscriptions.push(
+    subscriptions.push(
       collection,
       hover,
-      vscode.languages.registerHoverProvider([{ language: 'python', scheme: 'file' }], hover),
+      vscode.languages.registerHoverProvider([{ language: 'python', scheme: 'file' }], {
+        provideHover: (document, position) => owns(document.uri) ? hover.provideHover(document, position) : undefined
+      }),
       vscode.workspace.onDidChangeTextDocument(event => {
         if (event.contentChanges?.length !== 0 && queueChange(event.document.uri, 'change')) {
           edited.add(normalizeFileIdentity(event.document.uri.fsPath));
@@ -1175,7 +1228,6 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           queueChange(document.uri, 'change');
         }
       }),
-      vscode.workspace.onDidChangeWorkspaceFolders(refreshScope),
       vscode.workspace.onDidChangeConfiguration(event => {
         if ([
           'kbengine.configData', 'kbengine.assetsRoot', 'kbengine.engineRoot',
@@ -1187,6 +1239,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }),
       { dispose: () => {
         disposed = true;
+        publishConfigSources(rootPath);
         if (timer !== undefined) { clearTimeout(timer); }
         if (workbookExportTimer !== undefined) { clearTimeout(workbookExportTimer); }
         watchScope.dispose();
@@ -1194,7 +1247,29 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       } }
     );
     void updateConfigData();
-  }
+    return { prepare, refreshScope, dispose() { for (const item of subscriptions.reverse()) { item.dispose(); } } };
+  };
+  const bindings = new Map<string, ReturnType<typeof bindConfigRoot>>();
+  const syncConfigRoots = () => {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    for (const [root, binding] of bindings) {
+      if (!folders.some(f => f.uri.fsPath === root)) {
+        binding.dispose();
+        bindings.delete(root);
+        clearProjection(root);
+      } else { binding.refreshScope(); }
+    }
+    for (const folder of folders) {
+      if (!bindings.has(folder.uri.fsPath)) { bindings.set(folder.uri.fsPath, bindConfigRoot(folder)); }
+    }
+  };
+  syncConfigRoots();
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(syncConfigRoots),
+    { dispose() { for (const binding of bindings.values()) { binding.dispose(); } bindings.clear(); } });
+  prepareConfigTypeStubs = async root => {
+    if (root) { await bindings.get(root)?.prepare(); return; }
+    await Promise.all([...bindings.values()].map(b => b.prepare()));
+  };
 
   // C-19 delivery 1: def↔Python method consistency diagnostic. Forward def-method-missing-in-python
   // (def has it, Python does not; default on; code=Rust lint rule id, same value as the CodeAction

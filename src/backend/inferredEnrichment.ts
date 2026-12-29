@@ -1,3 +1,6 @@
+import { createHash } from 'crypto';
+import { normalizeRootPath } from './rootPathNormalize';
+import { isGeneratedConfigShadow, signedShadow } from './configShadowOwnership';
 /**
  * Consumption-face enrichment over pyrefly stubgen artifacts: reads the
  * `<managedDir>/stubs/generated/` tree (pyrefly-derived type-signature stubs)
@@ -25,6 +28,20 @@ import * as path from 'path';
 import { maskPythonNonCode } from './pythonLexicalMask';
 import { pythonStatements } from './pythonParser';
 
+const partitions = new Map<string, Map<string, string>>();
+export function partitionGeneratedStubs(workspaceRoot: string, scripts: readonly string[]) {
+  const root = normalizeRootPath(workspaceRoot);
+  if (scripts.length <= 1) { partitions.delete(root); return; }
+  partitions.set(root, new Map(scripts.map(file => {
+    const key = normalizeRootPath(file);
+    return [key, createHash('sha256').update(key).digest('hex').slice(0, 20)];
+  })));
+}
+
+export function generatedPartition(root: string, scripts: string) {
+  return partitions.get(normalizeRootPath(root))?.get(normalizeRootPath(scripts)) ?? '';
+}
+
 export function generatedStubPath(root: string, managedDir: string, source: string): string | null {
   if (!source.endsWith('.py')) {
     return null;
@@ -41,7 +58,7 @@ export function generatedStubPath(root: string, managedDir: string, source: stri
     scriptsRoot = parent;
   }
   const scriptsRelative = path.relative(scriptsRoot, source);
-  return path.join(root, managedDir, 'stubs', 'generated', `${scriptsRelative}i`);
+  return path.join(root, managedDir, 'stubs', 'generated', generatedPartition(root, scriptsRoot), `${scriptsRelative}i`);
 }
 
 
@@ -300,7 +317,26 @@ interface StubDeclaration {
   type?: string;
 }
 
+// Content-keyed immutable declarations. Separate source and stub entries survive
+// repeated symbol queries without re-parsing the module for each visible hint.
+const declarationCache = new Map<string, StubDeclaration[]>();
+let retained = 0;
 function declarations(content: string): StubDeclaration[] {
+  const hit = declarationCache.get(content);
+  if (hit) { return hit; }
+  const result = parseDeclarations(content);
+  if (content.length <= 1024 * 1024) {
+    declarationCache.set(content, result);
+    retained += content.length;
+    while (retained > 4 * 1024 * 1024 || declarationCache.size > 128) {
+      const key = declarationCache.keys().next().value!;
+      declarationCache.delete(key);
+      retained -= key.length;
+    }
+  }
+  return result;
+}
+function parseDeclarations(content: string): StubDeclaration[] {
   const lines = content.split('\n');
   const scopes: Array<{ name: string; indent: number; isFunction: boolean }> = [];
   const result: StubDeclaration[] = [];
@@ -348,10 +384,7 @@ function addOffsetHint(hints: InferredAnnotationHint[], declaration: StubDeclara
 /** Bind generated declarations to source declarations by scope and name. */
 export function diffGeneratedStubAnnotations(source: string, stub: string): InferredAnnotationHint[] {
   const hints: InferredAnnotationHint[] = [];
-  const byKey = new Map<string, StubDeclaration | null>();
-  for (const candidate of declarations(stub)) {
-    byKey.set(candidate.key, byKey.has(candidate.key) ? null : candidate);
-  }
+  const byKey = declarationLookup(stub);
   for (const declaration of declarations(source)) {
     const candidate = byKey.get(declaration.key);
     if (!candidate) { continue; }
@@ -373,18 +406,31 @@ export function diffGeneratedStubAnnotations(source: string, stub: string): Infe
   return hints;
 }
 
+type DeclarationMap = Map<string, StubDeclaration | null>;
+const lookups = new WeakMap<StubDeclaration[], DeclarationMap>();
+function declarationLookup(text: string) {
+  const items = declarations(text);
+  const cached = lookups.get(items);
+  if (cached) { return cached; }
+  const map: DeclarationMap = new Map();
+  for (const item of items) {
+    for (const key of [item.name, item.key, item.name + ':' + item.line]) {
+      map.set(key, map.has(key) ? null : item);
+    }
+  }
+  lookups.set(items, map);
+  return map;
+}
+
 export function generatedStubSymbol(source: string, stub: string, name: string, line?: number): {
   qualifiedSymbol: string;
   returnType?: string;
   variableType?: string;
   params: Array<{ name: string; type: string }>;
 } | null {
-  const sourceMatches = line === undefined ? [] : declarations(source).filter(item => item.name === name && item.line === line);
-  const matches = declarations(stub).filter(item => sourceMatches.length === 1
-    ? item.key === sourceMatches[0].key
-    : item.name === name);
-  if (matches.length !== 1) { return null; }
-  const [item] = matches;
+  const original = line === undefined ? undefined : declarationLookup(source).get(name + ':' + line);
+  const item = declarationLookup(stub).get(original?.key ?? name);
+  if (!item) { return null; }
   const returnType = knownType(item.signature?.returnType);
   const params = (item.signature?.params ?? []).flatMap(param => {
     const type = knownType(param.type);
@@ -460,4 +506,38 @@ export function diffInferredAnnotations(sourceText: string, mirrorText: string):
     });
   }
   return hints;
+}
+
+/** Preserve managed schemas, filling only implicit returns with self-contained builtin types. */
+export function enrichConfigShadow(shadow: string, source: string, generated: string): string {
+  if (!generated || !source || generated === shadow) { return shadow; }
+  const unique = (text: string) => {
+    const items = new Map<string, StubDeclaration | null>();
+    for (const item of declarations(text)) { items.set(item.key, items.has(item.key) ? null : item); }
+    return items;
+  };
+  const original = unique(source);
+  const inferred = unique(generated);
+  const lines = shadow.split('\n');
+  const names = (header: ParsedDefHeader) => header.params.map(p => p.name).join(',');
+  for (const item of unique(shadow).values()) {
+    if (!item?.signature) { continue; }
+    const header = item.signature;
+    const src = original.get(item.key)?.signature;
+    const gen = inferred.get(item.key)?.signature;
+    if (!src || src.hasReturnArrow || !gen || names(src) !== names(header) || names(gen) !== names(header)) { continue; }
+    if (header.hasReturnArrow && !/^(?:typing\.)?Any$/.test(header.returnType ?? '')) { continue; }
+    const type = knownType(gen.returnType);
+    if (!type || !/^[a-zA-Z0-9_, |.[\]]+$/.test(type) ||
+        type.replace(/\b(?:list|dict|tuple|set|frozenset|bool|bytes|str|float|int|None|object)\b/g, '').match(/\w/)) { continue; }
+    const prefix = item.text.slice(0, header.closeParen + 1).split('\n');
+    const line = item.line + prefix.length - 1;
+    const end = prefix.at(-1)!.length;
+    const tail = lines[line].slice(end);
+    if (!/^(?:\s*->\s*(?:typing\.)?Any)?\s*:/.test(tail)) { continue; }
+    lines[line] = lines[line].slice(0, end) + ' -> ' + type + tail.slice(tail.indexOf(':'));
+  }
+  const merged = lines.join('\n');
+  if (merged === shadow || !isGeneratedConfigShadow(shadow)) { return merged; }
+  return signedShadow(merged.slice(0, merged.lastIndexOf('\n# kode-config-sha256: ') + 1));
 }

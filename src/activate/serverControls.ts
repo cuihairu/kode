@@ -1108,6 +1108,25 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     startDebugpyListener: startDebugpyListenerNow
   });
 
+  // Only replace the generated local attach token in memory. On Windows without
+  // WMIC the debugger's native enumeration fallback may never settle.
+  if (process.platform === 'win32' && vscode.debug?.registerDebugConfigurationProvider) {
+    context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('debugpy', {
+      async resolveDebugConfiguration(_folder, config, token) {
+        const component = /^KBEngine: Python attach to ([\w.-]+)$/.exec(config.name)?.[1];
+        if (!component || config.request !== 'attach' || config.processId !== '${command:pickProcess}' ||
+            config.connect || config.listen || !process.env.SystemRoot) { return config; }
+        const wmic = path.join(process.env.SystemRoot, 'System32', 'wbem', 'WMIC.exe');
+        try { await fs.promises.access(wmic); return config; }
+        catch { /* use the existing, bounded tasklist picker */ }
+        if (token?.isCancellationRequested) { return undefined; }
+        const pid = await debugConfigManager.pickProcessId(component);
+        if (!pid || token?.isCancellationRequested) { return undefined; }
+        return { ...config, processId: pid };
+      }
+    }));
+  }
+
   // Register debug-related commands (DBG-001: running named instances pass through one by one, launch.json gets
   // one attach entry each pointing at its own allocated port)
   const updateLaunchJsonCommand = vscode.commands.registerCommand(

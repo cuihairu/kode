@@ -1,3 +1,4 @@
+import { declarationVersion } from './backend/typeQueryService';
 import type { EntityMapping } from './entityMapping';
 import {
   dedupeCustomTypesByName,
@@ -100,6 +101,7 @@ export interface EntityTypeStubPlan {
 }
 
 export interface EntityTypeStubExportOptions {
+  roots?: ReadonlySet<string>;
   listMappings?: (workspaceRoot: string) => EntityMapping[];
   listCustomTypes?: (workspaceRoot: string) => CustomTypeInfo[];
   silent?: boolean;
@@ -111,6 +113,7 @@ export interface EntityTypeStubExportOptions {
    * the "KBEngine Stub Pyright" output channel.
    */
   pyright?: PyrightStubGateOptions;
+  validateInBackground?: boolean;
 }
 
 export interface PyrightStubGateOptions {
@@ -133,6 +136,22 @@ function defaultPyrightNote(line: string): void {
  * unavailable it degrades to pure generation, warning without erroring). The tier gate sits on the caller:
  * copied artifacts of the real-source tier do not pass through this validation.
  */
+const validating = new Map<string, { pending?: () => Promise<void> }>();
+async function backgroundValidation(targets: string[], run: () => Promise<void>) {
+  const key = JSON.stringify(targets);
+  const current = validating.get(key);
+  if (current) { current.pending = run; return; }
+  const state: { pending?: () => Promise<void> } = { pending: run };
+  validating.set(key, state);
+  try {
+    while (state.pending) {
+      const next = state.pending;
+      state.pending = undefined;
+      try { await next(); } catch (error) { console.warn('[kbengine] stub validation failed', error); }
+    }
+  } finally { validating.delete(key); }
+}
+
 async function runPyrightStubGate(
   targets: readonly string[],
   gate: PyrightStubGateOptions
@@ -164,7 +183,7 @@ export async function exportEntityTypeStubs(
   if (!enabled) {
     return [];
   }
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   if (folders.length === 0) {
     return [];
   }
@@ -199,11 +218,14 @@ export async function exportEntityTypeStubs(
     }
   }
   const written: string[] = [];
-  // IDE-STUB-002: pyright validation (fires under the default assembly; collected uniformly after the receipt loop for on-disk
-  // stubs — it does not depend on whether this run wrote anything: entity stubs identical on disk mean zero writes, and stub-package split files/
-  // kbe_types split files on disk are validated the same way. From batch 3 on the stub face comes entirely from built-in static templates; there is no
-  // real-source tier any more (the copy-real-code lane is retired), so the validation gate is always on)
-  const pyrightGateActive = true;
+  // Explicit validation checks all targets. Background validation follows changes.
+  const validate = async (targets: string[]) => {
+    const run = () => runPyrightStubGate(targets, options.pyright ?? {});
+    if (!options.validateInBackground) { await run(); return; }
+    // Validation reports diagnostics but supplies no stubgen inputs. Only
+    // launch when an automatic export changed the published files.
+    if (written.length) { void backgroundValidation(targets, run); }
+  };
   for (const folder of folders) {
     const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
     const resolved = resolveStubDir(folder.uri.fsPath, {
@@ -257,7 +279,7 @@ export async function exportEntityTypeStubs(
   // collected uniformly after the loop — only when present: entity_types.pyi + KBEngine.pyi + kbe_types
   // split-file mirrors enumerated one by one via the same groupCustomTypesByModule keys, not missing cellapp and other
   // non-entity_defs split files; when the probe is unavailable it degrades to pure generation with an output-panel note)
-  if (pyrightGateActive) {
+  {
     const pyrightTargets: string[] = [];
     for (const folder of folders) {
       const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
@@ -289,7 +311,7 @@ export async function exportEntityTypeStubs(
             const root = processStubRoot(stubDir, role as 'base' | 'cell' | 'bots' | 'client');
             return [`${root}/${ENTITY_TYPE_STUB_FILE_NAME}`, `${root}/KBEngine`].filter(deps.exists);
           });
-          if (targets.length > 0) { await runPyrightStubGate(['--project', project, ...targets], options.pyright ?? {}); }
+          if (targets.length > 0) { await validate(['--project', project, ...targets]); }
         }
         continue;
       }
@@ -304,7 +326,7 @@ export async function exportEntityTypeStubs(
       }
     }
     if (pyrightTargets.length > 0) {
-      await runPyrightStubGate(pyrightTargets, options.pyright ?? {});
+      await validate(pyrightTargets);
     }
   }
   return written;
@@ -471,7 +493,7 @@ export function buildEntityTypeStubPlan(
           })
           .sort((left, right) => left.name.localeCompare(right.name)),
         methods: includeMethods ? applyMethodReturns(
-          collectEntityTypeMethods(mapping).filter(method => !options.role ||
+          collectEntityTypeMethods(mapping, !!options.role).filter(method => !options.role ||
             method.section === ({ base: 'BaseMethods', cell: 'CellMethods', client: 'ClientMethods' } as const)[options.role]),
           mapping.name,
           options.methodReturns
@@ -479,7 +501,7 @@ export function buildEntityTypeStubPlan(
         ...(options.role ? {
           role: options.role,
           remoteMethods: includeMethods
-            ? applyMethodReturns(collectEntityTypeMethods(mapping), mapping.name, options.methodReturns)
+            ? applyMethodReturns(collectEntityTypeMethods(mapping, true), mapping.name, options.methodReturns)
             : []
         } : {})
       };
@@ -536,7 +558,8 @@ function applyMethodReturns(
   returns: ReadonlyMap<string, EntityMethodReturnResolution> | undefined
 ): EntityTypeMethodEntry[] {
   return methods.map(method => {
-    const resolution = returns?.get(`${entityName}.${method.name}`);
+    const resolution = returns?.get([entityName, method.section, method.name].join('.')) ??
+      returns?.get([entityName, method.name].join('.'));
     return {
       ...method,
       returnAnnotation: resolution?.annotation ?? 'Any',
@@ -574,6 +597,7 @@ export async function buildEntityTypeMethodReturns(
   const safeAnnotation = (raw: string): string | null => normalizeEntityMethodAnnotationForPython37(
     raw, customNames, entityNames
   );
+  const versions = new Map<string, number>();
   const add = (
     mapping: EntityMapping,
     method: string,
@@ -581,7 +605,19 @@ export async function buildEntityTypeMethodReturns(
     processPath: string,
     resolution: Omit<EntityMethodReturnInput, 'entity' | 'method' | 'processPath'>
   ): void => {
-    inputs.push({ entity: mapping.name, method, processPath, ...resolution });
+    const folder = path.dirname(declaration.defFile);
+    const assetsRoot = path.dirname(path.dirname(folder));
+    if (resolution.source === 'engine' && !versions.has(declaration.defFile)) {
+      const declarationText = readSource(declaration.defFile);
+      if (declarationText !== null) {
+        versions.set(declaration.defFile, declarationVersion(declarationText,
+          readSource(path.join(folder, 'types.xml')) ?? '', readSource(path.join(folder, 'alias.xml')) ?? ''));
+      }
+    }
+    inputs.push({
+      entity: mapping.name, method, processPath, assetsRoot, section: declaration.section,
+      declarationVersion: resolution.source === 'engine' ? versions.get(declaration.defFile) : undefined, ...resolution
+    });
   };
   // one read per implementation file per export (several methods share one script)
   const sourceCache = new Map<string, string | null>();
@@ -624,16 +660,8 @@ export async function buildEntityTypeMethodReturns(
     if (methodNames.length === 0) {
       continue;
     }
-    for (const methodName of methodNames) {
-      // Implementation lookup: the same assembly-layer resolution the export already holds — one
-      // section gate (Base/Cell/Client first declaration of the mapping's method table).
-      const declarations = mapping.methods[methodName] ?? [];
-      const declaration = (['BaseMethods', 'CellMethods', 'ClientMethods'] as const)
-        .map(section => declarations.find(item => item.section === section))
-        .find(Boolean);
-      if (!declaration) {
-        continue;
-      }
+    for (const { name: methodName, section } of collectEntityTypeMethods(mapping, true)) {
+      const declaration = mapping.methods[methodName].find(item => item.section === section)!;
       // The def return contract remains useful even when its Python implementation is missing.
       const declared = declaration.declaredReturnType?.trim();
       const declaredAnnotation = declared
@@ -704,27 +732,20 @@ export async function buildEntityTypeMethodReturns(
   return publishEntityMethodReturnFacts(workspaceRoot, inputs);
 }
 
-function collectEntityTypeMethods(mapping: EntityMapping): EntityTypeMethodEntry[] {
-  const sections = ['BaseMethods', 'CellMethods', 'ClientMethods'] as const;
-  return [...new Set(Object.keys(mapping.methods))]
-    .map(methodName => {
-      const declarations = mapping.methods[methodName] ?? [];
-      const declaration = sections
-        .map(section => declarations.find(item => item.section === section))
-        .find(Boolean);
-      if (!declaration) {
-        return null;
-      }
-      return {
-        name: methodName,
-        args: declaration.declaredArgs ?? [],
-        section: declaration.section,
-        exposed: declaration.exposed,
-        sourceLine: declaration.line
-      };
-    })
-    .filter((method): method is EntityTypeMethodEntry => method !== null)
-    .sort((left, right) => left.name.localeCompare(right.name));
+function collectEntityTypeMethods(mapping: EntityMapping, allSections = false): EntityTypeMethodEntry[] {
+  const result: EntityTypeMethodEntry[] = [];
+  for (const name of Object.keys(mapping.methods).sort((left, right) => left.localeCompare(right))) {
+    for (const section of ['BaseMethods', 'CellMethods', 'ClientMethods'] as const) {
+      const declaration = mapping.methods[name]?.find(item => item.section === section);
+      if (!declaration) { continue; }
+      result.push({
+        name, section, args: declaration.declaredArgs ?? [],
+        exposed: declaration.exposed, sourceLine: declaration.line
+      });
+      if (!allSections) { break; }
+    }
+  }
+  return result;
 }
 
 export function buildEntityTypeStubContent(

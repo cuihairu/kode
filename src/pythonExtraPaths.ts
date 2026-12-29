@@ -301,6 +301,7 @@ export const fileSystemScriptRootDeps: PythonScriptRootDeps = {
 };
 
 export interface PythonExtraPathsSyncOptions {
+  roots?: ReadonlySet<string>;
   /** Pass true for activation-time auto sync: zero prompts throughout, no disturbance while opening windows; manual command palette re-runs
    *  keep the default full announcements. */
   silent?: boolean;
@@ -328,7 +329,7 @@ export async function syncPythonExtraPaths(
     }
     return;
   }
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   if (folders.length === 0) {
     if (!options.silent) {
       await vscode.window.showInformationMessage('未打开工作区,跳过 Python extraPaths 接线');
@@ -351,11 +352,6 @@ export async function syncPythonExtraPaths(
     }
   }
   const written: string[] = [];
-  // K-ASSETSROOT-INFER-001: fold the explicit asset root (kbengine.assetsRoot)
-  // into the candidates, same footing as the infer pipeline (scanRoots.ts, same
-  // key and same read); read once, shared by the whole workspace.
-  const configuredAssetsRoot =
-    (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
   // IDE-PRJ-006: cross-role same-name module announcement (non-silent mode); the isolation gate lives in the plan,
   // this part only tells the user the "same-name set" honestly — the merged list has no role directories,
   // so ordering never decides whether Avatar resolves to base or cell
@@ -371,6 +367,8 @@ export async function syncPythonExtraPaths(
   const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
+    const configuredAssetsRoot = (vscode.workspace.getConfiguration('kbengine', folder.uri)
+      .get<string>('assetsRoot', '') ?? '').trim();
     const stubRoot = resolveStubDir(workspaceRoot, {
       setting: readStubDirSetting(), managedDir: managedDirName,
       folders: [{ fsPath: workspaceRoot, name: folder.name }]

@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { TypeQueryService } from './typeQueryService';
+import { typePublications } from './typeQueryService';
 import type { TypeEvidenceSource, TypeFact, TypeExpression } from './typeFact';
 import { typeExpressionFromAnnotation } from './typeExpressionAnnotation';
 import type { TypeQueryKey } from './typeQueryKey';
@@ -19,6 +19,9 @@ export interface EntityMethodReturnInput {
   entity: string;
   method: string;
   processPath: string;
+  assetsRoot?: string;
+  section?: string;
+  declarationVersion?: number;
   status: EntityMethodReturnStatus;
   annotation?: string;
   reason?: string;
@@ -27,7 +30,7 @@ export interface EntityMethodReturnInput {
   line?: number;
 }
 
-export const entityMethodTypeQueries = new TypeQueryService();
+export const entityMethodTypeQueries = typePublications.declarations;
 const rootVersions = new Map<string, number>();
 
 function rootKey(root: string): string {
@@ -46,10 +49,10 @@ function queryKey(root: string, input: EntityMethodReturnInput): TypeQueryKey {
   const source = input.processPath;
   return {
     workspaceRoot: root,
-    assetsRoot: root,
-    process: pythonProcessFromPath(source) ?? 'base',
+    assetsRoot: input.assetsRoot ?? root,
+    process: input.section === 'CellMethods' ? 'cell' : input.section === 'ClientMethods' ? 'client' : input.section === 'BaseMethods' ? 'base' : pythonProcessFromPath(source) ?? 'base',
     moduleName: 'entity_types',
-    qualifiedSymbol: `${input.entity}.${input.method}`
+    qualifiedSymbol: [input.entity, input.section, input.method].filter(Boolean).join('.')
   };
 }
 
@@ -74,9 +77,10 @@ export function publishEntityMethodReturnFacts(
   inputs: readonly EntityMethodReturnInput[]
 ): ReadonlyMap<string, EntityMethodReturnResolution> {
   entityMethodTypeQueries.removeWorkspace(workspaceRoot);
-  const version = nextVersion(workspaceRoot);
+  const generation = nextVersion(workspaceRoot);
   const result = new Map<string, EntityMethodReturnResolution>();
   for (const input of inputs) {
+    const version = input.declarationVersion ?? generation;
     const key = queryKey(workspaceRoot, input);
     const expression = expressionFor(input);
     const evidence = {
@@ -90,7 +94,7 @@ export function publishEntityMethodReturnFacts(
     entityMethodTypeQueries.write(key, version, fact);
     const published = entityMethodTypeQueries.read(key, version);
     if (!published) { continue; }
-    result.set(`${input.entity}.${input.method}`, {
+    const resolution: EntityMethodReturnResolution = {
       status: input.status === 'missing-implementation'
         ? 'missing-implementation'
         : published.type.kind === 'unknown' ? 'unknown' : 'known',
@@ -98,9 +102,20 @@ export function publishEntityMethodReturnFacts(
       key,
       version,
       fact: published
-    });
+    };
+    const legacy = [input.entity, input.method].join('.');
+    if (!result.has(legacy)) { result.set(legacy, resolution); }
+    if (input.section) { result.set(key.qualifiedSymbol, resolution); }
   }
+  publishedMethods.set(rootKey(workspaceRoot), result);
   return result;
+}
+
+const publishedMethods = new Map<string, ReadonlyMap<string, EntityMethodReturnResolution>>();
+export function publishedMethod(root: string, entity: string, section: string, method: string) {
+  const hit = publishedMethods.get(rootKey(root))?.get([entity, section, method].join('.'));
+  if (hit?.key.qualifiedSymbol !== [entity, section, method].join('.')) { return; }
+  return entityMethodTypeQueries.read(hit.key, hit.version) ? hit : undefined;
 }
 
 const PYTHON37_BUILTINS = new Set([

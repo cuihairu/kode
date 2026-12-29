@@ -890,6 +890,32 @@ describe('runInRust 命令腿超时封顶 + 熔断(2026-11-24 真机病灶)', ()
     expect(captured).toEqual({ timeoutMs: 1234 });
   });
 
+  it('isolates timeouts and admits one trial after cooldown, including failed trials', async () => {
+    let now = 0;
+    let stalled = true;
+    const client = {
+      start: async () => ({}),
+      request: async (_: string, payload: {method?: string}) => {
+        if (stalled && payload?.method === 'lint') { throw timeoutError(); }
+        return {};
+      }, dispose: async () => undefined
+    } as unknown as ShadowClientLike;
+    const gate = new KodeCoreGate({ clientFactory: () => client, now: () => now });
+    gate.setConfig({ backend: 'ts', serverPath: 'node:stub', shadowTimeoutMs: 500 });
+    for (let i = 0; i < 3; i++) { await gate.runInRust('lint'); }
+    expect((await gate.runInRust('definition')).ok).toBe(true);
+    expect(gate.commandCircuitState('lint').open).toBe(true);
+    now += 15001;
+    expect((await gate.runInRust('lint')).ok).toBe(false);
+    stalled = false;
+    expect((await gate.runInRust('lint')).ok).toBe(false);
+    now += 15001;
+    const trial = gate.runInRust('lint');
+    expect((await gate.runInRust('lint')).ok).toBe(false);
+    expect((await trial).ok).toBe(true);
+    expect(gate.commandCircuitState('lint').open).toBe(false);
+  });
+
   it('host-late deadlines still fail the request but do not trip the core circuit', async () => {
     const { gate } = makeGate(async () => { throw Object.assign(timeoutError(), { hostTimerLate: true }); });
     for (let i = 0; i < 3; i++) { expect((await gate.runInRust('$/kode/echo', {})).ok).toBe(false); }

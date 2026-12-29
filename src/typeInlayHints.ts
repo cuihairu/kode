@@ -218,7 +218,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       );
     }
     await this.collectSelfPropertyElementHints(document, range, documentLines, propertyWorkspaceRoot, hints);
-    await this.collectRpcParameterHints(document, range, hints);
+    await this.collectRpcParameterHints(document, range, hints, documentLines, token);
     await this.collectDataDictHints(document, range, documentLines, hints, token);
     this.collectDictValueHints(document, range, documentLines, hints, token);
     this.collectCallArgParamHints(document, range, hints);
@@ -708,18 +708,21 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   private async collectRpcParameterHints(
     document: vscode.TextDocument,
     range: vscode.Range,
-    hints: vscode.InlayHint[]
+    hints: vscode.InlayHint[],
+    lines: readonly string[],
+    token?: vscode.CancellationToken
   ): Promise<void> {
     const workspaceRoot = getWorkspaceRootForDocument(document);
     const resolved = new Map<
       string,
       Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>
     >();
-    for (const call of findPythonReceiverCallArguments(document.getText())) {
-      // inlays are requested per visible region: call lines outside the viewport get no hint
-      if (call.line < range.start.line || call.line > range.end.line) {
-        continue;
-      }
+    // RPC argument spans are line-local. Reuse the already split document.
+    const first = Math.max(0, range.start.line);
+    const visible = lines.slice(first, range.end.line + 1).join('\n');
+    for (const relative of findPythonReceiverCallArguments(visible)) {
+      if (token?.isCancellationRequested) { return; }
+      const call = { ...relative, line: relative.line + first };
       const location = await this.resolveRpcMethod(document, call, resolved);
       // segment mismatch/unresolvable (resolveMethodDefinition segment gate third argument, miss means null)
       // -> no hint

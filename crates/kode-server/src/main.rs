@@ -251,6 +251,7 @@ fn dispatch_outcome(
                     // source; worker admission applies the IO/CPU lane hard caps
                     // by kind, the interactive face always takes the reserved slot).
                     executor.submit(Job {
+                        enqueued: std::time::Instant::now(),
                         id: request.id.clone(),
                         method: inner_method.clone(),
                         params: inner_params,
@@ -389,9 +390,7 @@ fn main() {
     // interactive reserve / background hard caps are held by WorkerPoolGate).
     // The snapshot shares a source with the registry; the health face shares the
     // accounting cell.
-    // KODE-RESP-005: assembly goes through assembly_pool_budget with a floor of
-    // 2 — on single-core/single-quota machines, from_total(1) leaves the
-    // background permanently unadmitted and the draining join hangs.
+    // Keep both background lanes live while reserving an interactive slot.
     let snapshot = state.rpc.snapshot();
     let workers = std::thread::available_parallelism()
         .map(|n| n.get())

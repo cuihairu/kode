@@ -435,6 +435,7 @@ export const fileSystemStubExportDeps: StubExportDeps = {
 }
 
 export interface StubExportOptions {
+  roots?: ReadonlySet<string>;
   /** Pass true for activation-time auto export: zero prompts throughout; command palette manual export keeps announcements */
   silent?: boolean;
   /**
@@ -569,7 +570,7 @@ export async function exportKbeStubs(
     }
     return [];
   }
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   if (folders.length === 0) {
     if (!options.silent) {
       await vscode.window.showInformationMessage('未打开工作区,跳过 KBEngine 桩包复制');

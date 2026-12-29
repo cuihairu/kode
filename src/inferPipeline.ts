@@ -1,3 +1,5 @@
+import { buildInferenceSnapshot, checkpointData, readCheckpoint, checkpointPath, restoreCheckpoint, saveCheckpoint, type Snapshot } from './backend/inferenceSnapshot';
+import { generatedIndex } from './backend/generatedStubIndex';
 /**
  * The KODE-CFG-017 assembly layer: the vscode wiring of the pyrefly inference pipeline.
  * - The isolation face (managedDirExclusions): search.exclude / files.watcherExclude /
@@ -35,10 +37,10 @@ import {
 } from './backend/pyreflyInfer';
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
-import { generatedStubPath } from './backend/inferredEnrichment';
+import { enrichConfigShadow, generatedPartition, generatedStubPath, partitionGeneratedStubs } from './backend/inferredEnrichment';
 import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 import { isGeneratedConfigShadow } from './backend/configShadowOwnership';
-import { invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
+import { pyreflyTypeQueries, inferenceCurrent, invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
 import { pythonTypeFingerprints } from './backend/pythonTypeFingerprints';
 import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
 import { spawnProcess } from './backend/processManager';
@@ -342,7 +344,7 @@ export interface ExclusionsApplyResult {
 export async function applyManagedDirExclusions(
   context: vscode.ExtensionContext,
   deps: InferPipelineDeps = fileSystemInferDeps,
-  options: { silent?: boolean; userRequested?: boolean } = {}
+  options: { silent?: boolean; userRequested?: boolean; roots?: ReadonlySet<string> } = {}
 ): Promise<ExclusionsApplyResult> {
   const result: ExclusionsApplyResult = {
     searchWritten: [],
@@ -355,7 +357,7 @@ export async function applyManagedDirExclusions(
     return result;
   }
   const managedDir = managedDirName();
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
     const searchScoped = vscode.workspace.getConfiguration('search', folder);
@@ -462,13 +464,20 @@ export function generatedInferencesEnabled(): boolean {
 
 const generatedStubsDidChange = new vscode.EventEmitter<void>();
 export const onDidGenerateInferredStubs = generatedStubsDidChange.event;
+const indexRefresh = new vscode.EventEmitter<void>();
+export const onDidLoadGeneratedStub = indexRefresh.event;
+let activeIndexes = 0;
+export function readIndexedStub(source: string, file: string, version: number): string | null | undefined {
+  return activeIndexes ? generatedIndex.read(source, file, version, () => indexRefresh.fire()) : undefined;
+}
 
 /** Statically reads the source code and the corresponding process's type stubs, emitting only .pyi. */
 export async function runInfer(
   context: vscode.ExtensionContext,
   deps: InferPipelineDeps = fileSystemInferDeps,
-  options: { silent?: boolean; reuse?: boolean } = {}
+  options: { silent?: boolean; reuse?: boolean; roots?: ReadonlySet<string> } = {}
 ): Promise<InferRunResult> {
+  if (options.roots?.size === 0) { return { status: 'disabled', exitCodes: [] }; }
   const enabled = generatedInferencesEnabled();
   if (!enabled) {
     logInferLine(l10nText('pyrefly infer disabled (kbengine.infer.enabled=false)'));
@@ -588,13 +597,13 @@ export async function runInfer(
   // assets root, same key and same read shape as scanRoots.ts — otherwise a
   // project laid out outside the four conventional candidates silently
   // generates nothing (the reported zero-output + zero-log failure).
-  const configuredAssetsRoot =
-    (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
   const exitCodes: number[] = [];
   let pyreflyFailed = false;
-  const folders = vscode.workspace.workspaceFolders ?? [];
+  const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => !options.roots || options.roots.has(f.uri.fsPath));
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
+    const configuredAssetsRoot =
+      (vscode.workspace.getConfiguration('kbengine', folder.uri).get<string>('assetsRoot', '') ?? '').trim();
     const folderExitStart = exitCodes.length;
     // Idempotent wire↔memory signature enrichment for generated user_type stubs.
     // Called both after a real stubgen round and on a cache-hit skip so an
@@ -614,7 +623,7 @@ export async function runInfer(
     const stubDir = stubResolution.dir;
     const paths = pathApiFor(workspaceRoot);
     const shadowEnabled = !stubResolution.userOwned && Boolean(stubDir)
-      && vscode.workspace.getConfiguration('kbengine').get<boolean>('python.stubExport', true);
+      && vscode.workspace.getConfiguration('kbengine', folder.uri).get<boolean>('python.stubExport', true);
     const configShadow = (source: string): string | undefined => {
       if (!shadowEnabled || !/[\\/]config[\\/]/.test(source)) { return; }
       const relative = paths.relative(workspaceRoot, source) + 'i';
@@ -657,6 +666,7 @@ export async function runInfer(
       })
       : [];
     const scriptRoots = pythonScriptRootCandidates(workspaceRoot, fileSystemScriptRootDeps, configuredAssetsRoot);
+    partitionGeneratedStubs(workspaceRoot, scriptRoots);
     if (scriptRoots.length === 0) {
       // Honest idle line: zero candidates is a diagnosis the user must see,
       // not a silent skip — list every tried location and point at the
@@ -668,7 +678,7 @@ export async function runInfer(
       }));
       continue;
     }
-    invalidatePyreflyTypeQueries(workspaceRoot);
+    const generation = invalidatePyreflyTypeQueries(workspaceRoot);
     for (const scriptsRoot of scriptRoots) {
       // Discovery is visible: every root that enters the pipeline shows up
       // in the channel (a custom assetsRoot run must name its root, the
@@ -685,14 +695,26 @@ export async function runInfer(
         logInferLine(l10nText('no python sources under {root}; skipped', { root: scriptsRoot }));
         continue;
       }
-      const cacheKey = `infer.generated.v4:${scriptsRoot}`;
-      const moduleCachePrefix = `infer.module.v1:${scriptsRoot}:`;
       let fingerprint: string | undefined;
       let valueFingerprint: string | undefined;
       let pythonTypeInputs: Array<readonly [string, string, string, string]> | undefined;
+      const snapshotKey = 'infer.inputs.v2:' + scriptsRoot;
+      let nextSnapshot: Snapshot | undefined;
+      const checkpoint = checkpointPath(paths.dirname(kbeStubDir(workspaceRoot, managedDir)), scriptsRoot);
+      let persisted: Awaited<ReturnType<typeof restoreCheckpoint>>;
+      const persist = async () => {
+        const current = () => inferenceCurrent(workspaceRoot, generation);
+        if (!nextSnapshot || !pythonTypeInputs || !current()) { return; }
+        const data = checkpointData(nextSnapshot, pythonTypeInputs);
+        await cache?.update(snapshotKey, data);
+        if (deps === fileSystemInferDeps && current() &&
+            assertWritable(checkpoint, SOURCE_WRITE_SCOPE_MANAGED, workspaceRoot, managedDir, scriptsRoot).allowed) {
+          try { await saveCheckpoint(checkpoint, data, current); }
+          catch (error) { logInferLine('checkpoint unavailable: ' + String(error)); }
+        }
+      };
       const valueCacheKey = `infer.values.v1:${scriptsRoot}`;
       if (cache && deps.listInferenceFiles) {
-        const sourceMeta = new Map(sourceTree.map(([file, mtime, size]) => [file, { mtime, size }]));
         const nonPythonInputs = sourceTree.filter(([file]) => !file.endsWith('.py'));
         const scriptPrefix = paths.relative(workspaceRoot, scriptsRoot).replace(/\\/g, '/');
         const moduleHashes = new Map<string, string>();
@@ -703,30 +725,6 @@ export async function runInfer(
           moduleHashes.set(key, hash);
           if (key.startsWith('data.')) { moduleHashes.set(key.slice(5), hash); }
         }
-        pythonTypeInputs = sources.map(source => {
-          const meta = sourceMeta.get(source) ?? { mtime: 0, size: 0 };
-          try {
-            const content = fs.readFileSync(source, 'utf8');
-            const fingerprints = pythonTypeFingerprints(content);
-            const inputs: string[] = [];
-            const own = configSignatures.get(paths.relative(workspaceRoot, source).replace(/\\/g, '/') + 'i');
-            if (own) { inputs.push(own); }
-            const imports = /^\s*(?:from|import)\s+([\w.]+)/gm;
-            let match: RegExpExecArray | null;
-            while ((match = imports.exec(content))) {
-              const hash = moduleHashes.get(match[1]);
-              if (hash) { inputs.push(hash); }
-            }
-            const signature = inputs.length ? fingerprints.signature + ':' + inputs.join(':') : fingerprints.signature;
-            // Ordinary value edits are tracked separately and do not invalidate Pyrefly stubs;
-            // signature and explicit Literal changes do. Keep per-module rows for incremental scheduling.
-            return [source, signature, fingerprints.literals, fingerprints.values] as const;
-          } catch {
-            // A failed source read must never make an old inferred snapshot look current.
-            return [source, `unreadable:${meta.mtime}:${meta.size}`, `unreadable:${meta.mtime}:${meta.size}`, `unreadable:${meta.mtime}:${meta.size}`] as const;
-          }
-        });
-        valueFingerprint = createHash('sha256').update(JSON.stringify(pythonTypeInputs.map(([file, _signature, _literals, values]) => [file, values]))).digest('hex');
         const binary = await fs.promises.stat(pyreflyPath);
         const configs = await Promise.all(['pyrefly.toml', 'pyproject.toml'].map(async name => {
           const file = paths.join(workspaceRoot, name);
@@ -737,6 +735,17 @@ export async function runInfer(
           pyreflyPath, version, binary.mtimeMs, [...capabilities.supported].sort(),
           pythonVersion, managedDir, stubDir, configs, nonPythonInputs, stubTree
         ])).digest('hex');
+        if (options.reuse) {
+          persisted = readCheckpoint(cache.get(snapshotKey), scriptsRoot, fingerprint);
+          if (!persisted && deps === fileSystemInferDeps) {
+            persisted = await restoreCheckpoint(checkpoint, scriptsRoot, fingerprint);
+          }
+        }
+        const analysis = await buildInferenceSnapshot(scriptsRoot, sources, fingerprint, moduleHashes, persisted?.snapshot);
+        pythonTypeInputs = analysis.inputs;
+        nextSnapshot = analysis.snapshot;
+        logInferLine('module inputs parsed=' + analysis.parsed + ' reused=' + (sources.length - analysis.parsed));
+        valueFingerprint = createHash('sha256').update(JSON.stringify(pythonTypeInputs.map(([file, , , values]) => [file, values]))).digest('hex');
       }
       // KBEngine demo/business scripts commonly use `from config.X import ...`
       // for generated tables stored under scripts/data/config. Python's runtime
@@ -764,23 +773,32 @@ export async function runInfer(
       }
       let targetsToRun = sources;
       if (options.reuse && cache && deps.listInferenceFiles && fingerprint) {
-        const previousEnvironment = cache.get<string>(cacheKey);
-        const environmentChanged = previousEnvironment !== fingerprint;
         const signatureByFile = new Map(pythonTypeInputs?.map(([file, signature, literals]) => [file, `${signature}:${literals}`]) ?? []);
         const outputRoot = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated');
         const output = deps.exists(outputRoot) ? await deps.listInferenceFiles(outputRoot, /\.pyi$/) : [];
-        const outputFiles = new Set(output.map(([file]) => paths.normalize(file)));
+        const outputFiles = new Map(output.map(([file, time]) => [paths.normalize(file), time]));
+        const inputTimes = new Map(sourceTree.map(([file, time]) => [file, time]));
         targetsToRun = sources.filter(source => {
           const generated = generatedStubPath(workspaceRoot, managedDir, source);
-          const moduleKey = `${moduleCachePrefix}${createHash('sha1').update(source).digest('hex')}`;
-          const unchanged = cache.get<string>(moduleKey) === signatureByFile.get(source);
-          if (environmentChanged || !unchanged || !generated || !outputFiles.has(paths.normalize(generated))) { return true; }
+          if (!persisted || persisted.modules.get(source) !== signatureByFile.get(source) ||
+              !generated || !outputFiles.has(paths.normalize(generated))) { return true; }
           const shadow = configShadow(source);
-          return Boolean(shadow && deps.readText(generated) !== shadow);
+          if (shadow) {
+            const current = deps.readText(generated);
+            if (current !== shadow && current !== enrichConfigShadow(shadow, deps.readText(source) ?? '', current ?? '')) { return true; }
+          }
+          const inputTime = inputTimes.get(source);
+          const outputTime = outputFiles.get(paths.normalize(generated));
+          if (inputTime !== undefined && outputTime !== undefined && inputTime > outputTime && inferenceCurrent(workspaceRoot, generation)) {
+            generatedIndex.verifyReuse(generated, generation, inputTime, outputTime);
+          }
+          return false;
         });
         if (targetsToRun.length === 0) {
           logInferLine(l10nText('skipped (unchanged): {root}', { root: scriptsRoot }));
-          for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base'); }
+          for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base', generation); }
+          if (nextSnapshot?.digest !== persisted?.snapshot.digest) { await persist(); }
+          if (!inferenceCurrent(workspaceRoot, generation)) { continue; }
           if (valueFingerprint) { await cache.update(valueCacheKey, valueFingerprint); }
           enrichWireSignatures();
           continue;
@@ -799,7 +817,7 @@ export async function runInfer(
             commonParent = paths.dirname(commonParent);
           }
         }
-        const output = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated', paths.relative(scriptsRoot, commonParent));
+        const output = paths.join(kbeStubDir(workspaceRoot, managedDir), 'generated', generatedPartition(workspaceRoot, scriptsRoot), paths.relative(scriptsRoot, commonParent));
         const scope = assertWritable(output, SOURCE_WRITE_SCOPE_MANAGED, workspaceRoot, managedDir, scriptsRoot);
         if (!scope.allowed) {
           exitCodes.push(-1);
@@ -824,114 +842,124 @@ export async function runInfer(
         const maxRounds = 3;
         const maxDurationMs = 60_000;
         for (;;) {
-        round += 1;
-        if (Date.now() - startedOverall >= maxDurationMs) {
-          logInferLine(`stubgen recompute stopped: timeout after ${round - 1} rounds (${targets.length} files)`);
-          pyreflyFailed = true;
-          exitCodes.push(-1);
-          return;
-        }
-        const args = ['stubgen', '--python-version', pythonVersion, '--include-private', '--output-dir', output];
-        if (capabilities.supported.has('check-unannotated-defs')) {
-          args.push('--check-unannotated-defs=true');
-        }
-        if (capabilities.supported.has('infer-return-types')) {
-          args.push('--infer-return-types', 'checked');
-        }
-        for (const searchPath of new Set(searchPaths)) {
-          if (deps.exists(searchPath)) {
-            args.push('--search-path', searchPath);
-          }
-        }
-        const startedAt = Date.now();
-        const remainingMs = Math.max(1, maxDurationMs - (Date.now() - startedOverall));
-        const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd, timeoutMs: remainingMs });
-        if (Date.now() - startedOverall >= maxDurationMs) {
-          logInferLine(`stubgen recompute stopped: timeout during round ${round} (${targets.length} files)`);
-          pyreflyFailed = true;
-          exitCodes.push(-1);
-          return;
-        }
-        let batchCode = outcome.code;
-        if (outcome.code === 0) {
-      // A zero process exit is not evidence that stubgen wrote the files
-      // requested for this role. Verify exact source-to-stub mappings and
-      // reject stale outputs left by an earlier run/version.
-      //
-      // Staleness must never be judged against a wall-clock instant taken
-      // before the spawn: the generated file is written DURING this round,
-      // and on coarse-mtime filesystems (1-2s granularity, network/tmpfs
-      // mounts) its mtime can land inside the same tick as startedAt —
-      // `generated.mtime < startedAt` then rejects a freshly written stub,
-      // flipping the batch to -1 and poisoning every reuse/fingerprint
-      // assertion downstream (CI runner, 2026-12-20: all batches failed
-      // this way within a single mtime tick). Only a source NEWER than the
-      // output — a source edited after the output was written — is stale;
-      // that comparison is monotonic and tick-safe because source and
-      // output mtimes are both set by the same filesystem clock, and the
-      // edit is always milliseconds-to-seconds after the previous output.
-      // Existence (catch arm) stays the hard gate for missing outputs.
-          const missingOrStale = targets.filter(target => {
-            const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
-            const generated = paths.join(output, relative);
-            try {
-              const sourceStat = fs.statSync(target);
-              const generatedStat = fs.statSync(generated);
-              return sourceStat.mtimeMs > generatedStat.mtimeMs;
-            } catch {
-              return true;
-            }
-          });
-          if (missingOrStale.length > 0) {
-            batchCode = -1;
+          round += 1;
+          if (Date.now() - startedOverall >= maxDurationMs) {
+            logInferLine(`stubgen recompute stopped: timeout after ${round - 1} rounds (${targets.length} files)`);
             pyreflyFailed = true;
-            logInferLine(`stubgen output validation failed: ${missingOrStale.join(', ')}`);
+            exitCodes.push(-1);
+            return;
           }
-        }
-        if (batchCode !== 0) {
-          console.warn('[kbengine] pyrefly stubgen:', outcome.stderr || outcome.stdout);
-          pyreflyFailed = true;
-        }
-        logInferLine(l10nText('stubgen {count} files -> {output} (exit {code}, {ms}ms)', {
-          count: targets.length,
-          output,
-          code: batchCode,
-          ms: Date.now() - startedAt
-        }));
-        if (outcome.code !== 0) {
-          logInferLine(l10nText('pyrefly output: {tail}', {
-            tail: (outcome.stderr || outcome.stdout).slice(-800)
-          }));
-        }
-        exitCodes.push(batchCode);
-        if (batchCode !== 0) { return; }
-        // Match the exporter by workspace-relative module. Source siblings
-        // can be stale or owned by the user and are never a mirror input.
-        for (const target of targets) {
-          const shadow = configShadow(target);
-          if (!shadow) { continue; }
-          const generated = confineAbsolutePath(output, paths.join(output, paths.relative(commonParent, target) + 'i'));
-          if (generated && deps.readText(generated) !== shadow) { deps.writeText(generated, shadow); }
-        }
-        const nextSignature = outputSignature();
-        if (nextSignature === previousSignature) {
-          if (round > 1) { logInferLine(`stubgen recompute converged after ${round} rounds (${targets.length} files)`); }
-          return;
-        }
-        if (seenSignatures.has(nextSignature)) {
-          logInferLine(`stubgen recompute stopped: signature cycle after ${round} rounds (${targets.length} files)`);
-          pyreflyFailed = true;
-          exitCodes.push(-1);
-          return;
-        }
-        seenSignatures.add(nextSignature);
-        previousSignature = nextSignature;
-        if (round >= maxRounds) {
-          logInferLine(`stubgen recompute stopped: round limit ${maxRounds} reached (${targets.length} files)`);
-          pyreflyFailed = true;
-          exitCodes.push(-1);
-          return;
-        }
+          if (!inferenceCurrent(workspaceRoot, generation)) { return; }
+          // Isolate the child from the published tree until its entire batch validates.
+          let stage: string | undefined;
+          if (deps.listInferenceFiles) {
+            const parent = paths.dirname(kbeStubDir(workspaceRoot, managedDir));
+            await fs.promises.mkdir(parent, { recursive: true });
+            stage = await fs.promises.mkdtemp(paths.join(parent, '.infer-'));
+          }
+          try {
+            const args = ['stubgen', '--python-version', pythonVersion, '--include-private', '--output-dir', stage ?? output];
+            if (capabilities.supported.has('check-unannotated-defs')) {
+              args.push('--check-unannotated-defs=true');
+            }
+            if (capabilities.supported.has('infer-return-types')) {
+              args.push('--infer-return-types', 'checked');
+            }
+            for (const searchPath of new Set(searchPaths)) {
+              if (deps.exists(searchPath)) {
+                args.push('--search-path', searchPath);
+              }
+            }
+            const startedAt = Date.now();
+            const remainingMs = Math.max(1, maxDurationMs - (Date.now() - startedOverall));
+            const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd, timeoutMs: remainingMs });
+            if (Date.now() - startedOverall >= maxDurationMs) {
+              logInferLine(`stubgen recompute stopped: timeout during round ${round} (${targets.length} files)`);
+              pyreflyFailed = true;
+              exitCodes.push(-1);
+              return;
+            }
+            let batchCode = outcome.code;
+            if (outcome.code === 0) {
+              // Compare source and output timestamps directly. Comparing with
+              // the spawn clock rejects fresh stubs on coarse-mtime filesystems.
+              const missingOrStale = targets.filter(target => {
+                const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
+                const generated = paths.join(stage ?? output, relative);
+                try {
+                  const sourceStat = fs.statSync(target);
+                  const generatedStat = fs.statSync(generated);
+                  return sourceStat.mtimeMs > generatedStat.mtimeMs;
+                } catch {
+                  return true;
+                }
+              });
+              if (missingOrStale.length > 0) {
+                batchCode = -1;
+                pyreflyFailed = true;
+                logInferLine(`stubgen output validation failed: ${missingOrStale.join(', ')}`);
+              }
+            }
+            if (batchCode !== 0) {
+              console.warn('[kbengine] pyrefly stubgen:', outcome.stderr || outcome.stdout);
+              pyreflyFailed = true;
+            }
+            logInferLine(l10nText('stubgen {count} files -> {output} (exit {code}, {ms}ms)', {
+              count: targets.length,
+              output,
+              code: batchCode,
+              ms: Date.now() - startedAt
+            }));
+            if (outcome.code !== 0) {
+              logInferLine(l10nText('pyrefly output: {tail}', {
+                tail: (outcome.stderr || outcome.stdout).slice(-800)
+              }));
+            }
+            exitCodes.push(batchCode);
+            if (batchCode !== 0 || !inferenceCurrent(workspaceRoot, generation)) { return; }
+            if (stage) {
+              for (const target of targets) {
+                const relative = paths.relative(commonParent, target) + 'i';
+                const generated = confineAbsolutePath(output, paths.join(output, relative));
+                if (!generated || !inferenceCurrent(workspaceRoot, generation)) { return; }
+                fs.mkdirSync(paths.dirname(generated), { recursive: true });
+                fs.renameSync(paths.join(stage, relative), generated);
+                generatedIndex.invalidate(generated);
+              }
+            }
+            // Match the exporter by workspace-relative module. Source siblings
+            // can be stale or owned by the user and are never a mirror input.
+            for (const target of targets) {
+              const shadow = configShadow(target);
+              if (!shadow) { continue; }
+              const generated = confineAbsolutePath(output, paths.join(output, paths.relative(commonParent, target) + 'i'));
+              if (!generated) { continue; }
+              const current = deps.readText(generated);
+              const merged = enrichConfigShadow(shadow, deps.readText(target) ?? '', current ?? '');
+              if (current !== merged) { deps.writeText(generated, merged); }
+            }
+            const nextSignature = outputSignature();
+            if (nextSignature === previousSignature) {
+              if (round > 1) { logInferLine(`stubgen recompute converged after ${round} rounds (${targets.length} files)`); }
+              return;
+            }
+            if (seenSignatures.has(nextSignature)) {
+              logInferLine(`stubgen recompute stopped: signature cycle after ${round} rounds (${targets.length} files)`);
+              pyreflyFailed = true;
+              exitCodes.push(-1);
+              return;
+            }
+            seenSignatures.add(nextSignature);
+            previousSignature = nextSignature;
+            if (round >= maxRounds) {
+              logInferLine(`stubgen recompute stopped: round limit ${maxRounds} reached (${targets.length} files)`);
+              pyreflyFailed = true;
+              exitCodes.push(-1);
+              return;
+            }
+          } finally {
+            if (stage) { await fs.promises.rm(stage, { recursive: true, force: true }); }
+          }
         }
       };
 
@@ -954,16 +982,14 @@ export async function runInfer(
         }
         await runBatch(cwd, searchPaths, targets);
         if (exitCodes.slice(roleExitStart).every(code => code === 0)) {
-          markPyreflyTypeRoleReady(workspaceRoot, role ?? 'base');
+          markPyreflyTypeRoleReady(workspaceRoot, role ?? 'base', generation);
         }
       }
-      if (fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
-        await cache?.update(cacheKey, fingerprint);
-        for (const [file, signature, literals] of pythonTypeInputs ?? []) {
-          if (!targetsSet.has(file)) { continue; }
-          const moduleKey = `${moduleCachePrefix}${createHash('sha1').update(file).digest('hex')}`;
-          await cache?.update(moduleKey, `${signature}:${literals}`);
-        }
+      if (exitCodes.slice(exitStart).every(code => code === 0)) {
+        for (const source of sources) { markPyreflyTypeRoleReady(workspaceRoot, pythonProcessFromPath(source) ?? 'base', generation); }
+      }
+      if (inferenceCurrent(workspaceRoot, generation) && fingerprint && exitCodes.slice(exitStart).every(code => code === 0)) {
+        await persist();
         if (valueFingerprint) { await cache?.update(valueCacheKey, valueFingerprint); }
       }
     }
@@ -971,7 +997,7 @@ export async function runInfer(
     // rewrite implementedBy-backed user_type methods (asDict/createFromDict)
     // to carry the wire TypedDict. Idempotent and scoped to this workspace's
     // managed dir; a no-op when no proven binding or stub exists.
-    if (exitCodes.slice(folderExitStart).some(code => code === 0)) {
+    if (inferenceCurrent(workspaceRoot, generation) && exitCodes.slice(folderExitStart).some(code => code === 0)) {
       enrichWireSignatures();
     }
   }
@@ -1076,20 +1102,91 @@ export function createCopySyncScheduler(
 /**
  * Runs Pyrefly only after the base type stubs are ready.
  */
-export function activateInferPipeline(context: vscode.ExtensionContext, prepareStubs?: () => Promise<void>): () => Promise<void> {
-  let running: Promise<InferRunResult> | undefined;
-  let projectReady = false;
-  const generate = (silent: boolean): Promise<InferRunResult> => {
-    running ??= runInfer(context, undefined, { silent, reuse: silent })
-      .finally(() => { running = undefined; });
-    return running;
-  };
-  const runCommand = vscode.commands.registerCommand('kbengine.infer.run', async () => {
-    if (generatedInferencesEnabled()) {
-      await prepareStubs?.();
+export function activateInferPipeline(context: vscode.ExtensionContext, prepareStubs?: (root?: string) => Promise<void>, allowed?: () => Set<string>): () => Promise<void> {
+
+  activeIndexes++;
+  const stubWatcher = vscode.workspace.createFileSystemWatcher('**/generated/**/*.pyi');
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const evict = (uri: vscode.Uri) => {
+    generatedIndex.invalidate(uri.fsPath);
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (folder) {
+      pyreflyTypeQueries.removeWorkspace(folder.uri.fsPath);
     }
-    await generate(false);
-  });
+    // A batch can emit hundreds of file notifications within a single frame.
+    refreshTimer ??= setTimeout(() => {
+      refreshTimer = undefined;
+      indexRefresh.fire();
+    }, 30);
+  };
+  context.subscriptions.push(stubWatcher, stubWatcher.onDidChange(evict), stubWatcher.onDidCreate(evict),
+    stubWatcher.onDidDelete(evict), { dispose() {
+      if (refreshTimer) { clearTimeout(refreshTimer); }
+      if (--activeIndexes === 0) { generatedIndex.clear(); }
+    } });
+  let started = false;
+  let pendingRefresh = false;
+  type RunState = {
+    phase: 'preparing' | 'inferring' | 'failed' | 'ready';
+    requested: number;
+    successful: number;
+    manual: boolean;
+    work?: Promise<void>;
+  };
+  const states = new Map<string, RunState>();
+  const dirty = new Set<string>();
+  const request = (root: string, manual: boolean) => {
+    const state: RunState = states.get(root) ?? { phase: 'preparing', requested: 0, successful: 0, manual: false };
+    states.set(root, state);
+    state.manual ||= manual;
+    state.requested++;
+    state.work ??= Promise.resolve().then(async () => {
+      for (;;) {
+        const version = state.requested;
+        const silent = !state.manual;
+        state.manual = false;
+        try {
+          state.phase = 'preparing';
+          const startedAt = Date.now();
+          if (allowed) { logInferLine('infer preparing root=' + root + ' version=' + version); }
+          if (silent || generatedInferencesEnabled()) { await prepareStubs?.(root || undefined); }
+          if (version !== state.requested) { state.manual ||= !silent; continue; }
+          if (silent && root && allowed && !allowed().has(root)) { return; }
+          state.phase = 'inferring';
+          if (allowed) { logInferLine('infer prepared root=' + root + ' elapsedMs=' + (Date.now() - startedAt)); }
+          const result = await runInfer(context, undefined, { silent, reuse: silent, roots: root ? new Set([root]) : undefined });
+          if (version !== state.requested) { continue; }
+          if (result.status === 'not-found' || result.exitCodes.some(code => code !== 0)) {
+            logInferLine(`infer failed root=${root} phase=inferring lastSuccess=${state.successful} status=${result.status} codes=${result.exitCodes}`);
+            state.phase = 'failed';
+          } else {
+            state.successful = version;
+            state.phase = 'ready';
+          }
+          return;
+        } catch (error) {
+          logInferLine(`infer failed root=${root} phase=${state.phase} lastSuccess=${state.successful} reason=${String(error)}`);
+          state.phase = 'failed';
+          if (version === state.requested) { throw error; }
+        }
+      }
+    }).finally(() => { state.work = undefined; });
+    return state.work;
+  };
+  const dispatch = async (manual: boolean, changed?: Set<string>) => {
+    started = true;
+    const roots = allowed?.() ?? new Set(['']);
+    for (const [root, state] of states) {
+      if (!roots.has(root) && !state.work) { states.delete(root); }
+    }
+    const failures: unknown[] = [];
+    for (const root of roots) {
+      if (changed?.size && root && !changed.has(root)) { continue; }
+      try { await request(root, manual); } catch (error) { failures.push(error); }
+    }
+    if (failures.length) { throw failures[0]; }
+  };
+  const runCommand = vscode.commands.registerCommand('kbengine.infer.run', () => dispatch(true));
   context.subscriptions.push(runCommand);
   // IDE-UX-014: the current-file stub consumption lens (available / missing /
   // stale) rides the pipeline's own lifecycle — refresh on every completed
@@ -1107,11 +1204,11 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
   context.subscriptions.push(
     vscode.languages.registerCodeLensProvider({ pattern: '**/*.py' }, stubStateProvider),
     stubStateProvider,
-    onDidGenerateInferredStubs(() => stubStateProvider.refresh()),
+    onDidGenerateInferredStubs(() => { stubStateProvider.refresh(); indexRefresh.fire(); }),
     // Generated .pyi files become a Pylance input after a successful stubgen
     // round. Pyrefly remains isolated: its source enumeration still visits only
     // user scripts roots and its type environment is passed explicitly.
-    onDidGenerateInferredStubs(() => { void syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: true }); }),
+    onDidGenerateInferredStubs(() => { void syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: true, roots: allowed?.() }); }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.infer.enabled')) {
         stubStateProvider.refresh();
@@ -1130,17 +1227,19 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
   // say so once instead of idling silently.
   let readyNoticeLogged = false;
   const refresh = createCopySyncScheduler(async () => {
-    if (!projectReady) {
+    if (!started) {
+      pendingRefresh = true;
       if (!readyNoticeLogged) {
         readyNoticeLogged = true;
         logInferLine(l10nText('pyrefly pipeline idle: project stubs not ready yet; watcher events are held'));
       }
       return;
     }
-    if (generatedInferencesEnabled()) {
+    if (generatedInferencesEnabled() && allowed?.().size !== 0) {
       try {
-        await prepareStubs?.();
-        await generate(true);
+        const changed = new Set(dirty);
+        dirty.clear();
+        await dispatch(false, changed);
       } catch (error) {
         logInferLine(l10nText('base type inputs were not ready; Pyrefly was not started: {reason}', {
           reason: String(error)
@@ -1149,23 +1248,39 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   }, 1200);
   const watcher = vscode.workspace.createFileSystemWatcher('**/scripts/**/*.py');
-  const invalidateScriptPath = (file: string): void => {
+  const invalidateScriptPath = (file: string): boolean | undefined => {
     const normalized = file.replace(/\\/g, '/');
     if (!normalized.includes('/scripts/') || !/\.py$/i.test(normalized)) { return; }
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
-    if (folder) { invalidatePyreflyTypeQueries(folder.uri.fsPath); }
+    if (folder) {
+      const root = folder.uri.fsPath;
+      if (allowed && !allowed().has(root)) { return false; }
+      dirty.add(root);
+      invalidatePyreflyTypeQueries(root);
+    }
+    return true;
   };
   const onSourceFile = (uri: vscode.Uri): void => {
-    invalidateScriptPath(uri.fsPath);
+    if (!invalidateScriptPath(uri.fsPath)) { return; }
     if (!uri.fsPath.replace(/\\/g, '/').includes(`/${managedDirName()}/`)) { refresh.schedule(); }
   };
   context.subscriptions.push(watcher, watcher.onDidCreate(onSourceFile),
     watcher.onDidChange(onSourceFile), watcher.onDidDelete(onSourceFile),
-    vscode.workspace.onDidChangeTextDocument(event => invalidateScriptPath(event.document.fileName)),
+    // Unsaved buffers are gated by document.isDirty at lookup. Never discard a saved snapshot on a keystroke.
     vscode.workspace.onDidSaveTextDocument(document => {
-      invalidateScriptPath(document.fileName);
+      if (!invalidateScriptPath(document.fileName)) { return; }
       if (document.fileName.replace(/\\/g, '/').includes('/scripts/') && /\.py$/i.test(document.fileName)) { refresh.schedule(); }
     }), refresh,
+    vscode.workspace.onDidChangeWorkspaceFolders(event => {
+      for (const folder of event.removed) {
+        const root = folder.uri.fsPath;
+        invalidatePyreflyTypeQueries(root);
+        partitionGeneratedStubs(root, []);
+        dirty.delete(root);
+        states.delete(root);
+      }
+      if (event.added.length) { refresh.schedule(); }
+    }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.infer.enabled')) { generatedStubsDidChange.fire(); }
       if (['kbengine.infer.enabled', 'kbengine.infer.pyreflyPath', 'kbengine.infer.pythonVersion']
@@ -1175,7 +1290,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     // RUST-009 fallback: an unexpected failure in the inference pipeline's silent initialization chain is
     // no longer an unhandled rejection; the warning is recorded as-is, and the provider face proceeds on the no-enrichment path as usual.
     try {
-      await applyManagedDirExclusions(context, fileSystemInferDeps, { silent: true });
+      await applyManagedDirExclusions(context, fileSystemInferDeps, { silent: true, roots: allowed?.() });
     } catch (error) {
       console.error('[kbengine] infer pipeline init failed:', error);
       void Promise.resolve(
@@ -1184,8 +1299,8 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   })();
   return async () => {
-    await prepareStubs?.();
-    projectReady = true;
-    await generate(true);
+    if (allowed?.().size === 0) { started = true; return; }
+    try { await dispatch(false); }
+    finally { if (pendingRefresh) { pendingRefresh = false; refresh.schedule(); } }
   };
 }

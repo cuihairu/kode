@@ -130,7 +130,9 @@ const FLUSH_SLICE_MS = 25;
 const yieldToHostDefault = (): Promise<void> =>
   new Promise(resolve => { setImmediate(resolve); });
 
+const diagnosticBudget = new BackgroundPool(interactionActive, 3);
 export interface DiagnosticSchedulerOptions {
+  pool?: BackgroundPool;
   /** Per-round time slice in milliseconds (test injection; defaults to FLUSH_SLICE_MS) */
   sliceMs?: number;
   /** Yield surface (test injection; defaults to the setImmediate macro-task boundary) */
@@ -148,8 +150,8 @@ export class DiagnosticScheduler {
    *  pendingWorkload surface: inside the yield window the map side is empty,
    *  yet the residual gauge must still count unprocessed entries of the
    *  in-flight batch) */
-  private readonly backgroundDiagnostics = new BackgroundPool();
   private drainingCount = 0;
+  private readonly backgroundDiagnostics: BackgroundPool;
   /** IDE-DIA-008 per-URI release epoch: incremented by releaseDocument; also
    *  incremented when stateFor creates fresh state (reopen/re-request) — all
    *  in-flight computations and dequeued entries of the previous epoch are
@@ -174,6 +176,7 @@ export class DiagnosticScheduler {
   };
 
   constructor(options: DiagnosticSchedulerOptions = {}) {
+    this.backgroundDiagnostics = options.pool ?? diagnosticBudget;
     this.sliceMs = options.sliceMs ?? FLUSH_SLICE_MS;
     this.yieldFn = options.yieldToHost ?? yieldToHostDefault;
   }
@@ -491,12 +494,12 @@ export class DiagnosticScheduler {
       // phase, publish = publish guards + publish; the sync path uses the same
       // contract
       const startedAt = performance.now();
-      const work = queued ? this.backgroundDiagnostics.run(() => {
+      const work = this.backgroundDiagnostics.run(() => {
         // A queued read may have gone stale while waiting for a slot.
         if (!this.enabled || this.generation !== startedGeneration || this.epochs.get(key) !== releaseEpoch ||
           (version !== undefined && versionOf(document) !== version)) { return Promise.resolve(null); }
         return options.computeAsync!();
-      }) : options.computeAsync();
+      }, !queued);
       const computation = work.then(items => {
         this.pending.delete(computation);
         this.stats.computed += 1;

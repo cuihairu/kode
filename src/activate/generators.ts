@@ -1,3 +1,4 @@
+import { projectFolders, projectRoots } from '../projectContext';
 // SRC-001 L7: generators/project layer (KODE-ARCH-002 pure move). The region contains the Python ecosystem
 // wiring (stub export / extraPaths sync), debug.json bootstrap and managed-dir watcher, code
 // generators and project wizards, client SDK generation, and profile switching feeding index inputs. Assembly order is
@@ -62,7 +63,7 @@ export interface GeneratorsDeps {
   pythonClassIndex: PythonClassIndex;
   pythonDocumentSelector: ReadonlyArray<vscode.DocumentFilter | string>;
   watchPythonIndex: () => void;
-  prepareConfigTypeStubs: () => Promise<void>;
+  prepareConfigTypeStubs: (root?: string) => Promise<void>;
 }
 
 export interface GeneratorsShared {
@@ -72,19 +73,21 @@ export interface GeneratorsShared {
 export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   const { context, entityMappingManager, quickActionManager, pythonClassIndex, pythonDocumentSelector, watchPythonIndex, prepareConfigTypeStubs } = deps;
   const templateRoot = resolveKbengineStubTemplateRoot(context.extensionPath);
-  const generatePythonStubs = async (manual = false): Promise<boolean> => {
-    const enabled = vscode.workspace.getConfiguration('kbengine')
+  const generatePythonStubs = async (manual = false, root?: string): Promise<boolean> => {
+    const enabled = vscode.workspace.getConfiguration('kbengine', root ? vscode.Uri.file(root) : undefined)
       .get<boolean>(PYTHON_STUB_EXPORT_SETTING, PYTHON_STUB_EXPORT_ENABLED_DEFAULT);
-    const shouldExport = manual || (enabled && (getExternalScanRoots().length > 0 || await shouldStartKbEngineIndexing()));
+    const roots = manual ? undefined : root ? new Set([root]) : projectRoots();
+    if (roots?.size === 0) { return false; }
+    const shouldExport = manual || enabled;
     if (shouldExport) {
-      await exportKbeStubs(fileSystemStubExportDeps, { manual, silent: !manual, templateRoot });
-      await exportPythonTypeStubs(fileSystemStubExportDeps, { silent: true });
+      await exportKbeStubs(fileSystemStubExportDeps, { roots, manual, silent: !manual, templateRoot });
+      await exportPythonTypeStubs(fileSystemStubExportDeps, { roots, silent: true });
     }
-    await syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: !manual });
+    await syncPythonExtraPaths(context, fileSystemScriptRootDeps, { roots, silent: !manual });
     if (shouldExport && enabled && vscode.workspace.workspaceFolders?.length) {
       await entityMappingManager.waitForInitialScan();
       await exportEntityTypeStubs(entityMappingManager, fileSystemStubExportDeps, {
-        silent: !manual,
+        roots, silent: !manual, validateInBackground: !manual,
         methodReturnResolver: async workspaceRoot => (await resolveMethodReturns(workspaceRoot)).returns
       });
     }
@@ -117,7 +120,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   // Fingerprint method declarations plus the source files that can contribute return evidence;
   // edits to ReturnType or an implementation body must invalidate the shared TypeFact snapshot.
   const methodReturnsKey = (mappings: readonly EntityMapping[]): string => mappings.map(mapping => {
-    const files = new Set([mapping.defFile, mapping.pythonFile, ...mapping.pythonFiles]);
+    const directory = path.dirname(mapping.defFile);
+    const files = new Set([mapping.defFile, mapping.pythonFile, ...mapping.pythonFiles,
+      path.join(directory, 'types.xml'), path.join(directory, 'alias.xml')]);
     const fileVersions = [...files].sort().map(file => {
       try {
         const stat = fs.statSync(file);
@@ -160,7 +165,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
           entityMappingManager,
           fileSystemStubExportDeps
         );
-        methodReturnsCache.set(workspaceRoot, { key, returns });
+        if (methodReturnsInFlight.get(workspaceRoot) === flight) { methodReturnsCache.set(workspaceRoot, { key, returns }); }
         return returns;
       } catch {
         // enrichment is best-effort: a failed set is not cached; the plan renders unknown as Any
@@ -293,16 +298,16 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       );
     }).catch(() => undefined);
   }
-  const generateProjectStubs = activateInferPipeline(context, async () => {
-    await generatePythonStubs();
+  const generateProjectStubs = activateInferPipeline(context, async root => {
+    await generatePythonStubs(false, root);
     if (await shouldStartKbEngineIndexing()) {
-      await prepareConfigTypeStubs();
+      await prepareConfigTypeStubs(root);
     }
-  });
+  }, projectRoots);
   void (async () => {
     await runStubExportChainSteps(
       [
-        { label: 'JSONC 关联', run: async () => { await syncJsoncAssociation(context, { silent: true }); } },
+        { label: 'JSONC 关联', run: async () => { if (projectRoots().size) { await syncJsoncAssociation(context, { silent: true }); } } },
         // The infer pipeline ignition (generateProjectStubs) must fire even
         // when an earlier step throws: it has its own master switch
         // (kbengine.infer.enabled, default on) and used to be swallowed by the
@@ -334,15 +339,15 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     scannedActions: 0
   };
   const bootstrapForKbEngineWorkspace = async (): Promise<void> => {
-    if (!(await shouldStartKbEngineIndexing())) { return; }
+    if (!projectFolders().length) { return; }
     bootstrap = ensureDebugConfig(
       { ...fileSystemBootstrapDeps, log: (line: string): void => debugConfigChannel.appendLine(line) },
       {
-        workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
+        workspaceFolders: projectFolders().map(folder => ({
           name: folder.name,
           fsPath: folder.uri.fsPath
         })),
-        scanRoots: (vscode.workspace.workspaceFolders ?? []).slice(0, 1)
+        scanRoots: projectFolders()
           .map(folder => resolveAssetsRootForWorkspace(folder.uri.fsPath))
           .filter((root): root is string => root.length > 0),
         managedDirName: resolveManagedDirName(readManagedDirSetting()).name
@@ -351,7 +356,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
         // root before any mkdir/write, so a rejected value can never escape.
       }
     );
-    const firstRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+    const firstRoot = projectFolders()[0]?.uri.fsPath ?? '';
     const assetsRoot = firstRoot ? resolveAssetsRootForWorkspace(firstRoot) : '';
     quickActionManager.setConfigurationRoots(bootstrap.workspaceRoot, assetsRoot ? [assetsRoot] : []);
     if (context.workspaceState) { void quickActionManager.offerScanOnActivate(); }
@@ -364,11 +369,11 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   // kbe_types.pyi / entity_types.pyi / debug.json are all content-compared with zero-write, or generated when missing,
   // so repeated triggers have no side effects. The watcher watches the managed dir itself and its contents, so deleting the dir still fires events.
   const bootstrapOptions = () => ({
-    workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
+    workspaceFolders: projectFolders().map(folder => ({
       name: folder.name,
       fsPath: folder.uri.fsPath
     })),
-    scanRoots: (vscode.workspace.workspaceFolders ?? []).slice(0, 1)
+    scanRoots: projectFolders()
       .map(folder => resolveAssetsRootForWorkspace(folder.uri.fsPath))
       .filter((root): root is string => root.length > 0),
     managedDirName: resolveManagedDirName(readManagedDirSetting()).name
@@ -394,7 +399,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
         `[kbengine] managedDir 配置值已拒绝并回退默认 ${resolvedManagedDir.name}: ${resolvedManagedDir.rejectedRaw ?? ''}(不得含 .. / 绝对路径 / 盘符 / UNC)`
       );
     }
-    const workspaceRoots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+    const workspaceRoots = [...projectRoots()];
     for (const legacyTree of legacyInferredMirrorPaths(
       workspaceRoots,
       resolvedManagedDir.name,
@@ -435,7 +440,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       vscode.workspace.createFileSystemWatcher(pattern)
     );
     for (const watcher of watchers) {
-      watcher.onDidDelete(() => {
+      watcher.onDidDelete(uri => {
+        if (/[\\/]cache[\\/]inputs-[a-f0-9]+\.json\.[\da-f-]+\.tmp$/.test(uri.fsPath)) { return; }
+        if (/[\\/]\.infer-[a-zA-Z0-9]{6}(?:[\\/]|$)/.test(uri.fsPath)) { return; }
         void regenerateManagedDirAssets().catch(error => console.error('[kbengine] stub export chain failed:', error));
       });
       context.subscriptions.push(watcher);

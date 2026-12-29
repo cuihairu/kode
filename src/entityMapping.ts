@@ -1020,7 +1020,11 @@ export class EntityMappingManager {
       return null;
     }
 
-    const pythonOwnerFiles = this.collectPythonOwnerFiles(semantics);
+    // Each full scan creates a new loader. Reuse candidate probes only
+    // for owners shared by definitions in the same scan.
+    let probes = this.ownerProbes.get(loader);
+    if (!probes) { probes = new Map(); this.ownerProbes.set(loader, probes); }
+    const pythonOwnerFiles = this.collectPythonOwnerFiles(semantics, probes);
     const pythonMethods = await collectPythonMethods(pythonOwnerFiles, symbols);
     if (!isCurrent()) { return null; }
     const propertyDefinitions = this.collectPropertyDefinitions(semantics);
@@ -1096,7 +1100,16 @@ export class EntityMappingManager {
     });
   }
 
-  private collectPythonOwnerFiles(semantics: ResolvedDefinitionSemantics): PythonOwnerFile[] {
+  private readonly ownerProbes = new WeakMap<object, Map<string, boolean>>();
+
+  private collectPythonOwnerFiles(semantics: ResolvedDefinitionSemantics, probes = new Map<string, boolean>()): PythonOwnerFile[] {
+    const exists = (file: string) => {
+      const cached = probes.get(file);
+      if (cached !== undefined) { return cached; }
+      const present = fs.existsSync(file);
+      probes.set(file, present);
+      return present;
+    };
     // Relative candidates must anchor to a root (user order 2026-10-16): when no scan root is available, skip the whole segment,
     // never fabricate relative candidates from an empty root for fs probing (that would resolve against cwd)
     const ownerRoot = this.getWorkspaceRoot(semantics.owner.filePath);
@@ -1137,7 +1150,7 @@ export class EntityMappingManager {
     ) => {
       for (const section of ['BaseMethods', 'CellMethods', 'ClientMethods'] as EntityMethodSection[]) {
         for (const filePath of this.getPythonCandidates(layout.workspaceRoot, owner, section, componentSlotName)) {
-          if (fs.existsSync(filePath)) {
+          if (exists(filePath)) {
             push({
               ownerKind: owner.kind,
               ownerName: owner.name,
@@ -1151,7 +1164,7 @@ export class EntityMappingManager {
       if (owner.kind === 'interface') {
         for (const section of ['BaseMethods', 'CellMethods'] as EntityMethodSection[]) {
           for (const filePath of this.getPythonCandidates(layout.workspaceRoot, owner, section, componentSlotName, true)) {
-            if (fs.existsSync(filePath)) {
+            if (exists(filePath)) {
               push({
                 ownerKind: owner.kind,
                 ownerName: owner.name,
