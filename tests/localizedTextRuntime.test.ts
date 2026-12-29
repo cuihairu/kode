@@ -1,8 +1,18 @@
 import { publishConfigSources } from '../src/backend/configSourceSnapshots';
 import * as vscode from 'vscode';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalizedTextRuntime } from '../src/backend/localizedTextRuntime';
 import { configurationOverrides, memoryFileSystem, workspace, workspaceEvents } from './helpers/vscodeStub';
+
+vi.mock('path', async importOriginal => {
+  const actual = await importOriginal<typeof import('path')>();
+  return {
+    ...actual,
+    resolve: (...args: Parameters<typeof actual.resolve>) => process.platform === 'win32'
+      ? actual.win32.resolve(...args)
+      : actual.posix.resolve(...args)
+  };
+});
 
 const root = 'D:/game';
 const sourceFiles = new Map([
@@ -84,6 +94,31 @@ describe('localized text runtime settings bridge', () => {
       refreshSubscription.dispose();
       runtime.dispose();
       publishConfigSources(root);
+    }
+  });
+
+  it('keeps published source identity stable for a drive-shaped root on POSIX', async () => {
+    const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+    workspace.workspaceFolders.splice(0, workspace.workspaceFolders.length,
+      { uri: vscode.Uri.file(root), name: 'game', index: 0 });
+    configurationOverrides.set('kbengine.localization', {
+      enabled: true, hover: true, tableName: 'LANG', idColumn: 'id',
+      languages: [{ id: 'en', column: 'en' }],
+      selectedLanguageId: 'en', fallbackLanguageIds: [], constantModules: ['scripts/i18n.py'], callBindings: []
+    });
+    publishConfigSources(root, {
+      root, files: new Map(),
+      sources: [...sourceFiles].map(([file, text]) => ({ file: file.slice(root.length + 1), text }))
+    });
+    const runtime = new LocalizedTextRuntime();
+    try {
+      const doc = { ...makeDoc('D:/game/scripts/caller.py', 'from scripts.i18n import ERROR_ID\n') } as vscode.TextDocument;
+      const hover = await runtime.hoverResolver(doc, 'ERROR_ID', new vscode.CancellationTokenSource().token);
+      expect(hover?.originalText).toBe('Error');
+    } finally {
+      runtime.dispose();
+      publishConfigSources(root);
+      platform.mockRestore();
     }
   });
 });

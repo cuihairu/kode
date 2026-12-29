@@ -2,6 +2,7 @@ import { configSources, onConfigSourcesChanged } from './configSourceSnapshots';
 import { background } from './hostResponsiveness';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { joinWorkspacePath } from './workspacePath';
 import { buildPythonConfigValueSnapshot } from './pythonConfigValueIndex';
 import { resolvePythonModuleConstant } from './pythonConstantResolver';
 import { resolveLocalizedConstantReference, type LocalizedConstantBindingConfig } from './localizedConstantBinding';
@@ -211,7 +212,7 @@ export class LocalizedTextRuntime implements vscode.Disposable {
       // path.join, not path.resolve: these roots are already absolute, and on
       // POSIX path.resolve would fold a Windows-drive root ('D:/game') against
       // the cwd, so the source-map keys could never match the test fixture map.
-      allowedConstantModules: settings.constantModules.map(file => path.join(root, file)),
+      allowedConstantModules: settings.constantModules.map(file => joinWorkspacePath(root, file)),
       selectedLanguageId: typedId(settings.selectedLanguageId),
       fallbackLanguageIds: settings.fallbackLanguageIds.map(typedId)
     };
@@ -234,7 +235,7 @@ export class LocalizedTextRuntime implements vscode.Disposable {
   private async loadSources(folder: vscode.WorkspaceFolder, root: string): Promise<Map<string, string>> {
     const shared = configSources(root);
     if (shared) {
-      return new Map(shared.sources.map(({ file, text }) => [pathKey(path.resolve(root, file)), text]));
+      return new Map(shared.sources.map(({ file, text }) => [pathKey(joinWorkspacePath(root, file)), text]));
     }
     const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.py'),
       '**/{.venv,venv,node_modules,__pycache__}/**');

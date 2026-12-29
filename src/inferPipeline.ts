@@ -285,23 +285,44 @@ export const fileSystemInferDeps: InferPipelineDeps = {
   findGitRoot: (startDir) => walkUpFor(startDir, '.git'),
   findSvnRoot: (startDir) => walkUpFor(startDir, '.svn'),
   spawn: async (command, args, options) => {
+    if (options.signal?.aborted) { return { code: -1, stdout: '', stderr: '' }; }
     return await new Promise((resolve) => {
       const child = spawnProcess(command, [...args], {
         cwd: options.cwd,
         timeout: options.timeoutMs,
         killSignal: 'SIGTERM',
+        ...(options.signal ? { signal: options.signal } : {}),
         stdio: ['ignore', 'pipe', 'pipe']
       });
       let stdout = '';
       let stderr = '';
+      let settled = false;
+      const abort = () => {
+        if (settled) { return; }
+        settled = true;
+        resolve({ code: -1, stdout, stderr });
+      };
+      options.signal?.addEventListener('abort', abort, { once: true });
       child.stdout?.on('data', (chunk: Buffer) => {
         stdout += chunk.toString();
       });
       child.stderr?.on('data', (chunk: Buffer) => {
         stderr += chunk.toString();
       });
-      child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
-      child.on('error', (err) => resolve({ code: -1, stdout, stderr: String(err) }));
+      child.on('close', (code) => {
+        options.signal?.removeEventListener('abort', abort);
+        if (!settled) {
+          settled = true;
+          resolve({ code: code ?? -1, stdout, stderr });
+        }
+      });
+      child.on('error', (err) => {
+        options.signal?.removeEventListener('abort', abort);
+        if (!settled) {
+          settled = true;
+          resolve({ code: -1, stdout, stderr: String(err) });
+        }
+      });
     });
   }
 };
@@ -447,7 +468,7 @@ export async function applyManagedDirExclusions(
 // ---------------------------------------------------------------------------
 
 export interface InferRunResult {
-  status: 'ran' | 'not-found' | 'disabled';
+  status: 'ran' | 'not-found' | 'disabled' | 'cancelled';
   /** The exit code per scripts root (status=ran) */
   exitCodes: number[];
   /** The binary absolute path (status=ran) */
@@ -476,8 +497,11 @@ export function readIndexedStub(source: string, file: string, version: number): 
 export async function runInfer(
   context: vscode.ExtensionContext,
   deps: InferPipelineDeps = fileSystemInferDeps,
-  options: { silent?: boolean; reuse?: boolean; roots?: ReadonlySet<string> } = {}
+  options: { silent?: boolean; reuse?: boolean; roots?: ReadonlySet<string>; signal?: AbortSignal } = {}
 ): Promise<InferRunResult> {
+  const cancelled = () => options.signal?.aborted === true;
+  const cancelledResult = (): InferRunResult => ({ status: 'cancelled', exitCodes: [] });
+  if (cancelled()) { return cancelledResult(); }
   if (options.roots?.size === 0) { return { status: 'disabled', exitCodes: [] }; }
   const enabled = generatedInferencesEnabled();
   if (!enabled) {
@@ -501,10 +525,13 @@ export async function runInfer(
     // Auto-install contract (user ruling 2026-12-02: install first, warn only
     // when it fails). One attempt per session keeps watcher ignites from
     // re-running pip on every event; a successful install re-runs discovery.
-    if (!pyreflyAutoInstallAttempted) {
+    if (!pyreflyAutoInstallAttempted && !cancelled()) {
       pyreflyAutoInstallAttempted = true;
       logInferLine(l10nText('pyrefly binary not found; attempting auto-install: pip install pyrefly'));
-      if (await autoInstallPyrefly(deps.spawn)) {
+      if (await autoInstallPyrefly((command, args, spawnOptions) => deps.spawn(command, args, {
+        ...spawnOptions,
+        ...(options.signal ? { signal: options.signal } : {})
+      })) && !cancelled()) {
         pyreflyPath = discover();
         if (pyreflyPath !== null) {
           logInferLine(l10nText('pyrefly auto-installed: {path}', { path: pyreflyPath }));
@@ -529,6 +556,7 @@ export async function runInfer(
       return { status: 'not-found', exitCodes: [], message: 'pyrefly binary not found' };
     }
   }
+  if (cancelled()) { return cancelledResult(); }
   logInferLine(l10nText('pyrefly binary: {path}', { path: pyreflyPath }));
   // PYREFLY-WIN37: a binary under a python < 3.8 install dir cannot have been
   // put there by pip (pyrefly requires-python >= 3.8); such a binary can exit
@@ -547,7 +575,8 @@ export async function runInfer(
   // K-INFER-VERSION-GATE-002: the probe parses stdout AND stderr (wrappers and
   // self-installed binaries often banner on stderr), and every rejection
   // echoes the binary's own words into the channel, whatever the exit code.
-  const probe = await deps.spawn(pyreflyPath, ['--version'], {});
+  const probe = await deps.spawn(pyreflyPath, ['--version'], options.signal ? { signal: options.signal } : {});
+  if (cancelled()) { return cancelledResult(); }
   const version = parsePyreflyVersion(probe.stdout, probe.stderr);
   const minVersion = minPyreflyVersion();
   if (!isPyreflyVersionSufficient(version, minVersion)) {
@@ -582,7 +611,11 @@ export async function runInfer(
     }
     return { status: 'not-found', exitCodes: [], message };
   }
-  const capabilities = await probePyreflyStubgenCapabilities(pyreflyPath, version!, deps.spawn);
+  const capabilities = await probePyreflyStubgenCapabilities(pyreflyPath, version!, (command, args, spawnOptions) => deps.spawn(command, args, {
+    ...spawnOptions,
+    ...(options.signal ? { signal: options.signal } : {})
+  }));
+  if (cancelled()) { return cancelledResult(); }
   if (!capabilities.cached && (capabilities.unsupported.length > 0 || capabilities.probeError)) {
     const missing = capabilities.unsupported.map(flag => `--${flag}`).join(', ');
     const detail = capabilities.probeError
@@ -688,6 +721,7 @@ export async function runInfer(
       const sourceTree: ReadonlyArray<readonly [string, number, number]> = deps.listInferenceFiles
         ? await deps.listInferenceFiles(scriptsRoot, /\.(?:py|pyi|def|xml|toml)$/)
         : listSourceFiles(scriptsRoot, deps).files.map(file => [paths.join(scriptsRoot, file), 0, 0] as const);
+      if (cancelled()) { return cancelledResult(); }
       const sources = sourceTree.map(([file]) => file).filter(file => file.endsWith('.py'));
       if (sources.length === 0) {
         // Honest idle line: a scripts root with no python sources is skipped
@@ -704,7 +738,7 @@ export async function runInfer(
       const checkpoint = checkpointPath(paths.dirname(kbeStubDir(workspaceRoot, managedDir)), scriptsRoot);
       let persisted: Awaited<ReturnType<typeof restoreCheckpoint>>;
       const persist = async () => {
-        const current = () => inferenceCurrent(workspaceRoot, generation);
+        const current = () => !cancelled() && inferenceCurrent(workspaceRoot, generation);
         if (!nextSnapshot || !pythonTypeInputs || !current()) { return; }
         const data = checkpointData(nextSnapshot, pythonTypeInputs);
         await cache?.update(snapshotKey, data);
@@ -743,6 +777,7 @@ export async function runInfer(
           }
         }
         const analysis = await buildInferenceSnapshot(scriptsRoot, sources, fingerprint, moduleHashes, persisted?.snapshot);
+        if (cancelled()) { return cancelledResult(); }
         pythonTypeInputs = analysis.inputs;
         nextSnapshot = analysis.snapshot;
         logInferLine('module inputs parsed=' + analysis.parsed + ' reused=' + (sources.length - analysis.parsed));
@@ -850,7 +885,7 @@ export async function runInfer(
             exitCodes.push(-1);
             return;
           }
-          if (!inferenceCurrent(workspaceRoot, generation)) { return; }
+          if (cancelled() || !inferenceCurrent(workspaceRoot, generation)) { return; }
           // Isolate the child from the published tree until its entire batch validates.
           let stage: string | undefined;
           if (deps.listInferenceFiles) {
@@ -873,7 +908,13 @@ export async function runInfer(
             }
             const startedAt = Date.now();
             const remainingMs = Math.max(1, maxDurationMs - (Date.now() - startedOverall));
-            const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd, timeoutMs: remainingMs });
+            if (cancelled()) { return; }
+            const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], {
+              cwd,
+              timeoutMs: remainingMs,
+              ...(options.signal ? { signal: options.signal } : {})
+            });
+            if (cancelled()) { return; }
             if (Date.now() - startedOverall >= maxDurationMs) {
               logInferLine(`stubgen recompute stopped: timeout during round ${round} (${targets.length} files)`);
               pyreflyFailed = true;
@@ -1002,6 +1043,7 @@ export async function runInfer(
       enrichWireSignatures();
     }
   }
+  if (cancelled()) { return cancelledResult(); }
   if (exitCodes.some(code => code === 0)) { generatedStubsDidChange.fire(); }
   // stderr passthrough (user order 2026-12-02): a non-zero stubgen exit has
   // its stderr in the channel (tail lines above); the popup fires once per
@@ -1104,7 +1146,8 @@ export function createCopySyncScheduler(
  * Runs Pyrefly only after the base type stubs are ready.
  */
 export function activateInferPipeline(context: vscode.ExtensionContext, prepareStubs?: (root?: string) => Promise<void>, allowed?: () => Set<string>): () => Promise<void> {
-
+  let disposed = false;
+  const lifecycle = new AbortController();
   activeIndexes++;
   const workspaceManagedDirRoots = (): string[] => {
     const roots = (vscode.workspace.workspaceFolders ?? []).flatMap(folder =>
@@ -1149,7 +1192,15 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
   };
   const states = new Map<string, RunState>();
   const dirty = new Set<string>();
+  context.subscriptions.push({ dispose() {
+    if (disposed) { return; }
+    disposed = true;
+    lifecycle.abort();
+    dirty.clear();
+    for (const state of states.values()) { state.requested += 1; }
+  } });
   const request = (root: string, manual: boolean) => {
+    if (disposed) { return Promise.resolve(); }
     const state: RunState = states.get(root) ?? { phase: 'preparing', requested: 0, successful: 0, manual: false };
     states.set(root, state);
     state.manual ||= manual;
@@ -1164,11 +1215,18 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
           const startedAt = Date.now();
           if (allowed) { logInferLine('infer preparing root=' + root + ' version=' + version); }
           if (silent || generatedInferencesEnabled()) { await prepareStubs?.(root || undefined); }
+          if (disposed) { return; }
           if (version !== state.requested) { state.manual ||= !silent; continue; }
           if (silent && root && allowed && !allowed().has(root)) { return; }
           state.phase = 'inferring';
           if (allowed) { logInferLine('infer prepared root=' + root + ' elapsedMs=' + (Date.now() - startedAt)); }
-          const result = await runInfer(context, undefined, { silent, reuse: silent, roots: root ? new Set([root]) : undefined });
+          const result = await runInfer(context, undefined, {
+            silent,
+            reuse: silent,
+            roots: root ? new Set([root]) : undefined,
+            signal: lifecycle.signal
+          });
+          if (disposed) { return; }
           if (version !== state.requested) { continue; }
           if (result.status === 'not-found' || result.exitCodes.some(code => code !== 0)) {
             logInferLine(`infer failed root=${root} phase=inferring lastSuccess=${state.successful} status=${result.status} codes=${result.exitCodes}`);
@@ -1179,6 +1237,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
           }
           return;
         } catch (error) {
+          if (disposed) { return; }
           logInferLine(`infer failed root=${root} phase=${state.phase} lastSuccess=${state.successful} reason=${String(error)}`);
           state.phase = 'failed';
           if (version === state.requested) { throw error; }
@@ -1188,6 +1247,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     return state.work;
   };
   const dispatch = async (manual: boolean, changed?: Set<string>) => {
+    if (disposed) { return; }
     started = true;
     const roots = allowed?.() ?? new Set(['']);
     for (const [root, state] of states) {
@@ -1218,11 +1278,13 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
   context.subscriptions.push(
     vscode.languages.registerCodeLensProvider({ pattern: '**/*.py' }, stubStateProvider),
     stubStateProvider,
-    onDidGenerateInferredStubs(() => { stubStateProvider.refresh(); indexRefresh.fire(); }),
+    onDidGenerateInferredStubs(() => { if (!disposed) { stubStateProvider.refresh(); indexRefresh.fire(); } }),
     // Generated .pyi files become a Pylance input after a successful stubgen
     // round. Pyrefly remains isolated: its source enumeration still visits only
     // user scripts roots and its type environment is passed explicitly.
-    onDidGenerateInferredStubs(() => { void syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: true, roots: allowed?.() }); }),
+    onDidGenerateInferredStubs(() => {
+      if (!disposed) { void syncPythonExtraPaths(context, fileSystemScriptRootDeps, { silent: true, roots: allowed?.() }); }
+    }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.infer.enabled')) {
         stubStateProvider.refresh();
@@ -1241,6 +1303,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
   // say so once instead of idling silently.
   let readyNoticeLogged = false;
   const refresh = createCopySyncScheduler(async () => {
+    if (disposed) { return; }
     if (!started) {
       pendingRefresh = true;
       if (!readyNoticeLogged) {
@@ -1317,6 +1380,7 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   })();
   return async () => {
+    if (disposed) { return; }
     if (allowed?.().size === 0) { started = true; return; }
     try { await dispatch(false); }
     finally { if (pendingRefresh) { pendingRefresh = false; refresh.schedule(); } }

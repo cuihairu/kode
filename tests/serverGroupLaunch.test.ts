@@ -138,7 +138,21 @@ describe('KBEngineServerManager.startTargetGroup', () => {
     // 输入 dbmgr 在前,启动序仍是 machine → dbmgr
     expect(report.cycle).toBeUndefined();
     expect(report.outcomes.map(outcome => outcome.key)).toEqual(['machine', 'dbmgr']);
-    expect(report.outcomes.every(outcome => outcome.outcome === 'started')).toBe(true);
+    expect(
+      report.outcomes.map(outcome => outcome.outcome),
+      JSON.stringify({
+        outcomes: report.outcomes,
+        statuses: ['machine', 'dbmgr'].map(key => ({ key, status: manager.getServerStatus(key) })),
+        messages,
+        processStates: manager.processManager.list().map(item => ({
+          id: item.id,
+          exitCode: item.process.exitCode,
+          signalCode: item.process.signalCode,
+          killed: item.process.killed
+        })),
+        logs: manager.logHub.getRetained()
+      }, null, 2)
+    ).toEqual(['started', 'started']);
 
     // machine 是 dbmgr 的依赖:dbmgr 启动时 machine 必已 Running
     expect(manager.getServerStatus('machine')).toBe('running');

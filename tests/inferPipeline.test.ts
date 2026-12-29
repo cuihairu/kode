@@ -11,6 +11,7 @@ import {
   resetInferLogForTests,
   runInfer,
   activateInferPipeline,
+  onDidGenerateInferredStubs,
   type InferPipelineDeps
 } from '../src/inferPipeline';
 import {
@@ -123,6 +124,56 @@ function makeDeps(input: MakeDepsInput): InferPipelineDeps {
             : { code: 0, stdout: '', stderr: '' };
       })
   };
+}
+
+let executableFixtureSequence = 0;
+
+function writeExecutableFixture(file: string, content: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${executableFixtureSequence++}.tmp`);
+  try {
+    fs.writeFileSync(temporary, content, { mode: 0o755, flag: 'wx' });
+    fs.chmodSync(temporary, 0o755);
+    fs.renameSync(temporary, file);
+  } catch (error) {
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+/** Publish a complete executable atomically, so Linux never executes a file that still has a writer open. */
+function writeFakePyreflyFixture(binary: string, version: string, marker?: string, exitCode = 0): void {
+  const program = `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('pyrefly ' + ${JSON.stringify(version)}); process.exit(0); }
+const marker = ${JSON.stringify(marker ?? '')};
+if (marker) { fs.appendFileSync(marker, 'stubgen\\n'); }
+if (${exitCode} !== 0) { process.exit(${exitCode}); }
+const outputIndex = args.indexOf('--output-dir');
+const targets = args.filter(arg => arg.endsWith('.py'));
+if (args[0] === 'stubgen' && outputIndex >= 0 && targets.length > 0) {
+  const output = args[outputIndex + 1];
+  let commonParent = path.dirname(targets[0]);
+  for (const target of targets) {
+    while (path.relative(commonParent, target).startsWith('..' + path.sep)) { commonParent = path.dirname(commonParent); }
+  }
+  for (const target of targets) {
+    const relative = path.relative(commonParent, target).replace(/\\.py$/i, '.pyi');
+    const destination = path.join(output, relative);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, '# generated\\n');
+  }
+}
+`;
+  if (process.platform === 'win32') {
+    const script = `${binary}.js`;
+    writeExecutableFixture(script, program);
+    writeExecutableFixture(binary, `@echo off\r\n"${process.execPath}" "${script}" %*\r\nexit /b %errorlevel%\r\n`);
+  } else {
+    writeExecutableFixture(binary, program);
+  }
 }
 
 function writeFakeStubgenOutputs(args: readonly string[]): void {
@@ -880,6 +931,38 @@ describe('runInfer(推断执行器)', () => {
 });
 
 describe('activateInferPipeline(激活接线)', () => {
+  it('dispose during base preparation never launches Pyrefly afterwards', async () => {
+    const { root } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    const binary = path.join(root, 'unused-pyrefly');
+    fs.writeFileSync(binary, 'fixture');
+    configurationOverrides.set('kbengine', {
+      'infer.enabled': true, 'infer.pyreflyPath': binary, 'infer.exclusionsSync': false
+    });
+    const spawn = vi.spyOn(fileSystemInferDeps, 'spawn').mockResolvedValue({ code: 0, stdout: 'pyrefly 1.5.2', stderr: '' });
+    const context = makeContext();
+    let releasePreparation!: () => void;
+    let preparationStarted!: () => void;
+    const gate = new Promise<void>(resolve => { releasePreparation = resolve; });
+    const started = new Promise<void>(resolve => { preparationStarted = resolve; });
+    try {
+      const ignite = activateInferPipeline(context, async () => {
+        preparationStarted();
+        await gate;
+      });
+      const startup = ignite();
+      await started;
+      for (const disposable of context.subscriptions) { disposable.dispose(); }
+      releasePreparation();
+      await startup;
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      releasePreparation?.();
+      for (const disposable of context.subscriptions) { disposable.dispose?.(); }
+      spawn.mockRestore();
+    }
+  });
+
   it.each(['watcher', 'manual'])('recovers a failed initial preparation via %s', async mode => {
     const { root } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
@@ -918,13 +1001,8 @@ describe('activateInferPipeline(激活接线)', () => {
     const marker = path.join(root, 'stubgen-ran.txt');
     const binary = path.join(root, process.platform === 'win32' ? 'fake-pyrefly.cmd' : 'fake-pyrefly');
     const version = minPyreflyVersion();
-    if (process.platform === 'win32') {
-      fs.writeFileSync(binary, `@echo off\r\nif "%~1"=="--version" (echo pyrefly ${version} & exit /b 0)\r\necho stubgen>>"${marker}"\r\nexit /b 0\r\n`);
-    } else {
-      fs.writeFileSync(binary, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly ${version}"; exit 0; fi\necho stubgen >> "${marker}"\nexit 0\n`);
-      fs.chmodSync(binary, 0o755);
-    }
-    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    writeFakePyreflyFixture(binary, version, marker);
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary, 'infer.exclusionsSync': false });
     const context = makeContext();
     let releaseInputs!: () => void;
     let signalInputsStarted!: () => void;
@@ -950,13 +1028,8 @@ describe('activateInferPipeline(激活接线)', () => {
     const marker = path.join(root, 'manual-stubgen-ran.txt');
     const binary = path.join(root, process.platform === 'win32' ? 'fake-manual-pyrefly.cmd' : 'fake-manual-pyrefly');
     const version = minPyreflyVersion();
-    if (process.platform === 'win32') {
-      fs.writeFileSync(binary, `@echo off\r\nif "%~1"=="--version" (echo pyrefly ${version} & exit /b 0)\r\necho stubgen>>"${marker}"\r\nexit /b 0\r\n`);
-    } else {
-      fs.writeFileSync(binary, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly ${version}"; exit 0; fi\necho stubgen >> "${marker}"\nexit 0\n`);
-      fs.chmodSync(binary, 0o755);
-    }
-    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    writeFakePyreflyFixture(binary, version, marker);
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary, 'infer.exclusionsSync': false });
     const context = makeContext();
     let releaseInputs!: () => void;
     let signalInputsStarted!: () => void;
@@ -982,39 +1055,48 @@ describe('activateInferPipeline(激活接线)', () => {
     const marker = path.join(root, 'watcher-stubgen-ran.txt');
     const binary = path.join(root, process.platform === 'win32' ? 'fake-watcher-pyrefly.cmd' : 'fake-watcher-pyrefly');
     const version = minPyreflyVersion();
-    if (process.platform === 'win32') {
-      fs.writeFileSync(binary, `@echo off\r\nif "%~1"=="--version" (echo pyrefly ${version} & exit /b 0)\r\necho stubgen>>"${marker}"\r\nexit /b 0\r\n`);
-    } else {
-      fs.writeFileSync(binary, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly ${version}"; exit 0; fi\necho stubgen >> "${marker}"\nexit 0\n`);
-      fs.chmodSync(binary, 0o755);
-    }
-    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary });
+    writeFakePyreflyFixture(binary, version, marker);
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': binary, 'infer.exclusionsSync': false });
     const context = makeContext();
     let prepareCalls = 0;
     let releaseRefresh!: () => void;
     let signalRefreshStarted!: () => void;
+    let signalSecondGeneration!: () => void;
+    let generatedRounds = 0;
     const delayedRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
     const refreshStarted = new Promise<void>(resolve => { signalRefreshStarted = resolve; });
+    const secondGeneration = new Promise<void>(resolve => { signalSecondGeneration = resolve; });
+    const generationSubscription = onDidGenerateInferredStubs(() => {
+      generatedRounds += 1;
+      if (generatedRounds === 2) { signalSecondGeneration(); }
+    });
+    const baseStub = path.join(root, '.kbengine', 'stubs', 'base', 'KBE.pyi');
     const ignite = activateInferPipeline(context, async () => {
       prepareCalls += 1;
+      fs.mkdirSync(path.dirname(baseStub), { recursive: true });
+      fs.writeFileSync(baseStub, prepareCalls === 1 ? '# initial base\n' : '# updated base\n');
       if (prepareCalls === 2) {
         signalRefreshStarted();
         await delayedRefresh;
       }
     });
-    await ignite();
-    const initialRuns = fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/).length;
-    const watcher = allFileSystemWatchers.at(-1)!;
-    watcher.fireChange(Uri.file(path.join(root, 'scripts', 'base', 'Avatar.py')));
-    await refreshStarted;
-    expect(fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/)).toHaveLength(initialRuns);
-    releaseRefresh();
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/).length > initialRuns) { break; }
-      await new Promise(resolve => setTimeout(resolve, 50));
+    try {
+      await ignite();
+      const initialRuns = fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/).length;
+      const watcher = allFileSystemWatchers.at(-1)!;
+      watcher.fireChange(Uri.file(path.join(root, 'scripts', 'base', 'Avatar.py')));
+      await refreshStarted;
+      expect(fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/)).toHaveLength(initialRuns);
+      expect(fs.readFileSync(baseStub, 'utf8')).toBe('# updated base\n');
+      releaseRefresh();
+      await secondGeneration;
+      expect(fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/).length).toBeGreaterThan(initialRuns);
+      expect(generatedRounds).toBe(2);
+    } finally {
+      releaseRefresh?.();
+      generationSubscription.dispose();
+      for (const disposable of context.subscriptions) { disposable.dispose?.(); }
     }
-    expect(fs.readFileSync(marker, 'utf8').trim().split(/\r?\n/).length).toBeGreaterThan(initialRuns);
-    for (const disposable of context.subscriptions) { disposable.dispose?.(); }
   });
 });
 
@@ -1195,18 +1277,10 @@ describe('infer 激活命令处理器(覆盖补测)', () => {
     // With the version gate (INFER-VERSION-GATE-001), the stub binary must
     // answer --version to reach stubgen; the stubgen arm exits 1 to replay
     // the original "binary fails" scenario.
-    // Cross-platform fake: Windows cannot execute a shebang script via spawn,
-    // but spawnProcess routes .cmd through ComSpec; POSIX keeps #!/bin/sh.
-    const isWindows = process.platform === 'win32';
-    const bin = path.join(root, isWindows ? 'fake-pyrefly.cmd' : 'fake-pyrefly');
+    const bin = path.join(root, process.platform === 'win32' ? 'fake-pyrefly.cmd' : 'fake-pyrefly');
     const version = minPyreflyVersion();
-    if (isWindows) {
-      fs.writeFileSync(bin, `@echo off\r\nif "%~1"=="--version" (echo pyrefly ${version} & exit /b 0)\r\nexit /b 1\r\n`);
-    } else {
-      fs.writeFileSync(bin, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "pyrefly ${version}"; exit 0; fi\nexit 1\n`);
-      fs.chmodSync(bin, 0o755);
-    }
-    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': bin });
+    writeFakePyreflyFixture(bin, version, undefined, 1);
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': bin, 'infer.exclusionsSync': false });
     const context = makeContext();
     let prepared = false;
     activateInferPipeline(context, async () => { prepared = true; });

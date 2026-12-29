@@ -412,7 +412,7 @@ export interface SpawnResult {
 export type SpawnFn = (
   command: string,
   args: readonly string[],
-  options: { cwd?: string; timeoutMs?: number }
+  options: { cwd?: string; timeoutMs?: number; signal?: AbortSignal }
 ) => Promise<SpawnResult>;
 
 export type PyreflyRunStatus = 'ran' | 'ran-with-errors' | 'not-found';
