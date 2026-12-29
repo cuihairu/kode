@@ -14,7 +14,7 @@
  *   tolerance: syntax errors do not throw, they produce a partial tree plus an
  *   error nodes surface (same philosophy as the Rust kode-python ParsedAst).
  *
- * This module is pure logic: no vscode imports, no I/O, no caching. It is the
+ * This module is pure logic: no vscode imports, no I/O, bounded immutable tree reuse. It is the
  * AST substrate that real-face extraction (realFaceExtraction.ts) sits on.
  */
 
@@ -40,8 +40,35 @@ export function nodeText(source: string, node: SyntaxNode): string {
  * as the Rust parse_unchecked_source stance).
  */
 export function parsePythonAst(source: string): ParsedPythonAst {
-  const tree = parser.parse(source);
+  const tree = treeForSource(source);
   return { source, tree, root: tree.topNode };
+}
+
+// Only syntax is shared. Paths, bindings and positions remain per document.
+// Bound both entry count and total input length, bypassing tiny snippets.
+const recentTrees = new Map<string, Tree>();
+const maxCachedChars = 512 * 1024;
+let cachedChars = 0;
+
+function treeForSource(source: string): Tree {
+  if (source.length < 512 || source.length > maxCachedChars) {
+    return parser.parse(source);
+  }
+  const hit = recentTrees.get(source);
+  if (hit) {
+    recentTrees.delete(source);
+    recentTrees.set(source, hit);
+    return hit;
+  }
+  const tree = parser.parse(source);
+  while (recentTrees.size >= 8 || cachedChars + source.length > maxCachedChars) {
+    const oldest = recentTrees.keys().next().value!;
+    recentTrees.delete(oldest);
+    cachedChars -= oldest.length;
+  }
+  recentTrees.set(source, tree);
+  cachedChars += source.length;
+  return tree;
 }
 
 /** Iterate over all descendant nodes of a given name, depth-first. */

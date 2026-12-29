@@ -714,7 +714,7 @@ export function resolveEntityAnnotationTypeWithReason(
     // IDE-SNP-004: a dirty types.xml version of an open document advancing → the old snapshot expires; rebuild only this root's registry
     // (other roots' / other dependencies' snapshots untouched); invalidation of unopened files is still driven by watcher events,
     // the query path never stats disk per query.
-    const dependencies = getTypeRegistryDependencyPaths(workspaceRoot);
+    const dependencies = snapshot?.sourceVersions ? snapshot.dependencies : getTypeRegistryDependencyPaths(workspaceRoot);
     const openVersions = collectOpenDocumentVersions(dependencies);
     if (snapshot && registrySnapshotStale(snapshot, openVersions)) {
       snapshot = undefined;
@@ -790,7 +790,7 @@ export function resolveEntityArgType(
       .get<boolean>('types.aliasDiscovery', ALIAS_DISCOVERY_ENABLED_DEFAULT);
     let snapshot = getSemanticIndex()
       .getTypeRegistrySnapshot<CustomTypeInfo>(workspaceRoot, aliasDiscoveryEnabled);
-    const dependencies = getTypeRegistryDependencyPaths(workspaceRoot);
+    const dependencies = snapshot?.sourceVersions ? snapshot.dependencies : getTypeRegistryDependencyPaths(workspaceRoot);
     const openVersions = collectOpenDocumentVersions(dependencies);
     if (snapshot && registrySnapshotStale(snapshot, openVersions)) {
       snapshot = undefined;
@@ -829,7 +829,7 @@ export function getEntityCustomTypesSnapshot(workspaceRoot: string): readonly Cu
     .get<boolean>('types.aliasDiscovery', ALIAS_DISCOVERY_ENABLED_DEFAULT);
   let snapshot = getSemanticIndex()
     .getTypeRegistrySnapshot<CustomTypeInfo>(workspaceRoot, aliasDiscoveryEnabled);
-  const dependencies = getTypeRegistryDependencyPaths(workspaceRoot);
+  const dependencies = snapshot?.sourceVersions ? snapshot.dependencies : getTypeRegistryDependencyPaths(workspaceRoot);
   const openVersions = collectOpenDocumentVersions(dependencies);
   if (snapshot && registrySnapshotStale(snapshot, openVersions)) {
     snapshot = undefined;
@@ -896,17 +896,24 @@ function getTypeRegistryDependencyPaths(workspaceRoot: string): string[] {
   return [...dependencies];
 }
 
+// A registry snapshot owns its immutable dependency list. A completion can
+// resolve hundreds of arguments without enumerating entity_defs for each one.
+const registryDependencySets = new WeakMap<readonly string[], Set<string>>();
+
 /** IDE-SNP-004: dependency files currently having an open document → their edit sequence number (others missing keys) */
 function collectOpenDocumentVersions(
   dependencies: readonly string[]
 ): Record<string, number | undefined> {
-  const wanted = new Map(dependencies.map(dep => [normalizeFileIdentity(dep), dep]));
+  let wanted = registryDependencySets.get(dependencies);
+  if (!wanted) {
+    wanted = new Set(dependencies.map(normalizeFileIdentity));
+    registryDependencySets.set(dependencies, wanted);
+  }
   const versions: Record<string, number | undefined> = {};
   for (const document of vscode.workspace.textDocuments) {
     const identity = normalizeFileIdentity(document.uri.fsPath);
-    const dep = wanted.get(identity);
-    if (dep !== undefined) {
-      versions[dep] = typeof document.version === 'number' && Number.isFinite(document.version)
+    if (wanted.has(identity)) {
+      versions[identity] = typeof document.version === 'number' && Number.isFinite(document.version)
         ? document.version
         : undefined;
     }
@@ -2020,6 +2027,7 @@ export function findTypesXmlImplementedByReference(
   pythonFilePath: string,
   symbolName: string
 ): { filePath: string; line: number; typeName: string } | null {
+  if (!isUserTypeModule(pythonFilePath)) { return null; }
   const snapshot = getTypesXmlSnapshot(workspaceRoot);
   if (!snapshot) {
     return null;
@@ -2080,10 +2088,16 @@ function runtimeClassReferenceOf(info: CustomTypeInfo): TypesXmlRuntimeClassRefe
 export function findRuntimeClassDefinitionForCustomType(
   workspaceRoot: string,
   typeName: string,
-  entries: readonly CustomTypeInfo[] = getCustomTypeInfos(workspaceRoot)
+  entries?: readonly CustomTypeInfo[]
 ): TypesXmlRuntimeClassReference | null {
-  const info = entries.find(item => item.name === typeName.trim());
-  return info ? runtimeClassReferenceOf(info) : null;
+  const registry = entries ?? getEntityCustomTypesSnapshot(workspaceRoot);
+  const info = registry.find(item => item.name === typeName.trim());
+  if (!info?.implementedBy) { return null; }
+  if (entries) { return runtimeClassReferenceOf(info); }
+  // A Python implementation can appear or move without an XML edit.
+  // Recheck only this binding, never the paths of unrelated types.
+  const pythonFilePath = findCustomTypePythonImplementationFile(info.name, workspaceRoot, info.implementedBy);
+  return pythonFilePath ? runtimeClassReferenceOf({ ...info, pythonFilePath }) : null;
 }
 
 /** Reverse link from a Python runtime class name back to its XML wire type and implementation file. */
@@ -2101,12 +2115,20 @@ export function findRuntimeClassReferenceByRuntimeClass(
   return null;
 }
 
+// All candidate directories in DefinitionWorkspaceLayout.userTypeRoots end
+// in user_type. Reject unrelated scripts before reading XML or probing files.
+// A matching segment is only a prefilter; exact resolved paths still decide.
+function isUserTypeModule(file: string): boolean {
+  return /(?:^|[\\/])user_type[\\/]/i.test(path.resolve(file));
+}
+
 /** Reverse link: a runtime class (or its picker class) in a Python file → the XML wire type declaration. */
 export function findTypesXmlRuntimeClassReference(
   workspaceRoot: string,
   pythonFilePath: string,
   symbolName: string
 ): TypesXmlRuntimeClassReference | null {
+  if (!isUserTypeModule(pythonFilePath)) { return null; }
   for (const info of getCustomTypeInfos(workspaceRoot)) {
     if (!info.pythonFilePath || path.resolve(info.pythonFilePath) !== path.resolve(pythonFilePath)) {
       continue;

@@ -55,6 +55,12 @@ import { shouldStartKbEngineIndexing } from '../workspaceGate';
 import type { EntityMapping, EntityMappingManager } from '../entityMapping';
 import type { QuickActionManager } from '../quickActions';
 import type { PythonClassIndex } from '../backend/pythonClassIndex';
+import {
+  isManagedDirPath,
+  managedDirDeletionRequiresRegeneration,
+  managedDirRoots,
+  ManagedDirRegenScheduler
+} from '../backend/managedDirSelfWrites';
 
 export interface GeneratorsDeps {
   context: vscode.ExtensionContext;
@@ -430,7 +436,18 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     );
     await generatePythonStubs();
   };
-  const createManagedDirWatcher = (): vscode.FileSystemWatcher => {
+  const managedRegenScheduler = new ManagedDirRegenScheduler({
+    regenerate: regenerateManagedDirAssets,
+    shouldRegenerate: deletedPaths => {
+      const roots = managedDirRoots([...projectRoots()], readManagedDirSetting());
+      return deletedPaths.some(deletedPath => roots.some(managedRoot =>
+        isManagedDirPath(deletedPath, [managedRoot])
+        && managedDirDeletionRequiresRegeneration(deletedPath, managedRoot, fs.existsSync)
+      ));
+    },
+    onError: error => console.error('[kbengine] managed-dir regeneration failed:', error)
+  });
+  const createManagedDirWatcher = (): vscode.Disposable => {
     // The name is already confined by resolveManagedDirName (audit 2026-12-27);
     // a rejected value falls back to `.kbengine`, so the glob can never be used
     // to watch (and react to) a directory outside the workspace.
@@ -440,16 +457,12 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       vscode.workspace.createFileSystemWatcher(pattern)
     );
     for (const watcher of watchers) {
-      watcher.onDidDelete(uri => {
-        if (/[\\/]cache[\\/]inputs-[a-f0-9]+\.json\.[\da-f-]+\.tmp$/.test(uri.fsPath)) { return; }
-        if (/[\\/]\.infer-[a-zA-Z0-9]{6}(?:[\\/]|$)/.test(uri.fsPath)) { return; }
-        void regenerateManagedDirAssets().catch(error => console.error('[kbengine] stub export chain failed:', error));
-      });
-      context.subscriptions.push(watcher);
+      watcher.onDidDelete(uri => { managedRegenScheduler.scheduleDelete(uri.fsPath); });
     }
-    return { dispose: (): void => watchers.forEach(watcher => watcher.dispose()) } as vscode.FileSystemWatcher;
+    return { dispose: (): void => watchers.forEach(watcher => watcher.dispose()) };
   };
   let managedDirWatcher = createManagedDirWatcher();
+  context.subscriptions.push({ dispose: () => managedDirWatcher.dispose() });
   // KODE-PYRIGHT-001: changing stub-location settings triggers rebuild + sync — kbengine.managedDir /
   // kbengine.python.stubDir changes first re-export the stub chain at the new location, then silently sync
   // the Python analysis wiring (extraPaths/stubPath/pyrightconfig.json rewritten to the new dir),
@@ -467,9 +480,10 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
         managedDirWatcher.dispose();
         managedDirWatcher = createManagedDirWatcher();
       }
-      void regenerateManagedDirAssets().catch(error => console.error('[kbengine] stub export chain failed:', error));
+      void managedRegenScheduler.runNow().catch(error => console.error('[kbengine] stub export chain failed:', error));
     })
   );
+  context.subscriptions.push({ dispose: () => managedRegenScheduler.dispose() });
   // Initialize the code generator
   const codeGenerator = new KBEngineCodeGenerator(context);
 

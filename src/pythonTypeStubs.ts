@@ -44,6 +44,7 @@ import {
 import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 import { PYTHON_FAMILY_BASE, inferPythonLiteralAnnotation } from './backend/pythonLiteralTypes';
 import { FIXED_DICT_TYPE_NAME } from './backend/kbengineMetadata';
+import { createWatcherPathFilter } from './indexWatcherScope';
 
 export const PYTHON_TYPE_STUB_FILE_NAME = 'kbe_types.pyi';
 
@@ -1330,19 +1331,26 @@ export function setupTypeStubRegeneration(
 ): TypeStubRegenerationHandle {
   const typesWatcher = vscode.workspace.createFileSystemWatcher('**/types.xml');
   const defWatcher = vscode.workspace.createFileSystemWatcher('**/*.def');
-  const regenerate = (): void => {
-    void exportPythonTypeStubs(deps, { silent: true, listCustomTypes });
+  const regenerateFor = (pattern: string): ((uri?: vscode.Uri) => void) => {
+    const isExcluded = createWatcherPathFilter(pattern);
+    return uri => {
+      if (uri && isExcluded(uri.fsPath)) return;
+      void exportPythonTypeStubs(deps, { silent: true, listCustomTypes });
+    };
   };
-  for (const watcher of [typesWatcher, defWatcher]) {
-    watcher.onDidChange(regenerate);
-    watcher.onDidCreate(regenerate);
-    watcher.onDidDelete(regenerate);
-    context.subscriptions.push(watcher);
-  }
+  const regenerateTypes = regenerateFor('**/types.xml');
+  const regenerateDefs = regenerateFor('**/*.def');
+  typesWatcher.onDidChange(regenerateTypes);
+  typesWatcher.onDidCreate(regenerateTypes);
+  typesWatcher.onDidDelete(regenerateTypes);
+  defWatcher.onDidChange(regenerateDefs);
+  defWatcher.onDidCreate(regenerateDefs);
+  defWatcher.onDidDelete(regenerateDefs);
+  context.subscriptions.push(typesWatcher, defWatcher);
   const handle: TypeStubRegenerationHandle = {
-    fireChange: () => regenerate(),
-    fireCreate: () => regenerate(),
-    fireDelete: () => regenerate(),
+    fireChange: (uri?: vscode.Uri) => regenerateTypes(uri),
+    fireCreate: (uri?: vscode.Uri) => regenerateTypes(uri),
+    fireDelete: (uri?: vscode.Uri) => regenerateTypes(uri),
     dispose: () => {
       typesWatcher.dispose();
       defWatcher.dispose();

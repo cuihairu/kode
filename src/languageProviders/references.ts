@@ -1,3 +1,4 @@
+import { prioritizeInteraction } from '../backend/hostResponsiveness';
 // KODE-ARCH-001 pure-move split from src/languageProviders.ts (zero behavior change).
 import * as fs from 'fs';
 import * as path from 'path';
@@ -94,9 +95,24 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
     token?: vscode.CancellationToken
   ): Promise<vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
+    prioritizeInteraction();
     // GLOBDATA-001: python document — when the landing position sits on a data dict key expression, return the same key family's
     // full write+read positions (including itself); not on a key or the index not assembled → hand back null (no .def face).
     if (document.languageId === 'python' || document.fileName.toLowerCase().endsWith('.py')) {
+      // A real self member cannot be a quoted data key. Only take this
+      // shortcut in code, leaving strings and comments to their own providers.
+      const sourceLine = document.lineAt(position.line).text;
+      const member = getPythonSelfAccessAtPosition(sourceLine, position.character);
+      if (member && isPythonCodePosition(document.getText(), position.line, position.character)) {
+        if (!member.fullPath.includes('.')) {
+          return this.providePythonPropertyReferences(document, position, context.includeDeclaration === true, token, true);
+        }
+        const call = getLanguageFeatureConfig().entityReceiverSections
+          && getPythonReceiverCallAtPosition(sourceLine, position.character);
+        if (call) {
+          return this.providePythonReceiverCallReferences(document, position, call, context.includeDeclaration === true, token);
+        }
+      }
       // CREATE-SITE-001 reverse face: references from an entity class declaration. When the cursor
       // sits on the name of a `class <Name>(...)` declaration line, list every entityType-literal
       // call site of the KBEngine.<api>(entityType) family whose literal matches <Name>.
@@ -568,11 +584,12 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
     includeDeclaration: boolean,
-    token?: vscode.CancellationToken
+    token?: vscode.CancellationToken,
+    knownCode = false
   ): Promise<vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
     // same rule as the F12 layer: pseudo self accesses inside comments/strings are not property references (4546 guard)
-    if (!isPythonCodePosition(document.getText(), position.line, position.character)) { return null; }
+    if (!knownCode && !isPythonCodePosition(document.getText(), position.line, position.character)) { return null; }
     const access = getPythonSelfAccessAtPosition(
       document.lineAt(position.line).text,
       position.character

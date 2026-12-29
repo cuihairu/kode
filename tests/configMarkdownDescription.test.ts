@@ -80,7 +80,7 @@ const headingSlug = (heading: string): string =>
 const loadGuideSlugs = (): Set<string> => {
   const text = fs.readFileSync(path.join(REPO_ROOT, 'docs/guide/configuration.md'), 'utf8');
   const slugs = new Set<string>();
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const match = /^#{2,4} (.+)$/.exec(line);
     if (match) {
       slugs.add(headingSlug(match[1]));

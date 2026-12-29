@@ -6,7 +6,13 @@ import { describe, expect, it } from 'vitest';
 import type * as vscode from 'vscode';
 import { messages, window } from './helpers/vscodeStub';
 import { parse } from 'jsonc-parser';
-import { buildProcessEnvironments, syncProcessPythonConfiguration } from '../src/pythonProcessConfig';
+import {
+  buildProcessEnvironments,
+  DEFAULT_PYRIGHT_PYTHON_VERSION,
+  resolvePyrightPythonVersion,
+  syncProcessPythonConfiguration
+} from '../src/pythonProcessConfig';
+import type { PythonTargetDeps } from '../src/backend/pythonTarget';
 import { pythonProcessFromPath, processApiSymbols } from '../src/backend/pythonProcess';
 import { filterKbeSymbols } from '../src/kbeModuleIndex';
 import { buildEntityTypeStubPlan } from '../src/entityTypeStubs';
@@ -85,6 +91,15 @@ describe('process Python configuration', () => {
     // would re-analyze the whole tree); common stays reachable.
     expect(base.extraPaths).not.toContain('scripts');
     expect(base.extraPaths).toContain('scripts/common');
+  });
+
+  it('keeps the module-level stub root in every process environment for import Math', () => {
+    const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', () => true);
+    expect(envs.length).toBeGreaterThan(0);
+    for (const env of envs) {
+      expect(env.extraPaths).toContain('.kbengine/stubs');
+      expect(env.extraPaths).toContain('.kbengine/stubs/shared');
+    }
   });
 
   it('adds every __init__.py-bearing sibling to the shared set (2026-12-25 user ruling)', () => {
@@ -384,6 +399,199 @@ describe('process Python configuration', () => {
   });
 });
 
+describe('pyrightconfig Python version provenance and ownership', () => {
+  const targetDeps = (overrides: Partial<PythonTargetDeps> = {}): PythonTargetDeps => ({
+    configValue: () => undefined,
+    engineRoot: () => null,
+    listServerBinaries: () => [],
+    readBinaryHead: () => null,
+    ...overrides
+  });
+
+  const memoryConfigDeps = () => {
+    const files = new Map<string, string>();
+    const calls = { reads: 0, writes: 0 };
+    return {
+      files,
+      calls,
+      exists: (file: string) => files.has(file.replace(/\\/g, '/')),
+      readFile: (file: string) => {
+        calls.reads += 1;
+        return files.get(file.replace(/\\/g, '/'))!;
+      },
+      writeFile: (file: string, text: string) => {
+        calls.writes += 1;
+        files.set(file.replace(/\\/g, '/'), text);
+      },
+      mkdir: () => {}
+    };
+  };
+  const configText = (deps: ReturnType<typeof memoryConfigDeps>, root: string) =>
+    parse(deps.files.get(path.join(root, 'pyrightconfig.json').replace(/\\/g, '/'))!) as Record<string, unknown>;
+
+  it('prefers real engine binaries over the project target setting and records the source', () => {
+    const result = resolvePyrightPythonVersion(targetDeps({
+      configValue: () => '3.9.7',
+      engineRoot: () => '/engine',
+      listServerBinaries: () => ['/engine/baseapp', '/engine/cellapp'],
+      readBinaryHead: () => Buffer.from('CPython Python 3.8.17 embedded')
+    }));
+
+    expect(result).toMatchObject({ version: '3.8.17', source: 'engine-binary' });
+    expect(result.detail).toContain('引擎二进制扫描');
+  });
+
+  it('uses a valid project setting when the engine cannot be identified', () => {
+    expect(resolvePyrightPythonVersion(targetDeps({ configValue: () => ' 3.10.12 ' })))
+      .toMatchObject({ version: '3.10.12', source: 'project-setting' });
+  });
+
+  it.each([undefined, '', '3.7', 'v3.8.17', 'invalid'])(
+    'uses 3.7.3 when neither engine nor project setting is valid: %s', value => {
+      expect(resolvePyrightPythonVersion(targetDeps({ configValue: () => value })))
+        .toMatchObject({ version: '3.7.3', source: 'default' });
+      expect(DEFAULT_PYRIGHT_PYTHON_VERSION).toBe('3.7.3');
+    }
+  );
+
+  it('generates the engine version once across base, cell and client environments, then stays idempotent', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    for (const role of ['base', 'cell', 'client']) {
+      deps.files.set(`${root}/scripts/${role}`, '');
+    }
+    const context = makeContext();
+    let resolutions = 0;
+    const sync = () => syncProcessPythonConfiguration(context, root, [`${root}/scripts`],
+      `${root}/.kbengine/stubs`, [], deps, undefined, undefined, {
+        resolvePythonVersion: () => { resolutions += 1; return '3.8.17'; }
+      });
+
+    await sync();
+    expect(configText(deps, root).pythonVersion).toBe('3.8.17');
+    expect((configText(deps, root).executionEnvironments as Array<{ root: string }>).map(env => env.root))
+      .toEqual(expect.arrayContaining(['scripts/base', 'scripts/cell', 'scripts/client']));
+    const first = [...deps.files.values()][0];
+    const writes = deps.calls.writes;
+    await sync();
+    expect([...deps.files.values()][0]).toBe(first);
+    expect(deps.calls.writes).toBe(writes);
+    expect(resolutions).toBe(2);
+    expect(context.workspaceState.get(`kbengine.python.processConfig:${root}`))
+      .toMatchObject({ pythonVersion: '3.8.17' });
+  });
+
+  it('follows a changed engine version only while pythonVersion is extension-owned', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    const context = makeContext();
+    let engineVersion = '3.7.3';
+    const sync = () => syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [],
+      deps, undefined, undefined, { resolvePythonVersion: () => engineVersion });
+
+    await sync();
+    engineVersion = '3.8.17';
+    await sync();
+    expect(configText(deps, root).pythonVersion).toBe('3.8.17');
+    expect(context.workspaceState.get(`kbengine.python.processConfig:${root}`))
+      .toMatchObject({ pythonVersion: '3.8.17' });
+  });
+
+  it.each(['3.11.9', null, 'invalid'])('preserves an edited pythonVersion (%j) without engine probing', async value => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    const context = makeContext();
+    await syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, { pythonVersion: '3.7.3' });
+    const key = `${root}/pyrightconfig.json`;
+    const original = deps.files.get(key)!;
+    deps.files.set(key, JSON.stringify({ ...parse(original), pythonVersion: value }));
+    const edited = deps.files.get(key)!;
+    const writes = deps.calls.writes;
+    let resolutions = 0;
+
+    await syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, {
+        resolvePythonVersion: () => { resolutions += 1; return '3.12.1'; }
+      });
+
+    expect(configText(deps, root).pythonVersion).toBe(value);
+    expect(resolutions).toBe(0);
+    expect(context.workspaceState.get(`kbengine.python.processConfig:${root}`))
+      .toMatchObject({ pythonVersion: '3.7.3' });
+    await syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, { resolvePythonVersion: () => { resolutions += 1; return '3.12.1'; } });
+    expect(deps.files.get(key)).toBe(edited);
+    expect(deps.calls.writes).toBe(writes);
+    expect(resolutions).toBe(0);
+  });
+
+  it('uses the documented default when acquisition throws, and reinitializes a deleted managed key', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    const context = makeContext();
+    await syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, { resolvePythonVersion: () => { throw new Error('engine unavailable'); } });
+    expect(configText(deps, root).pythonVersion).toBe('3.7.3');
+    deps.files.set(`${root}/pyrightconfig.json`, '{}');
+
+    await syncProcessPythonConfiguration(context, root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, { pythonVersion: '3.8.17' });
+    expect(configText(deps, root).pythonVersion).toBe('3.8.17');
+  });
+
+  it('rejects an invalid caller-supplied version before using the lazy engine resolver', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    let resolutions = 0;
+    await syncProcessPythonConfiguration(makeContext(), root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, {
+        pythonVersion: '3.8',
+        resolvePythonVersion: () => { resolutions += 1; return '3.9.7'; }
+      });
+
+    expect(configText(deps, root).pythonVersion).toBe('3.9.7');
+    expect(resolutions).toBe(1);
+  });
+
+  it('does not read, write or probe an existing unowned config during automatic sync', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    deps.files.set(`${root}/pyrightconfig.json`, '{"pythonVersion": "3.11.9"}');
+    let resolutions = 0;
+    await syncProcessPythonConfiguration(makeContext(), root, [], `${root}/stubs`, [], deps,
+      undefined, undefined, { resolvePythonVersion: () => { resolutions += 1; return '3.7.3'; } });
+    expect(deps.calls).toEqual({ reads: 0, writes: 0 });
+    expect(resolutions).toBe(0);
+  });
+
+  it('keeps JSONC comments and a user version during confirmed manual takeover, but fills a missing version', async () => {
+    const root = '/project';
+    const deps = memoryConfigDeps();
+    const originalWarning = window.showWarningMessage;
+    window.showWarningMessage = (async () => '重写') as typeof originalWarning;
+    try {
+      deps.files.set(`${root}/pyrightconfig.json`, '// keep comment\n{"pythonVersion": "3.11.9",}\n');
+      let resolutions = 0;
+      await syncProcessPythonConfiguration(makeContext(), root, [], `${root}/stubs`, [], deps,
+        undefined, undefined, {
+          manual: true,
+          resolvePythonVersion: () => { resolutions += 1; return '3.8.17'; }
+        });
+      expect(configText(deps, root).pythonVersion).toBe('3.11.9');
+      expect([...deps.files.values()].some(text => text.includes('// keep comment'))).toBe(true);
+      expect(resolutions).toBe(0);
+      deps.files.set(`${root}/pyrightconfig.json`, '{"typeCheckingMode":"strict"}\n');
+      await syncProcessPythonConfiguration(makeContext(), root, [], `${root}/stubs`, [], deps,
+        undefined, undefined, { manual: true, pythonVersion: '3.8.17' });
+      expect(configText(deps, root).pythonVersion).toBe('3.8.17');
+      expect(configText(deps, root).typeCheckingMode).toBe('strict');
+    } finally {
+      window.showWarningMessage = originalWarning;
+    }
+  });
+});
+
 const hasPyright = spawnSync('pyright', ['--version'], { encoding: 'utf8' }).status === 0;
 describe.skipIf(!hasPyright)('real Pyright process isolation', () => {
   it('accepts legal calls and diagnoses cross-process APIs in the same project', async () => {
@@ -400,7 +608,7 @@ describe.skipIf(!hasPyright)('real Pyright process isolation', () => {
         cell: `import KBEngine\nfrom typing import assert_type\ne = KBEngine.Entity()\nassert_type(e.position, KBEngine.Vector3)\nassert_type(e.position.x, float)\nassert_type(KBEngine.raycast(1, (0, 0, 0), (1, 0, 1)), tuple[tuple[float, float, float], ...] | None)\ne.position = KBEngine.Vector3()\ne.direction = KBEngine.Vector3((0, 0, 0))\nKBEngine.createEntity("Avatar", 1, (0, 0, 0), (0, 0, 0))\nKBEngine.EntityComponent().owner.id\nKBEngine.charge("order", 1, b"", print)  # EXPECT_ERROR\n`,
         bots: `import KBEngine\nfrom typing import assert_type\nKBEngine.addBots(1)\ne = KBEngine.Entity()\nassert_type(e.id, int)\nKBEngine.player()\nKBEngine.createEntity("Avatar")  # EXPECT_ERROR\n`,
         logger: `import KBEngine\nKBEngine.addTimer(1.0, 0.0, print)\nKBEngine.executeRawDatabaseCommand("SELECT 1")  # EXPECT_ERROR\n`,
-        common: `import KBEngine\nKBEngine.Vector3()\nKBEngine.createEntity("Avatar")  # EXPECT_ERROR\n`
+        common: `import KBEngine\nimport Math\nfrom Math import Vector2 as MathVector2, Vector3 as MathVector3, Vector4 as MathVector4\nfrom typing import assert_type\nassert_type(Math.Vector2(1, 2), MathVector2)\nassert_type(Math.Vector3(1, 2, 3), MathVector3)\nassert_type(Math.Vector4(1, 2, 3, 4), MathVector4)\nassert_type(Math.Vector3(1, 2, 3), KBEngine.Vector3)\nKBEngine.Vector3()\nKBEngine.createEntity("Avatar")  # EXPECT_ERROR\n`
       };
       const mapping = {
         name: 'Avatar', properties: { baseOnly: { line: 1 }, hp: { line: 2 } },

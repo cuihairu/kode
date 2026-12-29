@@ -141,7 +141,7 @@ suite('kode 编辑与跨工程隔离 e2e(真实二进制):五场景不出过期�
     const edited = withDefault(baseA, 300);
     const hover = await serveHoverFromRust(defDoc(renamedUri, edited, 1), hpPos(edited));
     expect(defaultOf(String(hover))).toBe('300');
-    expect(String(hover)).toContain(renamedUri);
+    expect(String(hover)).toContain(renamedUri.replace(/\\/g, '/'));
   }, 30_000);
 
   it('破档修复:镜像 v1 破档出未知 Flags 错误,镜像 v2 修复后诊断归零', async () => {

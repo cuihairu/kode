@@ -11,6 +11,8 @@
  */
 
 let maskPassCount = 0;
+// Reuse the immutable mask across providers for the current source only.
+let lastMask: { text: string; masked: string } | undefined;
 
 /** Test face: number of full-text mask scans (exactly 1 per compute pass, independent of the hit count) */
 export function getPythonMaskPassCountForTests(): number {
@@ -19,6 +21,7 @@ export function getPythonMaskPassCountForTests(): number {
 
 export function resetPythonMaskPassCountForTests(): void {
   maskPassCount = 0;
+  lastMask = undefined;
 }
 
 const isQuote = (char: string): boolean => char === '"' || char === "'";
@@ -110,6 +113,7 @@ function maskCommentAt(text: string, out: string[], start: number): number {
  * - `{{`/`}}` are literal braces and are masked along with the literal section.
  */
 export function maskPythonNonCode(text: string): string {
+  if (lastMask?.text === text) { return lastMask.masked; }
   maskPassCount += 1;
   const out = text.split('');
   const n = text.length;
@@ -130,5 +134,7 @@ export function maskPythonNonCode(text: string): string {
     if (isQuote(char)) { i = maskStringAt(text, out, i); continue; }
     i += 1;
   }
-  return out.join('');
+  const masked = out.join('');
+  if (n >= 512 && n <= 512 * 1024) { lastMask = { text, masked }; }
+  return masked;
 }

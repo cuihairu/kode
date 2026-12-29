@@ -32,6 +32,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { resolveActiveProfile } from '../activeProfile';
+import { findEngineRoot, findEngineRootInDefaultPlaces } from './engineCompatibility';
+import { expandWorkspacePlaceholders } from './workspacePath';
 
 /** Explicit project target setting key (empty/unset = not explicit, go through engine binary probing) */
 export const PYTHON_TARGET_SETTING = 'kbengine.debug.pythonTarget';
@@ -156,20 +158,86 @@ const defaultReadBinaryHead = (candidate: string, maxBytes: number): Buffer | nu
   }
 };
 
-/** Production wiring: workspace settings + active profile engine root (per workspace, never borrowed across) */
+export interface PythonTargetDepsOptions {
+  /** Scope settings to this folder instead of borrowing the window's global configuration. */
+  workspaceRoot?: string;
+  /** An already-resolved engine root, including null. Presence forbids profile borrowing. */
+  engineRoot?: string | null;
+}
+
+/** Production wiring. Existing callers retain active-profile behavior; scoped callers
+ * supply an explicit engine root so another workspace folder can never borrow it. */
 export function pythonTargetDeps(workspaceState?: {
   get(key: string): unknown;
-}): PythonTargetDeps {
+}, options?: PythonTargetDepsOptions): PythonTargetDeps {
+  const suppliedRoot = options !== undefined && Object.prototype.hasOwnProperty.call(options, 'engineRoot');
   return {
-    configValue: () =>
-      vscodeWorkspaceConfig().get<string>('debug.pythonTarget'),
+    configValue: () => {
+      const configuration = options?.workspaceRoot
+        ? vscode.workspace.getConfiguration('kbengine', vscode.Uri.file(options.workspaceRoot))
+        : vscodeWorkspaceConfig();
+      return configuration.get<string>('debug.pythonTarget');
+    },
     engineRoot: () => {
-      const engineRoot = resolveActiveProfile(workspaceState as never)?.engineRoot;
+      const engineRoot = suppliedRoot
+        ? options?.engineRoot
+        : resolveActiveProfile(workspaceState as never)?.engineRoot;
       return typeof engineRoot === 'string' && engineRoot.trim().length > 0 ? engineRoot.trim() : null;
     },
     listServerBinaries: defaultListServerBinaries,
     readBinaryHead: defaultReadBinaryHead
   };
+}
+
+function normalizedRoot(value: string | null | undefined): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function sameRoot(left: string | null | undefined, right: string | null | undefined): boolean {
+  const a = normalizedRoot(left);
+  const b = normalizedRoot(right);
+  if (a === null || b === null) { return false; }
+  const normalize = (value: string): string => path.resolve(value).replace(/\\/g, '/').replace(/\/+$/, '');
+  const leftKey = normalize(a);
+  const rightKey = normalize(b);
+  return /^[A-Za-z]:/.test(leftKey) ? leftKey.toLowerCase() === rightKey.toLowerCase() : leftKey === rightKey;
+}
+
+/** Resolve a folder's real engine without adopting another folder's active profile. */
+export function workspacePythonTargetDeps(
+  workspaceState: { get(key: string): unknown } | undefined,
+  folder: vscode.WorkspaceFolder,
+  assetsRoot?: string
+): PythonTargetDeps {
+  const workspaceRoot = folder.uri.fsPath;
+  const configured = (vscode.workspace.getConfiguration('kbengine', folder.uri)
+    .get<string>('engineRoot', '') ?? '').trim();
+  let engineRoot: string | null = null;
+  if (configured.length > 0) {
+    // An explicit engine path is authoritative for this folder. The fixed
+    // bin/server probe validates the actual evidence without requiring a full
+    // source checkout (stripped/offline engine installs can lack source markers).
+    const expanded = expandWorkspacePlaceholders(configured, workspaceRoot);
+    engineRoot = expanded ? path.resolve(expanded) : null;
+  } else {
+    const profile = resolveActiveProfile(workspaceState as never);
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const profileBelongsToFolder = folders.length <= 1 || sameRoot(profile?.assetsRoot, workspaceRoot) ||
+      sameRoot(profile?.assetsRoot, assetsRoot) || sameRoot(profile?.engineRoot, workspaceRoot);
+    const profileRoot = profileBelongsToFolder ? normalizedRoot(profile?.engineRoot) : null;
+    if (profileRoot !== null) {
+      // Keep the same authoritative profile-root contract as the debug target.
+      // Binary acquisition, not a source-tree marker, decides version evidence.
+      engineRoot = profileRoot;
+    }
+    if (engineRoot === null) {
+      engineRoot = findEngineRoot(workspaceRoot) ??
+        (assetsRoot ? findEngineRoot(assetsRoot) : null) ??
+        findEngineRootInDefaultPlaces(workspaceRoot) ??
+        (assetsRoot ? findEngineRootInDefaultPlaces(assetsRoot) : null);
+    }
+  }
+  return pythonTargetDeps(workspaceState, { workspaceRoot, engineRoot });
 }
 
 /** One level of indirection so test doubles can swap the workspace config source */
@@ -191,34 +259,15 @@ const vscodeWorkspaceConfig = (): { get<T>(section: string, fallback?: T): T } =
   };
 };
 
-/**
- * Main face of target version resolution: setting > binary voting > unknown. Every return
- * carries provenance and detail -- "unknown" keeps its source information and never silently
- * falls back to a constant or the dev machine's interpreter.
- */
-export function resolvePythonTarget(deps: PythonTargetDeps): PythonTarget {
-  const setting = deps.configValue()?.trim();
-  if (setting !== undefined && setting.length > 0) {
-    const version = normalizeVersionText(setting);
-    if (version !== null) {
-      return {
-        version,
-        source: 'project-setting',
-        detail: `设置 ${PYTHON_TARGET_SETTING}=${version}`
-      };
-    }
-    return {
-      version: null,
-      source: 'project-setting',
-      detail: `设置 ${PYTHON_TARGET_SETTING}='${setting}' 不是 x.y.z 三段版本,按未知处理(修正设置或清空走引擎探测)`
-    };
-  }
+/** Probe only the real engine binaries. Pyright generation uses this before its
+ * project-setting fallback; debugpy compatibility keeps its existing explicit-first policy. */
+export function detectEnginePythonTarget(deps: PythonTargetDeps): PythonTarget {
   const root = deps.engineRoot();
   if (root === null) {
     return {
       version: null,
       source: 'none',
-      detail: `未显式设置 ${PYTHON_TARGET_SETTING} 且活动项目无引擎根,引擎 Python 版本未知`
+      detail: `无可用引擎根,引擎 Python 版本未知(可在 ${PYTHON_TARGET_SETTING} 显式指定)`
     };
   }
   const binaries = deps.listServerBinaries(root).slice(0, ENGINE_BIN_SCAN_LIMIT);
@@ -247,6 +296,31 @@ export function resolvePythonTarget(deps: PythonTargetDeps): PythonTarget {
     source: 'engine-binary',
     detail: `扫描 ${binaries.length} 个引擎二进制未得单一可信候选,引擎 Python 版本未知(可在 ${PYTHON_TARGET_SETTING} 显式指定)`
   };
+}
+
+/**
+ * Main face of debug target version resolution: setting > binary voting > unknown. Every return
+ * carries provenance and detail -- "unknown" keeps its source information and never silently
+ * falls back to a constant or the dev machine's interpreter.
+ */
+export function resolvePythonTarget(deps: PythonTargetDeps): PythonTarget {
+  const setting = deps.configValue()?.trim();
+  if (setting !== undefined && setting.length > 0) {
+    const version = normalizeVersionText(setting);
+    if (version !== null) {
+      return {
+        version,
+        source: 'project-setting',
+        detail: `设置 ${PYTHON_TARGET_SETTING}=${version}`
+      };
+    }
+    return {
+      version: null,
+      source: 'project-setting',
+      detail: `设置 ${PYTHON_TARGET_SETTING}='${setting}' 不是 x.y.z 三段版本,按未知处理(修正设置或清空走引擎探测)`
+    };
+  }
+  return detectEnginePythonTarget(deps);
 }
 
 const candidatesPerBinaryCount = (perBinary: readonly string[][]): number =>

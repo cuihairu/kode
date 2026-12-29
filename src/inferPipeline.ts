@@ -16,6 +16,7 @@ import { createHash } from 'crypto';
 import * as vscode from 'vscode';
 import { InferredDirEntry, listSourceFiles } from './backend/pythonSourceScan';
 import { pathApiFor } from './backend/workspacePath';
+import { isManagedDirPath, managedDirRoots } from './backend/managedDirSelfWrites';
 import { detectVcs, exclusionKeyFor, planExclusionKeys, planGitignoreAdd, shadowPyiExclusionKeys, type ManagedExclusionEntry } from './backend/managedDirExclusions';
 import { CONFIG_DATA_SETTINGS_DEFAULT, type ConfigDataSettings } from './configDataMutation';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates, syncPythonExtraPaths } from './pythonExtraPaths';
@@ -40,7 +41,7 @@ import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess'
 import { enrichConfigShadow, generatedPartition, generatedStubPath, partitionGeneratedStubs } from './backend/inferredEnrichment';
 import { confineAbsolutePath, isSafeRelativePath } from './backend/pathConfine';
 import { isGeneratedConfigShadow } from './backend/configShadowOwnership';
-import { pyreflyTypeQueries, inferenceCurrent, invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
+import { inferenceCurrent, invalidatePyreflyTypeQueries, markPyreflyTypeRoleReady } from './backend/pyreflyTypeFacts';
 import { pythonTypeFingerprints } from './backend/pythonTypeFingerprints';
 import { enrichGeneratedWireSignatures } from './backend/runtimeWireSignature';
 import { spawnProcess } from './backend/processManager';
@@ -1105,14 +1106,27 @@ export function createCopySyncScheduler(
 export function activateInferPipeline(context: vscode.ExtensionContext, prepareStubs?: (root?: string) => Promise<void>, allowed?: () => Set<string>): () => Promise<void> {
 
   activeIndexes++;
+  const workspaceManagedDirRoots = (): string[] => {
+    const roots = (vscode.workspace.workspaceFolders ?? []).flatMap(folder =>
+      folder?.uri?.fsPath ? [folder.uri.fsPath] : []
+    );
+    return managedDirRoots(roots, readManagedDirSetting());
+  };
+  const isGeneratedManagedPath = (uri: vscode.Uri): boolean =>
+    uri.scheme === 'file' && isManagedDirPath(uri.fsPath, workspaceManagedDirRoots());
+  const generatedWatcherManagedRoots = workspaceManagedDirRoots();
   const stubWatcher = vscode.workspace.createFileSystemWatcher('**/generated/**/*.pyi');
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const evict = (uri: vscode.Uri) => {
+    if (uri.scheme !== 'file') { return; }
+    const generatedByExtension = isManagedDirPath(uri.fsPath, generatedWatcherManagedRoots);
+    // Cache maintenance is still required for extension-owned output, but the
+    // watcher notification itself is not a user edit and must not schedule work.
     generatedIndex.invalidate(uri.fsPath);
-    const folder = vscode.workspace.getWorkspaceFolder(uri);
-    if (folder) {
-      pyreflyTypeQueries.removeWorkspace(folder.uri.fsPath);
-    }
+    if (generatedByExtension) { return; }
+    // Type facts are generation-fenced by source edits and by inference runs.
+    // A single generated-file notification has no module identity and must not
+    // evict every otherwise valid type fact in the workspace.
     // A batch can emit hundreds of file notifications within a single frame.
     refreshTimer ??= setTimeout(() => {
       refreshTimer = undefined;
@@ -1248,10 +1262,15 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     }
   }, 1200);
   const watcher = vscode.workspace.createFileSystemWatcher('**/scripts/**/*.py');
-  const invalidateScriptPath = (file: string): boolean | undefined => {
+  const invalidateScriptPath = (uri: vscode.Uri): boolean | undefined => {
+    if (uri.scheme !== 'file') { return false; }
+    const file = uri.fsPath;
     const normalized = file.replace(/\\/g, '/');
     if (!normalized.includes('/scripts/') || !/\.py$/i.test(normalized)) { return; }
-    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+    // Generated files are never business source edits. Return before marking a
+    // root dirty or invalidating the complete workspace's type-query cache.
+    if (isGeneratedManagedPath(uri)) { return false; }
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
     if (folder) {
       const root = folder.uri.fsPath;
       if (allowed && !allowed().has(root)) { return false; }
@@ -1261,15 +1280,14 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     return true;
   };
   const onSourceFile = (uri: vscode.Uri): void => {
-    if (!invalidateScriptPath(uri.fsPath)) { return; }
-    if (!uri.fsPath.replace(/\\/g, '/').includes(`/${managedDirName()}/`)) { refresh.schedule(); }
+    if (!invalidateScriptPath(uri)) { return; }
+    refresh.schedule();
   };
   context.subscriptions.push(watcher, watcher.onDidCreate(onSourceFile),
     watcher.onDidChange(onSourceFile), watcher.onDidDelete(onSourceFile),
     // Unsaved buffers are gated by document.isDirty at lookup. Never discard a saved snapshot on a keystroke.
     vscode.workspace.onDidSaveTextDocument(document => {
-      if (!invalidateScriptPath(document.fileName)) { return; }
-      if (document.fileName.replace(/\\/g, '/').includes('/scripts/') && /\.py$/i.test(document.fileName)) { refresh.schedule(); }
+      if (invalidateScriptPath(document.uri) === true) { refresh.schedule(); }
     }), refresh,
     vscode.workspace.onDidChangeWorkspaceFolders(event => {
       for (const folder of event.removed) {

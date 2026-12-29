@@ -27,6 +27,7 @@ import * as vscode from 'vscode';
 import { findFilesAcrossRoots } from './scanRoots';
 import { PY_SCAN_EXCLUDE } from './backend/pythonScanRules';
 import { getKbeAliases } from './kbeModuleIndex';
+import { isManagedDirSourceDocument } from './indexWatcherScope';
 import {
   extractModuleIntConstantBindings,
   findKbeSpaceDataCalls,
@@ -170,7 +171,10 @@ export class SpaceDataIndex {
   }
 
   private isIndexable(document: vscode.TextDocument): boolean {
-    return !this.disposed && document.languageId === 'python' && document.uri.fsPath.endsWith('.py');
+    return !this.disposed
+      && !isManagedDirSourceDocument(document)
+      && document.languageId === 'python'
+      && document.uri.fsPath.endsWith('.py');
   }
 
   private async readAndIndexFile(uri: vscode.Uri): Promise<void> {

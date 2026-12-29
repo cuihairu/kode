@@ -4,6 +4,7 @@ import type { EntityMappingManager } from './entityMapping';
 import type { EventCall, EventCallIndex, EventCallsMarkedQuery } from './backend/eventIndexTypes';
 import { KBENGINE_SOURCE_REVEAL_COMMAND } from './sourceRevealCommand';
 import { findFilesForKbengineSurfaces } from './scanRoots';
+import { isManagedDirSourceDocument } from './indexWatcherScope';
 
 // Only three argument shapes are recognized: identifiers/dotted names (self.EV_X, on_ready) and string literals; expressions stay silent.
 const ARG_TOKEN = /(?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*|'[^'\n]*'|"[^"\n]*"/;
@@ -136,6 +137,7 @@ export function documentEventCacheKey(document: { uri: { toString(): string }; v
 }
 
 export async function eventDefinitionAt(document: vscode.TextDocument, position: vscode.Position, manager?: EntityMappingManager): Promise<vscode.Location | null> {
+  if (isManagedDirSourceDocument(document)) return null;
   const text = document.getText();
   const calls = findEventCallsCached(text, documentEventCacheKey(document));
   const offset = document.offsetAt(position);

@@ -21,6 +21,7 @@ import {
   replaceTypeStorageUsageForEntity
 } from './databaseSchema';
 import { isTypeRegistryFile } from './backend/semanticIndex';
+import { createWatcherPathFilter } from './indexWatcherScope';
 
 /** Build the three whole-repo watchers and wire the invalidation policy; onUsageIndexChanged
  * is called back after invalidation (the wiring layer uses it to drive the mirror refresh of
@@ -29,7 +30,9 @@ export function registerTypeStorageIndexWatchers(onUsageIndexChanged: () => void
   const watchers: vscode.FileSystemWatcher[] = [];
   for (const pattern of ['**/*.def', '**/types.xml', '**/entities.xml']) {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+    const isExcluded = createWatcherPathFilter(pattern);
     const invalidate = (uri?: vscode.Uri): void => {
+      if (uri && isExcluded(uri.fsPath)) return;
       invalidateTypeStorageUsageIndex();
       // IDE-REV-011: a hot schema cache hit no longer lazily rereads the input file (invalidation lives on the event side) --
       // with a path, drop by manifest/alias; without a uri, fall back to clearing the whole table
@@ -49,6 +52,7 @@ export function registerTypeStorageIndexWatchers(onUsageIndexChanged: () => void
         invalidate(); // event-side fallback without a uri: fall back to clearing the whole table
         return;
       }
+      if (isExcluded(uri.fsPath)) return;
       // IDE-REV-011: a def change synchronously drops the schema cache entries that consumed that file
       // (dependent entities are rebuilt along the way via inputVersions manifest matching)
       invalidateDatabaseSchemaCacheForFiles([uri.fsPath]);

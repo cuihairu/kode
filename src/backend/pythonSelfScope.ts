@@ -158,6 +158,7 @@ export function findOwnerSelfPropertyAccesses(
   ownerClassName: string,
   propertyName: string
 ): OwnerSelfPropertyAccess[] {
+  if (!content.includes('self.' + propertyName)) { return []; }
   const masked = pythonCodeLines(content);
   const walk = buildOwnerScopeWalk(masked, ownerClassName);
 
@@ -188,6 +189,7 @@ export function findOwnerSelfReceiverCalls(
   receiver: 'cell' | 'base' | 'client',
   methodName: string
 ): OwnerSelfPropertyAccess[] {
+  if (!content.includes('self.' + receiver + '.' + methodName)) { return []; }
   const masked = pythonCodeLines(content);
   const walk = buildOwnerScopeWalk(masked, ownerClassName);
 

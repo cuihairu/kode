@@ -29,6 +29,7 @@
 | scripts 根+桩目录 | python.analysis.extraPaths(管理段) | 激活期 silent 链(generators.ts:140)+显式命令 | kbengine.python.extraPathsSync=false 一键全关;管理段记忆(workspaceState)只改自己写的段;用户手填永不动 |
 | 桩路径 | python.analysis.stubPath | 同步链(CFG-03) | 用户自设永不覆盖 |
 | 嵌入模块噪声压制 | python.analysis.diagnosticSeverityOverrides.reportMissingModuleSource=none | 同步链(CFG-04) | 键级合并;用户已设的 override 永不覆盖,其他键原样 |
+| 诊断范围默认值 | python.analysis.diagnosticMode=openFilesOnly(WorkspaceFolder 级) | KBEngine 工作区且存在可用 Python 根时的同步链 | 用户、工作区、工作区文件夹及 `[python]` 语言级明确值一律保留;Pylance 默认层不算用户设置;普通项目与无根文件夹不写。只限制诊断范围,不替代 extraPaths/stubPath,也不证明导入可解析 |
 | 进程执行环境 | pyrightconfig.json executionEnvironments/stubPath/extraPaths/reportMissingModuleSource(false) | 桩包在盘时同步链(pythonProcessConfig.ts) | pyproject.toml tool.pyright 在场不接管;extends 保留;用户环境冲突保留+播报;只更新与上次生成等值的条目(编辑过的条目归用户);TOML 不被 JSON 隐式覆盖 |
 
 以上均有显示面(pythonLanguageServiceStatus:extraPaths 已写≠语言服务可用的警示)。

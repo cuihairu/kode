@@ -313,10 +313,20 @@ describe('MRO-CHAIN provider 面与开关', () => {
       stageRequestFiles: (filePath: string, token?: unknown) => Promise<void>;
     };
     const stageSpy = vi.spyOn(anyIndex, 'stageRequestFiles');
+    const contextSpy = vi.spyOn(index as unknown as { compatibleContext: () => boolean }, 'compatibleContext');
     const declarations = text.match(/^\s*def\s+\w+\s*\(/gm) ?? [];
     expect(declarations.length, '夹具需含多个方法才有意义').toBeGreaterThan(1);
 
-    await provider.provideCodeLenses(doc as never);
+    const lenses = await provider.provideCodeLenses(doc as never);
     expect(stageSpy).toHaveBeenCalledTimes(1);
+    const total = contextSpy.mock.calls.length;
+    expect(total).toBeGreaterThan(0);
+    contextSpy.mockClear();
+    await index.resolveMroMethodChains(avatar, lineOf(avatar, 'def onCrossDay'), 'onCrossDay',
+      undefined, undefined, undefined, false);
+    expect(contextSpy.mock.calls.length).toBe(total);
+    contextSpy.mockClear();
+    expect(await provider.provideCodeLenses(doc as never)).toEqual(lenses);
+    expect(contextSpy.mock.calls.length).toBe(total);
   });
 });

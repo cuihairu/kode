@@ -11,8 +11,9 @@ Microsoft 的 [Python Debugger 兼容表](https://github.com/microsoft/vscode-py
 | 引擎内 debugpy 包 | **1.7.0**，严格等号 | [PyPI 1.7.0](https://pypi.org/project/debugpy/1.7.0/) 要求 Python ≥3.7；[1.8.0](https://pypi.org/project/debugpy/1.8.0/) 已要求 ≥3.8。不要使用 `>=1.7.0`。 |
 | Python Debugger 扩展 | **ms-python.debugpy@2024.0.0** | 选定 2024.0.x 的确切版本；[该版本 manifest](https://github.com/microsoft/vscode-python-debugger/blob/v2024.0.0/package.json) 要求 VS Code ^1.78.0。它是实际调试适配器扩展，不是 pip 包。 |
 | Python 扩展 | **ms-python.python@2024.0.1**，作为本项目的复现基线 | [该版本 manifest](https://github.com/microsoft/vscode-python/blob/v2024.0.1/package.json) 要求 VS Code ^1.82.0。这是本项目选择的固定配套版本，**不是官方声明的 Python 3.7 最后支持版本**。 |
+| Pylance 分析扩展 | **2023.8.50**，安装包 `ms-python.vscode-pylance-2023.8.50.vsix` | 用户在 KBEngine 开发环境中实测认为最佳的版本。这是用户实测的实践推荐，不冒充 Microsoft 的兼容承诺，也不是调试适配器版本锁定。 |
 | VS Code 宿主 | 至少 **1.82.0**，实际采用版本应登记 | 同时满足 Kode 和上面 Python 扩展 manifest；不宣称任意未来宿主都验证过，也不要求仅为旧 Python 降级整个 VS Code。 |
-| Pylance 等分析扩展 | 本文不指定一个未经验证的强制版本 | 分析器与调试器不同；如需整体环境锁定，另外登记安装版本和验证结果。不能用 Pylance 版本代替 debugpy 兼容检查。 |
+| Pylance 等分析扩展 | **2023.8.50**，`ms-python.vscode-pylance-2023.8.50.vsix` | 用户实测的 KBEngine 最佳分析器版本；分析器与调试器不同，不能用 Pylance 版本代替 debugpy 兼容检查。 |
 
 Python 扩展与 Python Debugger 已拆分，[2024.0.0 官方 README](https://github.com/microsoft/vscode-python-debugger/blob/v2024.0.0/README.md#purpose) 明确说明可独立保留旧调试器。因此，必须锁的是调试器支持线；上面同时固定 Python 扩展是为了可复现，不是说新版 Python 扩展一律不能配旧调试器。
 
@@ -26,7 +27,13 @@ code --profile KBEngine-Py37 --install-extension ms-python.debugpy@2024.0.0 --fo
 code --profile KBEngine-Py37 --list-extensions --show-versions
 ```
 
-确认输出中两项精确匹配。UI 可用 **Install Another Version**；离线机器使用对应平台的固定 VSIX，并保存文件 SHA-256 和内含 `extension/package.json` 版本。安装方式见 [VS Code 官方扩展管理文档](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#install-an-extension)。若历史版本列表不显示，Microsoft 兼容表说明可以临时切换预发布列表查找旧版；装好后仍须确认最终固定版本。
+确认输出中两项精确匹配。若要保留用户实测最佳的 Pylance 2023.8.50，可在同一专用 Profile 中安装已保留的 VSIX（将下方示例路径换成真实本地路径）：
+
+```sh
+code --profile KBEngine-Py37 --install-extension /path/to/ms-python.vscode-pylance-2023.8.50.vsix --force
+```
+
+UI 可用 **Install Another Version**；离线机器使用对应平台的固定 VSIX，并保存文件 SHA-256 和内含 `extension/package.json` 版本。安装方式见 [VS Code 官方扩展管理文档](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#install-an-extension)。若历史版本列表不显示，Microsoft 兼容表说明可以临时切换预发布列表查找旧版；装好后仍须确认最终固定版本。
 
 在扩展菜单关闭这两项的 Auto Update。旧版 VS Code 没有单扩展开关时，在这个 Profile 的**用户设置**配置：
 

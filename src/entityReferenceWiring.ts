@@ -24,6 +24,7 @@ import {
   ENTITY_REFERENCE_CACHE_DIAGNOSTICS_ENABLED_DEFAULT
 } from './backend/entityReferenceTracking';
 import type { EntityMappingManager } from './entityMapping';
+import { isManagedDirSourceDocument } from './indexWatcherScope';
 
 /** Self-held collection name (extension.test.ts exact-order registration list) */
 export const ENTITY_REFERENCE_CACHE_DIAGNOSTIC_COLLECTION = 'kbengine-entity-reference-cache';
@@ -75,8 +76,9 @@ export function wireEntityReferenceCacheDiagnostics(
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
   ): Promise<void> => {
-    if (document.languageId !== 'python') {
+    if (document.languageId !== 'python' || isManagedDirSourceDocument(document)) {
       collection.delete(document.uri);
+      scheduler.releaseDocument(document);
       return;
     }
     const enabled = vscode.workspace.getConfiguration('kbengine')

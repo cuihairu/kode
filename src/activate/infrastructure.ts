@@ -23,8 +23,10 @@ import { setupKodeServiceStatusBar } from './kodeServiceStatus';
 import { setupKodeMcpHost, toggleKodeMcpEnabled, KODE_MCP_TOGGLE_COMMAND } from '../kodeMcpHost';
 import { probeKodeMcpHealth, realKodeMcpProbeDeps } from '../kodeMcpHealthProbe';
 import { resolveAssetsRootForWorkspace } from '../scanRoots';
+import { isManagedDirSourceDocument } from '../indexWatcherScope';
 import { discoverNativeBinary, discoverNativeBinaryReport } from '../backend/nativeBinary';
 import { KBE_SCHEME, appendEngineApiMetadata, buildKbeStubDocument, kbeStubProcessFromQuery } from '../kbeModuleIndex';
+import { buildMathStubDocument, isMathStubPath } from '../mathModuleIndex';
 import { setJumpLogEnabled } from '../navigationLog';
 import { ensureConfigResolved } from '../serverConfigResolve';
 import { registerStartupViewPlaceholders } from '../startupViewPlaceholders';
@@ -96,16 +98,8 @@ export function activateInfrastructure(
     }).catch(() => null);
     void catalogPromise;
   }
-  disposables.push(
-    vscode.workspace.registerTextDocumentContentProvider(KBE_SCHEME, {
-      provideTextDocumentContent(uri: vscode.Uri): string {
-        const stub = buildKbeStubDocument(kbeStubProcessFromQuery(uri?.query));
-        return engineApiCatalog
-          ? appendEngineApiMetadata(stub.content, engineApiCatalog.metadata)
-          : stub.content;
-      }
-    })
-  );
+  // The read-only engine stub provider is registered once below. Registering the
+  // same scheme twice causes duplicate content-provider work during navigation.
   // Jump-decision path log switch (off by default; toggle anytime via Settings search kbengine.jumpLog)
   setJumpLogEnabled(vscode.workspace.getConfiguration('kbengine').get<boolean>('jumpLog', false));
   // Annotation-source log switch (IDE-REV-037, off by default; Settings search kbengine.annotationLog
@@ -248,10 +242,15 @@ export function activateInfrastructure(
       databaseSimulationProvider
     )
   );
-  // kbe module symbol stub documents (batch 108): the read-only jump source for go-to-definition
+  // kbe/Math module symbol stub documents: one shared read-only provider for go-to-definition.
   disposables.push(
     vscode.workspace.registerTextDocumentContentProvider(KBE_SCHEME, {
       provideTextDocumentContent(uri: vscode.Uri): string {
+        // Existing activation probes call this provider without a URI; preserve the KBEngine fallback.
+        if (uri && isMathStubPath(uri.path)) {
+          // Keep declaration lines stable for navigation; Math already documents its engine origin.
+          return buildMathStubDocument().content;
+        }
         const stub = buildKbeStubDocument(kbeStubProcessFromQuery(uri?.query));
         return engineApiCatalog
           ? appendEngineApiMetadata(stub.content, engineApiCatalog.metadata)
@@ -277,27 +276,29 @@ export function activateInfrastructure(
   ];
 
   const isDefDocument = (document: vscode.TextDocument): boolean =>
-    document.languageId === 'kbengine-def' || document.fileName.toLowerCase().endsWith('.def');
+    !isManagedDirSourceDocument(document)
+    && (document.languageId === 'kbengine-def' || document.fileName.toLowerCase().endsWith('.def'));
   // entities.xml manifest diagnostics (source-analysis design D3): shares the same
   // diagnostics collection and document event lifecycle as .def
   const isEntitiesXmlDocument = (document: vscode.TextDocument): boolean =>
-    document.fileName.endsWith('entities.xml');
+    !isManagedDirSourceDocument(document) && document.fileName.endsWith('entities.xml');
   // types.xml structural diagnostics (RUST-177/KBE-007): alias load-order sensitivity/ARRAY/FIXED_DICT
   // structure surface; shares the diagnostics collection and document event lifecycle with .def/entities.xml
   const isTypesXmlDocument = (document: vscode.TextDocument): boolean =>
-    document.fileName.endsWith('types.xml');
+    !isManagedDirSourceDocument(document) && document.fileName.endsWith('types.xml');
   // alias.xml structural diagnostics (KODE-SYN-003): same check core and same scheduling arm as types.xml
   // (a scheduleTypesDiagnostics branch), with load context preloading types.xml registered names
   const isAliasXmlDocument = (document: vscode.TextDocument): boolean =>
-    document.fileName.endsWith('alias.xml');
+    !isManagedDirSourceDocument(document) && document.fileName.endsWith('alias.xml');
   // Python-side diagnostics (receiver may be None + segment mismatch, user order 2026-10-27): shares
-  // the diagnostics collection and document event lifecycle with .def/entities.xml
+  // the diagnostics collection and document event lifecycle with .def/entities.xml. Generated source
+  // under the managed directory is not business code and must never publish runtime diagnostics.
   const isPythonDocument = (document: vscode.TextDocument): boolean =>
-    document.languageId === 'python';
+    !isManagedDirSourceDocument(document) && document.languageId === 'python';
   // C-17: process topology manifest file (workspace root process_topology.xml). Manifest changes trigger
   // a full re-layout (topology is a global input; a single file change affects every entity assignment).
   const isProcessTopologyManifestDocument = (document: vscode.TextDocument): boolean =>
-    document.fileName.endsWith('process_topology.xml');
+    !isManagedDirSourceDocument(document) && document.fileName.endsWith('process_topology.xml');
 
   return {
     disposables,

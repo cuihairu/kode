@@ -1710,7 +1710,8 @@ export class PythonClassIndex {
      * per-line work (findEnclosingClass + MRO chain derivation) still runs for
      * every method. Default true keeps every other caller's semantics intact.
      */
-    warmup = true
+    warmup = true,
+    refresh?: Map<PythonClassDef, { stamp: string; orders: PythonClassDef[][] }>
   ): Promise<MroMethodChain[]> {
     if (token?.isCancellationRequested) { return []; }
     if (warmup) {
@@ -1725,20 +1726,36 @@ export class PythonClassIndex {
       if (token?.isCancellationRequested) { return []; }
     }
 
-    const chains: MroMethodChain[] = [];
+    // A class has the same set of candidate MROs for every method in one
+    // CodeLens refresh. Reuse the orders only, never the method locations.
+    const stamp = () => {
+      const v = this.indexVersions;
+      return [v.classes, v.bases, v.methods, v.mro, v.compositionRoots,
+        this.rootsEpoch, this.scanGeneration, this.scanCompletedGeneration].join(':');
+    };
+    const project = (orders: PythonClassDef[][]): MroMethodChain[] => {
+      const chains: MroMethodChain[] = [];
+      for (const order of orders) {
+        const entries: MroChainEntry[] = [];
+        for (const cls of order) {
+          const loc = cls.methods.get(methodName);
+          if (loc) {
+            entries.push({ className: cls.name, filePath: cls.filePath, line: loc.line, character: loc.character });
+          }
+        }
+        if (entries.length > 0) { chains.push({ rootClassName: order[0].name, entries }); }
+      }
+      return chains;
+    };
+    const previous = refresh?.get(enclosing);
+    if (previous && previous.stamp === stamp()) { return project(previous.orders); }
+    const orders: PythonClassDef[][] = [];
     const seenRoots = new Set<string>();
     const addRoot = (root: PythonClassDef): void => {
       const key = this.classKey(root);
       if (seenRoots.has(key)) { return; }
       seenRoots.add(key);
-      const entries: MroChainEntry[] = [];
-      for (const cls of this.mroClasses(root)) {
-        const loc = cls.methods.get(methodName);
-        if (loc) {
-          entries.push({ className: cls.name, filePath: cls.filePath, line: loc.line, character: loc.character });
-        }
-      }
-      if (entries.length > 0) { chains.push({ rootClassName: root.name, entries }); }
+      orders.push(this.mroClasses(root));
     };
 
     // ② Composition root viewpoint: the same inclusion decision as
@@ -1761,6 +1778,7 @@ export class PythonClassIndex {
       'mro-chains', { compositionRoots: true, pythonIndex: true }, budgetMs, token);
     const rootsReady = readyNow.l4Ready === true;
     const scanReady = readyNow.l3Ready === true;
+    if (token?.isCancellationRequested) { return []; }
 
     // ① The static class's own viewpoint (small roots not in the entity roster get a chain too)
     addRoot(enclosing);
@@ -1812,7 +1830,10 @@ export class PythonClassIndex {
         }
       }
     }
-    return chains;
+    if (rootsReady && scanReady && !token?.isCancellationRequested) {
+      refresh?.set(enclosing, { stamp: stamp(), orders });
+    }
+    return project(orders);
   }
 }
 

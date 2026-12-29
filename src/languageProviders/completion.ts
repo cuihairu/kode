@@ -27,6 +27,11 @@ import { l10nText } from '../nlsRuntime';
 import { getHoverLanguage } from '../hoverLocale';
 import { getPythonSelfCompletionContext } from '../backend/pythonLanguageUtils';
 import { getKbeAliases, getKbeCompletionContext, kbeCompletionDocumentation } from '../kbeModuleIndex';
+import {
+  filterMathSymbols,
+  getMathAliases,
+  getMathFromImportCompletionPrefix
+} from '../mathModuleIndex';
 import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath, processApiSymbols } from '../backend/pythonProcess';
 import { EngineApiCatalog } from '../backend/engineApiMetadata';
@@ -1276,17 +1281,34 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
     const line = document.lineAt(position.line);
     const linePrefix = line.text.substring(0, position.character);
 
-    // kbe/KBEngine module symbol completion (batch 108): in the `kbe.` / `KBEngine.` context, filter by index
-    // prefix. Only module aliases already imported/used are recognized; non-module contexts proceed to self completion as usual.
-    const kbeAliases = getKbeAliases(document.getText());
-    const kbeContext = getKbeCompletionContext(linePrefix, kbeAliases);
-    if (kbeContext) {
-      const entries = engineApiAdapter.filterSymbols(kbeContext.partialSymbol, pythonProcessFromPath(document.fileName));
+    // kbe/KBEngine/Math module symbol completion: only explicitly imported module aliases are recognized.
+    // Math stays separate from the lowercase Python standard-library module and reuses the vector catalog.
+    const sourceText = document.getText();
+    const kbeAliases = getKbeAliases(sourceText);
+    const mathAliases = getMathAliases(sourceText);
+    const moduleAliases = new Set([...kbeAliases, ...mathAliases]);
+    const moduleContext = getKbeCompletionContext(linePrefix, moduleAliases);
+    if (moduleContext) {
+      const entries = mathAliases.has(moduleContext.alias)
+        ? filterMathSymbols(moduleContext.partialSymbol)
+        : engineApiAdapter.filterSymbols(moduleContext.partialSymbol, pythonProcessFromPath(document.fileName));
       return entries.map(entry => {
         const item = new vscode.CompletionItem(
           entry.name,
           entry.kind === 'class' ? vscode.CompletionItemKind.Class : entry.kind === 'variable' ? vscode.CompletionItemKind.Variable : vscode.CompletionItemKind.Function
         );
+        item.detail = entry.signature;
+        item.documentation = new vscode.MarkdownString(
+          kbeCompletionDocumentation(entry, vscode.env.language, getEngineVersion())
+        );
+        return item;
+      });
+    }
+
+    const mathImportPartial = getMathFromImportCompletionPrefix(linePrefix);
+    if (mathImportPartial !== null) {
+      return filterMathSymbols(mathImportPartial).map(entry => {
+        const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Class);
         item.detail = entry.signature;
         item.documentation = new vscode.MarkdownString(
           kbeCompletionDocumentation(entry, vscode.env.language, getEngineVersion())

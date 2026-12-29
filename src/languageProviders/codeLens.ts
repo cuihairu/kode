@@ -499,6 +499,7 @@ export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
     // scan / on-demand staging are identical for every declaration in this file;
     // doing them per method flooded the scheduler on large files (ITEM_INFO.py)
     // and starved the interactive F12 that follows Alt+<-.
+    const refresh = new Map();
     let warmup = true;
     for (const declaration of findPythonMethodDeclarations(document.getText())) {
       if (cancelled()) { return []; }
@@ -509,7 +510,8 @@ export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
         document,
         token,
         undefined,
-        warmup
+        warmup,
+        refresh
       );
       warmup = false;
       if (cancelled()) { return []; }

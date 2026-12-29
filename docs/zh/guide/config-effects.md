@@ -201,7 +201,7 @@ Show Call Chain 面板以 mermaid 关系图（graph）或纯文本（text）打�
 | `kbengine.generator.registerInEntitiesXml` | 生成后是否在 entities.xml 自动注册实体条目 |
 | `kbengine.entity.methodStubBody` | 一键生成实现骨架时方法体为 pass 或 raise NotImplementedError |
 | `kbengine.jsoncAssociation` | 激活时把 **/.kbengine/debug.json 关联为 jsonc 写入工作区设置 |
-| `kbengine.python.extraPathsSync` | 自动把 KBEngine scripts 根写入 python.analysis.extraPaths |
+| `kbengine.python.extraPathsSync` | 写入 KBEngine 导入根，保留用户明确配置，在识别到的 KBEngine 工作区把 python.analysis.diagnosticMode 初始化为 openFilesOnly，并按实际引擎生成 pyrightconfig.json 的 pythonVersion（依次回退到有效项目设置、3.7.3），同时保留用户自有的版本值 |
 | `kbengine.webviewConsoleLogs` | 日志面板页面 console 与未捕获异常写入日志面板（内部行为） |
 | `kbengine.index.syntaxGate` | 开启后落盘重索引前做括号/引号/缩进预检，编辑中途保存的烂文件不入索引、索引保留上一次健康符号（状态栏 tooltip 可见拦截计数）；关闭后回到旧行为，烂文件照常入索引 |
 | `kbengine.folderColors.enabled` | 关闭后 Explorer 里的语义文件角标(资产 A/venv V/文档 D/配置 C/日志 L/scripts 进程色)与实体树四分组彩色图标全部消失;重开生效还需当前主题属 KBEngine 主题族(双条件门) |

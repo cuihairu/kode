@@ -59,6 +59,12 @@ import { cellDataProvenStateAtLine } from '../backend/cellDataCallbackCheck';
 import { cellDataHoverMarkdown } from '../backend/cellDataHover';
 import { collectCreationParamsKeys, createNamespaceTimelineMarkdown } from '../backend/createNamespaceTimeline';
 import { getKbeAliases, resolveKbeAccessAtPosition, buildEntityTypeRuntimeHints } from '../kbeModuleIndex';
+import {
+  getMathAliases,
+  getMathSymbol,
+  resolveMathAccessAtPosition,
+  resolveMathImportedSymbolAtPosition
+} from '../mathModuleIndex';
 import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { dataDictProcessDomain, dataDictSiteInDomain, pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, inferDataDictValueType, isKeyInsideLineComment, queryDataDictSitesForAccess, resolveScopeRoot } from '../globalDataIndex';
@@ -1969,6 +1975,24 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       const cellappIdxHover = createCellappIndexHover(word);
       if (cellappIdxHover) {
         return cellappIdxHover;
+      }
+      // Built-in Math vectors share the KBEngine vector catalog, but require an explicit Math import.
+      if (document.languageId === 'python') {
+        const sourceText = document.getText();
+        const lineText = document.lineAt(position.line).text;
+        const mathAccess = resolveMathAccessAtPosition(
+          lineText,
+          position.character,
+          getMathAliases(sourceText)
+        );
+        const importedMathAccess = mathAccess
+          ? null
+          : resolveMathImportedSymbolAtPosition(sourceText, lineText, position.character);
+        const mathSymbol = mathAccess?.symbol ?? importedMathAccess?.symbol;
+        const mathEntry = mathSymbol ? getMathSymbol(mathSymbol) : null;
+        if (mathEntry) {
+          return createKbeSymbolHover(mathEntry);
+        }
       }
       // SP-2: kbe/KBEngine module symbol hover (alias.Symbol access positions) --
       // space/navigation and similar module functions attach knowledge summaries; no takeover when the alias is not imported.

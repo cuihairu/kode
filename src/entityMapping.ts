@@ -92,6 +92,7 @@ import {
   type DefMethodLutRestoreReport
 } from './backend/defMethodLut';
 import { PY_SCAN_EXCLUDED_DIRS } from './backend/pythonScanRules';
+import { createWatcherPathFilter, isExcludedScanPath } from './indexWatcherScope';
 import { SemanticIndex, getSemanticIndex, isTypeRegistryFile } from './backend/semanticIndex';
 import type { DefCacheDiskEntry, PythonDefIndexDiskFile } from './backend/indexDiskCache';
 import { createSharedFileEventMerger, type SharedFileEvent } from './backend/sharedFileEvents';
@@ -1148,9 +1149,12 @@ export class EntityMappingManager {
       owner: DefinitionOwnerRef,
       componentSlotName?: string
     ) => {
+      // Use the scan-local probe table for directories too. Missing layouts
+      // and role folders need one probe per scan, not one per owner.
+      const roots = uniqueFilePaths(this.getPythonScriptRoots(layout.workspaceRoot, owner)).filter(exists);
       for (const section of ['BaseMethods', 'CellMethods', 'ClientMethods'] as EntityMethodSection[]) {
-        for (const filePath of this.getPythonCandidates(layout.workspaceRoot, owner, section, componentSlotName)) {
-          if (exists(filePath)) {
+        for (const filePath of this.getPythonCandidates(roots, owner, section, componentSlotName)) {
+          if (exists(path.dirname(filePath)) && exists(filePath)) {
             push({
               ownerKind: owner.kind,
               ownerName: owner.name,
@@ -1163,8 +1167,8 @@ export class EntityMappingManager {
 
       if (owner.kind === 'interface') {
         for (const section of ['BaseMethods', 'CellMethods'] as EntityMethodSection[]) {
-          for (const filePath of this.getPythonCandidates(layout.workspaceRoot, owner, section, componentSlotName, true)) {
-            if (exists(filePath)) {
+          for (const filePath of this.getPythonCandidates(roots, owner, section, componentSlotName, true)) {
+            if (exists(path.dirname(filePath)) && exists(filePath)) {
               push({
                 ownerKind: owner.kind,
                 ownerName: owner.name,
@@ -1213,7 +1217,7 @@ export class EntityMappingManager {
   }
 
   private getPythonCandidates(
-    workspaceRoot: string,
+    scriptRoots: readonly string[],
     owner: DefinitionOwnerRef,
     section: EntityMethodSection,
     componentSlotName?: string,
@@ -1221,7 +1225,6 @@ export class EntityMappingManager {
   ): string[] {
     const candidates: string[] = [];
     const sectionFolder = this.getSectionFolder(section);
-    const scriptRoots = this.getPythonScriptRoots(workspaceRoot, owner);
     const ownerName = owner.name;
 
     if (owner.kind === 'entity') {
@@ -1457,14 +1460,15 @@ export class EntityMappingManager {
   /** Attaches a single python watcher (shared by workspace roots and external asset roots; events are deduplicated through the merger) */
   private attachPythonWatcher(pattern: string | vscode.RelativePattern): vscode.FileSystemWatcher {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+    const isExcluded = createWatcherPathFilter(pattern);
     watcher.onDidChange(uri => {
-      this.fileEventMerger.emit(uri.fsPath, 'change');
+      if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'change');
     });
     watcher.onDidCreate(uri => {
-      this.fileEventMerger.emit(uri.fsPath, 'create');
+      if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'create');
     });
     watcher.onDidDelete(uri => {
-      this.fileEventMerger.emit(uri.fsPath, 'delete');
+      if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'delete');
     });
     this.context.subscriptions.push(watcher);
     return watcher;
@@ -1477,8 +1481,9 @@ export class EntityMappingManager {
    */
   private attachTypeRegistryWatcher(pattern: string | vscode.RelativePattern): vscode.FileSystemWatcher {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+    const isExcluded = createWatcherPathFilter(pattern);
     const notify = (uri: vscode.Uri, kind: 'create' | 'change' | 'delete'): void => {
-      if (isTypeRegistryFile(uri.fsPath)) {
+      if (!isExcluded(uri.fsPath) && isTypeRegistryFile(uri.fsPath)) {
         this.fileEventMerger.emit(uri.fsPath, kind);
       }
     };
@@ -1497,9 +1502,10 @@ export class EntityMappingManager {
    */
   private attachDefWatcher(pattern: string | vscode.RelativePattern): vscode.FileSystemWatcher {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
-    watcher.onDidChange(uri => this.fileEventMerger.emit(uri.fsPath, 'change'));
-    watcher.onDidCreate(uri => this.fileEventMerger.emit(uri.fsPath, 'create'));
-    watcher.onDidDelete(uri => this.fileEventMerger.emit(uri.fsPath, 'delete'));
+    const isExcluded = createWatcherPathFilter(pattern);
+    watcher.onDidChange(uri => { if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'change'); });
+    watcher.onDidCreate(uri => { if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'create'); });
+    watcher.onDidDelete(uri => { if (!isExcluded(uri.fsPath)) this.fileEventMerger.emit(uri.fsPath, 'delete'); });
     this.context.subscriptions.push(watcher);
     return watcher;
   }
@@ -1510,6 +1516,7 @@ export class EntityMappingManager {
    * the same behavior as with directly attached watchers, except duplicate notifications for one URI arrive only once.
    */
   private handleSharedFileEvent(event: SharedFileEvent): void {
+    if (isExcludedScanPath(event.fsPath)) return;
     if (isTypeRegistryFile(event.fsPath)) {
       // IDE-SCH-004: a types.xml change removes schema cache entries by consuming alias (entities that do not consume the
       // changed alias keep hitting); registry snapshots are invalidated as usual
@@ -2022,14 +2029,13 @@ export class EntityMappingManager {
     this.ensureStartup();
     // IFACE-MERGE: interface/component defs have no root index -- the def-side symbol position falls back to scanning the host index
     // (members are already merged into the host's effectiveProperties/effectiveMethods).
-    const index = await this.ensureIndexByDefFile(defFile);
-    const candidates: EntityMappingIndex[] = [];
-    if (index) {
-      candidates.push(index);
-    } else {
-      for (const host of this.findHostIndexesMergingDef(defFile)) {
-        candidates.push(host);
-      }
+    const direct = this.mappingIndexesByRoot.get(normalizeLookupPath(defFile));
+    let candidates = direct ? [direct] : this.findHostIndexesMergingDef(defFile);
+    // An interface/component has no standalone entity. Looking it up by
+    // basename on every Shift+F12 otherwise starts a full workspace scan.
+    if (!candidates.length) {
+      const index = await this.ensureIndexByDefFile(defFile);
+      candidates = index ? [index] : this.findHostIndexesMergingDef(defFile);
     }
 
     for (const candidate of candidates) {
@@ -2106,10 +2112,8 @@ export class EntityMappingManager {
     // Gate fallback (book PR-002): in deferred mode the first usage evidence starts idempotently; result semantics match pre-gating
     this.ensureStartup();
     // IFACE-MERGE: interface/component defs have no root index -- the implementation side falls back to finding the host index (members already merged).
-    let index = await this.ensureIndexForOwner(identity);
-    if (!index) {
-      index = this.findHostIndexForMergedIdentity(identity);
-    }
+    const merged = this.isMergedMember(identity) ? this.findHostIndexForMergedIdentity(identity) : undefined;
+    const index = merged ?? await this.ensureIndexForOwner(identity) ?? this.findHostIndexForMergedIdentity(identity);
     if (!index) {
       return null;
     }
@@ -3239,15 +3243,23 @@ export class EntityMappingManager {
    * pythonOwnerFiles. Local/Parent members do not trigger: in the host index their sourceKind is
    * 'local'/'parent' with no componentSlotName, so the condition misses and behavior matches the existing one.
    */
+  private readonly mergedPaths = new WeakMap<EntityMappingIndex, Set<string>>();
+
   private findHostIndexesMergingDef(defFile: string): EntityMappingIndex[] {
     const normalizedDef = normalizeLookupPath(defFile);
     const hosts: EntityMappingIndex[] = [];
     for (const candidate of this.mappingIndexes.values()) {
-      const merged = candidate.propertyDefinitions.some(def =>
-          normalizeLookupPath(def.defFile) === normalizedDef && this.isMergedMember(def.identity))
-        || candidate.methodDefinitions.some(def =>
-          normalizeLookupPath(def.defFile) === normalizedDef && this.isMergedMember(def.identity));
-      if (merged) {
+      // Rebuilding a mapping replaces the whole index. Cache per index
+      // object so a changed or removed DEF cannot retain a previous host.
+      let paths = this.mergedPaths.get(candidate);
+      if (!paths) {
+        paths = new Set<string>();
+        for (const def of [...candidate.propertyDefinitions, ...candidate.methodDefinitions]) {
+          if (this.isMergedMember(def.identity)) { paths.add(normalizeLookupPath(def.defFile)); }
+        }
+        this.mergedPaths.set(candidate, paths);
+      }
+      if (paths.has(normalizedDef)) {
         hosts.push(candidate);
       }
     }
@@ -3463,11 +3475,11 @@ export class EntityMappingManager {
       const key = normalizeLookupPath(owner.filePath);
       if (scannedFiles.has(key)) { continue; }
       scannedFiles.add(key);
-      if (token?.isCancellationRequested) { return accesses; }
+      if (token?.isCancellationRequested) { return []; }
       // Same snapshot contract as the owner self-access face: open documents
       // follow the buffer's current text; closed files fall back to disk.
       const snapshot = readSharedFileSnapshot(owner.filePath);
-      if (!snapshot) { continue; }
+      if (!snapshot || !snapshot.content.includes(propertyName)) { continue; }
       for (const site of scanResolvedReceiverAccesses(snapshot.content)) {
         if (site.propName !== propertyName || !acceptedTypes.has(site.typeName)) { continue; }
         accesses.push({

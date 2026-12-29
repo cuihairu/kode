@@ -14,8 +14,8 @@ import { commandRegistry, commands } from './fake-vscode/commandRegistry';
 import { languagesRegistry } from './fake-vscode/languages';
 import { channels, messages, window as fakeWindow, windowState } from './fake-vscode/windowState';
 import { panelRegistry } from './fake-vscode/panelRegistry';
-import { configurationOverrides, workspace, workspaceEvents } from './fake-vscode/workspaceState';
-import { makeTextDocument, Uri, type ExtensionContext } from './fake-vscode/core';
+import { configurationOverrides, workspace, workspaceEvents, workspaceState } from './fake-vscode/workspaceState';
+import { ConfigurationTarget, makeTextDocument, Uri, type ExtensionContext } from './fake-vscode/core';
 import {
   readOnlyQueryCheckConnectionLabel,
   readOnlyQueryOpenReportLabel
@@ -283,24 +283,38 @@ describe('激活链低覆盖命令面(wiring 补测)', () => {
   it('hotReload.materializeGlobs:未写 globs → 生成绝对路径形态写入配置(2026-11-12 用户令「生成默认值到配置中」)', async () => {
     fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
     configurationOverrides.set('kbengine', { assetsRoot: path.join(root, 'assets') });
-    await commands.executeCommand('kbengine.hotReload.materializeGlobs');
-    // 形态红线:生成给绝对路径,不得是 ${workspaceFolder} 变量形态
-    // (嵌套段按 . 拆首段落表,故以对象形态取回)
-    const written = (configurationOverrides.get('kbengine') as { hotReload?: Record<string, unknown> })
-      ?.hotReload?.globs;
-    expect(written).toEqual([`${path.join(root, 'assets').replace(/\\/g, '/')}/**/*.py`]);
-    expect(lastInfo()).toContain('已生成热更监视默认值');
-    configurationOverrides.delete('kbengine');
+    const scoped = workspace.getConfiguration('kbengine', Uri.file(root));
+    try {
+      const updatesBefore = workspaceState.workspaceConfigurationUpdates.length;
+      await commands.executeCommand('kbengine.hotReload.materializeGlobs');
+      const expected = [`${path.join(root, 'assets').replace(/\\/g, '/')}/**/*.py`];
+      expect(scoped.get('hotReload.globs')).toEqual(expected);
+      expect(scoped.inspect('hotReload.globs')?.workspaceValue).toEqual(expected);
+      expect(configurationOverrides.get('kbengine')).not.toHaveProperty('hotReload');
+      expect(workspaceState.workspaceConfigurationUpdates.slice(updatesBefore)).toContainEqual({
+        key: 'kbengine.hotReload.globs', value: expected,
+        scope: ConfigurationTarget.Workspace, folder: undefined
+      });
+      expect(lastInfo()).toContain('已生成热更监视默认值');
+    } finally {
+      await workspace.getConfiguration('kbengine').update('hotReload.globs', undefined, ConfigurationTarget.Workspace);
+      configurationOverrides.delete('kbengine');
+    }
   });
 
   it('hotReload.materializeGlobs:已显式写过 → 不动,不覆盖用户意图', async () => {
-    configurationOverrides.set('kbengine', { hotReload: { globs: ['/explicit/**/*.py'] } });
-    await commands.executeCommand('kbengine.hotReload.materializeGlobs');
-    const kept = (configurationOverrides.get('kbengine') as { hotReload?: Record<string, unknown> })
-      ?.hotReload?.globs;
-    expect(kept).toEqual(['/explicit/**/*.py']);
-    expect(lastInfo()).toContain('已有显式配置');
-    configurationOverrides.delete('kbengine');
+    const expected = ['/explicit/**/*.py'];
+    await workspace.getConfiguration('kbengine').update('hotReload.globs', expected, ConfigurationTarget.Workspace);
+    try {
+      const updatesBefore = workspaceState.workspaceConfigurationUpdates.length;
+      await commands.executeCommand('kbengine.hotReload.materializeGlobs');
+      const scoped = workspace.getConfiguration('kbengine', Uri.file(root));
+      expect(scoped.get('hotReload.globs')).toEqual(expected);
+      expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(updatesBefore);
+      expect(lastInfo()).toContain('已有显式配置');
+    } finally {
+      await workspace.getConfiguration('kbengine').update('hotReload.globs', undefined, ConfigurationTarget.Workspace);
+    }
   });
 
 describe('配置联动与文档诊断面(覆盖补测)', () => {

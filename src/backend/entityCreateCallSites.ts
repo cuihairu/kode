@@ -43,7 +43,7 @@ import {
 } from '../definitionWorkspace';
 import { findFilesForKbengineSurfaces } from '../scanRoots';
 import { PY_SCAN_EXCLUDE } from './pythonScanRules';
-import { readSharedFileSnapshot } from '../sharedFileSnapshot';
+import { readSharedFileSnapshotAsync } from '../sharedFileSnapshot';
 import { normalizeFileIdentity } from './pathIdentity';
 
 /** The API names whose first argument is an entity type name (kbeModuleIndex CREATE family +
@@ -80,6 +80,11 @@ export interface EntityCreateCallSite {
  * inside a string or comment is never claimed.
  */
 export function findEntityCreateCallSites(source: string): EntityCreateCallSite[] {
+  // Most scripts have no creation API. Avoid building a per-character
+  // mask unless the exact same matcher can produce a candidate.
+  CREATION_CALL_PATTERN.lastIndex = 0;
+  if (!CREATION_CALL_PATTERN.test(source)) { return []; }
+  CREATION_CALL_PATTERN.lastIndex = 0;
   const sites: EntityCreateCallSite[] = [];
   const lines = source.split(/\r?\n/);
   // Join with '\n' so offsets map back to (line, column) through lineStarts
@@ -327,19 +332,26 @@ export async function collectEntityCreateCallSitesForType(
     token
   });
   const sites: EntityCreateTypeCallSite[] = [];
-  for (const uri of candidates) {
-    if (token?.isCancellationRequested) { break; }
-    const snapshot = readSharedFileSnapshot(uri.fsPath);
-    if (!snapshot) { continue; } // unreadable file = absent contribution, no guessing
-    for (const site of findEntityCreateCallSites(snapshot.content)) {
-      if (site.entityType !== entityType) { continue; }
-      sites.push({
-        filePath: snapshot.fsPath,
-        line: site.line,
-        character: site.character,
-        length: site.length,
-        api: site.api
-      });
+  // Bound pending disk operations and yield between batches. An editor
+  // cancellation never publishes a partial workspace reference set.
+  const width = 6;
+  for (let i = 0; i < candidates.length; i += width) {
+    if (token?.isCancellationRequested) { return []; }
+    const snapshots = await Promise.all(candidates.slice(i, i + width).map(uri =>
+      readSharedFileSnapshotAsync(uri.fsPath)));
+    for (const snapshot of snapshots) {
+      if (token?.isCancellationRequested) { return []; }
+      if (!snapshot) { continue; }
+      for (const site of findEntityCreateCallSites(snapshot.content)) {
+        if (site.entityType !== entityType) { continue; }
+        sites.push({
+          filePath: snapshot.fsPath,
+          line: site.line,
+          character: site.character,
+          length: site.length,
+          api: site.api
+        });
+      }
     }
   }
   sites.sort((left, right) =>

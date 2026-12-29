@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
+  hasExplicitPythonDiagnosticMode,
   PYTHON_DIAG_SEVERITY_OVERRIDES_SETTING,
+  PYTHON_DIAGNOSTIC_MODE_DEFAULT,
+  PYTHON_DIAGNOSTIC_MODE_SETTING,
   PYTHON_EXTRA_PATHS_MANAGED_KEY,
   PYTHON_EXTRA_PATHS_SETTING,
   PYTHON_STUB_PATH_MANAGED_KEY,
@@ -19,11 +22,17 @@ import {
 } from '../src/pythonExtraPaths';
 import {
   configurationOverrides,
+  defaultConfigurationOverrides,
+  defaultLanguageConfigurationOverrides,
+  folderConfigurationOverrides,
+  globalConfigurationOverrides,
+  languageConfigurationOverrides,
   messages,
   Uri,
   window,
   windowState,
   workspace as stubWorkspace,
+  workspaceConfigurationOverrides,
   workspaceState
 } from './helpers/vscodeStub';
 
@@ -456,7 +465,7 @@ describe('syncPythonExtraPaths(装配层)', () => {
 
     await syncPythonExtraPaths(context, deps);
 
-    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(3);
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(4);
     expect(workspaceState.workspaceConfigurationUpdates[0]).toEqual({
       key: PYTHON_EXTRA_PATHS_SETTING,
       value: [
@@ -482,6 +491,12 @@ describe('syncPythonExtraPaths(装配层)', () => {
       scope: vscode.ConfigurationTarget.WorkspaceFolder,
       folder: stubWorkspace.workspaceFolders[0]
     });
+    expect(workspaceState.workspaceConfigurationUpdates[3]).toEqual({
+      key: PYTHON_DIAGNOSTIC_MODE_SETTING,
+      value: PYTHON_DIAGNOSTIC_MODE_DEFAULT,
+      scope: vscode.ConfigurationTarget.WorkspaceFolder,
+      folder: stubWorkspace.workspaceFolders[0]
+    });
     const managedKey = `${PYTHON_EXTRA_PATHS_MANAGED_KEY}:/ws`;
     expect(memento.get(managedKey)).toEqual([
       '${workspaceFolder}/scripts',
@@ -492,16 +507,6 @@ describe('syncPythonExtraPaths(装配层)', () => {
     expect(memento.get(`${PYTHON_STUB_PATH_MANAGED_KEY}:/ws`)).toBe('${workspaceFolder}/.kbengine/stubs');
     expect(messages.info[0]).toContain('ws');
 
-    configurationOverrides.set('python', {
-      'analysis.extraPaths': [
-        '${workspaceFolder}/scripts',
-        '${workspaceFolder}/assets/scripts',
-        '${workspaceFolder}/server_assets/scripts',
-        '${workspaceFolder}/.kbengine/stubs'
-      ],
-      'analysis.stubPath': '${workspaceFolder}/.kbengine/stubs',
-      'analysis.diagnosticSeverityOverrides': { reportMissingModuleSource: 'none' }
-    });
     workspaceState.workspaceConfigurationUpdates.length = 0;
     await syncPythonExtraPaths(context, deps);
     expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(0);
@@ -534,7 +539,7 @@ describe('syncPythonExtraPaths(装配层)', () => {
       listSubdirs: (): string[] => []
     });
 
-    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(3);
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(4);
     expect(memento.size).toBe(0);
     stubWorkspace.workspaceFolders = [];
   });
@@ -571,7 +576,7 @@ describe('syncPythonExtraPaths(装配层)', () => {
       listSubdirs: (): string[] => []
     }, { silent: true });
 
-    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(3);
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(4);
     expect(messages.info).toHaveLength(0);
     delete (stubWorkspace as { findFiles?: unknown }).findFiles;
     stubWorkspace.workspaceFolders = [];
@@ -645,7 +650,7 @@ describe('syncPythonExtraPaths(装配层)', () => {
 
     await syncPythonExtraPaths(makeContext(), deps);
 
-    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(1);
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(2);
     const update = workspaceState.workspaceConfigurationUpdates[0];
     expect(update.key).toBe(PYTHON_EXTRA_PATHS_SETTING);
     expect(update.value).toEqual([
@@ -921,6 +926,56 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     stubWorkspace.workspaceFolders = [];
   });
 
+  it('publishes the existing shared type directory for Math.pyi and process packages', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '# role stub',
+      '/ws/.kbengine/stubs/shared/_kbengine_shared/__init__.pyi': '# shared types',
+      '/ws/.kbengine/stubs/Math.pyi': '# built-in Math module',
+      '/ws/scripts/base': ''
+    });
+
+    await syncPythonExtraPaths(makeContext(), {
+      exists: (): boolean => true,
+      listSubdirs: (): string[] => []
+    }, { processConfigDeps: mem, silent: true });
+
+    const update = workspaceState.workspaceConfigurationUpdates.find(
+      entry => entry.key === PYTHON_EXTRA_PATHS_SETTING
+    );
+    expect(update?.value).toContain('${workspaceFolder}/.kbengine/stubs');
+    expect(update?.value).toContain('${workspaceFolder}/.kbengine/stubs/shared');
+    expect((update?.value as string[]).filter(entry => entry.endsWith('/stubs/shared'))).toHaveLength(1);
+    clearKbeSignals();
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('wires root Math.pyi and shared declarations in a non-process project', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/Math.pyi': '# built-in Math module',
+      '/ws/.kbengine/stubs/shared/_kbengine_shared/__init__.pyi': '# shared declarations'
+    });
+
+    await syncPythonExtraPaths(makeContext(), {
+      exists: (candidate: string): boolean => candidate === '/ws/scripts',
+      listSubdirs: (): string[] => []
+    }, { processConfigDeps: mem, silent: true });
+
+    const extraPaths = workspaceState.workspaceConfigurationUpdates.find(
+      entry => entry.key === PYTHON_EXTRA_PATHS_SETTING
+    )?.value as string[];
+    expect(extraPaths).toContain('${workspaceFolder}/.kbengine/stubs');
+    expect(extraPaths).toContain('${workspaceFolder}/.kbengine/stubs/shared');
+    expect(workspaceState.workspaceConfigurationUpdates.find(
+      entry => entry.key === PYTHON_STUB_PATH_SETTING
+    )?.value).toBe('${workspaceFolder}/.kbengine/stubs');
+    expect(mem.files.has('/ws/pyrightconfig.json')).toBe(false);
+    clearKbeSignals();
+    stubWorkspace.workspaceFolders = [];
+  });
+
   it('已存在的用户 pyrightconfig.json:自动链零读零写一字不动(K-PYRIGHTCONFIG-002)', async () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
     stubKbeSignals();
@@ -930,6 +985,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
       extraPaths: ['/opt/libs'],
       executionEnvironments: [{ root: 'scripts/common', extraPaths: ['my-stuff'] }]
     });
+    let resolutions = 0;
     const mem = makeMemoryDeps({
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
       '/ws/scripts/base': '',
@@ -939,13 +995,18 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     await syncPythonExtraPaths(makeContext(), {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
-    }, { processConfigDeps: mem, silent: true });
+    }, {
+      processConfigDeps: mem,
+      silent: true,
+      resolvePythonVersion: () => { resolutions += 1; return '3.8.17'; }
+    });
 
     // Existence means user ownership: the auto chain does not even read it,
     // not a single byte touched.
     expect(mem.reads).toBe(0);
     expect(mem.writes).toBe(0);
     expect(mem.files.get('/ws/pyrightconfig.json')).toBe(original);
+    expect(resolutions).toBe(0);
     // The settings face (extraPaths/stubPath/noise suppression) is not
     // affected by this gate and stays wired as usual.
     expect(workspaceState.workspaceConfigurationUpdates.length).toBeGreaterThanOrEqual(3);
@@ -1096,6 +1157,99 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     clearKbeSignals();
     stubWorkspace.workspaceFolders = [];
   });
+
+  it('writes the 3.7.3 default when the process workspace has no resolvable engine target', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/ws/.kbengine/stubs/cell/KBEngine/__init__.pyi': '',
+      '/ws/.kbengine/stubs/client/KBEngine/__init__.pyi': '',
+      '/ws/scripts/base': '',
+      '/ws/scripts/cell': '',
+      '/ws/scripts/client': ''
+    });
+    try {
+      await syncPythonExtraPaths(makeContext(), {
+        exists: (): boolean => true,
+        listSubdirs: (): string[] => []
+      }, { processConfigDeps: mem, silent: true, resolvePythonVersion: () => null });
+
+      const config = JSON.parse(mem.files.get('/ws/pyrightconfig.json')!);
+      expect(config.pythonVersion).toBe('3.7.3');
+      expect(config.executionEnvironments.map((env: { root: string }) => env.root))
+        .toEqual(expect.arrayContaining(['scripts/base', 'scripts/cell', 'scripts/client']));
+    } finally {
+      clearKbeSignals();
+      stubWorkspace.workspaceFolders = [];
+    }
+  });
+
+  it('lazily resolves the actual engine version for the selected workspace folder', async () => {
+    const folder: vscode.WorkspaceFolder = { uri: Uri.file('/ws'), name: 'ws', index: 0 };
+    stubWorkspace.workspaceFolders = [folder];
+    stubKbeSignals();
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/ws/scripts/base': ''
+    });
+    const resolvedFolders: vscode.WorkspaceFolder[] = [];
+    const context = makeContext();
+    const sync = () => syncPythonExtraPaths(context, {
+      exists: (): boolean => true,
+      listSubdirs: (): string[] => []
+    }, {
+      processConfigDeps: mem,
+      silent: true,
+      resolvePythonVersion: selected => { resolvedFolders.push(selected); return '3.8.17'; }
+    });
+    try {
+      await sync();
+      expect(JSON.parse(mem.files.get('/ws/pyrightconfig.json')!).pythonVersion).toBe('3.8.17');
+      expect(resolvedFolders).toEqual([folder]);
+      const writes = mem.writes;
+      await sync();
+      expect(mem.writes).toBe(writes);
+    } finally {
+      clearKbeSignals();
+      stubWorkspace.workspaceFolders = [];
+    }
+  });
+
+  it('keeps engine versions and resolver inputs isolated between workspace folders', async () => {
+    const first: vscode.WorkspaceFolder = { uri: Uri.file('/one'), name: 'one', index: 0 };
+    const second: vscode.WorkspaceFolder = { uri: Uri.file('/two'), name: 'two', index: 1 };
+    stubWorkspace.workspaceFolders = [first, second];
+    stubKbeSignals();
+    const mem = makeMemoryDeps({
+      '/one/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/one/scripts/base': '',
+      '/two/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/two/scripts/base': ''
+    });
+    const resolvedFolders: vscode.WorkspaceFolder[] = [];
+    try {
+      await syncPythonExtraPaths(makeContext(), {
+        exists: (): boolean => true,
+        listSubdirs: (): string[] => []
+      }, {
+        processConfigDeps: mem,
+        silent: true,
+        roots: new Set(['/one', '/two']),
+        resolvePythonVersion: folder => {
+          resolvedFolders.push(folder);
+          return folder === first ? '3.8.17' : '3.10.12';
+        }
+      });
+
+      expect(JSON.parse(mem.files.get('/one/pyrightconfig.json')!).pythonVersion).toBe('3.8.17');
+      expect(JSON.parse(mem.files.get('/two/pyrightconfig.json')!).pythonVersion).toBe('3.10.12');
+      expect(resolvedFolders).toEqual([first, second]);
+    } finally {
+      clearKbeSignals();
+      stubWorkspace.workspaceFolders = [];
+    }
+  });
 });
 
 // RUST-168:typings 开关(kbengine.python.stubExport 总闸)开启/关闭时的行为矩阵。
@@ -1135,7 +1289,7 @@ describe('RUST-168 typings 开关切换:接线撤复/记忆/诊断面', () => {
     await syncPythonExtraPaths(makeContext(), depsWith([LEGACY_STUB_FILE]));
 
     const updates = workspaceState.workspaceConfigurationUpdates;
-    expect(updates).toHaveLength(1);
+    expect(updates).toHaveLength(2);
     expect(updates[0].key).toBe(PYTHON_EXTRA_PATHS_SETTING);
     expect(updates[0].value).toEqual(rootVars);
     // 记忆键收敛成撤线后的管理段:下次再同步零写
@@ -1182,5 +1336,177 @@ describe('RUST-168 typings 开关切换:接线撤复/记忆/诊断面', () => {
       updates.find(update => update.key === PYTHON_DIAG_SEVERITY_OVERRIDES_SETTING)?.value
     ).toEqual({ reportMissingModuleSource: 'none' });
     stubWorkspace.workspaceFolders = [];
+  });
+});
+
+describe('Python diagnosticMode default and explicit setting protection', () => {
+  const folder: vscode.WorkspaceFolder = { uri: Uri.file('/ws'), name: 'ws', index: 0 };
+  const deps = { exists: (candidate: string) => candidate === '/ws/scripts', listSubdirs: (): string[] => [] };
+  const diagnosticWrites = () => workspaceState.workspaceConfigurationUpdates.filter(
+    update => update.key === PYTHON_DIAGNOSTIC_MODE_SETTING
+  );
+
+  beforeEach(() => {
+    messages.info.length = 0;
+    messages.warning.length = 0;
+    messages.error.length = 0;
+    windowState.reset();
+    workspaceState.reset();
+    memento.clear();
+    stubWorkspace.workspaceFolders = [folder];
+  });
+
+  afterEach(() => {
+    workspaceState.reset();
+    memento.clear();
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('treats extension defaults and language defaults as unset', () => {
+    expect(hasExplicitPythonDiagnosticMode(undefined)).toBe(false);
+    expect(hasExplicitPythonDiagnosticMode({
+      defaultValue: 'openFilesOnly',
+      defaultLanguageValue: 'openFilesOnly'
+    })).toBe(false);
+  });
+
+  it.each([
+    'globalValue',
+    'workspaceValue',
+    'workspaceFolderValue',
+    'globalLanguageValue',
+    'workspaceLanguageValue',
+    'workspaceFolderLanguageValue'
+  ] as const)('recognizes an explicit %s, including null, as user ownership', key => {
+    expect(hasExplicitPythonDiagnosticMode({ [key]: 'workspace' })).toBe(true);
+    expect(hasExplicitPythonDiagnosticMode({ [key]: null })).toBe(true);
+  });
+
+  it('writes openFilesOnly once even when Pylance already reports that as its package default', async () => {
+    defaultConfigurationOverrides.set('python', { 'analysis.diagnosticMode': 'openFilesOnly' });
+    const context = makeContext();
+
+    await syncPythonExtraPaths(context, deps);
+
+    expect(diagnosticWrites()).toEqual([{
+      key: PYTHON_DIAGNOSTIC_MODE_SETTING,
+      value: 'openFilesOnly',
+      scope: vscode.ConfigurationTarget.WorkspaceFolder,
+      folder
+    }]);
+    expect(stubWorkspace.getConfiguration('python', folder).inspect('analysis.diagnosticMode'))
+      .toMatchObject({ defaultValue: 'openFilesOnly', workspaceFolderValue: 'openFilesOnly' });
+    expect(messages.info.some(message => message.includes('diagnosticMode=openFilesOnly'))).toBe(true);
+    expect(messages.info.some(message => message.includes('extraPaths'))).toBe(true);
+
+    workspaceState.workspaceConfigurationUpdates.length = 0;
+    messages.info.length = 0;
+    await syncPythonExtraPaths(context, deps);
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(0);
+    expect(messages.info).toHaveLength(0);
+  });
+
+  it.each(['global', 'workspace', 'workspaceFolder'] as const)(
+    'preserves an explicit %s workspace mode without writing the default', async layer => {
+      const explicit = { 'analysis.diagnosticMode': 'workspace' };
+      if (layer === 'global') {
+        globalConfigurationOverrides.set('python', explicit);
+      } else if (layer === 'workspace') {
+        workspaceConfigurationOverrides.set('python', explicit);
+      } else {
+        folderConfigurationOverrides.set('python||/ws', explicit);
+      }
+
+      await syncPythonExtraPaths(makeContext(), deps);
+
+      expect(diagnosticWrites()).toHaveLength(0);
+      expect(stubWorkspace.getConfiguration('python', folder).get('analysis.diagnosticMode'))
+        .toBe('workspace');
+    }
+  );
+
+  it.each(['global', 'workspace', 'folder'] as const)(
+    'preserves an explicit [python] setting at the %s layer', async layer => {
+      const explicit = { 'analysis.diagnosticMode': 'workspace' };
+      const key = layer === 'folder' ? 'python|python|/ws' : 'python|python|';
+      languageConfigurationOverrides[layer].set(key, explicit);
+      const languageScope = { uri: folder.uri, languageId: 'python' };
+
+      await syncPythonExtraPaths(makeContext(), deps);
+
+      expect(diagnosticWrites()).toHaveLength(0);
+      expect(stubWorkspace.getConfiguration('python', languageScope).get('analysis.diagnosticMode'))
+        .toBe('workspace');
+    }
+  );
+
+  it('writes a workspace-folder value when only the [python] package default exists', async () => {
+    defaultLanguageConfigurationOverrides.set('python|python|', { 'analysis.diagnosticMode': 'openFilesOnly' });
+
+    await syncPythonExtraPaths(makeContext(), deps);
+
+    expect(diagnosticWrites()).toHaveLength(1);
+    expect(diagnosticWrites()[0].scope).toBe(vscode.ConfigurationTarget.WorkspaceFolder);
+  });
+
+  it('preserves an explicitly null user value instead of treating it as missing', async () => {
+    globalConfigurationOverrides.set('python', { 'analysis.diagnosticMode': null });
+
+    await syncPythonExtraPaths(makeContext(), deps);
+
+    expect(diagnosticWrites()).toHaveLength(0);
+    expect(stubWorkspace.getConfiguration('python', folder).get('analysis.diagnosticMode')).toBeNull();
+  });
+
+  it('does not alter an ordinary Python workspace during silent activation', async () => {
+    const previousFindFiles = stubWorkspace.findFiles;
+    stubWorkspace.findFiles = async () => [];
+    try {
+      await syncPythonExtraPaths(makeContext(), deps, { silent: true });
+
+      expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(0);
+      expect(messages.info).toHaveLength(0);
+    } finally {
+      stubWorkspace.findFiles = previousFindFiles;
+    }
+  });
+
+  it('does not write diagnosticMode when no usable Python root exists', async () => {
+    defaultConfigurationOverrides.set('python', { 'analysis.diagnosticMode': 'openFilesOnly' });
+
+    await syncPythonExtraPaths(makeContext(), { exists: () => false, listSubdirs: () => [] });
+
+    expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(0);
+    expect(messages.info).toHaveLength(0);
+  });
+
+  it('keeps diagnosticMode independent of the stub export switch', async () => {
+    configurationOverrides.set('kbengine', { 'python.stubExport': false });
+
+    await syncPythonExtraPaths(makeContext(), deps);
+
+    expect(diagnosticWrites()).toHaveLength(1);
+    expect(diagnosticWrites()[0].value).toBe(PYTHON_DIAGNOSTIC_MODE_DEFAULT);
+    expect(workspaceState.workspaceConfigurationUpdates.some(
+      update => update.key === PYTHON_STUB_PATH_SETTING
+    )).toBe(false);
+  });
+
+  it('isolates explicit choices and writes between workspace folders', async () => {
+    const first: vscode.WorkspaceFolder = { uri: Uri.file('/one'), name: 'one', index: 0 };
+    const second: vscode.WorkspaceFolder = { uri: Uri.file('/two'), name: 'two', index: 1 };
+    stubWorkspace.workspaceFolders = [first, second];
+    folderConfigurationOverrides.set('python||/one', { 'analysis.diagnosticMode': 'workspace' });
+    defaultConfigurationOverrides.set('python', { 'analysis.diagnosticMode': 'openFilesOnly' });
+
+    await syncPythonExtraPaths(makeContext(), {
+      exists: candidate => candidate.endsWith('/scripts'),
+      listSubdirs: () => []
+    }, { roots: new Set(['/one', '/two']) });
+
+    expect(diagnosticWrites()).toHaveLength(1);
+    expect(diagnosticWrites()[0].folder).toBe(second);
+    expect(stubWorkspace.getConfiguration('python', first).get('analysis.diagnosticMode')).toBe('workspace');
+    expect(stubWorkspace.getConfiguration('python', second).get('analysis.diagnosticMode')).toBe('openFilesOnly');
   });
 });

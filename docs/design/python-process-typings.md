@@ -32,6 +32,13 @@ followed by `stubs/shared`, its script directory and common dependencies. Genera
 also receive environments: imports inside their `entity_types.pyi` must resolve
 to the same KBEngine class identities as consuming scripts.
 
+The generated `pythonVersion` is scoped to the current folder: real engine
+server-binary evidence wins, then a valid project target setting, then the
+explicit `3.7.3` fallback. Edited values, including null, stay user-owned;
+extension-owned values track the engine baseline. An unowned existing config is
+not read or written during automatic sync. Aligned values do not trigger a
+rewrite solely to normalize JSONC formatting.
+
 The global stubPath is `stubs/_shared`, deliberately separate from both the old
 mixed package and the process packages. A global KBEngine package has priority
 over all execution-environment extraPaths and would defeat isolation. Existing

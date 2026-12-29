@@ -23,6 +23,7 @@ import {
   type ConfigValueFinding,
 } from './backend/configValueValidation';
 import { l10nText } from './nlsRuntime';
+import { isExcludedScanPath, isManagedDirSourceDocument } from './indexWatcherScope';
 
 /** Independent diagnostic collection name (reconciled by the extension.test registration face) */
 export const CONFIG_VALUE_DIAGNOSTIC_COLLECTION = 'kbengine-config-value';
@@ -87,7 +88,7 @@ export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): vo
   };
 
   const isTarget = (document: vscode.TextDocument): boolean =>
-    TARGET_BASENAMES.has(path.basename(document.uri.fsPath));
+    !isManagedDirSourceDocument(document) && TARGET_BASENAMES.has(path.basename(document.uri.fsPath));
 
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument((document) => {
@@ -104,7 +105,8 @@ export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): vo
 
   const watcher = vscode.workspace.createFileSystemWatcher('**/kbengine.xml');
   context.subscriptions.push(watcher);
-  const onChange = (): void => {
+  const onChange = (uri?: vscode.Uri): void => {
+    if (uri && isExcludedScanPath(uri.fsPath)) return;
     // kbengine.xml changed externally: the resolve cache is invalidated by serverConfigMerge's own listener,
     // recompute one tick later here (invalidate-then-recompute order guaranteed by the event order)
     scanOnce();

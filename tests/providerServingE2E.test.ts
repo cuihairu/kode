@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { KodeCoreClient } from '../src/backend/kodeCoreClient';
 import { KodeCoreGate } from '../src/backend/kodeCoreGate';
@@ -219,7 +219,10 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     });
     const collection = new DiagnosticCollection();
     serveRustDiagnosticsFace(broken, collection, featureConfig);
-    await new Promise(resolve => setTimeout(resolve, 250));
+    // Cold binary startup can exceed a fixed delay under the full-suite load.
+    await vi.waitFor(() => {
+      expect(collection.get(broken.uri)).toHaveLength(1);
+    }, { timeout: 5_000, interval: 20 });
     const merged = collection.get(broken.uri);
     expect(merged).toHaveLength(1);
     expect(merged[0].message).toContain('未知的 KBEngine Flags 值: NOT_A_FLAG');

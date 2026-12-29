@@ -275,22 +275,35 @@ describe('GEN-DEF-2 可加载性自检', () => {
       { ...baseInput, propertyTemplate: 'fixedDict' as const },
       { ...baseInput, hasBase: false, hasCell: false, hasClient: true, propertyTemplate: 'simple' as const }
     ];
-    for (const input of inputs) {
-      for (const part of ['base', 'cell', 'client'] as const) {
-        const content = buildEntityPartPythonContent(input, part, '2026-01-01T00:00:00.000Z');
-        expect(
-          () =>
-            execFileSync(
-              'python3',
-              ['-c', "import sys; compile(sys.stdin.read(), '<gen>', 'exec')"],
-              // Windows:stdin 默认 locale 编码(cp936)读不动 UTF-8 中文注释,显式 utf-8
-              { input: content, stdio: ['pipe', 'ignore', 'pipe'], env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
-            ),
-          `${part} 段编译失败`
-        ).not.toThrow();
-      }
-    }
-  });
+    const scripts = inputs.flatMap(input =>
+      (['base', 'cell', 'client'] as const).map(part => ({
+        part,
+        source: buildEntityPartPythonContent(input, part, '2026-01-01T00:00:00.000Z')
+      }))
+    );
+    expect(
+      () =>
+        execFileSync(
+          'python3',
+          ['-c', [
+            'import json, sys',
+            'for item in json.load(sys.stdin):',
+            '    try:',
+            "        compile(item['source'], '<gen>', 'exec')",
+            '    except Exception as exc:',
+            "        raise RuntimeError('%s segment compilation failed: %s' % (item['part'], exc))"
+          ].join('\n')],
+          // Windows:stdin 默认 locale 编码(cp936)读不动 UTF-8 中文注释,显式 utf-8
+          {
+            input: JSON.stringify(scripts),
+            stdio: ['pipe', 'ignore', 'pipe'],
+            env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+            timeout: 15_000
+          }
+        ),
+      '生成脚本编译失败'
+    ).not.toThrow();
+  }, 20_000);
 
   it('结构面:每段恰好一个类定义,方法缩进一致', () => {
     for (const part of ['base', 'cell', 'client'] as const) {

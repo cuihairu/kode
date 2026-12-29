@@ -337,6 +337,12 @@ guiconsole 协议链（machined UDP 发现 + 直连各组件 TCP）：日志 tai
 | `kbengine.python.stubDir` | string | 空 | `.pyi` 存根目录,三级解析:设置 > 环境变量 `KBENGINE_STUB_DIR` > 默认约定 `.kbengine/stubs`。支持 `${workspaceFolder}`/`${env:NAME}` 等 VS Code 变量;相对路径按工作区根拼接,绝对路径原样使用 |
 | `kbengine.python.entityStubMethods` | boolean | `true` | `entity_types.pyi` 实体存根包含 def 方法面(Base/Cell/ClientMethods,默认开);关掉回落只含属性面 |
 
+**Pylance 版本、诊断范围与引擎内置模块** —— 用户在 KBEngine 开发环境中实测的最佳 Pylance 版本是 **2023.8.50**，离线安装包为 `ms-python.vscode-pylance-2023.8.50.vsix`。这是用户实测推荐；既有验收报告中的 Pylance 2026.4.1 仍作为当时的历史测试记录保留，不被篡改成新版本。详见[版本兼容说明](python-debugger-compatibility.md)。已识别的 KBEngine 工作区文件夹存在可用 Python 根时，现有 extraPaths 同步链还会在 WorkspaceFolder 级写入 `python.analysis.diagnosticMode: "openFilesOnly"`。Pylance 的包默认值不算用户选择；用户级、工作区级、工作区文件夹级及 `[python]` 语言级的明确设置均保留，包括用户主动选择的 `"workspace"` 与显式 `null`。设置已存在时重复同步零写入；普通 Python 工作区、没有可用 Python 根的文件夹不会被改写。此设置只把诊断工作范围收敛到打开的文件，不替代 `extraPaths`、`stubPath` 或导入解析配置。
+
+桩导出还包含根级 `Math.pyi`，对应 KBEngine 在引擎内注册的 `Math` 模块，并复用 `KBEngine` 的同一套 `Vector2`、`Vector3`、`Vector4` 类型。普通项目与进程项目都可解析 `import Math`、`from Math import Vector3`，同时不接管标准库小写 `math` 模块。已有用户文件仍遵守 copy-if-absent；Kode 的内置补全、悬停与转到定义也支持该模块。
+
+**生成的 Pyright Python 版本** —— 进程配置链创建或维护由本扩展生成的 `pyrightconfig.json` 时，会写入三段式 `pythonVersion`。版本解析限定于当前工作区文件夹：优先从当前引擎 `<引擎根>/bin/server`（通常是 `kbe/bin/server`）的服务二进制识别实际版本；无法取得可信版本时，读取有效的 `kbengine.debug.pythonTarget` 项目设置；仍无法确定时回退到 **`3.7.3`**。不会用开发机选中的 Python 解释器冒充引擎版本。缺失键会补齐，用户编辑过的 `pythonVersion`（包括 `null`）会保留；与上次本扩展生成基线相同的值可跟随引擎版本变化。用户自有的既有配置在自动同步时仍不读不写，确认后的手动接管也遵守同样的保护规则；值已一致的紧凑 JSONC 不会被重新排版或写入。debugpy 兼容检查仍保持独立的「显式设置优先、无法确定则未知」策略。本次修改不会给普通非进程 Python 工作区新增 `pyrightconfig.json`。
+
 ### 无标注函数 stub 推断(2026-11-03,pyrefly)
 
 | 配置项 | 类型 | 默认值 | 说明 |

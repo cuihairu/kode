@@ -97,6 +97,11 @@ export interface HotReloadModuleIdentityInput {
   readonly sourceVersion?: number;
 }
 
+// file:///C:/... and a native C:\... root have different display forms.
+// Compare drive paths consistently, preserving the canonical URI in the DTO.
+const matchPath = (input: string): string =>
+  canonicalizeScriptFilePath(input).replace(/^\/(?=[A-Z]:(?:\/|$))/, '');
+
 const toPosix = (value: string): string => value.replace(/\\/g, '/');
 
 /**
@@ -225,7 +230,7 @@ export function selectScriptRoot(
   // >1 hit: explicit priority adjudication (only a unique minimum rank wins;
   // otherwise the existing refusal)
   const ranked = priority
-    ? [...new Set(priority.map(canonicalizeScriptFilePath).filter(root => root.length > 0))]
+    ? [...new Set(priority.map(matchPath).filter(root => root.length > 0))]
     : [];
   if (ranked.length > 0) {
     const rankOf = (root: string): number => {
@@ -278,12 +283,13 @@ export function resolveHotReloadModuleIdentity(
   // be judged after dedup (otherwise one root would fabricate its own
   // ambiguous). Order-preserving dedup.
   const roots = [
-    ...(input.scriptRoots ?? []).map(canonicalizeScriptFilePath),
-    ...(input.scriptRoot !== undefined ? [canonicalizeScriptFilePath(input.scriptRoot)] : [])
+    ...(input.scriptRoots ?? []).map(matchPath),
+    ...(input.scriptRoot !== undefined ? [matchPath(input.scriptRoot)] : [])
   ]
     .filter(root => root.length > 0)
     .filter((root, index, self) => self.indexOf(root) === index);
-  const selection = selectScriptRoot(canonical, roots, input.rootPriority);
+  const file = matchPath(input.fileUri);
+  const selection = selectScriptRoot(file, roots, input.rootPriority);
   if (selection.kind === 'no-root') {
     return {
       ok: false,
@@ -312,7 +318,7 @@ export function resolveHotReloadModuleIdentity(
     };
   }
   const root = selection.root;
-  const dual = resolveModuleDualName(canonical, root, { allowRootLevelStem: input.allowRootLevelStem });
+  const dual = resolveModuleDualName(file, root, { allowRootLevelStem: input.allowRootLevelStem });
   if ('unsupported' in dual) {
     const code = REASON_TO_CODE[dual.reason];
     return {

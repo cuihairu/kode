@@ -18,6 +18,7 @@ import { clearRecentJumpLogs, getRecentJumpLogs, isJumpLogEnabled, setJumpLogEna
 import { clearRecentHoverTimeouts, getRecentHoverTimeouts } from './hoverBudget';
 import { setAnnotationSourceLogEnabled } from './backend/annotationSourceLog';
 import { activateInfrastructure } from './activate/infrastructure';
+import { isManagedDirSourceDocument } from './indexWatcherScope';
 import { FingerprintStats } from './backend/hotReloadFingerprintStats';
 import { LocalizedTextRuntime } from './backend/localizedTextRuntime';
 
@@ -435,6 +436,10 @@ export function activate(context: vscode.ExtensionContext) {
   // PR2 snapshot hookup: document open/change feeds documentStore first (memory-first, snapshot and buffer share a version);
   // closing a document releases the snapshot (no memory leak). Stale disk content has no path into the snapshot.
   context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
+    if (isManagedDirSourceDocument(document)) {
+      teardownDocumentState(document);
+      return;
+    }
     updateDocumentSnapshot(document);
     // E-1: the corpus mirror leg is independent of the diagnostics switch (does not take validateDocument's early return)
     shadowMirrorCorpusDocument(document);
@@ -535,6 +540,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(closeWatcher);
   // publish on open (immediate channel: open/activate/after-root-add share one entry, three isomorphic call sites, no scattered copies)
   const runOpenDocumentDiagnostics = (document: vscode.TextDocument): void => {
+    if (isManagedDirSourceDocument(document)) return;
     if (isDefDocument(document)) {
       scheduleDefDiagnostics(document, 'immediate');
       scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
@@ -586,6 +592,10 @@ export function activate(context: vscode.ExtensionContext) {
       for (const document of vscode.workspace.textDocuments) {
         const fsPath = document.uri.scheme === 'file' ? document.uri.fsPath : '';
         if (fsPath === rootPath || fsPath.startsWith(rootPath + path.sep)) {
+          if (isManagedDirSourceDocument(document)) {
+            teardownDocumentState(document);
+            continue;
+          }
           shadowMirrorCorpusDocument(document);
           runOpenDocumentDiagnostics(document);
         }
@@ -594,6 +604,10 @@ export function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(rootRemovalWatcher);
   const watcher = vscode.workspace.onDidChangeTextDocument(event => {
+    if (isManagedDirSourceDocument(event.document)) {
+      teardownDocumentState(event.document);
+      return;
+    }
     updateDocumentSnapshot(event.document);
     shadowMirrorCorpusDocument(event.document);
     // IDE-HOV-011: unsaved return-annotation changes enter that file's bucket keyed by document version.
@@ -749,6 +763,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(watcher);
   // IDE-HOV-012: save only replaces that file's annotation bucket (swap buckets from document text purely in memory, no re-reading other files)
   const annotationSaveWatcher = vscode.workspace.onDidSaveTextDocument(document => {
+    if (isManagedDirSourceDocument(document)) return;
     if (isPythonDocument(document)) {
       applySavedFileAnnotations(
         getWorkspaceRootForDocument(document),
@@ -790,6 +805,10 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(openWatcher);
 
   vscode.workspace.textDocuments.forEach(document => {
+    if (isManagedDirSourceDocument(document)) {
+      teardownDocumentState(document);
+      return;
+    }
     shadowMirrorCorpusDocument(document);
     runOpenDocumentDiagnostics(document);
   });

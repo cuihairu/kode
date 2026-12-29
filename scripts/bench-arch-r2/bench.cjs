@@ -18,6 +18,37 @@ exports.run = async () => {
         const anchor = doc.getText().indexOf('self.regTime');
         const p = doc.positionAt(anchor + 6);
         editor.selection = new vscode.Selection(p, p);
+        if (process.env.KODE_BENCH_REFERENCES) {
+            const measure = async (symbol, stage, target = doc) => {
+                const offset = target.getText().indexOf(symbol);
+                if (offset < 0) throw Error('Missing anchor ' + symbol);
+                const pos = target.positionAt(offset + (symbol.startsWith('class ') ? 7 : symbol.lastIndexOf('.') + 2));
+                const start = Date.now();
+                const refs = await vscode.commands.executeCommand('vscode.executeReferenceProvider', target.uri, pos);
+                const paths = (refs || []).map(r => [path.relative(root, r.uri.fsPath), r.range.start.line, r.range.start.character]).sort();
+                const hash = require('crypto').createHash('sha256').update(JSON.stringify(paths)).digest('hex').slice(0, 12);
+                log({ symbol, stage, ms: Date.now() - start, count: paths.length, hash });
+            };
+            const property = 'self.regTime';
+            await measure(property, 'startup');
+            await sleep(9000);
+            const def = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root, 'scripts/entity_defs/Avatar.def')));
+            const iface = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root, 'scripts/entity_defs/interfaces/Cultivation.def')));
+            for (const [symbol, target] of [['class Avatar', doc], [property, doc], ['self.client.onRealmUp', doc], ['<regTime>', def], ['<reqPractice>', iface], ['<onRealmUp>', iface]]) {
+                for (let i = 0; i < 4; i++) await measure(symbol, i ? 'repeat' : 'first', target);
+            }
+            const anchorLine = doc.positionAt(doc.getText().indexOf(property)).line;
+            const indent = doc.lineAt(anchorLine).text.match(/^\s*/)[0];
+            await editor.edit(e => e.insert(new vscode.Position(anchorLine, 0), indent + 'stamp = self.regTime\n'));
+            await measure('<regTime>', 'unsaved', def);
+            await measure(property, 'unsaved');
+            await doc.save();
+            await measure('<regTime>', 'save', def);
+            await measure(property, 'save');
+            await sleep(1500);
+            await measure(property, 'settled');
+            return;
+        }
         const debug = async (stage) => {
             const started = Date.now();
             fs.writeFileSync(path.join(dir, 'request'), String(started));

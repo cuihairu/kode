@@ -28,7 +28,11 @@ import { logIndexFileChangeMeta } from '../backend/fileChangeMetaLog';
 import { createLinkedCancellationToken, HOVER_ASYNC_BUDGET_MS_DEFAULT, raceWithBudget } from '../hoverBudget';
 import { readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from '../pythonStubExport';
 import { IndexTaskPriority } from '../backend/indexScheduler';
-import { isExcludedScanPath, watcherPatternSignature } from '../indexWatcherScope';
+import {
+  createWatcherPathFilter,
+  isManagedDirSourceDocument,
+  watcherPatternSignature
+} from '../indexWatcherScope';
 import type { OperationStatus } from '../languageServiceMetrics';
 import { startLanguageServiceOperation } from '../languageServiceMetrics';
 import {
@@ -486,7 +490,8 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     // pythonClassIndex.onDocumentChanged, zero reindexing); save signals
     // also go through the merger (format-on-save multi-streaks and save+watcher double reports coalesce to one).
     vscode.workspace.onDidSaveTextDocument(document => {
-      if (document.languageId === 'python' || document.fileName.toLowerCase().endsWith('.py')) {
+      if (!isManagedDirSourceDocument(document)
+        && (document.languageId === 'python' || document.fileName.toLowerCase().endsWith('.py'))) {
         indexEventCoalescer.push(document.fileName);
       }
     }),
@@ -519,10 +524,11 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     pythonIndexWatchers = [];
     for (const pattern of patterns) {
       const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+      const isExcluded = createWatcherPathFilter(pattern);
       pythonIndexWatchers.push(watcher,
-        watcher.onDidCreate(uri => { if (!isExcludedScanPath(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'create'); }),
-        watcher.onDidChange(uri => { if (!isExcludedScanPath(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'change'); }),
-        watcher.onDidDelete(uri => { if (!isExcludedScanPath(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'delete'); }));
+        watcher.onDidCreate(uri => { if (!isExcluded(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'create'); }),
+        watcher.onDidChange(uri => { if (!isExcluded(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'change'); }),
+        watcher.onDidDelete(uri => { if (!isExcluded(uri.fsPath)) pythonIndexFileEvents.emit(uri.fsPath, 'delete'); }));
     }
   };
   watchPythonIndex();

@@ -3,6 +3,44 @@ import * as path from 'path';
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 import * as vscode from 'vscode';
 import { PYTHON_PROCESSES, processStubRoot } from './backend/pythonProcess';
+import {
+  detectEnginePythonTarget,
+  normalizeVersionText,
+  PYTHON_TARGET_SETTING,
+  type PythonTargetDeps
+} from './backend/pythonTarget';
+
+export const DEFAULT_PYRIGHT_PYTHON_VERSION = '3.7.3';
+
+export interface PyrightPythonVersion {
+  version: string;
+  source: 'engine-binary' | 'project-setting' | 'default';
+  detail: string;
+}
+
+/** Pyright generation has an explicit default, unlike the fail-closed debugpy
+ * compatibility policy. A real engine version wins over a project setting; the
+ * development machine's selected interpreter is never used as a substitute. */
+export function resolvePyrightPythonVersion(deps: PythonTargetDeps): PyrightPythonVersion {
+  const detected = detectEnginePythonTarget(deps);
+  if (detected.version !== null) {
+    return { version: detected.version, source: 'engine-binary', detail: detected.detail };
+  }
+  const setting = deps.configValue()?.trim();
+  const configured = setting ? normalizeVersionText(setting) : null;
+  if (configured !== null) {
+    return {
+      version: configured,
+      source: 'project-setting',
+      detail: `引擎 Python 版本未探测到,采用 ${PYTHON_TARGET_SETTING}=${configured}`
+    };
+  }
+  return {
+    version: DEFAULT_PYRIGHT_PYTHON_VERSION,
+    source: 'default',
+    detail: `引擎 Python 版本未探测到且无有效项目设置,使用默认 ${DEFAULT_PYRIGHT_PYTHON_VERSION}`
+  };
+}
 
 export interface ProcessConfigDeps {
   exists: (file: string) => boolean;
@@ -116,12 +154,19 @@ interface ManagedProcessConfig {
   environments: ProcessEnvironment[];
   stubPath: string;
   extraPaths?: unknown;
+  pythonVersion?: string;
 }
 
 export interface ProcessConfigSyncOptions {
   /** Manual command-panel rerun (kbengine.python.syncExtraPaths): the only
    * takeover path for an existing pyrightconfig.json; must confirm first. */
   manual?: boolean;
+  /** A three-segment engine Python version obtained by the caller. Invalid or
+   * absent values use the resolver below, then DEFAULT_PYRIGHT_PYTHON_VERSION. */
+  pythonVersion?: string;
+  /** Lazily resolve the engine version only when the generated pythonVersion
+   * is missing or still extension-owned. User-owned versions do no binary IO. */
+  resolvePythonVersion?: () => string | null;
 }
 
 /** Preserve JSONC comments and user keys. Only update entries equal to the last
@@ -162,7 +207,7 @@ export async function syncProcessPythonConfiguration(
         if (previous === undefined) { return; }
       } else {
         const choice = await vscode.window.showWarningMessage(
-          '检测到已存在的 pyrightconfig.json。要按 KBEngine 进程配置重写吗?自定义键会原样保留,executionEnvironments/stubPath/extraPaths 将并入托管段。',
+          '检测到已存在的 pyrightconfig.json。要按 KBEngine 进程配置重写吗?自定义键会原样保留,executionEnvironments/stubPath/extraPaths 将并入托管段;缺少或由 Kode 管理的 pythonVersion 按引擎版本写入,用户已有 pythonVersion 保留。',
           { modal: true }, '重写');
         if (choice !== '重写') { return; }
       }
@@ -267,10 +312,39 @@ export async function syncProcessPythonConfiguration(
         ? path.resolve(workspaceRoot, item.root).replace(/\\/g, '/').split('/').length : 0;
       return depth(b) - depth(a);
     });
-    const edits: Array<[string, unknown]> = [
-      ['executionEnvironments', environments]
-    ];
-    if (userConfigPath === undefined) { edits.push(['stubPath', stubPath]); }
+    // Do not reserialize user-owned arrays merely because a sync ran. In
+    // particular compact JSONC stays byte-identical when its values are already
+    // aligned; otherwise an unchanged config can keep triggering file events.
+    const edits: Array<[string, unknown]> = [];
+    if (!same(config.executionEnvironments, environments)) {
+      edits.push(['executionEnvironments', environments]);
+    }
+    if (userConfigPath === undefined && config.stubPath !== stubPath) { edits.push(['stubPath', stubPath]); }
+    // Missing pythonVersion is initialized from the real engine, with 3.7.3 as
+    // the last-resort default. An edited value (including null) stays user-owned;
+    // a value exactly equal to our last managed baseline may follow the engine.
+    const configuredPythonVersion = config.pythonVersion;
+    const managedPythonVersion = typeof previous?.pythonVersion === 'string'
+      ? previous.pythonVersion : undefined;
+    const pythonVersionIsManaged = configuredPythonVersion === undefined ||
+      (managedPythonVersion !== undefined && configuredPythonVersion === managedPythonVersion);
+    let desiredPythonVersion: string | undefined;
+    if (pythonVersionIsManaged) {
+      let resolvedVersion: string | null | undefined;
+      const suppliedVersion = normalizeVersionText(options.pythonVersion ?? '');
+      if (suppliedVersion === null) {
+        try {
+          resolvedVersion = options.resolvePythonVersion?.();
+        } catch {
+          // Acquisition failure must not prevent a complete, usable config with
+          // the documented default. The production resolver itself also carries
+          // provenance when a caller wants to display it.
+          resolvedVersion = null;
+        }
+      }
+      desiredPythonVersion = suppliedVersion ?? normalizeVersionText(resolvedVersion ?? '') ?? DEFAULT_PYRIGHT_PYTHON_VERSION;
+      edits.push(['pythonVersion', desiredPythonVersion]);
+    }
     // User settings entries may repeat managed roots in ${workspaceFolder}
     // form; dedupe the same way the per-environment lists do so regen never
     // appends a second copy of scripts/stubs entries. A user-edited list is
@@ -282,7 +356,7 @@ export async function syncProcessPythonConfiguration(
     const extraPaths = userOwnedExtraPaths
       ? [...existingExtraPaths, ...managedExtraPaths.filter(p => !existingKeys.has(p))]
       : managedExtraPaths;
-    edits.push(['extraPaths', extraPaths]);
+    if (!same(config.extraPaths, extraPaths)) { edits.push(['extraPaths', extraPaths]); }
     if (config.reportMissingModuleSource === undefined) { edits.push(['reportMissingModuleSource', false]); }
     for (const [name, value] of edits) {
       source = applyEdits(source, modify(source, [name], value, { formattingOptions: { insertSpaces: true, tabSize: 2 } }));
@@ -300,15 +374,22 @@ export async function syncProcessPythonConfiguration(
         const names = [...new Set([...Object.keys(beforeKeys), ...Object.keys(afterKeys)])];
         const changed = names.filter(name => !same(beforeKeys[name], afterKeys[name]));
         await vscode.window.showInformationMessage(
-          `pyrightconfig.json 已按 KBEngine 进程配置重写;变更键: ${changed.length > 0 ? changed.join(', ') : '(无)'}`
+          `pyrightconfig.json 已按 KBEngine 进程配置重写;变更键: ${changed.length > 0 ? changed.join(', ') : '(无)'};已有 pythonVersion 保留,缺失值按引擎版本生成(默认 ${DEFAULT_PYRIGHT_PYTHON_VERSION})`
         );
       }
     }
-    await context.workspaceState?.update(key, { environments: desired,
+    const nextManagedConfig: ManagedProcessConfig = { environments: desired,
       stubPath: userConfigPath === undefined ? stubPath : previous?.stubPath ?? '',
       // A user-owned list keeps the ownership memory behind so the user-edited
       // detection above keeps seeing their entries on every resync.
-      extraPaths: userOwnedExtraPaths ? previous?.extraPaths : extraPaths } satisfies ManagedProcessConfig);
+      extraPaths: userOwnedExtraPaths ? previous?.extraPaths : extraPaths,
+      // Keep the last generated baseline, not an edited user value. This lets
+      // future engine changes update extension-owned versions while protecting
+      // explicit versions (including null) on every subsequent sync.
+      pythonVersion: desiredPythonVersion ?? previous?.pythonVersion };
+    if (!same(previous, nextManagedConfig)) {
+      await context.workspaceState?.update(key, nextManagedConfig);
+    }
   } catch (error) {
     await warn(`写入失败: ${String(error)}`);
   }

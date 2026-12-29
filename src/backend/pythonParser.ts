@@ -58,14 +58,22 @@ export function isPythonCodePosition(content: string, line: number, character: n
   return /\w/.test(raw[col] ?? '') && pythonCodeLines(content)[line]?.[col] === raw[col];
 }
 
+type PythonStatement = { text: string; line: number; endLine: number; indent: number };
+let lastStatements: { content: string; statements: PythonStatement[] } | undefined;
+
 /**
  * Join bracket/backslash continuations, retaining the first line's coordinates.
  * `text` is the masked text (comments/strings are all whitespace), `indent` is the
  * leading whitespace of the first line.
  * IDE-LINT-010 reuses it (block/indentation structure analysis for after-disposal lint).
  */
-export function pythonStatements(content: string): Array<{ text: string; line: number; endLine: number; indent: number }> {
-  const statements: Array<{ text: string; line: number; endLine: number; indent: number }> = [];
+export function pythonStatements(content: string): PythonStatement[] {
+  // F12, diagnostics and inlays often walk the same source in succession.
+  // Preserve caller ownership of the returned array and its records.
+  if (lastStatements?.content === content) {
+    return lastStatements.statements.map(statement => ({ ...statement }));
+  }
+  const statements: PythonStatement[] = [];
   let depth = 0;
   let pending = '';
   let start = 0;
@@ -86,6 +94,9 @@ export function pythonStatements(content: string): Array<{ text: string; line: n
       statements.push({ text: pending, line: start, endLine: line, indent });
       pending = '';
     }
+  }
+  if (content.length >= 512 && content.length <= 512 * 1024) {
+    lastStatements = { content, statements: statements.map(statement => ({ ...statement })) };
   }
   return statements;
 }

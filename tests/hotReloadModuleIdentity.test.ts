@@ -323,3 +323,15 @@ describe('RUST-423(HR-QA-011)生产形态路径矩阵:SSH/DevContainer fsPath �
     }
   });
 });
+
+it('Windows file URI 与原生脚本根按同一盘符匹配，保留 URI 展示形式', () => {
+  const input = {
+    fileUri: 'file:///c%3A/ws/scripts/entities/fight/FightAI.py',
+    scriptRoot: 'C:\\ws\\scripts',
+    scriptRoots: ['file:///C:/ws/scripts']
+  };
+  expect(resolveHotReloadModuleIdentity(input)).toMatchObject({
+    ok: true, identity: { fileUri: '/C:/ws/scripts/entities/fight/FightAI.py', requestModule: 'fight.FightAI' }
+  });
+  expect(resolveHotReloadModuleIdentity({ ...input, scriptRoots: [], scriptRoot: 'D:\\ws\\scripts' }).ok).toBe(false);
+});

@@ -20,6 +20,14 @@ import { getPythonReceiverCallAtPosition, type PythonReceiverCall, getPythonSelf
 import { engineApiAdapter } from '../backend/engineApiAdapter';
 import { entityCreateCallAtPosition, findEntityCreateCallSites, resolveEntityCreateTargets } from '../backend/entityCreateCallSites';
 import { buildKbeStubDocument, buildKbeStubUriString, getKbeAliases, getKbeFromImportedSymbols, getPythonClassBaseAtPosition, resolveKbeAccessAtPosition } from '../kbeModuleIndex';
+import {
+  buildMathStubDocument,
+  buildMathStubUriString,
+  getMathAliases,
+  getMathSymbol,
+  resolveMathAccessAtPosition,
+  resolveMathImportedSymbolAtPosition
+} from '../mathModuleIndex';
 import { pythonProcessFromPath } from '../backend/pythonProcess';
 import { GlobalDataDictIndex, getDataDictAccessInCodeContext, getKbeDataDictAccessAtPosition, isKeyInsideLineComment, queryDataDictSitesForAccessMarked, resolveScopeRoot, type KbeDataDictSite } from '../globalDataIndex';
 import { withInteractiveScanBudget, createLinkedCancellationToken, INTERACTIVE_INDEX_WAIT_MS } from '../hoverBudget';
@@ -742,6 +750,29 @@ bootTrace('entry');
       `F12 ${document.fileName}:${position.line + 1}:${position.character + 1} ` +
         `行="${line.text.trim().slice(0, 160)}"`
     );
+
+    // Built-in Math module navigation. Imported bare names decline to Pylance if any local shadow is possible.
+    const sourceText = document.getText();
+    const mathAccess = resolveMathAccessAtPosition(
+      line.text,
+      position.character,
+      getMathAliases(sourceText)
+    );
+    const importedMathAccess = mathAccess
+      ? null
+      : resolveMathImportedSymbolAtPosition(sourceText, line.text, position.character);
+    const mathSymbol = mathAccess?.symbol ?? importedMathAccess?.symbol;
+    if (mathSymbol && getMathSymbol(mathSymbol)) {
+      const stub = buildMathStubDocument();
+      jumpLog('info', () => `前置命中 kbe-stub:Math.${mathSymbol} → 内置桩`);
+      return {
+        location: new vscode.Location(
+          vscode.Uri.parse(buildMathStubUriString()),
+          new vscode.Position(stub.symbolLines[mathSymbol], 0)
+        ),
+        layers: [{ layer: 'kbe-stub', query: `Math.${mathSymbol}`, status: 'hit', detail: 'built-in Math module stub' }]
+      };
+    }
 
     // kbe/KBEngine module symbols (batch 108): once the alias is documented in the doc and the position lands on a
     // module symbol, jump to the corresponding declaration line of the built-in stub document. When not imported or a non-module

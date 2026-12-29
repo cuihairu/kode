@@ -7,9 +7,10 @@ Verified 2026-11-11. For an embedded **CPython 3.7.3** engine, pin the target pa
 | Engine-side package | debugpy **1.7.0** | [PyPI metadata](https://pypi.org/project/debugpy/1.7.0/) supports Python >=3.7. |
 | Python Debugger extension | ms-python.debugpy **2024.0.0** | [Manifest](https://github.com/microsoft/vscode-python-debugger/blob/v2024.0.0/package.json) requires VS Code ^1.78.0. |
 | Python extension | ms-python.python **2024.0.1** | Project-selected reproduction baseline, **not** an asserted last supported release; [manifest](https://github.com/microsoft/vscode-python/blob/v2024.0.1/package.json) requires VS Code ^1.82.0. |
+| Pylance | **2023.8.50** (`ms-python.vscode-pylance-2023.8.50.vsix`) | Best version reported by the user's real-world testing for KBEngine development. This is user-reported practical evidence, not a new Microsoft compatibility guarantee and not a debugging-adapter pin. |
 | VS Code host | >=1.82.0; record the exact tested build | Satisfies these manifests and Kode's host requirement; future builds are not automatically validated. |
 
-The Python extension and debugger are independent. [Microsoft's historical README](https://github.com/microsoft/vscode-python-debugger/blob/v2024.0.0/README.md#purpose) explains that an older debugger can be retained separately. Pylance is an analyzer, not the debugging adapter; no unverified mandatory Pylance pin is invented here.
+The Python extension and debugger are independent. [Microsoft's historical README](https://github.com/microsoft/vscode-python-debugger/blob/v2024.0.0/README.md#purpose) explains that an older debugger can be retained separately. Pylance is an analyzer, not the debugging adapter. The user's KBEngine-specific practical preference is **2023.8.50**, supplied as `ms-python.vscode-pylance-2023.8.50.vsix`; this is distinct from the debugpy compatibility pin above. Install that VSIX explicitly and disable automatic updates in the dedicated profile if you want to retain this user-tested version. No Microsoft guarantee is claimed, and Kode does not silently downgrade another project's analyzer.
 
 ## Install and retain the extension versions
 
@@ -19,6 +20,12 @@ Use a dedicated VS Code Profile. Install Python first and the fixed debugger las
 code --profile KBEngine-Py37 --install-extension ms-python.python@2024.0.1 --force
 code --profile KBEngine-Py37 --install-extension ms-python.debugpy@2024.0.0 --force
 code --profile KBEngine-Py37 --list-extensions --show-versions
+```
+
+To retain the user-tested analyzer as well, install the retained VSIX in the same dedicated profile, substituting its real local path:
+
+```sh
+code --profile KBEngine-Py37 --install-extension /path/to/ms-python.vscode-pylance-2023.8.50.vsix --force
 ```
 
 Disable Auto Update for these extensions. On older VS Code versions, use `"extensions.autoUpdate": false` in the dedicated Profile's **user settings**. Workspace extension recommendations contain IDs and do not pin versions. Recheck the effective versions on Remote SSH/container extension hosts and after Settings Sync or manual updates. For offline installation, retain the correct platform VSIX, manifest version and SHA-256. See [official extension management](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#install-an-extension).

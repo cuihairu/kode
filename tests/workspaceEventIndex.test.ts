@@ -84,15 +84,17 @@ it('事件首扫限制并发并在索引取消后停止启动读取', async () =
   vscode.workspace.fs.readFile = read;
   const index = new WorkspaceIndex();
   try {
+    // Eight scan workers share the host pool's six active slots.
     const pending = index.allEventCalls();
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(8));
-    expect(peak).toBe(8);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(6));
+    expect(peak).toBe(6);
     index.dispose();
     release();
     await pending;
-    expect(read).toHaveBeenCalledTimes(8);
+    expect(read).toHaveBeenCalledTimes(6);
   } finally {
     index.dispose();
+    release(); // Never strand the shared pool if the assertion fails.
     vscode.workspace.findFiles = originalFind;
     vscode.workspace.fs.readFile = originalRead;
   }
@@ -115,7 +117,7 @@ it('事件首扫在并发上限下处理所有文件', async () => {
   const index = new WorkspaceIndex();
   try {
     expect(await index.allEventCalls()).toHaveLength(files.length);
-    expect(peak).toBeLessThanOrEqual(8);
+    expect(peak).toBeLessThanOrEqual(6);
   } finally {
     index.dispose();
     vscode.workspace.findFiles = originalFind;

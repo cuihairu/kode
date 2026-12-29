@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -50,7 +51,7 @@ suite('RUST-131-W 生产文件事件 E2E(真实 kode-server + 真实磁盘)', ()
       binaryPath,
       initializeParams: {
         processId: process.pid,
-        rootUri: `file://${root}`,
+        rootUri: pathToFileURL(root).href,
         capabilities: {},
       },
       onStderr: () => undefined,
@@ -72,7 +73,7 @@ suite('RUST-131-W 生产文件事件 E2E(真实 kode-server + 真实磁盘)', ()
     writeFileSync(file, DEF);
     const client = makeClient(root);
     await client.start();
-    const uri = `file://${file}`;
+    const uri = pathToFileURL(file).href;
 
     client.notify('textDocument/didOpen', {
       textDocument: { uri, languageId: 'plaintext', version: 1, text: DEF },
@@ -103,8 +104,8 @@ suite('RUST-131-W 生产文件事件 E2E(真实 kode-server + 真实磁盘)', ()
     writeFileSync(oldFile, DEF);
     const client = makeClient(root);
     await client.start();
-    const oldUri = `file://${oldFile}`;
-    const newUri = `file://${newFile}`;
+    const oldUri = pathToFileURL(oldFile).href;
+    const newUri = pathToFileURL(newFile).href;
 
     client.notify('textDocument/didOpen', {
       textDocument: { uri: oldUri, languageId: 'plaintext', version: 1, text: DEF },

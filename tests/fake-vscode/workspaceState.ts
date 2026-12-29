@@ -31,17 +31,88 @@ export const memoryFileSystem = {
 // 工作区级的兜底(作用域优先级:工作区 > 用户)。没有这层,一键开关写错作用域
 // 也会在同一个表里「看起来生效」,生效值核对咬不出来。
 export const globalConfigurationOverrides = new Map<string, Record<string, unknown>>();
+export const workspaceConfigurationOverrides = new Map<string, Record<string, unknown>>();
+export const folderConfigurationOverrides = new Map<string, Record<string, unknown>>();
+export const defaultConfigurationOverrides = new Map<string, Record<string, unknown>>();
+export const defaultLanguageConfigurationOverrides = new Map<string, Record<string, unknown>>();
+export const languageConfigurationOverrides = {
+  global: new Map<string, Record<string, unknown>>(),
+  workspace: new Map<string, Record<string, unknown>>(),
+  folder: new Map<string, Record<string, unknown>>()
+};
 
-// 按配置段覆写 getConfiguration 返回值(如 hover.showValueDocs=false);
-// 未覆写的键回落到实现提供的默认值。clear() 连用户级表一并清——测试的
-// 「清配置」语义是回到零配置,只清一张会跨用例漏作用域。
+// Legacy seeds in configurationOverrides represent workspace settings. Keep
+// them available to existing tests while WorkspaceFolder writes and explicit
+// folder/language fixtures retain their actual VS Code setting layers.
 class ConfigurationOverrideMap extends Map<string, Record<string, unknown>> {
   clear(): void {
     super.clear();
     globalConfigurationOverrides.clear();
+    workspaceConfigurationOverrides.clear();
+    folderConfigurationOverrides.clear();
+    defaultConfigurationOverrides.clear();
+    defaultLanguageConfigurationOverrides.clear();
+    languageConfigurationOverrides.global.clear();
+    languageConfigurationOverrides.workspace.clear();
+    languageConfigurationOverrides.folder.clear();
   }
 }
 export const configurationOverrides = new ConfigurationOverrideMap();
+
+function configScope(scope: unknown): { folderPath: string; languageId?: string } {
+  const record = scope as { fsPath?: string; uri?: { fsPath?: string }; languageId?: string } | undefined;
+  const uri = record?.uri ?? (record?.fsPath !== undefined ? record : undefined);
+  return {
+    folderPath: uri?.fsPath?.replace(/\\/g, '/').replace(/\/$/, '') ?? '',
+    languageId: record?.languageId
+  };
+}
+
+function scopedConfigKey(section: string, scope: { folderPath: string; languageId?: string }): string {
+  return `${section}|${scope.languageId ?? ''}|${scope.folderPath}`;
+}
+
+function readConfigValue(table: Record<string, unknown> | undefined, key: string): unknown {
+  if (!table) {
+    return undefined;
+  }
+  if (key in table) {
+    return table[key];
+  }
+  let node: unknown = table;
+  for (const part of key.split('.')) {
+    if (typeof node !== 'object' || node === null || Array.isArray(node)) {
+      return undefined;
+    }
+    node = (node as Record<string, unknown>)[part];
+  }
+  return node;
+}
+
+function writeConfigValue(
+  store: Map<string, Record<string, unknown>>,
+  storeKey: string,
+  key: string,
+  value: unknown
+): void {
+  const parts = key.split('.');
+  const base = store.get(storeKey) ?? {};
+  let node = base;
+  for (const part of parts.slice(0, -1)) {
+    const next = node[part];
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) {
+      node[part] = {};
+    }
+    node = node[part] as Record<string, unknown>;
+  }
+  const leaf = parts[parts.length - 1];
+  if (value === undefined) {
+    delete node[leaf];
+  } else {
+    node[leaf] = value;
+  }
+  store.set(storeKey, base);
+}
 
 // entityMapping 的 watchPythonFiles 需要可观察的 watcher:记录回调并允许
 // 测试主动 fire。
@@ -148,69 +219,106 @@ export const workspace = {
   textDocuments: [] as unknown[],
   fs,
   findFiles: async () => [] as Uri[],
-  getConfiguration: (section?: string, scope?: unknown) => ({
-    get: <T>(key: string, defaultValue: T): T => {
-      // 作用域优先级:工作区级 > 用户级(Global) > 实现默认值。
-      // 查找平铺优先(测试种子形态),命中不了再按 . 逐段走嵌套
-      // (本文件 update 写回即嵌套形态;真 VS Code 里 kbengine.mcp.enabled
-      // 就是 section 下的嵌套树,一键开关写回后 get 必须读得到)。
-      const resolveValue = (table: Record<string, unknown> | undefined, k: string): unknown => {
-        if (!table) {
-          return undefined;
-        }
-        if (k in table) {
-          return table[k];
-        }
-        let node: unknown = table;
-        for (const part of k.split('.')) {
-          if (typeof node !== 'object' || node === null || Array.isArray(node)) {
-            return undefined;
-          }
-          node = (node as Record<string, unknown>)[part];
-        }
-        return node;
+  getConfiguration: (section?: string, scope?: unknown) => {
+    const resolvedScope = configScope(scope);
+    const sectionName = section ?? '';
+    const languageScope = resolvedScope.languageId
+      ? { folderPath: '', languageId: resolvedScope.languageId }
+      : undefined;
+    const readLayers = (key: string) => {
+      const languageKey = languageScope ? scopedConfigKey(sectionName, languageScope) : '';
+      const folderLanguageKey = resolvedScope.languageId ? scopedConfigKey(sectionName, resolvedScope) : '';
+      const folderKey = scopedConfigKey(sectionName, { folderPath: resolvedScope.folderPath });
+      const defaultValue = readConfigValue(defaultConfigurationOverrides.get(sectionName), key);
+      const globalValue = readConfigValue(globalConfigurationOverrides.get(sectionName), key);
+      const workspaceValue = readConfigValue(workspaceConfigurationOverrides.get(sectionName), key) ??
+        readConfigValue(configurationOverrides.get(sectionName), key);
+      const workspaceFolderValue = resolvedScope.folderPath
+        ? readConfigValue(folderConfigurationOverrides.get(folderKey), key)
+        : undefined;
+      const defaultLanguageValue = languageScope
+        ? readConfigValue(defaultLanguageConfigurationOverrides.get(languageKey), key)
+        : undefined;
+      const globalLanguageValue = languageScope
+        ? readConfigValue(languageConfigurationOverrides.global.get(languageKey), key)
+        : undefined;
+      const workspaceLanguageValue = languageScope
+        ? readConfigValue(languageConfigurationOverrides.workspace.get(languageKey), key)
+        : undefined;
+      const workspaceFolderLanguageValue = resolvedScope.languageId && resolvedScope.folderPath
+        ? readConfigValue(languageConfigurationOverrides.folder.get(folderLanguageKey), key)
+        : undefined;
+      return {
+        defaultValue,
+        globalValue,
+        workspaceValue,
+        workspaceFolderValue,
+        defaultLanguageValue,
+        globalLanguageValue,
+        workspaceLanguageValue,
+        workspaceFolderLanguageValue
       };
-      const overrides = section ? configurationOverrides.get(section) : undefined;
-      const globals = section ? globalConfigurationOverrides.get(section) : undefined;
-      const workspaceValue = resolveValue(overrides, key);
-      const globalValue = resolveValue(globals, key);
-      const value = workspaceValue !== undefined ? workspaceValue : globalValue;
-      return (value === undefined ? defaultValue : value) as T;
-    },
-    update: async (key: string, value: unknown, target: unknown): Promise<void> => {
-      workspaceConfigurationUpdates.push({
+    };
+    const effectiveValue = (key: string, defaultOverride?: unknown): unknown => {
+      const values = readLayers(key);
+      const order = [
+        values.workspaceFolderLanguageValue,
+        values.workspaceLanguageValue,
+        values.globalLanguageValue,
+        values.workspaceFolderValue,
+        values.workspaceValue,
+        values.globalValue,
+        values.defaultLanguageValue,
+        values.defaultValue,
+        defaultOverride
+      ];
+      return order.find(value => value !== undefined);
+    };
+    return {
+      get: <T>(key: string, defaultValue?: T): T => effectiveValue(key, defaultValue) as T,
+      inspect: <T>(key: string) => ({
         key: section ? `${section}.${key}` : key,
-        value,
-        scope: target,
-        folder: scope
-      });
-      // 同步写回覆写表:模拟真实 VS Code「写配置后 get 立即读到新值」——
-      // 一键开关(kbengine.hotReload.toggle)写回后,配置事件驱动的重建面
-      // 才能按新值生效(嵌套段按 . 拆首段落表)。落哪张表按作用域分:
-      // Global 进用户级表,其余(Workspace/WorkspaceFolder/未指定)进工作区级表。
-      if (section) {
-        const store =
-          target === ConfigurationTarget.Global ? globalConfigurationOverrides : configurationOverrides;
-        const parts = key.split('.');
-        const base = store.get(section) ?? {};
-        let node: Record<string, unknown> = base;
-        for (const part of parts.slice(0, -1)) {
-          const next = node[part];
-          if (typeof next !== 'object' || next === null || Array.isArray(next)) {
-            node[part] = {};
-          }
-          node = node[part] as Record<string, unknown>;
+        value: effectiveValue(key) as T | undefined,
+        ...readLayers(key),
+        languageIds: resolvedScope.languageId ? [resolvedScope.languageId] : undefined
+      }),
+      update: async (key: string, value: unknown, target: unknown): Promise<void> => {
+        workspaceConfigurationUpdates.push({
+          key: section ? `${section}.${key}` : key,
+          value,
+          scope: target,
+          folder: scope
+        });
+        if (!section) {
+          return;
         }
-        const leaf = parts[parts.length - 1];
-        if (value === undefined) {
-          delete node[leaf];
+        if (resolvedScope.languageId) {
+          const languageKey = scopedConfigKey(section, resolvedScope);
+          const store = target === ConfigurationTarget.Global
+            ? languageConfigurationOverrides.global
+            : target === ConfigurationTarget.Workspace
+              ? languageConfigurationOverrides.workspace
+              : languageConfigurationOverrides.folder;
+          writeConfigValue(store, languageKey, key, value);
+          return;
+        }
+        if (target === ConfigurationTarget.Global) {
+          writeConfigValue(globalConfigurationOverrides, section, key, value);
+        } else if (target === ConfigurationTarget.Workspace) {
+          writeConfigValue(workspaceConfigurationOverrides, section, key, value);
+        } else if (target === ConfigurationTarget.WorkspaceFolder && resolvedScope.folderPath) {
+          writeConfigValue(
+            folderConfigurationOverrides,
+            scopedConfigKey(section, { folderPath: resolvedScope.folderPath }),
+            key,
+            value
+          );
         } else {
-          node[leaf] = value;
+          writeConfigValue(configurationOverrides, section, key, value);
         }
-        store.set(section, base);
       }
-    }
-  }),
+    };
+  },
   openTextDocument: async (uri: unknown): Promise<unknown> => {
     openTextDocumentCalls.push(uri);
     return { uri: Uri.file('') };

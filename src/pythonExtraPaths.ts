@@ -22,6 +22,9 @@
  * `python.analysis.diagnosticSeverityOverrides` adding reportMissingModuleSource
  * =none — KBEngine is a C++ embedded registered module (PyImport_AddModule) with no matching .py source
  * ever on disk, so once the .pyi lands Pylance's "declaration found, source not resolvable" is normal embedded-module noise; user-set overrides are never overwritten and other keys stay as-is.
+ * The same KBEngine sync writes `python.analysis.diagnosticMode = openFilesOnly` when no explicit
+ * user, workspace, workspace-folder, or language-specific choice exists. Inspecting the setting layers
+ * keeps Pylance's own default from masquerading as a user choice and preserves an explicit `workspace` mode.
  */
 
 import * as fs from 'fs';
@@ -37,7 +40,13 @@ import {
   resolveStubDir
 } from './pythonStubExport';
 import { processStubRoot } from './backend/pythonProcess';
-import { syncProcessPythonConfiguration, processConfigFs, type ProcessConfigDeps } from './pythonProcessConfig';
+import {
+  resolvePyrightPythonVersion,
+  syncProcessPythonConfiguration,
+  processConfigFs,
+  type ProcessConfigDeps
+} from './pythonProcessConfig';
+import { workspacePythonTargetDeps } from './backend/pythonTarget';
 import { detectKbEngineWorkspace } from './workspaceGate';
 import { typeStubArtifactExists } from './pythonTypeStubs';
 import { resolveAssetsRootForWorkspace } from './scanRoots';
@@ -57,8 +66,71 @@ export const PYTHON_STUB_PATH_MANAGED_KEY = 'kbengine.python.stubPath.managed';
 /** CFG-04: the merge key holding the embedded-module normal noise (reportMissingModuleSource) */
 export const PYTHON_DIAG_SEVERITY_OVERRIDES_SETTING =
   'python.analysis.diagnosticSeverityOverrides';
+export const PYTHON_DIAGNOSTIC_MODE_SETTING = 'python.analysis.diagnosticMode';
+export const PYTHON_DIAGNOSTIC_MODE_DEFAULT = 'openFilesOnly';
 /** VS Code workspace variable prefix (CFG-02: generated output is always the variable form, workspace-portable) */
 export const WORKSPACE_FOLDER_VAR = '${workspaceFolder}';
+
+export interface PythonDiagnosticModeInspection {
+  defaultValue?: unknown;
+  globalValue?: unknown;
+  workspaceValue?: unknown;
+  workspaceFolderValue?: unknown;
+  defaultLanguageValue?: unknown;
+  globalLanguageValue?: unknown;
+  workspaceLanguageValue?: unknown;
+  workspaceFolderLanguageValue?: unknown;
+}
+
+/**
+ * Only explicit setting layers count as a choice. VS Code also reports Pylance's
+ * package default (including language-specific defaults) through inspect(); those
+ * are deliberately excluded so an untouched KBEngine workspace gets the explicit
+ * openFilesOnly workspace-folder default requested by this extension.
+ */
+export function hasExplicitPythonDiagnosticMode(
+  inspection: PythonDiagnosticModeInspection | undefined
+): boolean {
+  if (!inspection) {
+    return false;
+  }
+  return [
+    inspection.globalValue,
+    inspection.workspaceValue,
+    inspection.workspaceFolderValue,
+    inspection.globalLanguageValue,
+    inspection.workspaceLanguageValue,
+    inspection.workspaceFolderLanguageValue
+  ].some(value => value !== undefined);
+}
+
+/** Combine ordinary resource and [python] language-scoped inspections. */
+function inspectPythonDiagnosticMode(
+  scoped: vscode.WorkspaceConfiguration,
+  folder: vscode.WorkspaceFolder
+): PythonDiagnosticModeInspection {
+  const section = 'analysis.diagnosticMode';
+  const resource = scoped.inspect<unknown>(section);
+  const language = vscode.workspace
+    .getConfiguration('python', { uri: folder.uri, languageId: 'python' })
+    .inspect<unknown>(section);
+  const explicitKeys = [
+    'globalValue',
+    'workspaceValue',
+    'workspaceFolderValue',
+    'globalLanguageValue',
+    'workspaceLanguageValue',
+    'workspaceFolderLanguageValue'
+  ] as const;
+  const combined: PythonDiagnosticModeInspection = {
+    defaultValue: resource?.defaultValue,
+    defaultLanguageValue: language?.defaultLanguageValue ?? resource?.defaultLanguageValue
+  };
+  for (const key of explicitKeys) {
+    combined[key] = language?.[key] ?? resource?.[key];
+  }
+  return combined;
+}
 
 /**
  * Existing absolute path → `${workspaceFolder}` variable form (CFG-02). Only prefixes equal to the workspace root
@@ -306,6 +378,10 @@ export interface PythonExtraPathsSyncOptions {
    *  keep the default full announcements. */
   silent?: boolean;
   processConfigDeps?: ProcessConfigDeps;
+  /** Test/caller injection for the engine Python version, scoped to this folder.
+   * Production discovers the actual engine and falls back to a valid project
+   * target setting, then 3.7.3, only while pythonVersion is extension-owned. */
+  resolvePythonVersion?: (folder: vscode.WorkspaceFolder) => string | null;
 }
 
 /**
@@ -352,6 +428,7 @@ export async function syncPythonExtraPaths(
     }
   }
   const written: string[] = [];
+  const diagnosticModeWritten: string[] = [];
   // IDE-PRJ-006: cross-role same-name module announcement (non-silent mode); the isolation gate lives in the plan,
   // this part only tells the user the "same-name set" honestly — the merged list has no role directories,
   // so ordering never decides whether Avatar resolves to base or cell
@@ -400,15 +477,26 @@ export async function syncPythonExtraPaths(
     const generatedReady = deps.listFiles
       ? deps.listFiles(generatedStubRoot).some(file => file.endsWith('.pyi'))
       : false;
+    const mathStubReady = stubExportEnabled && configDeps.exists(joinPath(stubRoot, 'Math.pyi'));
     const baseStubsReady = stubExportEnabled &&
-      (processMode || deps.exists(kbeStubFilePath(workspaceRoot)) ||
+      (processMode || mathStubReady || deps.exists(kbeStubFilePath(workspaceRoot)) ||
         deps.exists(kbeStubPackageInitPath(workspaceRoot, managedDirName)) ||
         typeStubArtifactExists(deps, workspaceRoot, managedDirName));
+    const sharedStubRoot = joinPath(stubRoot, 'shared');
+    const sharedTypesReady = stubExportEnabled && (
+      (processMode && deps.exists(joinPath(sharedStubRoot, '_kbengine_shared', '__init__.pyi'))) ||
+      (mathStubReady && configDeps.exists(joinPath(sharedStubRoot, '_kbengine_shared', '__init__.pyi')))
+    );
+    // The process-neutral KBEngine package must not enter the global stubPath,
+    // but its shared classes must remain importable from both Math.pyi and the
+    // selected process package. Add only the existing shared directory.
+    const sharedTypePaths = sharedTypesReady ? [sharedStubRoot] : [];
     // Pyrefly output is independently useful to Pylance. Do not couple its
     // publication to the engine-stub switch: infer can be enabled while the
     // copied KBEngine package is disabled.
     const extraManaged = [
       ...(baseStubsReady ? [stubRoot] : []),
+      ...sharedTypePaths,
       // Generated output is published to Pylance only after at least one .pyi
       // exists. Role projects wire it through execution environments.
       ...(generatedReady && !processMode ? [generatedStubRoot] : [])
@@ -478,19 +566,38 @@ export async function syncPythonExtraPaths(
         await updatePythonSetting('analysis.diagnosticSeverityOverrides', { ...overrides, reportMissingModuleSource: 'none' });
       }
     }
+    // Keep Pylance's problem list scoped to open files by default. This is
+    // deliberately independent of stub export and extraPaths deltas: users can
+    // disable generated stubs without losing the diagnostic workload guard.
+    const diagnosticModeInspection = inspectPythonDiagnosticMode(scoped, folder);
+    if (!hasExplicitPythonDiagnosticMode(diagnosticModeInspection) &&
+        await updatePythonSetting('analysis.diagnosticMode', PYTHON_DIAGNOSTIC_MODE_DEFAULT)) {
+      diagnosticModeWritten.push(folder.name);
+    }
     if (processMode) {
       // K-PYRIGHTCONFIG-002: thread the manual face through — the activation
       // auto chain (silent) may only create or align extension-owned configs,
       // while the command-panel rerun is the takeover entry for an existing
       // pyrightconfig.json (confirm-gated inside).
+      const assetsRoot = resolveAssetsRootForWorkspace(workspaceRoot);
       await syncProcessPythonConfiguration(context, workspaceRoot,
         pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot), stubRoot, plan.userPaths, configDeps, userStubPath,
-        resolveAssetsRootForWorkspace(workspaceRoot), { manual: !options.silent });
+        assetsRoot, {
+          manual: !options.silent,
+          resolvePythonVersion: () => options.resolvePythonVersion
+            ? options.resolvePythonVersion(folder)
+            : resolvePyrightPythonVersion(workspacePythonTargetDeps(context.workspaceState, folder, assetsRoot)).version
+        });
     }
   }
   if (written.length > 0 && !options.silent) {
     await vscode.window.showInformationMessage(
       `已为 ${written.join('、')} 写入 python.analysis.extraPaths(scripts 根接线,Python 扩展可解析 import KBEngine)`
+    );
+  }
+  if (diagnosticModeWritten.length > 0 && !options.silent) {
+    await vscode.window.showInformationMessage(
+      `已为 ${diagnosticModeWritten.join('、')} 写入 python.analysis.diagnosticMode=openFilesOnly(只诊断打开的文件,已有用户设置保持不变)`
     );
   }
   if (collisionModules.size > 0 && !options.silent) {

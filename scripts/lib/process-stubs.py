@@ -486,6 +486,12 @@ except OSError:
 write(ROOT / 'shared' / 'KBEngine' / '__init__.pyi',
       'from _kbengine_shared._vectors import Vector2 as Vector2, Vector3 as Vector3, Vector4 as Vector4\n'
       'from _kbengine_shared.FixedArray import FixedArray as FixedArray\n')
+# The engine registers Math with PyImport_AddModule during Script::install.
+# Re-export the shared classes so Math and KBEngine use identical vector types.
+write(ROOT / 'Math.pyi',
+      '"""This module is created by KBEngine!"""\n'
+      'from _kbengine_shared._vectors import Vector2 as Vector2, Vector3 as Vector3, Vector4 as Vector4\n'
+      '__all__ = [\'Vector2\', \'Vector3\', \'Vector4\']\n')
 # Clean generated artifacts from the retired nested layout, preserving unknown
 # project files if this author-time tool is pointed at an existing output tree.
 legacy = ROOT / 'processes'
@@ -533,6 +539,7 @@ module functions, constants, and hooks. baseapp/cellapp script-directory aliases
 map explicitly to base/cell. 公共类型集中在 `shared/_kbengine_shared/`，
 各进程直接引用同一份向量、容器、MemoryStream 和远程句柄声明；
 `shared/KBEngine/__init__.pyi` 为公共脚本只导出向量与 FixedArray。
+引擎内置 `Math` 模块由桩根目录的 `Math.pyi` 导出，向量定义仍只有一份。
 
 Activation copies templates into `<managedDir>/stubs/` with **copy-if-absent**:
 existing project edits are preserved. New process directories work alongside old

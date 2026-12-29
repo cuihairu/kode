@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EntityMappingManager } from '../src/entityMapping';
 import { resolveEntityAnnotationType } from '../src/definitionWorkspace';
 import {
@@ -334,6 +334,22 @@ describe('resolvePropertyDefinition and resolveMethodDefinition', () => {
     expect(identity?.ownerKind).toBe('entity');
   });
 
+  it('queries an indexed interface declaration without rescanning the workspace', async () => {
+    const manager = managerRef();
+    const scan = vi.spyOn(manager as unknown as { scanEntityMappings(): Promise<void> }, 'scanEntityMappings');
+    const iface = p(mappingRoot(), 'scripts', 'entity_defs', 'interfaces', 'MoveIface.def');
+    try {
+      for (let i = 0; i < 2; i++) {
+        const identity = await manager.resolveDefinitionSymbolAtPosition(iface, 9, 'onMove', 'BaseMethods');
+        expect(identity?.symbolName).toBe('onMove');
+        await manager.resolveMethodImplementationByIdentity(identity!);
+      }
+      expect(scan).not.toHaveBeenCalled();
+    } finally {
+      scan.mockRestore();
+    }
+  });
+
   it('resolves the definition identity at a method line', async () => {
     const onSave = managerRef().getMapping('Hero')?.methods.onSave
       ?.find(item => item.section === 'BaseMethods');
@@ -530,7 +546,7 @@ describe('method implementation and opening targets', () => {
 
   it('returns false when the editor refuses to open', async () => {
     const location = await managerRef().resolveMethodDefinition(heroPython(), 'onSave');
-    await withOpenedFiles(async (_opened, _shown) => {
+    await withOpenedFiles(async () => {
       const openedEditor = await managerRef().openMethodTarget(location!.identity);
       expect(openedEditor).toBe(false);
     }, undefined);

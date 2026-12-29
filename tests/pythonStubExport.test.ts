@@ -345,6 +345,25 @@ describe('exportKbeStubs(copy-if-absent 复制)', () => {
     }
   });
 
+  it('exports the built-in Math.pyi without overwriting a project copy', async () => {
+    stubWorkspace.workspaceFolders = [folder('/ws')];
+    const root = join(__dirname, '..', 'typings');
+    const mathPath = '/ws/.kbengine/stubs/Math.pyi';
+    const deps = makeDeps(root);
+
+    await exportKbeStubs(deps, { templateRoot: root, silent: true });
+    const mathWrite = writes.find(write => write.path === mathPath);
+    expect(writes.map(write => write.path)).toContain(mathPath);
+    expect(mathWrite?.content).toContain('from _kbengine_shared._vectors import Vector2 as Vector2, Vector3 as Vector3, Vector4 as Vector4');
+    expect(mathWrite?.content).toContain("__all__ = ['Vector2', 'Vector3', 'Vector4']");
+
+    writes = [];
+    memory.set(mathPath, '# user-owned Math declarations\n');
+    await exportKbeStubs(deps, { templateRoot: root, silent: true });
+    expect(writes.some(write => write.path === mathPath)).toBe(false);
+    expect(memory.get(mathPath)).toBe('# user-owned Math declarations\n');
+  });
+
   it('静默模式:全程零提示,复制照做', async () => {
     stubWorkspace.workspaceFolders = [folder('/ws')];
     const root = makeTemplateRoot();

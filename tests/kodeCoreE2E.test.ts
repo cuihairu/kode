@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -98,13 +99,16 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
       expect(health.serverVersion).toBe('0.2.0');
       // RUST-026:Linux 下 health 携带 Core 资源快照(RSS/线程/磁盘 IO 累计);
       // /proc/self/io 计数器 0 是合法读数(mmap 载入不经 read()),只断在场+正值字段
-      expect(health.resources).not.toBeNull();
-      expect(health.resources?.rssBytes).toBeGreaterThan(0);
-      expect(health.resources?.threads).toBeGreaterThanOrEqual(1);
-      expect(typeof health.resources?.diskReadBytes).toBe('number');
-      expect(typeof health.resources?.diskWriteBytes).toBe('number');
-      expect(typeof health.resources?.cpuTimeMs).toBe('number');
-
+      if (process.platform === 'linux') {
+        expect(health.resources).not.toBeNull();
+        expect(health.resources?.rssBytes).toBeGreaterThan(0);
+        expect(health.resources?.threads).toBeGreaterThanOrEqual(1);
+        expect(typeof health.resources?.diskReadBytes).toBe('number');
+        expect(typeof health.resources?.diskWriteBytes).toBe('number');
+        expect(typeof health.resources?.cpuTimeMs).toBe('number');
+      } else {
+        expect(health.resources).toBeNull();
+      }
       client.closeDocument(URI);
       expect((await client.health()).documents).toEqual([]);
       await client.dispose();
@@ -200,9 +204,9 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
     'E-1 语料接线:无注册视图 unverifiable 静默,补齐三类 XML 后注册裁决生效',
     async () => {
       const { dir, files } = makeCorpusWorkspace();
-      const defUri = `file://${files.monsterDef}`;
+      const defUri = pathToFileURL(files.monsterDef).href;
       try {
-        const client = makeClient(`file://${dir}`);
+        const client = makeClient(pathToFileURL(dir).href);
         await client.start();
 
         // 只镜像 .def(无 types.xml 注册视图):TS resolveCustomTypeReference
@@ -217,9 +221,9 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
 
         // 三类 XML 经 didOpen 进 Rust 语料:注册视图非空,裁决生效 ——
         // PARITY_POINT(已注册)静默;未注册引用开始报 Error(不再静默)。
-        client.openDocument(`file://${files.typesXml}`, 'xml', 1, TYPES_XML);
-        client.openDocument(`file://${files.entitiesXml}`, 'xml', 1, ENTITIES_XML);
-        client.openDocument(`file://${files.aliasXml}`, 'xml', 1, ALIAS_XML);
+        client.openDocument(pathToFileURL(files.typesXml).href, 'xml', 1, TYPES_XML);
+        client.openDocument(pathToFileURL(files.entitiesXml).href, 'xml', 1, ENTITIES_XML);
+        client.openDocument(pathToFileURL(files.aliasXml).href, 'xml', 1, ALIAS_XML);
         const afterCorpus = await requestDiagnostic(client, defUri);
         expect(afterCorpus.kind).toBe('full');
         expect(afterCorpus.items.map(item => item.message)).not.toContain(
@@ -228,7 +232,7 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
         expect((await client.health()).documents).toHaveLength(4);
 
         const ghostDef = MONSTER_DEF.replace(/PARITY_POINT/g, 'GHOST_TYPE');
-        const ghostUri = `file://${join(dir, 'scripts', 'entity_defs', 'Ghost.def')}`;
+        const ghostUri = pathToFileURL(join(dir, 'scripts', 'entity_defs', 'Ghost.def')).href;
         client.openDocument(ghostUri, 'kbengine-def', 1, ghostDef);
         const ghostMessages = (await requestDiagnostic(client, ghostUri)).items.map(item => item.message);
         expect(ghostMessages).toContain(
@@ -304,11 +308,15 @@ suite('kode core e2e(真实 kode-server 二进制)', () => {
       }
       const health = await client.health();
       expect(health.status).toBe('ok');
-      expect(health.resources).not.toBeNull();
-      // 宽松上界(泄漏方向界,非配额):空闲 Rust server 数 MB 量级,200 次请求后
-      // 仍在 200MB 内;硬 OOM 限额属部署侧(容器/ulimit),进程内不可设,如实记录。
-      expect(health.resources!.rssBytes).toBeLessThan(200 * 1024 * 1024);
-      expect(health.resources!.threads).toBeGreaterThanOrEqual(1);
+      if (process.platform === 'linux') {
+        expect(health.resources).not.toBeNull();
+        // 宽松上界(泄漏方向界,非配额):空闲 Rust server 数 MB 量级,200 次请求后
+        // 仍在 200MB 内;硬 OOM 限额属部署侧(容器/ulimit),进程内不可设,如实记录。
+        expect(health.resources!.rssBytes).toBeLessThan(200 * 1024 * 1024);
+        expect(health.resources!.threads).toBeGreaterThanOrEqual(1);
+      } else {
+        expect(health.resources).toBeNull();
+      }
       await client.dispose();
     },
     30_000

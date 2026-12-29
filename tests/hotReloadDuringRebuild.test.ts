@@ -19,6 +19,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 import { tmpdir } from 'os';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -163,7 +164,7 @@ suite('RUST-425 索引重建在途热更新可继续工作(真实二进制,合�
       expect(hover, `重建在途 hover ${name} 应命中`).not.toBeNull();
       // ②热更模块身份解析(确定性名)
       const identity = resolveHotReloadModuleIdentity({
-        fileUri: `file://${fightFile}`,
+        fileUri: pathToFileURL(fightFile).href,
         scriptRoot: scriptsRoot,
         workspaceId: 'rust425',
         rootId: 'scripts',

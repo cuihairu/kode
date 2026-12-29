@@ -17,6 +17,7 @@ import { getConfigDerivedScanRoot } from './configDerive';
 import { startLanguageServiceOperation } from './languageServiceMetrics';
 import { resetDiscoveryMemo, resolveDiscoveredConfigRoot } from './workspaceDiscovery';
 import { resolveManagedDirName } from './backend/managedDir';
+import { isManagedDirPath, managedDirRoots } from './backend/managedDirSelfWrites';
 import { filterManagedDirCopies } from './backend/pythonScanRules';
 import { findEngineRoot } from './backend/engineCompatibility';
 import { hasEngineTreeMarker } from './backend/engineApiMetadata';
@@ -351,33 +352,18 @@ function firstWorkspaceFolderPath(): string {
 
 /** the set of managed mirror roots (consistent with findFilesAcrossRoots' KODE-RESP-008 rule) */
 function managedRootKeysForProbe(): string[] {
-  const managedDir = (() => {
+  const setting = (() => {
     try {
-      return resolveManagedDirName(
-        vscode.workspace.getConfiguration('kbengine').get<string>('managedDir')
-      ).name;
+      return vscode.workspace.getConfiguration('kbengine').get<string>('managedDir');
     } catch {
-      return '.kbengine';
+      return undefined;
     }
   })();
-  const roots: string[] = [];
-  const seen = new Set<string>();
-  const push = (rootFsPath: string): void => {
-    const abs = normalizeForCompare(path.join(rootFsPath, managedDir));
-    if (abs && !seen.has(abs)) {
-      seen.add(abs);
-      roots.push(abs);
-    }
-  };
-  for (const folder of vscode.workspace.workspaceFolders ?? []) {
-    if (folder?.uri?.fsPath) {
-      push(folder.uri.fsPath);
-    }
-  }
-  for (const root of getExternalScanRoots()) {
-    push(root);
-  }
-  return roots;
+  const roots = [
+    ...(vscode.workspace.workspaceFolders ?? []).flatMap(folder => folder?.uri?.fsPath ? [folder.uri.fsPath] : []),
+    ...getExternalScanRoots()
+  ];
+  return managedDirRoots(roots, setting);
 }
 
 /** the dive depth cap and budget of anchor probing (bounded-deep scan, same rule as workspaceDiscovery) */
@@ -857,17 +843,23 @@ export async function findFilesForKbengineSurfaces(
   if (!bareGlobFallbackAllowedForWorkspace()) {
     return [];
   }
-  return vscode.workspace.findFiles(glob, exclude ?? undefined, options?.legacyMaxResults, options?.token);
+  const found = await vscode.workspace.findFiles(glob, exclude ?? undefined, options?.legacyMaxResults, options?.token);
+  const managedRoots = managedScanRoots(getExternalScanRoots());
+  return found.filter(uri => !isManagedDirPath(uri.fsPath, managedRoots));
 }
 
 function managedScanRoots(externalRoots: readonly string[]): string[] {
-  const managedDir = resolveManagedDirName(
-    vscode.workspace.getConfiguration('kbengine').get<string>('managedDir')
-  ).name;
+  const setting = (() => {
+    try {
+      return vscode.workspace.getConfiguration('kbengine').get<string>('managedDir');
+    } catch {
+      return undefined;
+    }
+  })();
   const folders = (vscode.workspace.workspaceFolders ?? []).flatMap(folder =>
     folder?.uri?.fsPath ? [folder.uri.fsPath] : []
   );
-  return [...new Set([...folders, ...externalRoots].map(root => normalizeForCompare(path.join(root, managedDir))))];
+  return managedDirRoots([...folders, ...externalRoots], setting);
 }
 
 /** Match watcher events against the roots and exclusions used by KBEngine file discovery. */
@@ -882,9 +874,10 @@ export function getKbengineScanScope(excludedDirectories: ReadonlySet<string>): 
       ? (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath)
       : [];
   const rootKeys = roots.map(normalizeForCompare);
+  const managedExclusions = managedScanRoots(getExternalScanRoots());
   const exclusions = scanRoots.length > 0
-    ? [...resolveEngineSubtreeExclusions(), ...managedScanRoots(getExternalScanRoots())]
-    : [];
+    ? [...resolveEngineSubtreeExclusions(), ...managedExclusions]
+    : managedExclusions;
   const patterns = scanRoots.length > 0 ? getUserScanExcludeMatchers() : [];
   return {
     roots,

@@ -6,6 +6,7 @@ import { raceColdIndexReadiness, resolveColdIndexReadyBudgetMs, type ColdIndexTo
 import type { EventCall, EventCallIndex, EventCallsMarkedQuery, EventIndexReadySubscription, IndexedEventCall } from './backend/eventIndexTypes';
 import { findFilesAcrossRoots, getExternalScanRoots } from './scanRoots';
 import { PY_SCAN_EXCLUDE } from './backend/pythonScanRules';
+import { createWatcherPathFilter, isExcludedScanPath } from './indexWatcherScope';
 import { createScanStageProgressReporter } from './backend/scanStageProgress';
 import { indexLog } from './backend/indexLog';
 import { getSharedFileTextCache } from './backend/sharedFileTextCache';
@@ -290,8 +291,10 @@ export class WorkspaceIndex implements EventCallIndex {
     // KR-AUD-27: watcher must precede discovery so changes during the initial
     // scan bump revisions and are indexed instead of being lost forever.
     const watcher = vscode.workspace.createFileSystemWatcher(this.pyGlob);
-    watcher.onDidCreate(uri => { void this.indexFile(uri); });
+    const isExcluded = createWatcherPathFilter(this.pyGlob);
+    watcher.onDidCreate(uri => { if (!isExcluded(uri.fsPath)) void this.indexFile(uri); });
     watcher.onDidChange(uri => {
+      if (isExcluded(uri.fsPath)) return;
       this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
       void this.indexFile(uri);
     });
@@ -313,11 +316,11 @@ export class WorkspaceIndex implements EventCallIndex {
     }
     this.externalWatchers = [];
     for (const root of getExternalScanRoots()) {
-      const watcher = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(root, this.pyGlob)
-      );
-      watcher.onDidCreate(uri => { void this.indexFile(uri); });
-      watcher.onDidChange(uri => { void this.indexFile(uri); });
+      const pattern = new vscode.RelativePattern(root, this.pyGlob);
+      const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+      const isExcluded = createWatcherPathFilter(pattern);
+      watcher.onDidCreate(uri => { if (!isExcluded(uri.fsPath)) void this.indexFile(uri); });
+      watcher.onDidChange(uri => { if (!isExcluded(uri.fsPath)) void this.indexFile(uri); });
       watcher.onDidDelete(uri => {
         this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
         this.cache.delete(uri.fsPath);
@@ -389,7 +392,7 @@ export class WorkspaceIndex implements EventCallIndex {
    * guaranteeing the cache returns to the disk result after close rather than the still in-flight dirty text.
    */
   private indexFile(uri: vscode.Uri, preferDisk = false): Promise<IndexedFile | null> {
-    if (this.disposed) return Promise.resolve(null);
+    if (this.disposed || isExcludedScanPath(uri.fsPath)) return Promise.resolve(null);
     const inflight = this.building.get(uri.fsPath);
     if (inflight) {
       // AUD-034 (R2-F10): an in-flight task reused by a new disk event — bump the revision (invalidating the
@@ -490,7 +493,7 @@ export class WorkspaceIndex implements EventCallIndex {
   /** On save, refresh directly via the editor document path (no disk read). */
   noteSaved(document: vscode.TextDocument): void {
     if (this.disposed) return;
-    if (!document.uri.fsPath.endsWith('.py')) return;
+    if (!document.uri.fsPath.endsWith('.py') || isExcludedScanPath(document.uri.fsPath)) return;
     this.revisions.set(document.uri.fsPath, (this.revisions.get(document.uri.fsPath) ?? 0) + 1);
     const text = document.getText();
     const calls = findEventCalls(text);

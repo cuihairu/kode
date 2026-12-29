@@ -17,7 +17,7 @@ vi.mock('worker_threads', async () => {
       parentState.posted.push(message);
     };
   parentState.emitter = emitter as unknown as EventEmitterType;
-  return { parentPort: emitter };
+  return { parentPort: emitter, workerData: undefined };
 });
 
 describe('pythonParserWorker worker 侧消息处理', () => {

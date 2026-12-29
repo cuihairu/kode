@@ -26,6 +26,7 @@ import {
 } from './protocolTooling';
 import { resolveAssetsRootForWorkspace } from './scanRoots';
 import { createSharedFileEventMerger, type SharedFileEventKind } from './backend/sharedFileEvents';
+import { isManagedDirPath, managedDirRoots } from './backend/managedDirSelfWrites';
 
 export const BUILD_SCHEMA_COMMAND = 'kbengine.protocol.buildSchema';
 /** The Schema JSON's landing file name (under globalStorage; the CLI schema inspect/diff's input). */
@@ -203,8 +204,20 @@ export function wireProtocolSchemaAutoBuild(
         fsPath.startsWith(`${project}${path.sep}`))
     );
   };
+  const isManagedGeneratedPath = (fsPath: string): boolean => {
+    const roots = (vscode.workspace.workspaceFolders ?? []).flatMap(folder =>
+      folder?.uri?.fsPath ? [folder.uri.fsPath] : []
+    );
+    let setting: unknown;
+    try {
+      setting = vscode.workspace.getConfiguration('kbengine').get('managedDir');
+    } catch {
+      setting = undefined;
+    }
+    return isManagedDirPath(fsPath, managedDirRoots(roots, setting));
+  };
   const emit = (fsPath: string, kind: SharedFileEventKind): void => {
-    if (isInsideProject(fsPath)) {
+    if (!isManagedGeneratedPath(fsPath) && isInsideProject(fsPath)) {
       merger.emit(fsPath, kind);
     }
   };

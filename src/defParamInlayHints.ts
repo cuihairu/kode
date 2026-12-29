@@ -285,6 +285,11 @@ export function buildDefParamInlayItems(
 export class DefParamInlayHintsProvider implements vscode.InlayHintsProvider {
   constructor(private entityMappingManager: EntityMappingManager) {}
 
+  // Cache syntax only. DEF lookups must observe changes even if Python did not change.
+  private readonly signatureSites = new WeakMap<vscode.TextDocument, {
+    text: string; path: string; sites: DefParamSite[];
+  }>();
+
   async provideInlayHints(
     document: vscode.TextDocument,
     range: vscode.Range,
@@ -303,7 +308,11 @@ export class DefParamInlayHintsProvider implements vscode.InlayHintsProvider {
       string,
       Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>
     >();
-    for (const site of findDefParamSites(text, document.fileName)) {
+    const prior = this.signatureSites.get(document);
+    const sites = prior && prior.text === text && prior.path === document.fileName
+      ? prior.sites : findDefParamSites(text, document.fileName);
+    this.signatureSites.set(document, { text, path: document.fileName, sites });
+    for (const site of sites) {
       // inlay is requested by visible range: with multi-line signatures take the intersection lines of definition-line..closing-paren-line and the viewport
       // (KODE-SYN-004: parameters on continuation lines should also hint while in the viewport; the definition line leaving the viewport is not disqualifying)
       if (site.closeParenLine < range.start.line || site.line > range.end.line) {

@@ -1,59 +1,18 @@
 import * as fs from 'fs';
-import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PythonClassIndex } from '../src/backend/pythonClassIndex';
-import { activate, deactivate } from '../src/extension';
-import { setActiveProfile } from '../src/activeProfile';
-import { getRootConfigGeneration, getRootConfigLastBumpReason } from '../src/rootConfigGeneration';
-import { getActiveProfileScanRoot, resetScanRootCache, setActiveProfileScanRoot } from '../src/scanRoots';
-import { isPythonMroJumpEnabled } from '../src/languageProviders';
-import {
-  applySavedFileAnnotations,
-  flushPendingDocumentReturnAnnotationsForTests,
-  resetPythonReturnAnnotationCache,
-  resolveLocalVariableReturnType,
-  resolveLocalVariableReturnTypeFromSnapshot
-} from '../src/backend/pythonReturnTypeInference';
-import {
-  getOperationSummary,
-  resetLanguageServiceMetrics
-} from '../src/languageServiceMetrics';
-import { getDatabaseSchemaSnapshot, locateDatabaseSchemaLine } from '../src/databaseSchema';
-import { createDatabaseSchemaUri, parseDatabaseSchemaRoot } from '../src/databaseSchemaPresentation';
-import { getDiagnosticScheduler } from '../src/backend/diagnosticScheduler';
-import { KBE_SCHEME, buildKbeStubDocument } from '../src/kbeModuleIndex';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { activate } from '../src/extension';
 import { parseDebugConfigText } from '../src/backend/debugConfigBootstrap';
 import { setKodeCoreShadowGate, getKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
-import { ensureConfigResolved, resetConfigResolveForTests } from '../src/serverConfigResolve';
+import { resetConfigResolveForTests } from '../src/serverConfigResolve';
 import { setL10nBundle } from './fake-vscode/l10n';
-import { ENGINE_DEFAULT_TELNET_PORTS, makeContractGate } from './helpers/configCoreContract';
-import packageJson from '../package.json';
-import { commandRegistry, commands } from './fake-vscode/commandRegistry';
-import { languagesRegistry } from './fake-vscode/languages';
-import { messages, treeRegistrations, window as fakeWindow, windowState } from './fake-vscode/windowState';
-import { RelativePattern } from './fake-vscode/core';
-import {
-  lastFileSystemWatcher,
-  memoryFileSystem,
-  workspace,
-  workspaceEvents,
-  workspaceState,
-  configurationOverrides
-} from './fake-vscode/workspaceState';
+import { makeContractGate } from './helpers/configCoreContract';
+import { commands } from './fake-vscode/commandRegistry';
+import { messages, windowState } from './fake-vscode/windowState';
+import { workspace, workspaceState, configurationOverrides } from './fake-vscode/workspaceState';
 import { panelRegistry } from './fake-vscode/panelRegistry';
-import { fakeExtensionList } from './fake-vscode/extensionsState';
-import { tests as testsRegistry } from './fake-vscode/core';
-import { FakeComponentBin } from './sim/fakeComponentBin';
-import {
-  makeTextDocument,
-  Position,
-  Range,
-  StatusBarAlignment,
-  Uri,
-  type ExtensionContext
-} from './fake-vscode/core';
+import { Uri } from './fake-vscode/core';
 
 import { until, makeContext, disposeAll, watcherPatternKey, resetExtensionTestState } from './extensionTestShared';
 
@@ -252,6 +211,8 @@ describe('激活期 debug.json 缺失自动生成(批143)', () => {
   it('工作区没有配置文件时生成带注释骨架,生效工作目录与来源落输出通道', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-ext-debugcfg-'));
     fs.writeFileSync(path.join(root, 'start_server.bat'), '@echo off\n');
+    fs.mkdirSync(path.join(root, 'scripts', 'entity_defs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'scripts', 'entity_defs', 'Avatar.def'), '<root/>');
     const originalFindFiles = workspace.findFiles;
     workspace.findFiles = (async () => [Uri.file(path.join(root, 'scripts', 'entity_defs', 'Avatar.def'))]) as typeof workspace.findFiles;
     workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];

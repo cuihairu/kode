@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -49,7 +50,7 @@ suite('RUST-133 索引缺口报告 E2E(真实 kode-server + 真实磁盘)', () =
       binaryPath,
       initializeParams: {
         processId: process.pid,
-        rootUri: `file://${root}`,
+        rootUri: pathToFileURL(root).href,
         capabilities: {},
       },
       onStderr: () => undefined,
@@ -83,11 +84,11 @@ suite('RUST-133 索引缺口报告 E2E(真实 kode-server + 真实磁盘)', () =
     writeFileSync(probeFile, PROBE);
     const client = makeClient(root);
     await client.start();
-    const lateUri = `file://${lateFile}`;
-    const probeUri = `file://${probeFile}`;
+    const lateUri = pathToFileURL(lateFile).href;
+    const probeUri = pathToFileURL(probeFile).href;
 
     client.notify('textDocument/didOpen', {
-      textDocument: { uri: `file://${root}/entities.xml`, languageId: 'plaintext', version: 1, text: ENTITIES },
+      textDocument: { uri: pathToFileURL(join(root, 'entities.xml')).href, languageId: 'plaintext', version: 1, text: ENTITIES },
     });
     client.notify('textDocument/didOpen', {
       textDocument: { uri: probeUri, languageId: 'plaintext', version: 1, text: PROBE },
@@ -125,7 +126,7 @@ suite('RUST-133 索引缺口报告 E2E(真实 kode-server + 真实磁盘)', () =
       if (definition) break;
     }
     expect(definition).toBeTruthy();
-    expect(definition?.uri).toBe(lateFile);
+    expect(definition?.uri).toBe(decodeURIComponent(pathToFileURL(lateFile).pathname));
     const settled = await gaps(client, { uri: lateUri });
     expect(settled.gap).toBe('none');
     expect(settled.tracked).toBe(true);
@@ -137,7 +138,7 @@ suite('RUST-133 索引缺口报告 E2E(真实 kode-server + 真实磁盘)', () =
     writeFileSync(file, DEF);
     const client = makeClient(root);
     await client.start();
-    const uri = `file://${file}`;
+    const uri = pathToFileURL(file).href;
 
     client.notify('textDocument/didOpen', {
       textDocument: { uri, languageId: 'plaintext', version: 1, text: DEF },

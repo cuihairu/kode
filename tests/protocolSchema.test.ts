@@ -48,7 +48,7 @@ describe('RUST-055 协议 schema 单一真源', () => {
     const { renderProtocolTypes } = await import('../scripts/protocol-schema-codegen.mjs');
     const rendered = await renderProtocolTypes(schema);
     const committed = readFileSync(generatedPath, 'utf8');
-    expect(committed).toBe(rendered);
+    expect(committed.replace(/\r\n/g, '\n')).toBe(rendered.replace(/\r\n/g, '\n'));
   }, 60_000);
 
   it('锁②配套:生成件头部带来源与再生指引(禁手改)', () => {
@@ -68,7 +68,7 @@ const cargoReady = spawnSync('cargo', ['--version'], { timeout: 30_000 }).status
     );
     expect(run.status, `cargo run 失败: ${run.stderr}`).toBe(0);
     const committed = readFileSync(schemaPath, 'utf8');
-    expect(committed).toBe(run.stdout);
+    expect(committed.replace(/\r\n/g, '\n')).toBe(run.stdout.replace(/\r\n/g, '\n'));
   }, 360_000);
 });
 

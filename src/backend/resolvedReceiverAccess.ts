@@ -206,6 +206,7 @@ export function scanResolvedReceiverAccesses(content: string): ResolvedReceiverS
   const statements = pythonStatements(content);
   const blocks = buildScopeBlocks(statements);
   const evidence = collectAnnotationEvidence(statements, blocks);
+  if (!evidence.length) { return []; }
   const sites: ResolvedReceiverSite[] = [];
   for (const [line, masked] of maskedLines.entries()) {
     for (const match of masked.matchAll(/([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)/g)) {

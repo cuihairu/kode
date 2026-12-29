@@ -26,6 +26,7 @@ module functions, constants, and hooks. baseapp/cellapp script-directory aliases
 map explicitly to base/cell. 公共类型集中在 `shared/_kbengine_shared/`，
 各进程直接引用同一份向量、容器、MemoryStream 和远程句柄声明；
 `shared/KBEngine/__init__.pyi` 为公共脚本只导出向量与 FixedArray。
+引擎内置 `Math` 模块由桩根目录的 `Math.pyi` 导出，向量定义仍只有一份。
 
 Activation copies templates into `<managedDir>/stubs/` with **copy-if-absent**:
 existing project edits are preserved. New process directories work alongside old

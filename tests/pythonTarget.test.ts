@@ -20,10 +20,18 @@ import {
   scanPythonVersionCandidates,
   setWorkspaceConfigSourceForTests,
   voteEnginePythonVersion,
+  workspacePythonTargetDeps,
   type PythonTargetDeps
 } from '../src/backend/pythonTarget';
+import { resolvePyrightPythonVersion } from '../src/pythonProcessConfig';
 import { setActiveProfile } from '../src/activeProfile';
 import { ProjectProfileStore } from '../src/projectProfiles';
+import {
+  folderConfigurationOverrides,
+  Uri,
+  workspace as stubWorkspace,
+  workspaceState as fakeWorkspaceState
+} from './helpers/vscodeStub';
 
 // DBG-COMPAT-01/02:引擎目标 Python 版本来源(显式设置 > 引擎二进制扫描
 // > 诚实未知)与 debugpy 兼容策略表(3.7 严格锁 1.7.0 / 3.8→1.8.1 /
@@ -56,6 +64,9 @@ class MemoryMemento implements vscode.Memento {
 
 afterEach(() => {
   setWorkspaceConfigSourceForTests(null);
+  folderConfigurationOverrides.clear();
+  fakeWorkspaceState.reset();
+  stubWorkspace.workspaceFolders = [];
 });
 
 describe('normalizeVersionText / pythonLineOf', () => {
@@ -296,6 +307,97 @@ describe('pythonTargetDeps(生产真盘面:kbe/bin/server 与二进制头部)', 
     expect(deps.readBinaryHead(path.join(root, 'missing.bin'), 64)).toBeNull();
     // 目录不可当文件读:同样如实 null(不炸)
     expect(deps.readBinaryHead(root, 64)).toBeNull();
+  });
+});
+
+describe('workspace-scoped engine discovery for generated Pyright configuration', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-pyright-target-'));
+  });
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const makeEngine = (engineRoot: string, version: string, marker = true): void => {
+    if (marker) {
+      fs.mkdirSync(path.join(engineRoot, 'res', 'server'), { recursive: true });
+      fs.writeFileSync(path.join(engineRoot, 'res', 'server', 'kbengine_defaults.xml'), '');
+    }
+    const binaries = path.join(engineRoot, 'bin', 'server');
+    fs.mkdirSync(binaries, { recursive: true });
+    fs.writeFileSync(path.join(binaries, 'baseapp'), `CPython Python ${version}`);
+    fs.writeFileSync(path.join(binaries, 'cellapp'), `CPython Python ${version}`);
+  };
+  const folder = (dir: string, name: string, index = 0): vscode.WorkspaceFolder => ({
+    uri: Uri.file(dir), name, index
+  });
+
+  it('uses the explicit engineRoot, expands workspace variables, and reads only that folder target setting', () => {
+    const workspaceRoot = path.join(root, 'project');
+    const engineRoot = path.join(root, 'offline-engine');
+    fs.mkdirSync(workspaceRoot, { recursive: true });
+    // Explicit stripped engine installations need server binaries, not source markers.
+    makeEngine(engineRoot, '3.8.17', false);
+    const selected = folder(workspaceRoot, 'project');
+    stubWorkspace.workspaceFolders = [selected];
+    folderConfigurationOverrides.set(`kbengine||${workspaceRoot.replace(/\\/g, '/')}`, {
+      engineRoot: '${workspaceFolder}/../offline-engine',
+      'debug.pythonTarget': '3.9.7'
+    });
+
+    const deps = workspacePythonTargetDeps(undefined, selected);
+    expect(deps.engineRoot()).toBe(engineRoot);
+    expect(deps.configValue()).toBe('3.9.7');
+    expect(resolvePyrightPythonVersion(deps)).toMatchObject({ version: '3.8.17', source: 'engine-binary' });
+  });
+
+  it('discovers a local engine below the process workspace without an active profile', () => {
+    const workspaceRoot = path.join(root, 'project');
+    const engineRoot = path.join(workspaceRoot, 'kbe');
+    fs.mkdirSync(workspaceRoot, { recursive: true });
+    makeEngine(engineRoot, '3.10.12');
+    const selected = folder(workspaceRoot, 'project');
+    stubWorkspace.workspaceFolders = [selected];
+
+    const deps = workspacePythonTargetDeps(undefined, selected);
+    expect(deps.engineRoot()).toBe(engineRoot);
+    expect(resolvePyrightPythonVersion(deps)).toMatchObject({ version: '3.10.12', source: 'engine-binary' });
+  });
+
+  it('does not borrow another folder active profile and falls back to that folder setting or 3.7.3', async () => {
+    const projectA = path.join(root, 'project-a');
+    const projectB = path.join(root, 'project-b');
+    const engineA = path.join(projectA, 'kbe');
+    const engineB = path.join(projectB, 'kbe');
+    fs.mkdirSync(projectA, { recursive: true });
+    fs.mkdirSync(projectB, { recursive: true });
+    makeEngine(engineA, '3.8.17');
+    makeEngine(engineB, '3.10.12');
+    const memento = new MemoryMemento();
+    const profile = await new ProjectProfileStore(memento).create({
+      displayName: 'Project A', assetsRoot: projectA, engineRoot: engineA
+    });
+    await setActiveProfile(memento, profile.id);
+    const first = folder(projectA, 'a');
+    const second = folder(projectB, 'b', 1);
+    stubWorkspace.workspaceFolders = [first, second];
+
+    expect(resolvePyrightPythonVersion(workspacePythonTargetDeps(memento, first)))
+      .toMatchObject({ version: '3.8.17', source: 'engine-binary' });
+    expect(resolvePyrightPythonVersion(workspacePythonTargetDeps(memento, second)))
+      .toMatchObject({ version: '3.10.12', source: 'engine-binary' });
+
+    fs.rmSync(engineB, { recursive: true, force: true });
+    const withoutEngine = workspacePythonTargetDeps(memento, second);
+    expect(withoutEngine.engineRoot()).toBeNull();
+    expect(resolvePyrightPythonVersion(withoutEngine)).toMatchObject({ version: '3.7.3', source: 'default' });
+    folderConfigurationOverrides.set(`kbengine||${projectB.replace(/\\/g, '/')}`, {
+      'debug.pythonTarget': '3.11.9'
+    });
+    expect(resolvePyrightPythonVersion(workspacePythonTargetDeps(memento, second)))
+      .toMatchObject({ version: '3.11.9', source: 'project-setting' });
   });
 });
 

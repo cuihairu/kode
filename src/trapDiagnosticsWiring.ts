@@ -19,6 +19,7 @@ import { getTypeStorageShape } from './databaseSchema';
 import { getDefinitionWorkspaceLayout } from './definitionWorkspace';
 import { resolveEntityComponentFaceFromPath } from './backend/entityBuiltinProperties';
 import { getKodeCoreShadowGate } from './backend/kodeCoreShadowFaces';
+import { isManagedDirSourceDocument } from './indexWatcherScope';
 import {
   analyzeFixedDictMutations,
   buildFixedDictWholeReassignText,
@@ -240,6 +241,7 @@ async function collectFixedDictProperties(
 ): Promise<Map<string, readonly string[]>> {
   const result = new Map<string, readonly string[]>();
   const properties = await manager.listPropertyDefinitionsForFile(fileName);
+  let typesXmlPath: string | null | undefined;
   for (const property of properties) {
     const name = property.identity.propertyPath || property.identity.symbolName;
     if (name.includes('.') || property.identity.componentSlotName) {
@@ -248,7 +250,8 @@ async function collectFixedDictProperties(
     if (!property.typeName || result.has(name)) {
       continue;
     }
-    const shape = getTypeStorageShape(resolveTypesXmlPathForFile(fileName), property.typeName);
+    if (typesXmlPath === undefined) { typesXmlPath = resolveTypesXmlPathForFile(fileName); }
+    const shape = getTypeStorageShape(typesXmlPath, property.typeName);
     if (shape.kind === 'fixedDict') {
       result.set(name, shape.topLevelKeys);
     }
@@ -281,6 +284,10 @@ export function wireTrapLintDiagnostics(
 
   const compute = async (document: vscode.TextDocument): Promise<void> => {
     if (document.languageId !== 'python') {
+      return;
+    }
+    if (isManagedDirSourceDocument(document)) {
+      collection.delete(document.uri);
       return;
     }
     const config = vscode.workspace.getConfiguration('kbengine');

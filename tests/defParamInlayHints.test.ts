@@ -260,6 +260,25 @@ describe('DefParamInlayHintsProvider(真实索引装配)', () => {
     ) as unknown[];
   };
 
+  it('同一文档重复请求保持结果，等长改名后丢弃旧签名', async () => {
+    const fileName = setupWorkspace();
+    let source = fs.readFileSync(fileName, 'utf8');
+    const manager = new EntityMappingManager({ subscriptions: [] } as never);
+    managers.push(manager);
+    const provider = new DefParamInlayHintsProvider(manager);
+    const doc = makeTextDocument(source, { fileName, languageId: 'python' });
+    doc.getText = () => source;
+    const request = async () => (await provider.provideInlayHints(
+      doc as never,
+      new Range(new Position(1, 0), new Position(1, 99)) as never
+    )).map(hint => hint.label);
+    const first = await request();
+    expect(first).toHaveLength(3);
+    expect(await request()).toEqual(first);
+    source = source.replace('reborn', 'absent');
+    expect(await request()).toEqual([]);
+  });
+
   it('def 声明的形参逐位出类型提示,ReturnType 出 -> 提示;未声明/不可解析不出', async () => {
     const cellPy = setupWorkspace();
     const text = fs.readFileSync(cellPy, 'utf8');

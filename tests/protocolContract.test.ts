@@ -184,11 +184,15 @@ suite('协议契约门(真实 kode-server 应答形状)', () => {
     }
     expect(Array.isArray(health.documents)).toBe(true);
     expect(health.documents[0]).toEqual({ uri: URI, version: 1 });
-    expect(sortedKeys(health.resources)).toEqual(
-      ['cpuTimeMs', 'diskReadBytes', 'diskWriteBytes', 'rssBytes', 'threads']
-    );
-    for (const value of Object.values(health.resources ?? {})) {
-      expect(typeof value).toBe('number');
+    if (process.platform === 'linux') {
+      expect(sortedKeys(health.resources)).toEqual(
+        ['cpuTimeMs', 'diskReadBytes', 'diskWriteBytes', 'rssBytes', 'threads']
+      );
+      for (const value of Object.values(health.resources ?? {})) {
+        expect(typeof value).toBe('number');
+      }
+    } else {
+      expect(health.resources).toBeNull();
     }
     await client.dispose();
   }, 20_000);
@@ -491,7 +495,12 @@ suite('全协议面:34 方法逐一形状钉(真实 kode-server)', () => {
         shapes[probe.method] = shapeOf(result);
       } catch (error) {
         // 错误面也是契约:INVALID_PARAMS(-32602)信封,message 非空串
-        shapes[probe.method] = { __error__: (error as { message: string }).message };
+        // OS error text is localized on Windows. Keep the error code, operation and envelope pinned.
+        const message = (error as { message: string }).message;
+        shapes[probe.method] = { __error__: message.replace(
+          /archive error: open archive: .+ \(os error 2\)$/,
+          'archive error: open archive: No such file or directory (os error 2)'
+        ) };
       }
       // scanAnchors 的临时目录用后即清
       const root = params.root;

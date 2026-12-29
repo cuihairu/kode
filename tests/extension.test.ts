@@ -19,6 +19,7 @@ import { getDatabaseSchemaSnapshot, locateDatabaseSchemaLine } from '../src/data
 import { createDatabaseSchemaUri, parseDatabaseSchemaRoot } from '../src/databaseSchemaPresentation';
 import { getDiagnosticScheduler } from '../src/backend/diagnosticScheduler';
 import { KBE_SCHEME, buildKbeStubDocument } from '../src/kbeModuleIndex';
+import { buildMathStubDocument } from '../src/mathModuleIndex';
 import { setKodeCoreShadowGate, getKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
 import { ensureConfigResolved, resetConfigResolveForTests } from '../src/serverConfigResolve';
 import { ENGINE_DEFAULT_TELNET_PORTS, makeContractGate } from './helpers/configCoreContract';
@@ -268,9 +269,11 @@ describe('extension activate 装配', () => {
     // + 最终服务端配置合成(批112,defaults+kbengine.xml 合成虚拟文档)
     expect(workspaceState.contentProviders.has('kbengine-db-schema')).toBe(true);
     const kbeStubProvider = workspaceState.contentProviders.get(KBE_SCHEME) as {
-      provideTextDocumentContent(): string;
+      provideTextDocumentContent(uri?: Uri): string;
     };
     expect(kbeStubProvider.provideTextDocumentContent()).toBe(buildKbeStubDocument().content);
+    expect(kbeStubProvider.provideTextDocumentContent(Uri.parse('kbe-stub:/Math.pyi')))
+      .toBe(buildMathStubDocument().content);
     // 元数据注入是异步的:探测到本机 ../kbengine 真树时要跑 git 子进程(~10ms 级),
     // 固定 setTimeout(0) 会抢跑在注入之前。等头部出现再断言——有树与无树两种
     // 口径都必须显式给出元数据头(unknown 兜底口径由 engineApiMetadata.test.ts 锁)。

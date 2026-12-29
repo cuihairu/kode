@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { performance } from 'perf_hooks';
 import { findFilesAcrossRoots, getExternalScanRoots } from './scanRoots';
 import { PY_SCAN_EXCLUDE } from './backend/pythonScanRules';
+import { createWatcherPathFilter, isExcludedScanPath } from './indexWatcherScope';
 import { getKbeAliases } from './kbeModuleIndex';
 
 // GLOBDATA-001 (user order 2026-10-30): key-access index over KBEngine.globalData / baseAppData /
@@ -347,10 +348,12 @@ export class GlobalDataDictIndex {
     // so in-flight old reads are invalidated (AUD-070 catch-up read takes over), a deletion withdraws cache + revision; the scan worker
     // skips files whose revision rose and defers to the listener, so listener and full scan never overwrite each other (newest wins).
     const watcher = vscode.workspace.createFileSystemWatcher(this.pyGlob);
+    const isExcluded = createWatcherPathFilter(this.pyGlob);
     watcher.onDidCreate(uri => {
-      void this.indexFile(uri);
+      if (!isExcluded(uri.fsPath)) void this.indexFile(uri);
     });
     watcher.onDidChange(uri => {
+      if (isExcluded(uri.fsPath)) return;
       // AUD-070: a change bumps revision — an in-flight disk read that captured old bytes is invalidated, and the catch-up read takes over
       this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
       void this.indexFile(uri);
@@ -427,7 +430,7 @@ export class GlobalDataDictIndex {
 
   /** Builds/rebuilds the index for one file; concurrent calls are deduped (the same file is never read twice). */
   private indexFile(uri: vscode.Uri): Promise<{ accesses: KbeDataDictAccess[] } | null> {
-    if (this.disposed) {
+    if (this.disposed || isExcludedScanPath(uri.fsPath)) {
       return Promise.resolve(null);
     }
     const fsPath = uri.fsPath;
@@ -597,7 +600,7 @@ export class GlobalDataDictIndex {
     if (this.disposed) {
       return;
     }
-    if (!document.uri.fsPath.endsWith('.py')) {
+    if (!document.uri.fsPath.endsWith('.py') || isExcludedScanPath(document.uri.fsPath)) {
       return;
     }
     if (document.isDirty) {

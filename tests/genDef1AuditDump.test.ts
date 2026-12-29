@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type * as vscode from 'vscode';
@@ -19,7 +20,13 @@ import type { EntityMapping } from '../src/entityMapping';
  * 同级检出,缺树跳过);③ 合成容器夹具(ARRAY/FIXED_DICT 属性,守卫口径
  * 的唯一预期 diff 面)。产物落 GEN_DEF_1_OUT_DIR 供跨提交 diff。
  */
-const OUT_DIR = process.env.GEN_DEF_1_OUT_DIR ?? '/tmp/gen-def-1-audit/current';
+export const resolveGenDef1OutputDir = (
+  configuredDir: string | undefined,
+  tempRoot: string
+): string => configuredDir ?? join(tempRoot, 'gen-def-1-audit', 'current');
+
+// Use the host temp root; a literal POSIX /tmp is not an absolute path on Windows.
+const OUT_DIR = resolveGenDef1OutputDir(process.env.GEN_DEF_1_OUT_DIR, tmpdir());
 const DEMO_ROOT = materializeDemoTrainingWorkspace();
 const FANTASY_ROOT = resolveFantasyRoot();
 
@@ -167,6 +174,21 @@ const withWorkspace = async (
   stubWorkspace.findFiles = async () => [];
   resetScanRootCache();
 };
+
+describe('GEN-DEF-1 audit output directory', () => {
+  it('uses the supplied host temp root instead of a POSIX /tmp literal', () => {
+    expect(resolveGenDef1OutputDir(undefined, 'C:\\Temp\\kode')).toBe(
+      join('C:\\Temp\\kode', 'gen-def-1-audit', 'current')
+    );
+    expect(resolveGenDef1OutputDir(undefined, '/var/tmp')).toBe(
+      join('/var/tmp', 'gen-def-1-audit', 'current')
+    );
+  });
+
+  it('preserves an explicit cross-commit audit directory', () => {
+    expect(resolveGenDef1OutputDir('D:/audit/current', '/var/tmp')).toBe('D:/audit/current');
+  });
+});
 
 describe('GEN-DEF-1 regeneration audit dump', () => {
   beforeAll(() => {

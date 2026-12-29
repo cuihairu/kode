@@ -532,6 +532,28 @@ describe('resolveEntityFixedDictMember(workspaceRoot 守卫)', () => {
     expect(resolveEntityFixedDictMember('', 'Avatar', 'name', true)).toBeNull();
   });
 
+  it('同版打开文档只构建一次类型快照，编辑和关闭后重建', () => {
+    const fileName = p('scripts', 'entity_defs', 'types.xml');
+    const xml = fs.readFileSync(fileName, 'utf8');
+    const query = () => {
+      resolveEntityAnnotationType(root, 'ITEM_ID');
+      return getSemanticIndex().getTypeRegistryGeneration();
+    };
+    try {
+      workspace.textDocuments = [makeTextDocument(xml, { fileName, languageId: 'xml', version: 10 })];
+      const initial = query();
+      expect(query()).toBe(initial);
+      workspace.textDocuments = [makeTextDocument(xml + ' ', { fileName, languageId: 'xml', version: 11 })];
+      const edited = query();
+      expect(edited).toBeGreaterThan(initial);
+      expect(query()).toBe(edited);
+      workspace.textDocuments = [];
+      expect(query()).toBeGreaterThan(edited);
+    } finally {
+      workspace.textDocuments = [];
+    }
+  });
+
   it('打开文档版本前进 → 快照判过期重建(423)', () => {
     // 首次解析无打开文档 → 快照记 sourceVersions 空;随后 types.xml 以打开
     // 文档身份(版本 7)出现在缓冲区 → collectOpenDocumentVersions 与快照
