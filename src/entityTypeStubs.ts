@@ -31,7 +31,7 @@ import { PYTHON_FAMILY_BASE, inferPythonLiteralAnnotation } from './backend/pyth
 // DEF-RETURN-STUB (user order 2026-12-12 "return inference belongs in the generated pyi typing"):
 // the entity_types.pyi method face's `->` annotation comes from the def <ReturnType> face when
 // declared, otherwise from the function-body inference shared with hover (DEF-RETURN-BODY task #75).
-import { collectReturnSites, inferDefReturnFromBody } from './backend/functionReturnBodyInference';
+import { indexDefMethodBodies } from './backend/functionReturnBodyInference';
 import { extractDefReturnAnnotation } from './backend/pythonReturnTypeInference';
 import {
   childProcessPyrightRunner,
@@ -239,8 +239,11 @@ export async function exportEntityTypeStubs(
         dir: processStubRoot(stubDir, process), role: process === 'bots' ? 'client' as const : process
       }))
       : [{ dir: stubDir, role: undefined }];
+    const mappings = listMappings(folder.uri.fsPath);
+    const customTypes = listCustomTypes(folder.uri.fsPath);
     for (const output of outputs) {
-      const plan = buildEntityTypeStubPlan(listMappings(folder.uri.fsPath), listCustomTypes(folder.uri.fsPath),
+      if (options.validateInBackground) { await new Promise<void>(resolve => setImmediate(resolve)); }
+      const plan = buildEntityTypeStubPlan(mappings, customTypes,
         {
           includeMethods,
           workspaceRoot: folder.uri.fsPath,
@@ -648,7 +651,10 @@ export async function buildEntityTypeMethodReturns(
       ? withNone.slice(0, -' | None'.length)
       : null;
   };
+  let sliceStart = Date.now();
   for (const mapping of mappings) {
+    // Bound AST retention to one entity, even on a full workspace export.
+    const modules = new Map<string, ReturnType<typeof indexDefMethodBodies>>();
     // The property locator must resolve against the entity's own script index (the same handle
     // hover uses: the calling document's file); the workspace root alone never owns an index.
     const locatorFile = mapping.pythonFile || mapping.pythonFiles[0];
@@ -661,6 +667,10 @@ export async function buildEntityTypeMethodReturns(
       continue;
     }
     for (const { name: methodName, section } of collectEntityTypeMethods(mapping, true)) {
+      if (Date.now() - sliceStart >= 6) {
+        await new Promise<void>(resolve => setImmediate(resolve));
+        sliceStart = Date.now();
+      }
       const declaration = mapping.methods[methodName].find(item => item.section === section)!;
       // The def return contract remains useful even when its Python implementation is missing.
       const declared = declaration.declaredReturnType?.trim();
@@ -706,19 +716,17 @@ export async function buildEntityTypeMethodReturns(
           : { status: 'unknown', source: 'annotation', uri: vscode.Uri.file(implementation.filePath).toString(), line: Math.max(0, implementation.line - 1), reason: `return annotation is not importable under Python 3.7: ${signature}` });
         continue;
       }
-      const lines = source.split(/\r?\n/);
-      const inferred = await inferDefReturnFromBody(lines, methodName, locator, annotate, dictValue);
-      const sites = collectReturnSites(lines, methodName);
+      let infer = modules.get(implementation.filePath);
+      if (!infer) {
+        infer = indexDefMethodBodies(source.split(/\r?\n/));
+        modules.set(implementation.filePath, infer);
+      }
+      const inferred = await infer(methodName, locator, annotate, dictValue);
       const inferredAnnotation = inferred ? safeAnnotation(inferred.annotation) : null;
       if (inferredAnnotation && inferred) {
         add(mapping, methodName, declaration, implementation.filePath, {
           status: 'known', annotation: inferredAnnotation, source: 'inference',
           uri: vscode.Uri.file(implementation.filePath).toString(), line: inferred.returnLines[0] ?? Math.max(0, implementation.line - 1)
-        });
-      } else if (sites.length > 0 && sites.every(site => !site.expr)) {
-        add(mapping, methodName, declaration, implementation.filePath, {
-          status: 'known', annotation: 'None', source: 'inference',
-          uri: vscode.Uri.file(implementation.filePath).toString(), line: sites[0]?.line ?? Math.max(0, implementation.line - 1)
         });
       } else {
         add(mapping, methodName, declaration, implementation.filePath, {

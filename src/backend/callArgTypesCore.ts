@@ -29,7 +29,7 @@ import {
   buildPythonCodeMask,
   inferDataDictValueType
 } from './globalDataIndexCore';
-import { parsePythonFile } from './pythonParser';
+import { parsePythonImports } from './pythonParser';
 import {
   entityTypeOfCreateExpression,
   entityTypeOfName,
@@ -285,7 +285,7 @@ const KEYWORD_ARG_PATTERN = /^([A-Za-z_]\w*)[ \t]*=(?!=)/;
 export function analyzeCallArgTypesFile(text: string, file: string): CallArgTypeAnalysis {
   const mask = buildPythonCodeMask(text);
   const lineStarts = lineStartOffsets(text);
-  const parsed = parsePythonFile(text, file);
+  const imports = text.includes('import') ? parsePythonImports(text) : new Map();
   const lines = text.split(/\r?\n/);
   const classAtLine = new Array<string | null>(lines.length).fill(null);
   const classFrames: Array<{ name: string; indent: number }> = [];
@@ -319,7 +319,7 @@ export function analyzeCallArgTypesFile(text: string, file: string): CallArgType
     file,
     functions: [],
     calls: [],
-    imports: parsed.imports ?? new Map(),
+    imports,
     lineStarts,
     classAtLine
   };

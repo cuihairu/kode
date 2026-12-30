@@ -4,6 +4,7 @@ import { DEMO_ASSETS_ROOT } from './helpers/demoAssets';
 import { describe, expect, it } from 'vitest';
 import {
   collectReturnSites,
+  indexDefMethodBodies,
   inferDefReturnFromBody
 } from '../src/backend/functionReturnBodyInference';
 
@@ -25,6 +26,16 @@ const DEF_PROPERTIES: Record<string, { typeName: string | null; line: number; de
 
 const locator = async (fullPath: string) =>
   DEF_PROPERTIES[fullPath] ?? null;
+
+it('indexes methods once without mixing duplicate names, bare returns or unrelated bodies', async () => {
+  const infer = indexDefMethodBodies([
+    'class A:', '    def same(self): return', '    def count(self): return 1',
+    '    def stop(self): return', 'class B:', '    def same(self): return 2'
+  ]);
+  expect(await infer('same', locator, annotate)).toBeNull();
+  expect(await infer('count', locator, annotate)).toMatchObject({ annotation: 'int', returnLines: [2] });
+  expect(await infer('stop', locator, annotate)).toMatchObject({ annotation: 'None', returnLines: [3] });
+});
 
 it.each([
   ['skills', 'skill_damage', 'int'],

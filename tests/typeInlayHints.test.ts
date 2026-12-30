@@ -710,3 +710,16 @@ describe('KR-AUD-60: provideInlayHints 消费 CancellationToken', () => {
     expect(hints).toHaveLength(1);
   });
 });
+
+it('skips dictionary analysis outside the requested range and still accepts spaced get calls', async () => {
+  let scans = 0;
+  const store = { syncDocument() { scans++; return undefined; } };
+  const provider = new PythonTypeInlayHintsProvider(undefined as never, undefined, store as never);
+  const document = doc('x = 1\ny = config.get  ("key")\nz = config["key"]');
+  const view = (n: number) => provider.provideInlayHints(document as never, new Range(n, 0, n, 22) as never);
+  await view(0);
+  expect(scans).toBe(0);
+  await view(1);
+  await view(2);
+  expect(scans).toBe(2);
+});

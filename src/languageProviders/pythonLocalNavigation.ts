@@ -60,7 +60,7 @@ export function localMethod(doc: vscode.TextDocument, pos: vscode.Position, coll
   if (collect) for (const method of methods) {
     const block = method.getChild('Body');
     const params = method.getChild('ParamList');
-    if (!block || !params || !/^\(\s*self\b/.test(nodeText(source, params))) continue;
+    if (!block || !source.slice(block.from, block.to).includes(name) || !params || !/^\(\s*self\b/.test(nodeText(source, params))) continue;
     block.cursor().iterate(cursor => {
       if (['FunctionDefinition', 'ClassDefinition', 'LambdaExpression'].includes(cursor.name)) return false;
       if (cursor.name === 'PropertyName' && source.slice(cursor.from, cursor.to) === name && isSelf(cursor.node)) {
@@ -106,6 +106,7 @@ function moduleSites(source: string, name: string) {
   // A function assignment shadows a module name throughout the function,
   // even before the assignment. Skip ambiguous scopes rather than guess.
   const readFunction = (fn: SyntaxNode) => {
+    if (!source.slice(fn.from, fn.to).includes(name)) return;
     const local: SyntaxNode[] = [];
     let shadow = false;
     const params = fn.getChild('ParamList');

@@ -472,6 +472,8 @@ describe('F12 on-demand staging must not wedge (Alt+<- second jump)', () => {
     const relative = 'scripts/cell/Ready.py';
     const file = p(root, relative);
     write(root, relative, [
+      'from unavailable import one, two',
+      'import sys',
       'class Ready:',
       '    def helper(self):',
       '        pass'

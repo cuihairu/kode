@@ -1,3 +1,5 @@
+import { pythonCodeLines, isPythonCodePosition, parsePythonImports, parsePythonFile } from '../src/backend/pythonParser';
+import { buildPythonCodeMask } from '../src/backend/globalDataIndexCore';
 /**
  * Workspace import scan (KODE-DICTTYPE-002 / KODE-CALLARG-001 shared face).
  *
@@ -94,4 +96,17 @@ describe('workspace import scan: event-loop safety + sharing', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+it('keeps cached code masks private and only records module-level imports', () => {
+  const text = 'from .other import x as y\ndef f():\n    import hidden\n    return y # y';
+  const first = pythonCodeLines(text);
+  first[3] = '';
+  expect(isPythonCodePosition(text, 3, 11)).toBe(true);
+  expect(isPythonCodePosition(text, 3, 15)).toBe(false);
+  const mask = buildPythonCodeMask(text);
+  mask.fill(1);
+  expect(buildPythonCodeMask(text)[0]).toBe(0);
+  expect(parsePythonImports(text)).toEqual(parsePythonFile(text, 'f.py').imports);
+  expect([...parsePythonImports(text).keys()]).toEqual(['y']);
 });

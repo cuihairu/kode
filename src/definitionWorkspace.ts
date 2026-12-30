@@ -214,7 +214,24 @@ export function getWorkspaceRootForDocument(
   return folders[0]?.uri.fsPath ?? null;
 }
 
+// Parent/interface walks are synchronous. Recheck the filesystem on the next
+// independent request, including after a failed walk. Never cache file contents here.
+let activeLayouts: Map<string, DefinitionWorkspaceLayout> | undefined;
+export function withDefinitionLayouts<T>(read: () => T): T {
+  if (activeLayouts) { return read(); }
+  activeLayouts = new Map();
+  try { return read(); } finally { activeLayouts = undefined; }
+}
+
 export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionWorkspaceLayout {
+  const current = activeLayouts?.get(workspaceRoot);
+  if (current) { return current; }
+  const layout = resolveDefinitionWorkspaceLayout(workspaceRoot);
+  activeLayouts?.set(workspaceRoot, layout);
+  return layout;
+}
+
+function resolveDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionWorkspaceLayout {
   // KR-AUD-36 (IDX-12): layout resolution is cached keyed by rootConfigGeneration + layout
   // input-keyed cache — recomputing on the hover hot path (languageProviders etc.) every call requires existsSync over a whole string of candidates +
   // discovery fallback scans. The layout input (assetsBase) joins the key: an assetsRoot change isn't fed the old layout even without a
@@ -507,7 +524,8 @@ export function dedupeCustomTypesByName(
 }
 
 export function getCustomTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
-  const types = [...getTypesXmlCustomTypeInfos(workspaceRoot)];
+  const layout = getDefinitionWorkspaceLayout(workspaceRoot);
+  const types = getTypesXmlCustomTypeInfos(workspaceRoot, layout);
   // Independent switch for alias.xml type discovery (user order 2026-10-21): kbengine.types.aliasDiscovery
   // =false falls back to the old rule recognizing only types.xml (alias types yield wholesale; the existing diagnostic chain isn't deleted).
   const aliasDiscoveryEnabled = vscode.workspace
@@ -519,7 +537,7 @@ export function getCustomTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
   // colliding with a declaration name honestly yield the whole entry (declaration type wins; the engine's addDataType registers-first-wins follows the same rule),
   // the dedupe rule unchanged.
   const inline = filterSyntheticNameCollisions(
-    getInlineFixedDictTypeInfos(workspaceRoot),
+    getInlineFixedDictTypeInfos(layout),
     [...types, ...aliases]
   );
   // KSEM-STRUCT-08: extraction-layer single-point dedupe (addDataType first-seen-wins rule) — interaction snapshot /
@@ -549,14 +567,13 @@ export const INLINE_FIXED_DICT_ENABLED_DEFAULT = true;
  * failure honestly returns an empty table, no guessing. kbengine.types.inlineFixedDict=false → empty table
  * (no synthesized entries in the registry, annotations honestly fall back to the old Any rule; the stub face correspondingly has no synthesized class).
  */
-function getInlineFixedDictTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
+function getInlineFixedDictTypeInfos(layout: DefinitionWorkspaceLayout): CustomTypeInfo[] {
   const enabled = vscode.workspace
     .getConfiguration('kbengine')
     .get<boolean>('types.inlineFixedDict', INLINE_FIXED_DICT_ENABLED_DEFAULT);
   if (!enabled) {
     return [];
   }
-  const layout = getDefinitionWorkspaceLayout(workspaceRoot);
   const defsRoot = layout.entityDefsRoot;
   if (!defsRoot) {
     return [];
@@ -572,10 +589,14 @@ function getInlineFixedDictTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
     const filePath = path.join(defsRoot, name);
     let text: string;
     try {
-      text = fs.readFileSync(filePath, 'utf8');
+      // Reuse the stat-validated raw-text cache populated during discovery.
+      text = readFileSyncUtf8Recorded(filePath);
     } catch {
       continue;
     }
+    // Only possible inline definitions need an XML tree. Escape sequences
+    // and mixed content must still go through the parser.
+    if (!text.includes('FIXED_DICT') && !text.includes('&') && !text.includes('<!')) continue;
     const entity = name.replace(/\.def$/i, '');
     entries.push(...extractInlineFixedDictTypes(text, entity, filePath));
   }
@@ -943,8 +964,8 @@ function registrySnapshotStale(
   return false;
 }
 
-function getTypesXmlCustomTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
-  const snapshot = getTypesXmlSnapshot(workspaceRoot);
+function getTypesXmlCustomTypeInfos(workspaceRoot: string, layout: DefinitionWorkspaceLayout): CustomTypeInfo[] {
+  const snapshot = getTypesXmlSnapshot(workspaceRoot, layout);
   if (!snapshot) {
     return [];
   }
@@ -1879,12 +1900,11 @@ function readTextFile(filePath: string): string | null {
   return null;
 }
 
-function getTypesXmlSnapshot(workspaceRoot: string): {
+function getTypesXmlSnapshot(workspaceRoot: string, layout = getDefinitionWorkspaceLayout(workspaceRoot)): {
   layout: DefinitionWorkspaceLayout;
   document: DefDocument;
   typeNodes: DefElementNode[];
 } | null {
-  const layout = getDefinitionWorkspaceLayout(workspaceRoot);
   // IDE-SNP-004: types.xml text goes through the shared snapshot — an open dirty buffer takes priority (unsaved alias
   // changes enter the registry immediately), unopened files still get disk re-reads as before.
   const content = layout.typesXmlPath ? readSharedFileSnapshot(layout.typesXmlPath)?.content ?? null : null;

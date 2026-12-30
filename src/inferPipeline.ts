@@ -859,20 +859,35 @@ export async function runInfer(
           exitCodes.push(-1);
           return;
         }
-        const outputSignature = (): string => createHash('sha256').update(JSON.stringify(targets.map(target => {
-          const relative = paths.relative(commonParent, target).replace(/\.py$/i, '.pyi');
-          const generated = paths.join(output, relative);
-          try {
-            const text = fs.readFileSync(generated, 'utf8');
-            const fingerprints = pythonTypeFingerprints(text);
-            return [generated, fingerprints.signature, fingerprints.literals];
-          } catch {
-            const empty = pythonTypeFingerprints('');
-            return [generated, empty.signature, empty.literals];
+        // Preserve target order in the digest, but never read and parse the
+        // entire generated tree in a single extension-host turn.
+        const previousOutputs = new Map<string, ReturnType<typeof pythonTypeFingerprints>>();
+        const empty = pythonTypeFingerprints('');
+        const outputSignature = async (): Promise<string> => {
+          const rows: string[][] = [];
+          for (let offset = 0; offset < targets.length; offset += 8) {
+            if (cancelled() || !inferenceCurrent(workspaceRoot, generation)) return '';
+            const files = targets.slice(offset, offset + 8).map(target =>
+              paths.join(output, paths.relative(commonParent, target).replace(/\.py$/i, '.pyi')));
+            const texts = await Promise.all(files.map(file => fs.promises.readFile(file, 'utf8').catch(() => '')));
+            for (let i = 0; i < files.length; i++) {
+              const file = files[i];
+              const text = texts[i];
+              let fingerprint = previousOutputs.get(file);
+              if (!text) fingerprint = empty;
+              else if (!fingerprint || fingerprint.values !== createHash('sha256').update(text).digest('hex')) {
+                try { fingerprint = pythonTypeFingerprints(text); }
+                catch { fingerprint = empty; }
+              }
+              previousOutputs.set(file, fingerprint);
+              rows.push([file, fingerprint.signature, fingerprint.literals]);
+            }
+            if (offset + 8 < targets.length) await new Promise<void>(resolve => setImmediate(resolve));
           }
-        }))).digest('hex');
+          return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+        };
         let round = 0;
-        let previousSignature = outputSignature();
+        let previousSignature = await outputSignature();
         const seenSignatures = new Set([previousSignature]);
         const startedOverall = Date.now();
         const maxRounds = 3;
@@ -960,7 +975,13 @@ export async function runInfer(
             exitCodes.push(batchCode);
             if (batchCode !== 0 || !inferenceCurrent(workspaceRoot, generation)) { return; }
             if (stage) {
+              let slice = performance.now();
               for (const target of targets) {
+                if (performance.now() - slice >= 6) {
+                  await new Promise<void>(resolve => setImmediate(resolve));
+                  if (cancelled() || !inferenceCurrent(workspaceRoot, generation)) return;
+                  slice = performance.now();
+                }
                 const relative = paths.relative(commonParent, target) + 'i';
                 const generated = confineAbsolutePath(output, paths.join(output, relative));
                 if (!generated || !inferenceCurrent(workspaceRoot, generation)) { return; }
@@ -980,7 +1001,8 @@ export async function runInfer(
               const merged = enrichConfigShadow(shadow, deps.readText(target) ?? '', current ?? '');
               if (current !== merged) { deps.writeText(generated, merged); }
             }
-            const nextSignature = outputSignature();
+            const nextSignature = await outputSignature();
+            if (cancelled() || !inferenceCurrent(workspaceRoot, generation)) return;
             if (nextSignature === previousSignature) {
               if (round > 1) { logInferLine(`stubgen recompute converged after ${round} rounds (${targets.length} files)`); }
               return;

@@ -524,37 +524,60 @@ export function loadFileOnDemand(index: PythonClassIndex, filePath: string): Pro
     .catch(() => undefined);
 }
 
-/**
- * INDEX-READY-FASTPATH 的完备性核对:目标已入缓存且扫描已收敛时,列出
- * 「扫描快照里应该有、但现在没入缓存」的候选(import 候选 + 同目录邻接,
- * 与 stageRequestFiles 正常路径同一清单)。空 = 确无可补,才可整体跳过;
- * 非空 = 扫描发现之后外部新建/被 invalidate 摘掉的文件,须走补齐路径。
- * 读目录失败(目录被删)返回 null = 无法判定,视为可跳过(维持旧 fastpath
- * 语义,不因目录问题强行走全程)。
- */
-async function stageMissingCandidates(index: PythonClassIndex, filePath: string): Promise<string[] | null> {
-  const missing: string[] = [];
-  try {
-    const cached = index.fileCache.get(filePath);
-    const seenTargets = new Set<string>();
-    for (const binding of cached?.parsed.imports?.values() ?? []) {
-      for (const target of index.importModuleCandidates(filePath, binding.module)) {
-        if (seenTargets.has(target)) { continue; }
-        seenTargets.add(target);
-        if (!index.fileCache.has(target)) { missing.push(target); }
-      }
+// Resolve only real import files, in resolver order. Probe each search
+// directory once per request, including negative results. Do not retain misses
+// across requests: a sibling or package can appear after the initial scan.
+async function missingDependencies(index: PythonClassIndex, filePath: string, stopped: () => boolean) {
+  const dir = path.dirname(filePath);
+  const modules = new Set<string>();
+  const candidates = new Set<string>();
+  for (const binding of index.fileCache.get(filePath)?.parsed.imports?.values() ?? []) {
+    if (modules.has(binding.module)) continue;
+    modules.add(binding.module);
+    for (const target of index.importModuleCandidates(filePath, binding.module)) {
+      if (!index.fileCache.has(target)) candidates.add(target);
     }
-    const dir = path.dirname(filePath);
-    const siblings = (await fs.promises.readdir(dir))
-      .filter(name => name.toLowerCase().endsWith('.py')).sort();
-    for (const sibling of siblings.slice(0, 64)) {
-      const target = path.join(dir, sibling);
-      if (!index.fileCache.has(target) && !seenTargets.has(target)) { missing.push(target); }
-    }
-  } catch {
-    return null;
   }
-  return missing;
+  const fold = (name: string) => process.platform === 'win32' ? name.toLowerCase() : name;
+  const directories = new Map<string, Set<string> | null>();
+  const parent = (file: string) => path.dirname(path.basename(file) === '__init__.py' ? path.dirname(file) : file);
+  const roots = new Set([dir]);
+  for (const file of candidates) roots.add(parent(file));
+  let siblings: string[] = [];
+  const probes = [...roots];
+  for (let i = 0; i < probes.length && !stopped(); i += 8) {
+    await Promise.all(probes.slice(i, i + 8).map(async root => {
+      try {
+        const entries = await fs.promises.readdir(root);
+        if (root === dir) siblings = entries.filter(n => n.toLowerCase().endsWith('.py')).sort().slice(0, 64);
+        directories.set(root, new Set(entries.map(fold)));
+      } catch (error) {
+        // Unlistable directories may still allow exact-path lookups.
+        directories.set(root, (error as NodeJS.ErrnoException).code === 'ENOENT' ? new Set() : null);
+      }
+    }));
+  }
+  const present = new Set<string>();
+  const checks: string[] = [];
+  for (const file of candidates) {
+    if (stopped()) break;
+    const pkg = path.basename(file) === '__init__.py';
+    const names = directories.get(parent(file));
+    if (names && !names.has(fold(path.basename(pkg ? path.dirname(file) : file)))) continue;
+    if (pkg || !names) checks.push(file);
+    else present.add(file);
+  }
+  for (let i = 0; i < checks.length && !stopped(); i += 16) {
+    await Promise.all(checks.slice(i, i + 16).map(async file => {
+      try { if ((await fs.promises.stat(file)).isFile()) present.add(file); }
+      catch { /* Absent package or inaccessible file. */ }
+    }));
+  }
+  return {
+    imports: [...candidates].filter(file => present.has(file) && !index.fileCache.has(file)),
+    siblings: siblings.map(name => path.join(dir, name))
+      .filter(file => !index.fileCache.has(file) && !candidates.has(file))
+  };
 }
 
 /**
@@ -573,26 +596,7 @@ export async function stageRequestFiles(index: PythonClassIndex, filePath: strin
   if (token?.isCancellationRequested) { return; }
   const stageStartedAt = Date.now();
   const base = path.basename(filePath);
-  // INDEX-READY-FASTPATH: when the scan has converged and the target file is
-  // already indexed, imports/siblings were filled by that very scan -- there
-  // is nothing to stage. Re-walking them on every F12 (and re-logging "进入")
-  // was pure churn that queued redundant work in front of the next query.
-  // 2026-12-10 修正:「扫描已填充」只覆盖扫描发现快照里的文件——扫描之后
-  // 外部新建的邻接 .py(未入 fileCache)不在其中,而 invalidate 对未入索引
-  // .py 是显式 no-op(create/change 通知不得重启扫描),fastpath 直接跳过
-  // 就永远看不见它(红例:pythonMixinNavigation「新文件入索引」臂)。跳过前
-  // 先核对 import 候选/同目录邻接确实都已入缓存,缺一个就照常补齐。
-  if (index.scanCompletedGeneration === index.scanGeneration &&
-      index.fileCache.has(filePath)) {
-    const missing = await stageMissingCandidates(index, filePath);
-    if (missing === null || missing.length === 0) {
-      jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
-      return;
-    }
-    jumpLog('debug', () =>
-      `按需解析进入 ${base} (索引已收敛但有未入索引邻接 ${missing.length} 个: ${missing.slice(0, 4).map(item => path.basename(item)).join(', ')})`);
-  }
-  jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${REQUEST_STAGE_BUDGET_MS}ms)`);
+  const readyAtEntry = index.scanCompletedGeneration === index.scanGeneration && index.fileCache.has(filePath);
   // Alt+<- may close a document while a follow-up F12 is already in flight.
   // A dirty close books a disk reload that first strips this file from the
   // class index; loading it on demand in parallel would race that reload and
@@ -622,31 +626,17 @@ export async function stageRequestFiles(index: PythonClassIndex, filePath: strin
     jumpLog('debug', () => `按需解析目标文件不可读, 降级为 miss: ${base}`);
     return; // the file is unreadable: later resolution degrades to a miss
   }
-  // Audit finding (:183): import-derived candidates are real dependencies and
-  // must not be cut at 64 in order -- the cut would silently skip the real
-  // dependencies later in a file with many imports, and the first jump query
-  // would miss. Import candidates are filled in full; the sibling-directory
-  // candidates keep their cap (preventing a full read of a large directory, an
-  // explicit criterion rather than a silent dependency drop).
-  const importTargets: string[] = [];
-  const seenTargets = new Set<string>();
-  for (const binding of cached.parsed.imports?.values() ?? []) {
-    // Staging every theoretical root candidate made each import fan out to
-    // dozens of failed reads (especially in shallow temp/demo workspaces),
-    // exhausting the interactive budget before late real imports were read.
-    // Keep every cached/on-disk candidate in resolver order: KBEngine script
-    // roots may intentionally expose the same module name in more than one
-    // context, while nonexistent probes are not useful staging work.
-    for (const target of index.importModuleCandidates(filePath, binding.module)) {
-      if (seenTargets.has(target) ||
-          (!index.fileCache.has(target) && !fs.existsSync(target))) { continue; }
-      seenTargets.add(target);
-      importTargets.push(target);
-    }
+  let expired = false;
+  const dependencies = await raceWithBudget('stage:discovery',
+    missingDependencies(index, filePath, () => expired || !!token?.isCancellationRequested),
+    REQUEST_STAGE_BUDGET_MS, token, () => { expired = true; });
+  if (!dependencies || token?.isCancellationRequested) return;
+  const { imports: missingImports, siblings: missingSiblings } = dependencies;
+  if (readyAtEntry && !missingImports.length && !missingSiblings.length && index.scanCompletedGeneration === index.scanGeneration) {
+    jumpLog('debug', () => `按需解析跳过(索引已收敛且目标已缓存) ${base}`);
+    return;
   }
-  // Phase 2: import dependencies, bounded overall (not per batch -- a file
-  // with hundreds of imports must not hold F12 for hundreds of budgets).
-  const missingImports = importTargets.filter(target => !index.fileCache.has(target));
+  jumpLog('debug', () => `按需解析进入 ${base} (F12 分段预算 ${REQUEST_STAGE_BUDGET_MS}ms)`);
   if (missingImports.length > 0) {
     // IDXRECON-14: the imports this file names are as important as the file
     // itself, so the interactive request parses them in place too (siblings
@@ -674,15 +664,9 @@ export async function stageRequestFiles(index: PythonClassIndex, filePath: strin
       REQUEST_STAGE_BUDGET_MS, token);
   }
   if (token?.isCancellationRequested) { return; }
-  jumpLog('debug', () => `按需解析 import ${base} ${Date.now() - stageStartedAt}ms targets=${importTargets.length}`);
+  jumpLog('debug', () => `按需解析 import ${base} ${Date.now() - stageStartedAt}ms targets=${missingImports.length}`);
   // Phase 3: sibling files, bounded overall; the queued loads still converge.
   try {
-    const dir = path.dirname(filePath);
-    const siblings = (await fs.promises.readdir(dir))
-      .filter(name => name.toLowerCase().endsWith('.py')).sort();
-    const missingSiblings = siblings.slice(0, 64)
-      .map(sibling => path.join(dir, sibling))
-      .filter(target => !index.fileCache.has(target) && !seenTargets.has(target));
     if (missingSiblings.length > 0) {
       const loadSiblings = async (): Promise<void> => {
         for (let offset = 0; offset < missingSiblings.length; offset += 8) {
@@ -695,7 +679,7 @@ export async function stageRequestFiles(index: PythonClassIndex, filePath: strin
         REQUEST_STAGE_BUDGET_MS, token);
     }
   } catch {
-    // The directory cannot be listed (deleted / no permission): degrade to a miss
+    // A sibling load failure must not invalidate the already resolved imports.
   }
   jumpLog('debug', () => `按需解析结束 ${base} ${Date.now() - stageStartedAt}ms`);
 }

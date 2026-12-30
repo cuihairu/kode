@@ -117,8 +117,13 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     // the same property accessed multiple times resolves once: results map one-to-one by (root segment, full path)
     // (same criteria as the property marker provider, sharing the propertyAccessKey key). Sub-member hit
     // (FIXED_DICT fields/dictionary methods) sets member=true, annotation position follows the full path.
+    const version = document.version;
+    const superseded = () => document.isClosed || document.version !== version;
     const hits = new Map<string, { annotation: string | null; member: boolean }>();
     const hints: vscode.InlayHint[] = [];
+    // Keep completed hints on cancellation, but never reuse old coordinates after an edit.
+    const stopped = () => superseded() || token?.isCancellationRequested;
+    const partial = () => superseded() ? [] : hints;
     const propertyWorkspaceRoot = getWorkspaceRootForDocument(document);
     const documentLines = document.getText().split(/\r?\n/);
     // KODE-PERF-001: document version key — multiple flow queries of the same version (diagnostics/inlay) share one resolution.
@@ -220,9 +225,19 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     await this.collectSelfPropertyElementHints(document, range, documentLines, propertyWorkspaceRoot, hints);
     await this.collectRpcParameterHints(document, range, hints, documentLines, token);
     await this.collectDataDictHints(document, range, documentLines, hints, token);
+    if (stopped()) return partial();
+    // Give navigation and cancellation a turn between expensive, independent
+    // analyses. Small files keep the single-turn path.
+    const large = documentLines.length > 500;
+    if (large) await new Promise<void>(resolve => setImmediate(resolve));
+    if (stopped()) return partial();
     this.collectDictValueHints(document, range, documentLines, hints, token);
+    if (large) await new Promise<void>(resolve => setImmediate(resolve));
+    if (stopped()) return partial();
     this.collectCallArgParamHints(document, range, hints);
+    if (stopped()) return partial();
     await this.collectCellDataReadHints(document, range, documentLines, hints);
+    if (stopped()) return partial();
     this.collectWireMethodSignatureHints(document, range, documentLines, propertyWorkspaceRoot, hints);
     return hints;
   }
@@ -320,18 +335,23 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     if (!this.dictValueTypes) {
       return;
     }
-    const analysis = this.dictValueTypes.syncDocument(document);
-    if (!analysis) {
-      return;
-    }
-    const constantBindings = extractModuleConstantBindings(document.getText());
     const startLine = Math.max(0, range.start.line);
     const endLine = Math.min(documentLines.length - 1, range.end.line);
+    // Both supported read forms require a subscript or a .get call on
+    // this line. Do not start whole-document analysis for an empty viewport.
+    const candidate = (line: string) => line.includes('[') || line.includes('.get');
+    let first = startLine;
+    while (first <= endLine && !candidate(documentLines[first])) first++;
+    if (first > endLine || token?.isCancellationRequested) return;
+    const analysis = this.dictValueTypes.syncDocument(document);
+    if (!analysis) return;
+    const constantBindings = extractModuleConstantBindings(document.getText());
     for (let line = startLine; line <= endLine; line += 1) {
       if (token?.isCancellationRequested) {
         return;
       }
       const lineText = documentLines[line];
+      if (!candidate(lineText)) continue;
       for (const access of findDictValueAccessesOnLine(analysis, lineText, line, constantBindings)) {
         if (access.kind !== 'read') {
           continue;

@@ -18,8 +18,11 @@
 // resetWorkspaceImportListForTests() to force a fresh scan per fixture.
 import * as vscode from 'vscode';
 import { PythonImportIndex } from './backend/pythonImportIndex';
-import { parsePythonFile } from './backend/pythonParser';
-import { readSharedFileSnapshot } from './sharedFileSnapshot';
+import { Worker } from 'worker_threads';
+import * as path from 'path';
+import { background } from './backend/hostResponsiveness';
+import { parsePythonImports } from './backend/pythonParser';
+import { readSharedFileSnapshotAsync } from './sharedFileSnapshot';
 
 export interface WorkspaceImportEntry {
   /** Slash-normalized file path. */
@@ -42,34 +45,93 @@ function yieldToEventLoop(): Promise<void> {
   });
 }
 
+// Process one batch at a time, on a separate instance of the packaged
+// parser worker. A large import scan must not queue in front of active edits.
+class ImportParser {
+  private worker?: Worker;
+  private disabled = false;
+
+  async parse(sources: string[]): Promise<WorkspaceImportEntry['imports'][]> {
+    if (!sources.length) return [];
+    if (!this.disabled) {
+      try {
+        if (!this.worker) {
+          this.worker = new Worker(path.join(__dirname, 'pythonParserWorker.js'), {
+            workerData: { role: 'imports' }
+          });
+          this.worker.unref();
+        }
+        const worker = this.worker;
+        return await new Promise<WorkspaceImportEntry['imports'][]>((resolve, reject) => {
+          const timer = setTimeout(() => fail(new Error('import worker timeout')), 10000);
+          const cleanup = () => {
+            clearTimeout(timer);
+            worker.off('message', done);
+            worker.off('error', fail);
+            worker.off('exit', exit);
+          };
+          const done = (result: WorkspaceImportEntry['imports'][]) => {
+            cleanup();
+            if (Array.isArray(result) && result.length === sources.length && result.every(r => r instanceof Map)) resolve(result);
+            else reject(new Error('invalid import worker reply'));
+          };
+          const fail = (e: Error) => { cleanup(); reject(e); };
+          const exit = () => fail(new Error('import worker exited'));
+          worker.once('message', done);
+          worker.once('error', fail);
+          worker.once('exit', exit);
+          try { worker.postMessage(sources); } catch (e) { fail(e as Error); }
+        });
+      } catch {
+        this.disabled = true;
+        this.dispose();
+      }
+    }
+    // Source-only hosts and failed workers retain the same binding semantics.
+    const results = [];
+    for (const source of sources) {
+      await yieldToEventLoop();
+      results.push(parsePythonImports(source));
+    }
+    return results;
+  }
+
+  dispose(): void {
+    void this.worker?.terminate();
+    this.worker = undefined;
+  }
+}
+
 async function runWorkspaceImportScan(reverse: PythonImportIndex): Promise<WorkspaceImportEntry[]> {
   const entries: WorkspaceImportEntry[] = [];
   const uris = await vscode.workspace.findFiles(
     '**/*.py',
-    '**/{node_modules,dist,out,vendor,.git,target}/**'
+    '**/{node_modules,dist,out,vendor,.git,target,.kbengine,__pycache__,.venv}/**',
+    WORKSPACE_IMPORT_SCAN_MAX_FILES
   );
-  let sinceYield = 0;
-  for (const uri of uris.slice(0, WORKSPACE_IMPORT_SCAN_MAX_FILES)) {
-    if (sinceYield >= SCAN_SLICE_FILES) {
-      await yieldToEventLoop(); // never starve the host during a large scan
-      sinceYield = 0;
+  const parser = new ImportParser();
+  try {
+    const files = uris.slice(0, WORKSPACE_IMPORT_SCAN_MAX_FILES);
+    for (let offset = 0; offset < files.length; offset += SCAN_SLICE_FILES) {
+      if (offset) await yieldToEventLoop();
+      const batch = files.slice(offset, offset + SCAN_SLICE_FILES);
+      const snapshots = await Promise.all(batch.map(uri =>
+        background.run(() => readSharedFileSnapshotAsync(uri.fsPath))));
+      const inputs: { file: string; source: string }[] = [];
+      for (const snapshot of snapshots) {
+        if (!snapshot || snapshot.content.length > MAX_SCAN_FILE_BYTES) continue;
+        if (!snapshot.content.includes('import')) reverse.add(snapshot.fsPath, {});
+        else inputs.push({ file: snapshot.fsPath, source: snapshot.content });
+      }
+      const tables = await parser.parse(inputs.map(input => input.source));
+      inputs.forEach(({ file }, i) => {
+        const imports = tables[i];
+        reverse.add(file, { imports });
+        entries.push({ fileKey: fileKeyOf(file), imports });
+      });
     }
-    sinceYield += 1;
-    const snapshot = readSharedFileSnapshot(uri.fsPath);
-    if (!snapshot || snapshot.content.length > MAX_SCAN_FILE_BYTES) {
-      continue;
-    }
-    if (!snapshot.content.includes('import')) {
-      // Even modules without imports can be targets of other files.
-      reverse.add(uri.fsPath, {});
-      continue;
-    }
-    const parsed = parsePythonFile(snapshot.content, uri.fsPath);
-    reverse.add(uri.fsPath, parsed);
-    entries.push({
-      fileKey: fileKeyOf(uri.fsPath),
-      imports: parsed.imports ?? new Map()
-    });
+  } finally {
+    parser.dispose();
   }
   return entries;
 }

@@ -215,13 +215,35 @@ export function inferConfigReturn(
     undefined, undefined, resolveImportedCall);
 }
 
+/** Index one implementation module for a batch of DEF methods. Never share call evidence. */
+export function indexDefMethodBodies(lines: readonly string[]) {
+  const module = buildExprContext(lines);
+  const methods = new Map<string, SyntaxNode | null>();
+  for (const fn of findAllFunctions(module)) {
+    const name = functionName(module, fn);
+    if (name) { methods.set(name, methods.has(name) ? null : fn); }
+  }
+  return async (
+    name: string, locator: DefPropertyLocator, annotate: AnnotationResolver, dictValue?: DictValueResolver
+  ): Promise<DefReturnInferred | null> => {
+    const fn = methods.get(name);
+    if (!fn) { return null; }
+    const ctx = { ...module };
+    const sites = collectReturnNodes(ctx, name, fn);
+    if (sites.length && sites.every(site => !site.node)) {
+      return { annotation: 'None', returnLines: sites.map(site => site.line) };
+    }
+    return inferParsedReturn(ctx, fn, locator, annotate, dictValue, undefined, undefined, sites);
+  };
+}
+
 async function inferParsedReturn(
   ctx: ExprAstContext, fn: SyntaxNode, locator: DefPropertyLocator, annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver, resolveRuntimeValueType?: RuntimeValueTypeResolver,
-  resolveImportedCall?: ImportedCallTypeResolver
+  resolveImportedCall?: ImportedCallTypeResolver,
+  sites = collectReturnNodes(ctx, functionName(ctx, fn) ?? '', fn)
 ): Promise<DefReturnInferred | null> {
   activeCalls.set(ctx, new Set([fn.from]));
-  const sites = collectReturnNodes(ctx, functionName(ctx, fn) ?? '', fn);
   if (sites.length === 0) {
     return null;
   }

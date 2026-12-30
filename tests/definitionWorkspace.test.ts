@@ -16,6 +16,7 @@ import {
   getCustomTypeInfos,
   getDefinitionEntries,
   getDefinitionWorkspaceLayout,
+  withDefinitionLayouts,
   getEntityRuntimeProfile,
   getRegisteredCustomTypes,
   getRegisteredEntities,
@@ -83,6 +84,24 @@ afterAll(() => {
 });
 
 describe('getDefinitionWorkspaceLayout', () => {
+  it('shares layout probes only during a synchronous walk and releases them on failure', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-layout-walk-'));
+    const xml = path.join(dir, 'scripts', 'entities.xml');
+    try {
+      fs.mkdirSync(path.dirname(xml));
+      expect(() => withDefinitionLayouts(() => {
+        const before = getDefinitionWorkspaceLayout(dir);
+        expect(before.entitiesXmlPath).toBeNull();
+        fs.writeFileSync(xml, '<root/>');
+        expect(withDefinitionLayouts(() => getDefinitionWorkspaceLayout(dir))).toBe(before);
+        throw new Error('interrupted');
+      })).toThrow('interrupted');
+      expect(getDefinitionWorkspaceLayout(dir).entitiesXmlPath).toBe(xml);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('resolves every root against the existing scripts tree', () => {
     const layout = getDefinitionWorkspaceLayout(root);
 

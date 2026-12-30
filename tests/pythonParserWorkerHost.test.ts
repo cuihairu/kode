@@ -88,6 +88,19 @@ describe('pythonParserWorkerHost worker 路径(审核发现 :185)', () => {
     workerState.existsProbe = candidate => candidate.endsWith('pythonParserWorker.js');
   });
 
+  it('offloads medium disk files without delaying same-size editor parses', async () => {
+    const host = await loadHost();
+    const source = 'class Item: pass\n' + '# note\n'.repeat(500);
+    const edit = await host.parsePythonFileResponsive(source, '/open.py', 1);
+    expect(edit.parsed.classes[0].name).toBe('Item');
+    expect(workerState.instances).toHaveLength(0);
+    const disk = host.parsePythonFileResponsive(source, '/disk.py', 2, true);
+    const worker = workerState.instances[0];
+    expect(worker.posted[0].filePath).toBe('/disk.py');
+    worker.emit('message', { id: worker.posted[0].id, revision: 2, parsed: parsedStub });
+    await expect(disk).resolves.toEqual({ revision: 2, parsed: parsedStub });
+  });
+
   it('超阈值内容走 worker:请求入线程,回包 resolve 且 revision 原样透传', async () => {
     const host = await loadHost();
     const promise = host.parsePythonFileResponsive(bigContent, '/big.py', 7);

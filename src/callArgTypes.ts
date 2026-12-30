@@ -268,12 +268,15 @@ export class CallArgTypeStore {
 
   private async runImportScan(): Promise<void> {
     try {
-      // Shared, event-loop-friendly scan (workspaceImportList): the heavy
-      // discovery/parse happens once per session for ALL stores; this loop
-      // is only cheap Set registration
+      // Resolving previously unseen modules can probe several search roots.
       const entries = await getWorkspaceImportList();
+      let slice = performance.now();
       for (const entry of entries) {
-        this.registerImports(entry.fileKey, entry.imports);
+        if (performance.now() - slice >= 5) {
+          await new Promise<void>(resolve => setImmediate(resolve));
+          slice = performance.now();
+        }
+        if (!this.fileImportTargets.has(entry.fileKey)) this.registerImports(entry.fileKey, entry.imports);
       }
       this.importScanReady = true;
     } catch {
@@ -310,7 +313,8 @@ export class CallArgTypeStore {
   }
 
   private resolveTargetFile(importerKey: string, module: string): string | null {
-    const cacheKey = `${importerKey}|${module}`;
+    // Search roots are directory-relative. Reuse misses as well as hits.
+    const cacheKey = importerKey.slice(0, importerKey.lastIndexOf('/') + 1) + '|' + module;
     if (this.targetFileCache.has(cacheKey)) {
       return this.targetFileCache.get(cacheKey) ?? null;
     }

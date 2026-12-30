@@ -272,10 +272,14 @@ function ensureWorker(): Worker {
 export async function parsePythonFileResponsive(
   content: string,
   filePath: string,
-  revision: number
+  revision: number,
+  diskIndex = false
 ): Promise<{ revision: number; parsed: ParsedPythonFile }> {
   const workerFile = path.join(__dirname, 'pythonParserWorker.js');
-  if (content.length < PYTHON_WORKER_PARSE_THRESHOLD || !fs.existsSync(workerFile)) {
+  // A scan can deliver hundreds of medium files back to back. Keep tiny
+  // modules inline and the existing interactive editor threshold unchanged.
+  const threshold = diskIndex ? 2048 : PYTHON_WORKER_PARSE_THRESHOLD;
+  if (content.length < threshold || (!worker && !fs.existsSync(workerFile))) {
     return { revision, parsed: parsePythonFile(content, filePath) };
   }
   const queue = fileQueues.get(filePath) ?? { inFlight: null, pendingLatest: null };

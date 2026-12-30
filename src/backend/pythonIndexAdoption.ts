@@ -256,7 +256,7 @@ export function updateFile(index: PythonClassIndex, filePath: string, content: s
 export async function updateFileResponsive(index: PythonClassIndex, filePath: string, content: string, version: number,
   revision: number): Promise<void> {
   const parseStartedAt = performance.now();
-  const result = await parsePythonFileResponsive(content, filePath, revision);
+  const result = await parsePythonFileResponsive(content, filePath, revision, version === -1);
   if (result.revision !== (index.revisions.get(filePath) ?? 0)) { return; }
   commitParsedFile(index, filePath, result.parsed, version, performance.now() - parseStartedAt);
 }

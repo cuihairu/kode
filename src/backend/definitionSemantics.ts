@@ -19,7 +19,8 @@ import {
   DefinitionCategory,
   findDefinitionFileByCategory,
   findEntityDefinitionFile,
-  getWorkspaceRootForDocument
+  getWorkspaceRootForDocument,
+  withDefinitionLayouts
 } from '../definitionWorkspace';
 import { getReferenceTargetName, INTERFACE_WRAPPER_NAMES } from './defRenamer';
 import { isInlineFixedDictProperty } from './inlineFixedDictTypes';
@@ -325,7 +326,7 @@ export class DefinitionSemanticsLoader {
       visited: new Set<string>(),
       consumed: new Set<string>()
     };
-    const resolved = this.loadResolvedInternal(name, category, context);
+    const resolved = withDefinitionLayouts(() => this.loadResolvedInternal(name, category, context));
     const identitySet = this.identitySetFromVisited(context.consumed);
     if (identitySet !== null) {
       this.resolvedCache.set(cacheKey, { identitySet, value: resolved });
@@ -361,7 +362,7 @@ export class DefinitionSemanticsLoader {
       // root first hit and same-named A/B definitions cross roots)
       originRoot: this.originRootOf(defPath)
     };
-    const resolved = this.loadResolvedAtInternal(defPath, name, category, allowComponents, context);
+    const resolved = withDefinitionLayouts(() => this.loadResolvedAtInternal(defPath, name, category, allowComponents, context));
     const identitySet = this.identitySetFromVisited(context.consumed);
     if (identitySet !== null) {
       this.resolvedCache.set(cacheKey, { identitySet, value: resolved });

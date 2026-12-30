@@ -51,7 +51,7 @@ import {
   type AccessSpan,
   type SubscriptParse
 } from './globalDataIndexCore';
-import { parsePythonFile } from './pythonParser';
+import { parsePythonImports } from './pythonParser';
 
 /** One inferable value write of a key (per-type provenance face). */
 export interface DictValueSiteRecord {
@@ -544,7 +544,7 @@ export function analyzeDictValueTypeFile(text: string, file: string): DictValueT
   const lines = text.split(/\r?\n/);
   const lineStarts = lineStartOffsets(text);
   const bindings = extractModuleConstantBindings(text);
-  const parsed = parsePythonFile(text, file);
+  const imports = text.includes('import') ? parsePythonImports(text) : new Map();
   const analysis: DictValueTypeAnalysis = {
     file,
     containers: new Map(),
@@ -552,7 +552,7 @@ export function analyzeDictValueTypeFile(text: string, file: string): DictValueT
     lineStarts,
     classAtLine: new Array<string | null>(lines.length).fill(null),
     functionAtLine: new Array<string | null>(lines.length).fill(null),
-    imports: parsed.imports ?? new Map(),
+    imports,
     importTargetsUsed: new Map()
   };
   const frames: ScopeFrame[] = [];

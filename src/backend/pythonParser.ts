@@ -24,11 +24,17 @@ export interface ParsedPythonFile {
   instanceAssignments: Array<{ variable: string; className: string; line: number }>;
 }
 
-/** Mask comments and literals without shifting any source positions. */
-export function pythonCodeLines(content: string): string[] {
+// Diagnostic rules, inlays and navigation often consume identical text.
+// Cache by immutable source, not path/version, and keep caller arrays private.
+let recentCode: { content: string; raw: string[]; lines: string[] } | undefined;
+
+function codeSnapshot(content: string) {
+  if (recentCode?.content === content) return recentCode;
+  const rawLines = content.split(/\r?\n/);
   let quote = '';
   let triple = false;
-  return content.split(/\r?\n/).map(raw => {
+  const lines = rawLines.map(raw => {
+    if (!quote && !/['"#]/.test(raw)) return raw;
     let masked = '';
     for (let col = 0; col < raw.length; col += 1) {
       const ch = raw[col];
@@ -50,12 +56,21 @@ export function pythonCodeLines(content: string): string[] {
     }
     return masked;
   });
+  const snapshot = { content, raw: rawLines, lines };
+  if (content.length <= 512 * 1024) recentCode = snapshot;
+  return snapshot;
+}
+
+/** Mask comments and literals without shifting any source positions. */
+export function pythonCodeLines(content: string): string[] {
+  return codeSnapshot(content).lines.slice();
 }
 
 export function isPythonCodePosition(content: string, line: number, character: number): boolean {
-  const raw = content.split(/\r?\n/)[line] ?? '';
+  const snapshot = codeSnapshot(content);
+  const raw = snapshot.raw[line] ?? '';
   const col = /\w/.test(raw[character] ?? '') ? character : Math.max(0, character - 1);
-  return /\w/.test(raw[col] ?? '') && pythonCodeLines(content)[line]?.[col] === raw[col];
+  return /\w/.test(raw[col] ?? '') && snapshot.lines[line]?.[col] === raw[col];
 }
 
 type PythonStatement = { text: string; line: number; endLine: number; indent: number };
@@ -119,11 +134,20 @@ export function getPythonBaseExpressionAtPosition(content: string, line: number,
   return null;
 }
 
+/** Import discovery does not need class, method, or assignment walks. */
+export function parsePythonImports(content: string, root = parsePythonAst(content).root): NonNullable<ParsedPythonFile['imports']> {
+  const result: NonNullable<ParsedPythonFile['imports']> = new Map();
+  for (let top = root.firstChild; top; top = top.nextSibling) {
+    if (top.name === 'ImportStatement') recordImport(content, top, result);
+  }
+  return result;
+}
+
 /** Parse class/function scopes and import bindings without executing Python. */
 export function parsePythonFile(content: string, filePath: string): ParsedPythonFile {
   const ast = parsePythonAst(content);
   const classes: PythonClassDef[] = [];
-  const imports: NonNullable<ParsedPythonFile['imports']> = new Map();
+  const imports = parsePythonImports(content, ast.root);
   const instanceAssignments: ParsedPythonFile['instanceAssignments'] = [];
 
   // Line numbers are `content.split(/\r?\n/)` row indices — the legacy `pythonStatements`
@@ -234,15 +258,6 @@ export function parsePythonFile(content: string, filePath: string): ParsedPython
     }
   };
   walkClasses(ast.root, undefined, false);
-
-  // Imports: `from X import Y` / `import X` (module-top-level ImportStatement nodes).
-  let top = ast.root.firstChild;
-  while (top) {
-    if (top.name === 'ImportStatement') {
-      recordImport(content, top, imports);
-    }
-    top = top.nextSibling;
-  }
 
   // Instance assignments `NAME = CLASS(...)` at module level.
   for (const inst of descendantsNamed(ast.root, 'AssignStatement')) {

@@ -1,6 +1,6 @@
 import { projectConfig, forgetProjection, type ProjectionJob } from './backend/configProjection';
 import { parentPort, workerData } from 'worker_threads';
-import { parsePythonFile } from './backend/pythonParser';
+import { parsePythonFile, parsePythonImports } from './backend/pythonParser';
 
 interface ParseRequest {
   id: number;
@@ -10,7 +10,11 @@ interface ParseRequest {
 }
 
 // A separate worker instance shares the packaged entry, never the parser queue.
-if (workerData?.role === 'config') {
+if (workerData?.role === 'imports') {
+  parentPort?.on('message', (sources: string[]) => {
+    parentPort?.postMessage(sources.map(source => parsePythonImports(source)));
+  });
+} else if (workerData?.role === 'config') {
   let queue = Promise.resolve();
   parentPort?.on('message', (request: { job: ProjectionJob; stop: Int32Array } | { forget: string }) => {
     queue = queue.then(async () => {

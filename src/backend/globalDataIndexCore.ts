@@ -626,12 +626,16 @@ function extendPythonCodeMask(
   state.index = index;
 }
 
+let recentCodeMask: { text: string; mask: Uint8Array } | undefined;
+
 export function buildPythonCodeMask(text: string): Uint8Array {
+  if (recentCodeMask?.text === text) return recentCodeMask.mask.slice();
   const mask = new Uint8Array(text.length);
   const state: MaskState = { inString: null, index: 0 };
   while (state.index < text.length) {
     extendPythonCodeMask(text, mask, state, Math.min(state.index + MASK_CHUNK, text.length));
   }
+  if (text.length <= 512 * 1024) recentCodeMask = { text, mask: mask.slice() };
   return mask;
 }
 

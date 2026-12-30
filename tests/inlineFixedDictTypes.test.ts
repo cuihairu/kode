@@ -1,3 +1,8 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { getCustomTypeInfos } from '../src/definitionWorkspace';
+import { resetFileReadMetrics, getFileReadTotals } from '../src/backend/fileReadMetrics';
 import { describe, expect, it } from 'vitest';
 
 import { extractInlineFixedDictTypes, inlineFixedDictSyntheticName, isInlineFixedDictProperty } from '../src/backend/inlineFixedDictTypes';
@@ -144,4 +149,28 @@ describe('inlineFixedDictTypes', () => {
     const groups = groupCustomTypesByModule([info], '/ws');
     expect([...groups.keys()]).toEqual(['']);
   });
+});
+
+it('reuses unchanged def reads and discovers inline types after edits and deletion', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-inline-'));
+  try {
+    const folder = path.join(root, 'scripts', 'entity_defs');
+    fs.mkdirSync(folder, { recursive: true });
+    const file = path.join(folder, 'Avatar.def');
+    fs.writeFileSync(file, '<root/>');
+    resetFileReadMetrics();
+    const types = () => getCustomTypeInfos(root).filter(t => t.synthetic).map(t => t.name);
+    expect(types()).toEqual([]);
+    const reads = getFileReadTotals().reads;
+    expect(reads).toBeGreaterThan(0);
+    expect(types()).toEqual([]);
+    expect(getFileReadTotals().reads).toBe(reads);
+    fs.writeFileSync(file, DEF_TEXT);
+    expect(types()).toContain('Avatar_bag');
+    fs.unlinkSync(file);
+    expect(types()).toEqual([]);
+  } finally {
+    resetFileReadMetrics();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
