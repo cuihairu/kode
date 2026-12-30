@@ -365,15 +365,15 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-17: re-probed the full anchor set after subsequent service/index growth;
   // the line literals below track current call sites, not the historical offsets above.
   // 2026-12-29: re-probed after managed-artifact isolation and built-in Math support.
-  ['src/activate/languageServices.ts', 271, "startLanguageServiceOperation('hover'"],
-  ['src/activate/languageServices.ts', 345, "startLanguageServiceOperation('definition'"],
+  ['src/activate/languageServices.ts', 275, "startLanguageServiceOperation('hover'"],
+  ['src/activate/languageServices.ts', 349, "startLanguageServiceOperation('definition'"],
   // 2026-12-01 (ADVREV-R2 late folder re-arm): the activation-time gate
   // call moved below the folder handler (5 lines removed at the old spot,
   // +13 for the gate flag/helper and +19 in the folder handler): definition
   // probe 414 -> 409, python-context completion probe 977 -> 1004
   // (re-probed at the real position).
-  ['src/activate/languageServices.ts', 440, "startLanguageServiceOperation('definition'"],
-  ['src/activate/languageServices.ts', 177, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 446, "startLanguageServiceOperation('definition'"],
+  ['src/activate/languageServices.ts', 181, "startLanguageServiceOperation('completion'"],
   // 2026-11-27(index-ready inlay 刷新):装配区 +9 行(typeInlayHintsProviderInstance
   // 变量与 onIndexReady().finally fire 块)→ completion 打点锚 964→973(真位重探)。
   // 2026-12-02(ADVREV-R2 follow-up): the once-per-window start latch over the
@@ -381,7 +381,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-04(IDE-REF-005/006, 75d0122c): the entities.xml/alias.xml
   // references faces (+17 net at ~:898) move this probe 1010 -> 1025
   // (re-probed; the :936 hit is the alias probe, not this one).
-  ['src/activate/languageServices.ts', 1128, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 1114, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import
@@ -472,8 +472,8 @@ const ANCHORS: Array<[string, number, string]> = [
   // (pathConfine) and the exported `configContractDiagnosticRelPath` helper (+18,
   // both above these anchors) -> both anchors +19 (249/262 -> 268/281),
   // re-probed at HEAD; the baseline §7 CALC citation follows lockstep.
-  ['src/activate/diagnostics.ts', 272, 'const validateDocumentTimed'],
-  ['src/activate/diagnostics.ts', 285, 'const validateEntitiesXmlDocumentTimed'],
+  ['src/activate/diagnostics.ts', 273, 'const validateDocumentTimed'],
+  ['src/activate/diagnostics.ts', 286, 'const validateEntitiesXmlDocumentTimed'],
   // KODE-AUD-002:extension.ts C-19 诊断注释 +1 行(1326 后锚点随之 +1)
   // 2026-11-06(五):KR-AUD 席 C——languageProviders.ts 悬停面两处改动(数据字典
   // 落点判定与 definition 同源 + findEventCalls 版本键缓存)使 1134/1516 之后的
@@ -534,8 +534,8 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-10 (KBE-PY-032): extension.ts gained one destructuring line and two
   // trigger lines (open immediate + change queued, all above the probes) ->
   // 584/696 -> 587/701, re-probed at HEAD; provenance follows baseline lockstep.
-  ['src/extension.ts', 606, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 724, 'flushQueued()'],
+  ['src/extension.ts', 610, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 729, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。
@@ -840,7 +840,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // imports), +2 (index-counts field), +16 (versionGraphState + fingerprint helpers).
   // joinWait is past the third hunk: 661->664, resolveClassBase 2768->2774, ①② 2969->2975 (the comment; the loop below followed);
   // the baseline section 7 / wait-point C citations follow.
-  ['src/backend/pythonClassIndex.ts', 640, 'ensureCompositionRoots'],
+  ['src/backend/pythonClassIndex.ts', 642, 'ensureCompositionRoots'],
   // 2026-11-29 (def module-split batch): interface def files now feed the
   // derivation (group.interfaceDefs collection block, +7 lines above the
   // entry), resolveClassBase re-probed 1800->1807; provenance follows the
@@ -851,7 +851,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // resolveClassBase re-probed 2794->1302, ①② two-pass 2995->1503,
   // ensureCompositionRoots wait 665->640 (instrumentation moved to
   // pythonCompositionRoots.ts:224, provenance follows the baseline lockstep).
-  ['src/backend/pythonClassIndex.ts', 1302, 'resolveClassBase'],
+  ['src/backend/pythonClassIndex.ts', 1304, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
@@ -859,7 +859,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // lines above the entry, re-probed 1939->1946.
   // 2026-12-08 (import binding module-path strip): the same +18 uniform shift
   // above, re-probed 1946->1964.
-  ['src/backend/pythonClassIndex.ts', 1503, '①② two-pass query'],
+  ['src/backend/pythonClassIndex.ts', 1505, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。
