@@ -1,3 +1,4 @@
+import { getWorkspaceImportList, workspaceImportIndex } from '../workspaceImportList';
 import { jumpLog } from '../navigationLog';
 import { localMethod, moduleBinding, pylanceActive } from '../languageProviders/pythonLocalNavigation';
 import { stopProjectionWorker } from '../backend/configProjectionHost';
@@ -434,6 +435,8 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     pythonClassIndex,
     dataDictIndex
   );
+  const navigationIndex = (doc: vscode.TextDocument) =>
+    indexingGatePassed && vscode.workspace.getWorkspaceFolder(doc.uri) ? pythonClassIndex : undefined;
   const pythonDefinitionProvider = vscode.languages.registerDefinitionProvider(
     { language: 'python', scheme: 'file' },
     {
@@ -458,8 +461,8 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
             }
             const result = await pythonDefinitionImpl.provideDefinition(document, position, requestCancellation.token);
             if (result || requestCancellation.token.isCancellationRequested) return result;
-            const binding = pylanceActive() ? undefined : moduleBinding(document, position, requestCancellation.token);
-            source = binding ? 'local-module' : 'no-kode-binding';
+            const binding = pylanceActive() ? undefined : await moduleBinding(document, position, requestCancellation.token, navigationIndex(document), false);
+            source = binding ? 'local-' + binding.kind : 'no-kode-binding';
             return binding ? new vscode.Location(binding.declaration.uri, binding.declaration.range.start) : null;
           };
           const result = await raceWithBudget('definition:request', query(),
@@ -501,6 +504,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     { dispose: () => pythonIndexFileEvents.dispose() },
     { dispose: pythonIndexFileEvents.subscribe(event => {
       if (event.kind === 'delete') {
+        workspaceImportIndex().remove(event.fsPath);
         pythonClassIndex.invalidate(event.fsPath);
         return;
       }
@@ -575,6 +579,20 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
       if (indexingStarted) { return; }
       indexingStarted = true;
       startKbEngineIndexing();
+      // Share import discovery with dict/call analysis. Never start a second full class scan.
+      if (vscode.window.onDidChangeVisibleTextEditors) {
+        const warm = (editors: readonly vscode.TextEditor[]) => {
+          if (!editors.some(({ document: d }) => d.languageId === 'python' && d.uri.scheme === 'file'
+            && !isManagedDirSourceDocument(d) && vscode.workspace.getWorkspaceFolder(d.uri))) return;
+          listener.dispose();
+          if (!pythonClassIndex.scanPromise) {
+            void getWorkspaceImportList().catch(error => jumpLog('info', () => 'import discovery: ' + String(error)));
+          }
+        };
+        const listener = vscode.window.onDidChangeVisibleTextEditors(warm);
+        context.subscriptions.push(listener);
+        warm(vscode.window.visibleTextEditors);
+      }
     });
   };
   const rootRemovals = createRootRemovalNotifier();
@@ -1035,7 +1053,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
             }
             // Activation alone does not prove Pylance returned any references.
             // VS Code merges matching ranges from the registered providers.
-            const binding = method ?? moduleBinding(document, position, request.token);
+            const binding = method ?? await moduleBinding(document, position, request.token, navigationIndex(document));
             if (!binding) {
               source = pylanceActive() ? 'no-kode-binding/pylance-active' : 'unresolved';
               return null;

@@ -17,6 +17,7 @@
 // session (same as the stores' previous per-store scans); tests use
 // resetWorkspaceImportListForTests() to force a fresh scan per fixture.
 import * as vscode from 'vscode';
+import { PythonImportIndex } from './backend/pythonImportIndex';
 import { parsePythonFile } from './backend/pythonParser';
 import { readSharedFileSnapshot } from './sharedFileSnapshot';
 
@@ -41,7 +42,7 @@ function yieldToEventLoop(): Promise<void> {
   });
 }
 
-async function runWorkspaceImportScan(): Promise<WorkspaceImportEntry[]> {
+async function runWorkspaceImportScan(reverse: PythonImportIndex): Promise<WorkspaceImportEntry[]> {
   const entries: WorkspaceImportEntry[] = [];
   const uris = await vscode.workspace.findFiles(
     '**/*.py',
@@ -59,9 +60,12 @@ async function runWorkspaceImportScan(): Promise<WorkspaceImportEntry[]> {
       continue;
     }
     if (!snapshot.content.includes('import')) {
-      continue; // no import statements: no reverse-index contribution
+      // Even modules without imports can be targets of other files.
+      reverse.add(uri.fsPath, {});
+      continue;
     }
     const parsed = parsePythonFile(snapshot.content, uri.fsPath);
+    reverse.add(uri.fsPath, parsed);
     entries.push({
       fileKey: fileKeyOf(uri.fsPath),
       imports: parsed.imports ?? new Map()
@@ -70,13 +74,18 @@ async function runWorkspaceImportScan(): Promise<WorkspaceImportEntry[]> {
   return entries;
 }
 
+let reverse = new PythonImportIndex();
+
+/** Non-blocking view; never start or await discovery from a navigation request. */
+export function workspaceImportIndex(): PythonImportIndex { return reverse; }
+
 let importListPromise: Promise<WorkspaceImportEntry[]> | null = null;
 
 /** The shared, event-loop-friendly scan. Every caller gets the same promise;
  * the heavy discovery/parse work happens exactly once per session. */
 export function getWorkspaceImportList(): Promise<WorkspaceImportEntry[]> {
   if (!importListPromise) {
-    importListPromise = runWorkspaceImportScan();
+    importListPromise = runWorkspaceImportScan(reverse);
   }
   return importListPromise;
 }
@@ -85,4 +94,5 @@ export function getWorkspaceImportList(): Promise<WorkspaceImportEntry[]> {
  * fixture (store.reset() calls this; production never resets). */
 export function resetWorkspaceImportListForTests(): void {
   importListPromise = null;
+  reverse = new PythonImportIndex();
 }

@@ -1,3 +1,4 @@
+import { PythonImportIndex } from './pythonImportIndex';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
 import * as vscode from 'vscode';
@@ -344,6 +345,7 @@ function noteDegradedParse(filePath: string, error: unknown): void {
 }
 
 export class PythonClassIndex {
+  readonly importIndex = new PythonImportIndex();
   fileCache = new Map<string, { version: number; parsed: ParsedPythonFile }>();
   byName = new Map<string, PythonClassDef[]>();
   /** Coordinating promise for the background full scan (discovery + chunked parsing; a failure clears it to allow a retry, never caching an illusion) */

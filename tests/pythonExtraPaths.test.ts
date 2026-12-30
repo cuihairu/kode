@@ -888,6 +888,8 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     stubKbeSignals();
     // 进程档判定面 = <存根目录>/base/KBEngine/__init__.pyi;角色根目录用标记键
     const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base': '',
+      '/ws/.kbengine/stubs/cell': '',
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
       '/ws/.kbengine/stubs/cell/KBEngine/__init__.pyi': '',
       '/ws/scripts/base': '',
@@ -1018,6 +1020,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
     stubKbeSignals();
     const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base': '',
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
       '/ws/scripts/base': ''
     });

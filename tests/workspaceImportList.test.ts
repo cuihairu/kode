@@ -17,6 +17,7 @@ import { DictValueTypeStore } from '../src/dictValueTypes';
 import { CallArgTypeStore } from '../src/callArgTypes';
 import {
   getWorkspaceImportList,
+  workspaceImportIndex,
   resetWorkspaceImportListForTests
 } from '../src/workspaceImportList';
 
@@ -58,6 +59,11 @@ describe('workspace import scan: event-loop safety + sharing', () => {
       try {
         const entries = await getWorkspaceImportList();
         expect(entries.length).toBe(40);
+        const reverse = workspaceImportIndex();
+        expect([...reverse.importers('CONFIG')]).toEqual(paths);
+        reverse.remove(paths[0]);
+        expect(reverse.file(paths[0])).toBeUndefined();
+        expect([...reverse.importers('CONFIG')]).toHaveLength(39);
         // without the slicing yield the scan finishes in one macro-task and
         // this assertion would run BEFORE the timer ever fired
         expect(ticked).toBe(true);

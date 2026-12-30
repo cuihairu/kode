@@ -66,6 +66,7 @@ export function invalidate(index: PythonClassIndex, filePath?: string,
     for (const file of index.revisions.keys()) {
       index.revisions.set(file, (index.revisions.get(file) ?? 0) + 1);
     }
+    index.importIndex.clear();
     index.fileCache.clear(); index.byName.clear(); index.fileOrder.clear(); index.nextFileOrder = 0;
   }
   index.scanPromise = null;
@@ -280,6 +281,7 @@ export function commitParsedFile(index: PythonClassIndex, filePath: string, pars
     fileParseCount: 1
   });
   index.fileCache.set(filePath, { version, parsed });
+  index.importIndex.add(filePath, parsed);
   for (const cls of parsed.classes) { indexClass(index, cls); }
   // Name-fallback deps: multiset diff of class names (first parse = every name is new) invalidates directly, independent of the gate
   const nameCounts = (classes: PythonClassDef[]): Map<string, number> => {
@@ -396,6 +398,7 @@ export function unindexFile(index: PythonClassIndex, filePath: string,
   options: { invalidateNames?: boolean } = {}): void {
   const previous = index.fileCache.get(filePath)?.parsed;
   if (!previous) { return; }
+  index.importIndex.remove(filePath);
   // Removal paths (file delete / removeRoot / dirty close / read failure): these names leave byName,
   // so name-fallback MRO entries depending on them revalidate via the name-version criterion.
   // commitParsedFile does not pass it; it handles its own names via the old/new multiset diff.
