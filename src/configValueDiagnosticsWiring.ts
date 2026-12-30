@@ -1,3 +1,4 @@
+import { onFirstDisplay } from './diagnosticVisibility';
 // KSEM-CFG-05 config value validation wiring layer: kbengine.xml value-face diagnostics publishing.
 // Pure logic lives in src/backend/configValueValidation.ts (evidence grading: type face error /
 // enum face warning / unknown-key face information; range/required have no evidence source, zero output).
@@ -91,7 +92,7 @@ export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): vo
     !isManagedDirSourceDocument(document) && TARGET_BASENAMES.has(path.basename(document.uri.fsPath));
 
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument((document) => {
+    onFirstDisplay((document) => {
       if (isTarget(document)) {
         scanOnce();
       }

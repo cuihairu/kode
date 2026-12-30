@@ -1,3 +1,4 @@
+import { onFirstDisplay } from './diagnosticVisibility';
 // C-23 delivery (2) wiring layer: the publication face of the three behavior-knowledge rules (KBE-PY-015/016/017).
 // Each rule's pure logic lives in its own module (fixedDictMutationDiagnostics /
 // destroyedEntityCaptureDiagnostics / timerCleanupDiagnostics); the data source =
@@ -330,8 +331,8 @@ export function wireTrapLintDiagnostics(
 
   // No full sweep during activation (same criteria as postDestroy: the first use event counts)
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(document => { void compute(document); }),
-    vscode.workspace.onDidChangeTextDocument(event => { void compute(event.document); }),
+    onFirstDisplay(document => { void compute(document); }),
+    vscode.workspace.onDidChangeTextDocument(event => { if (event.contentChanges?.length === 0) return; void compute(event.document); }),
     vscode.workspace.onDidCloseTextDocument(document => { collection.delete(document.uri); })
   );
 

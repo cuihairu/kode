@@ -1,3 +1,5 @@
+import { jumpLog } from '../navigationLog';
+import { localMethod, moduleBinding, pylanceActive } from '../languageProviders/pythonLocalNavigation';
 import { stopProjectionWorker } from '../backend/configProjectionHost';
 import { prioritizeInteraction, prioritizeDebugAttach } from '../backend/hostResponsiveness';
 // SRC-001 L2 abstraction layer (KODE-ARCH pure move, zero behavior change): language service activator of the composition root.
@@ -25,7 +27,7 @@ import { getCustomTypeInfos, getRegisteredEntities } from '../definitionWorkspac
 import { provideAliasXmlCompletionItems, provideAliasXmlDefinition } from '../languageProviders/aliasAssist';
 import { createFileChangeMetaResolver } from '../backend/fileChangeMeta';
 import { logIndexFileChangeMeta } from '../backend/fileChangeMetaLog';
-import { createLinkedCancellationToken, HOVER_ASYNC_BUDGET_MS_DEFAULT, raceWithBudget } from '../hoverBudget';
+import { createLinkedCancellationToken, raceWithBudget } from '../hoverBudget';
 import { readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from '../pythonStubExport';
 import { IndexTaskPriority } from '../backend/indexScheduler';
 import {
@@ -61,6 +63,7 @@ import {
   PropertyCodeLensProvider,
   PythonCompletionProvider,
   PythonDefinitionProvider,
+  isPythonMroJumpEnabled,
   revealSourceCommand,
   RpcCodeLensProvider,
   revealMroChainCommand,
@@ -442,12 +445,32 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
           documentVersion: document.version
         });
         try {
-          const result = await raceWithBudget('definition:request',
-            pythonDefinitionImpl.provideDefinition(document, position, requestCancellation.token),
-            HOVER_ASYNC_BUDGET_MS_DEFAULT, token, requestCancellation.cancel);
+          const started = Date.now();
+          let source = 'engine';
+          const query = async () => {
+            if (token.isCancellationRequested) return null;
+            const call = /^\w*\s*\(/.test(document.lineAt(position.line).text.slice(position.character));
+            const local = call && isPythonMroJumpEnabled() && localMethod(document, position, false);
+            if (local && local.declaration.range.start.line !== position.line) {
+              source = pylanceActive() ? 'pylance-delegated' : 'local-method';
+              return source === 'local-method'
+                ? new vscode.Location(local.declaration.uri, local.declaration.range.start) : null;
+            }
+            const result = await pythonDefinitionImpl.provideDefinition(document, position, requestCancellation.token);
+            if (result || requestCancellation.token.isCancellationRequested) return result;
+            const binding = pylanceActive() ? undefined : moduleBinding(document, position, requestCancellation.token);
+            source = binding ? 'local-module' : 'no-kode-binding';
+            return binding ? new vscode.Location(binding.declaration.uri, binding.declaration.range.start) : null;
+          };
+          const result = await raceWithBudget('definition:request', query(),
+            600, token, requestCancellation.cancel);
+          const status = token.isCancellationRequested ? 'cancelled'
+            : requestCancellation.token.isCancellationRequested ? 'timeout' : emptyResultStatus(result);
+          jumpLog('info', () => `definition source=${source} status=${status} elapsed=${Date.now() - started}ms`);
           operation.end(requestCancellation.token.isCancellationRequested ? 'cancelled' : emptyResultStatus(result));
           return result;
         } catch (error) {
+          jumpLog('info', () => 'definition error=' + String(error));
           operation.end('error');
           throw error;
         } finally {
@@ -993,11 +1016,46 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     referencesImpl
   );
   context.subscriptions.push(referencesProvider);
-  // GLOBDATA-001: python document references query (Shift+F12) — data dictionary key access sites
-  // return all write+read points of the same key family; the same instance registers under two selectors (non-dictionary-key sites return null)
+  // Python references share the engine resolver and add scoped Python bindings.
   const pythonReferencesProvider = vscode.languages.registerReferenceProvider(
     { language: 'python', scheme: 'file' },
-    referencesImpl
+    {
+      async provideReferences(document, position, context, token) {
+        prioritizeInteraction();
+        const started = Date.now();
+        const request = createLinkedCancellationToken(token);
+        let source = 'engine';
+        try {
+          const query = async () => {
+            if (token.isCancellationRequested) return null;
+            const method = localMethod(document, position, true);
+            if (!method) {
+              const result = await referencesImpl.provideReferences(document, position, context, request.token);
+              if (result?.length || request.token.isCancellationRequested) return result;
+            }
+            // Activation alone does not prove Pylance returned any references.
+            // VS Code merges matching ranges from the registered providers.
+            const binding = method ?? moduleBinding(document, position, request.token);
+            if (!binding) {
+              source = pylanceActive() ? 'no-kode-binding/pylance-active' : 'unresolved';
+              return null;
+            }
+            source = 'local-' + binding.kind;
+            return context.includeDeclaration ? [binding.declaration, ...binding.references] : binding.references;
+          };
+          const result = await raceWithBudget('references:request', query(), 950, token, request.cancel);
+          const status = token.isCancellationRequested ? 'cancelled'
+            : request.token.isCancellationRequested ? 'timeout' : result?.length ? 'hit' : 'empty';
+          jumpLog('info', () => `references source=${source} status=${status} count=${result?.length ?? 0} elapsed=${Date.now() - started}ms`);
+          return result;
+        } catch (error) {
+          jumpLog('info', () => `references source=${source} error=${String(error)} elapsed=${Date.now() - started}ms`);
+          throw error;
+        } finally {
+          request.dispose();
+        }
+      }
+    }
   );
   context.subscriptions.push(pythonReferencesProvider);
   // IDE-NAV-017: types.xml symbol reference query (Shift+F12) — same

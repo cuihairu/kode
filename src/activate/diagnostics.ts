@@ -1,3 +1,4 @@
+import { diagnosticDocument, onFirstDisplay } from '../diagnosticVisibility';
 import { ConfigPublication, publishConfigSources } from '../backend/configSourceSnapshots';
 import { resolveAssetsRootForWorkspace } from '../scanRoots';
 import { clearProjection } from '../backend/configProjectionHost';
@@ -798,7 +799,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         void scanConfigContractDiagnostics();
       }
     }));
-    subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
+    subscriptions.push(onFirstDisplay(document => {
       if (isConfigContractFile(document)) {
         void scanConfigContractDiagnostics();
       }
@@ -1399,7 +1400,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       : entityMappingManager.refreshDefFileForDiagnostics(initialDef).then(() => [initialDef]);
     void refresh.then(defFiles => {
       defMethodConsistencyScheduler.invalidateAll();
-      for (const openDocument of vscode.workspace.textDocuments) {
+      for (const openDocument of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
         if (isDefDocument(openDocument) && defFiles.some(defFile =>
           normalizeFileIdentity(openDocument.uri.fsPath) === normalizeFileIdentity(defFile))) {
           scheduleDefMethodConsistencyDiagnostics(openDocument, 'immediate');
@@ -1485,7 +1486,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
 
   /** Type registry (types.xml/alias.xml) changed: contract inputs changed, recompute all open impl files. */
   const rescheduleUserTypeContractForRegistryChange = (): void => {
-    for (const doc of vscode.workspace.textDocuments) {
+    for (const doc of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (isPythonDocument(doc)) {
         scheduleUserTypeContractDiagnostics(doc, 'queued');
       }
@@ -2180,7 +2181,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   /** Type registry (types.xml/alias.xml) changed: FD construction inputs changed, recompute all open python documents. */
   const rescheduleFixedDictConstructForRegistryChange = (): void => {
     fixedDictConstructScheduler.invalidateAll();
-    for (const doc of vscode.workspace.textDocuments) {
+    for (const doc of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (isPythonDocument(doc)) {
         scheduleFixedDictConstructDiagnostics(doc, 'queued');
       }
@@ -2263,7 +2264,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   /** Type registry (types.xml/alias.xml) changed: scalar assignment inputs changed, recompute all open python documents. */
   const rescheduleScalarAssignForRegistryChange = (): void => {
     scalarAssignScheduler.invalidateAll();
-    for (const doc of vscode.workspace.textDocuments) {
+    for (const doc of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (isPythonDocument(doc)) {
         scheduleScalarAssignDiagnostics(doc, 'queued');
       }
@@ -2277,7 +2278,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   // entities/types documents of the same generation then compute one extra round, costing one synchronous parse absorbed by the cache face).
   const rescheduleDefForTypesRegistryChange = (): void => {
     diagnosticScheduler.invalidateAll();
-    for (const doc of vscode.workspace.textDocuments) {
+    for (const doc of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (isDefDocument(doc)) {
         scheduleDefDiagnostics(doc, 'queued');
       }
@@ -2451,7 +2452,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     cellDataCallbackScheduler.invalidateAll();
     fixedDictConstructScheduler.invalidateAll(); // KSEM-STRUCT-04: def attribute types are also FD construction inputs
     scalarAssignScheduler.invalidateAll(); // KSEM-STRUCT-05: def attribute <Type> is also a scalar assignment input
-    for (const document of vscode.workspace.textDocuments) {
+    for (const document of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (document.uri.toString() === defDocument.uri.toString()) {
         continue; // the def itself is not a cellData consumption face (it is the key-universe input)
       }
@@ -2466,7 +2467,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       scheduleCellDataCallbackDiagnostics(document, 'queued');
     }
     // KSEM-STRUCT-04: the FD construction face sets no cell role gate (def attributes cover all three domains), recompute all python
-    for (const document of vscode.workspace.textDocuments) {
+    for (const document of vscode.workspace.textDocuments.filter(diagnosticDocument)) {
       if (document.uri.toString() === defDocument.uri.toString()) {
         continue;
       }

@@ -1,3 +1,4 @@
+import { onFirstDisplay } from './diagnosticVisibility';
 // KODE-IDXREL-001 (KBE-PY-031) wiring layer: publishes cached-entity-reference
 // findings to a self-held diagnostic collection. The analysis itself is a
 // pure, single-file function in src/backend/entityReferenceTracking.ts.
@@ -112,8 +113,8 @@ export function wireEntityReferenceCacheDiagnostics(
   };
 
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(document => { void schedule(document, 'immediate'); }),
-    vscode.workspace.onDidChangeTextDocument(event => { void schedule(event.document, 'queued'); }),
+    onFirstDisplay(document => { void schedule(document, 'immediate'); }),
+    vscode.workspace.onDidChangeTextDocument(event => { if (event.contentChanges?.length === 0) return; void schedule(event.document, 'queued'); }),
     vscode.workspace.onDidCloseTextDocument(document => {
       collection.delete(document.uri);
       scheduler.releaseDocument(document);

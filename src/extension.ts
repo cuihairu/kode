@@ -1,3 +1,4 @@
+import { diagnosticDocument, onFirstDisplay } from './diagnosticVisibility';
 import { getExternalScanRoots, resetScanRootCache } from './scanRoots';
 
 import { bumpRootConfigGeneration } from './rootConfigGeneration';
@@ -443,6 +444,8 @@ export function activate(context: vscode.ExtensionContext) {
     updateDocumentSnapshot(document);
     // E-1: the corpus mirror leg is independent of the diagnostics switch (does not take validateDocument's early return)
     shadowMirrorCorpusDocument(document);
+  }));
+  const scheduleEditorRules = (document: vscode.TextDocument) => {
     // GEN-DEF-1e: opening an impl file queues the user_type contract diagnostics (no diagnostic face while unopened)
     scheduleUserTypeContractDiagnostics(document, 'immediate');
     // GEN-DEF-1e ④: opening a python file queues direction-violation diagnostics (property face)
@@ -471,7 +474,7 @@ export function activate(context: vscode.ExtensionContext) {
     scheduleCellDataCallbackDiagnostics(document, 'immediate');
     // KSEM-DATA-06: opening a python document queues spaceData protected-key write diagnostics (immediate)
     scheduleSpaceDataProtectedKeyDiagnostics(document, 'immediate');
-  }));
+  };
   // RUST-149 batch 2: terminal-state teardown for documents, shared by close and workspace folder removal —
   // per-family diagnostics+scheduler, Rust mirror overlay/version ledger, annotation buckets, schema cache — same convention
   // as close (after teardown each face is rebuildable via the existing edit/reopen chains, idempotent and safe).
@@ -541,6 +544,7 @@ export function activate(context: vscode.ExtensionContext) {
   // publish on open (immediate channel: open/activate/after-root-add share one entry, three isomorphic call sites, no scattered copies)
   const runOpenDocumentDiagnostics = (document: vscode.TextDocument): void => {
     if (isManagedDirSourceDocument(document)) return;
+    scheduleEditorRules(document);
     if (isDefDocument(document)) {
       scheduleDefDiagnostics(document, 'immediate');
       scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
@@ -597,13 +601,14 @@ export function activate(context: vscode.ExtensionContext) {
             continue;
           }
           shadowMirrorCorpusDocument(document);
-          runOpenDocumentDiagnostics(document);
+          if (diagnosticDocument(document)) runOpenDocumentDiagnostics(document);
         }
       }
     }
   });
   context.subscriptions.push(rootRemovalWatcher);
   const watcher = vscode.workspace.onDidChangeTextDocument(event => {
+    if (event.contentChanges?.length === 0) return;
     if (isManagedDirSourceDocument(event.document)) {
       teardownDocumentState(event.document);
       return;
@@ -800,9 +805,7 @@ export function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(annotationRenameWatcher);
 
-  // initial check of all .def files (immediate channel: publish on open/at activation keeps the same point in time)
-  const openWatcher = vscode.workspace.onDidOpenTextDocument(runOpenDocumentDiagnostics);
-  context.subscriptions.push(openWatcher);
+  // Keep background snapshots independent of editor diagnostics.
 
   vscode.workspace.textDocuments.forEach(document => {
     if (isManagedDirSourceDocument(document)) {
@@ -810,8 +813,8 @@ export function activate(context: vscode.ExtensionContext) {
       return;
     }
     shadowMirrorCorpusDocument(document);
-    runOpenDocumentDiagnostics(document);
   });
+  context.subscriptions.push(onFirstDisplay(runOpenDocumentDiagnostics));
 
   const configWatcher = vscode.workspace.onDidChangeConfiguration(event => {
     if (!event.affectsConfiguration('kbengine')) {
@@ -1003,7 +1006,7 @@ export function activate(context: vscode.ExtensionContext) {
       }
       // toggling the receiverNoneDiagnostics switch recomputes immediately (task 1, user directive 2026-10-27):
       // compute reads config fresh every time, invalidates the version marker, then re-invokes open documents.
-      vscode.workspace.textDocuments.forEach(doc => {
+      vscode.workspace.textDocuments.filter(diagnosticDocument).forEach(doc => {
         if (isDefDocument(doc)) {
           scheduleDefDiagnostics(doc, 'immediate');
           if (defMethodConsistencyInputsChanged) {
