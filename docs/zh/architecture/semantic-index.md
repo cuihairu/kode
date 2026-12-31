@@ -1,67 +1,56 @@
-# 统一语义索引架构
+# 统一语义索引架构 · ARCH-R3
 
-**2026-12-15 · 目标设计**　索引按数据依赖分七层。Python 类型和配置值共用符号身份、文档快照和失效机制。后文第 2 至 7 节保留已有索引、调度契约与历史测量。迁移期间以[五索引所有权](./index-ownership.md)核对现有实现，以[两阶段推导设计](../design/python-typings-strategy.md)约束新功能。
+**迁移方案，基线为 `41ee78fe`。** 编辑器查询应读取已发布的工作区快照。文件变化由后台增量分析处理。查询缺少数据时可以提交局部补算请求，但不能等待全仓扫描。下文区分现有能力、目标行为和验收指标。执行顺序见 [todo.md](https://github.com/cuihairu/kode/blob/main/todo.md) 的 ARCH-R3 部分。
 
 ## 1. 分层与依赖
 
 ```mermaid
 flowchart TD
-  A["L0 工作区、角色和文档快照"] --> B["L1 Python AST、DEF 与 XML"]
-  B --> C["L2 符号、导入、继承和反向依赖"]
-  C --> D["L3 实体、配置、常量与语言记录"]
-  D --> E["L4 Kode 基础类型与局部推导"]
-  E --> F["L4 Pyrefly 后台业务推导"]
-  D --> G["L5 统一类型与值查询"]
+  A["L0 工作区与进程"] --> B["L1 文件快照与变更集"]
+  B --> C["L2 语法事实"]
+  C --> D["L3 符号、引用与领域语义"]
+  D --> E["L4 基础类型与配置推导"]
+  E --> F["L4 Pyrefly 后台补算"]
+  D --> G["L5 只读查询"]
   E --> G
   F --> G
-  G --> H["L6 编辑器、诊断、预览与最终存根"]
+  G --> H["L6 编辑器、诊断、导出与视图"]
 ```
 
-| 层 | 唯一职责 | 现有实现与迁移方向 |
+| 层 | 发布的数据 | 迁移边界 |
 | --- | --- | --- |
-| L0 | 确定根、角色、文件版本和文本 | ScanRoots、DocumentStore、Rust VFS。编辑器读取缓冲区，批量导出读取稳定快照 |
-| L1 | 每个版本解析一次，保留位置和语法事实 | Python AST、DEF/XML 解析器。语法错误只影响相关文件 |
-| L2 | 解析引用指向哪个符号，维护调用方和导入方 | WorkspaceIndex、PythonClassIndex、依赖图。限定名包含进程与模块 |
-| L3 | 解释 KBEngine 特有的数据含义 | EntityMappingManager、SemanticIndex、GlobalDataDictIndex、ConfigDataIndex。配置结构、常量、值、外键和语言记录共用扫描结果 |
-| L4 | 由已知类型推导表达式及函数返回值 | Kode 提供基础桩和即时结果，Pyrefly 在后台补充业务类型 |
-| L5 | 按版本合并证据，回答类型、成员、值及来源查询 | 计划引入 TypeQueryService。复用专用索引，避免再建一份全仓副本 |
-| L6 | 将结果呈现给用户或导出给工具 | Hover、补全、行内提示、定义跳转、诊断、预览、MCP 与最终存根 |
+| L0 | 工作区、资产根、引擎版本、进程角色 | 逐根识别。仅有 scripts 目录不足以创建 .kbengine。普通工作区不启动游戏索引 |
+| L1 | FileId、revision、文本、内容指纹和变更集 | 将 DocumentStore、共享文件快照和 Rust VFS 的版本对应起来。打开的文档以缓冲区为准，批量导出固定输入版本 |
+| L2 | Python、DEF、XML 的位置、声明、导入、语法错误 | 同一文件版本和解析选项共享一次语法分析。模块间传递可复用的语法事实，避免通过 RPC 复制完整 AST |
+| L3 | SymbolId、定义、反向引用、继承、依赖及 KBEngine 语义 | 保留实体、RPC、引擎 API、配置行、外键、常量和语言记录。反向引用与反向依赖分别服务导航和失效 |
+| L4 | 类型事实、来源、置信状态和依赖版本 | 先做引擎与配置推导，再按需调用 Pyrefly。两阶段分别发布，不阻塞 L3 查询 |
+| L5 | 定义、引用、类型、成员、值和就绪状态 | 复用 TypeQueryService 及专用索引。一次请求固定一代快照，禁止跨代拼接结果 |
+| L6 | 语言功能、诊断、CodeLens、MCP、预览与最终 PYI | 只消费查询结果。用户发起的写入有独立命令和文件所有权检查 |
 
-L0–L6 描述全局数据依赖。IDXRECON 的 L1–L5 只描述 Python 类索引内部的版本传播。其文件解析对应全局 L0–L1，类图与 MRO 对应 L2，组合根连接 L2 与 L3，消费者缓存服务 L5–L6。保留其版本戳、调度器优先级和性能基线。
+旧文档把文件快照并入 L0。R3 将其拆为 L1，语法移至 L2，通用符号与领域语义合入 L3。IDXRECON 的 L1–L5 仍表示 PythonClassIndex 内部版本传播，保留其五轴和组合根规则。
 
-**交互路径**只查询当前快照。尚未准备好的结果返回部分证据或待计算状态，调度器按需补算。语言提示从 L3 经 L5 直达 L6，关闭 Pyrefly 后仍可用。Provider 不遍历目录，不直接启动外部进程。
+## 2. 现有基础与职责迁移
 
-**更新路径**由文件事件更新 L0。派生层按依赖版本判定是否过期。一个工作区内的多个资产根、Base 与 Cell 的同名模块、不同版本的缓冲区不能共享未限定的结果。公开类型签名变化才向调用方传播，值和译文变化只刷新引用该记录的视图。若值参与 Literal、分支收窄或返回类型计算，则同时失效对应类型查询。
+[五索引所有权](./index-ownership.md)与 [Provider 清单](./provider-data-sources.md)记录迁移起点。现有 TS 管理器、Worker 和 Rust Core 仍共同工作。`41ee78fe` 已将导入分析移入 Worker，复用单实体内的 Python 方法解析和单次 DEF 解析内的目录查询，并分批读取生成桩。跨消费者共享快照和全程只读导航仍需验证。
 
-## 2. 索引数据模型
+| 已有实现 | 保留的契约 | R3 要解决的缺口 |
+| --- | --- | --- |
+| src/backend/documentStore.ts、src/sharedFileSnapshot.ts | 同版本复用，编辑器内容优先 | 按根统一版本，编辑、关闭、删除和重命名产生显式变化 |
+| src/backend/pythonClassIndex.ts、src/workspaceIndex.ts | classes、bases、methods、mro、compositionRoots 独立失效，词法候选可用于补查 | 按符号维护作用域和反向引用，在发布时去掉旧边 |
+| src/backend/semanticIndex.ts、src/backend/dependencyGraph.ts | 实体归属、类型注册表、跨文件依赖 | 追踪查询实际消费的签名、值和类型版本 |
+| src/backend/typeQueryService.ts、src/activate/generators.ts | 声明、推导结果和生成桩有来源 | 用依赖版本替代 methodReturnsKey 全量同步 stat，预览和导出消费同一代事实 |
+| src/backend/indexScheduler.ts、src/backend/diagnosticScheduler.ts | 同键合并、取消、过期结果丢弃、诊断并发限制 | 将索引、推导、诊断和 Rust 队列置于共同资源预算内 |
 
-### 2.1 DocumentStore(src/documentStore.ts)
+**目标所有权**由 Rust Core 按工作区发布可查询快照，TS 宿主负责文档事件、取消、请求转发和界面。Worker 可保留专用解析任务。每类事实逐项迁移，先在测试中对照新旧输出，再切换唯一发布者。迁移失败可按功能退回已有实现。禁止在生产中长期双算，禁止把全部工作区跨 RPC 复制到宿主。
 
-- 键:规范化文件路径;值:文档快照 { 版本号、文本行索引、轻量解析结构(parse 结果)、解析状态、最近成功解析版本 }。
-- 契约:同版本只解析一次(`getOrParseDocumentSync` 版本轴);解析期间新编辑不覆盖新版本;打开文档以 VS Code 内存文本为准。
-- 实测口径:同版本 .def 解析命中率 96.1%(n=51,见 docs/perf/final-pr2-run.txt)。
+### 2.1 迁移顺序与验收
 
-### 2.2 SemanticIndex(src/semanticIndex.ts)
+任务编号、依赖和交付条件以 [执行清单](https://github.com/cuihairu/kode/blob/main/todo.md) 为准。里程碑是验收边界，不要求按编号串行开发。
 
-- 数据:`SemanticEntityRegistration`(实体注册)、`SemanticEntityEntry`(实体条目:owner 引用、def、根)、`SemanticTypeRegistrySnapshot<T>`(类型注册表快照)、`EntityRecord`/`TypeRegistryRecord` 内部记录。
-- 查询 API:按根解析实体归属、同名冲突清单(`findEntityConflicts`,胜者排首)、类型注册表快照读取、文件变更失效入口 `notifySemanticFilesChanged(changedFiles)`(返回失效条数)。
-- EntityMappingManager 的查询经其兼容层走同序(不另建平行索引)。
-
-### 2.3 SemanticDependencyGraph(src/dependencyGraph.ts)
-
-- 记录:文件 ↔ 依赖文件/符号(`DependencyRecord`);失效计划 `InvalidationPlan { invalidateFiles }`。
-- 规则:单文件变更 → `invalidate = { 该文件 } ∪ 传递依赖方`,排序输出;**禁止**任何变更都升级为全仓重建(`fullRebuild` 恒 false,PR5 起断言)。
-
-### 2.4 PythonClassIndex 五轴版本(src/pythonClassIndex.ts)
-
-- per-file `revisions` Map(每文件独立递增)+ `fileCache`(version→ParsedPythonFile);组合根派生判稳用「组合根纪元(rootsEpoch)+ 赋值桥指纹」,不用每次递增的 generation。
-- 数据轴:classes / bases / methods / mro / compositionRoots 各自独立失效;删除/重命名走 `unindexFile` 精确摘除(场景 6:删除后 0 命中)。
-- 组合根缓存:XML/def 内容 mtime+size 指纹,重派生零重读。
-
-### 2.5 DiagnosticScheduler(src/diagnosticScheduler.ts)
-
-- 任务携带文档版本令牌;同 URI 队列「最新版本胜出」,被顶掉的过期任务 `coalescedStale` 永不执行;冲刷前复核版本,过期结果 `staleDropped`。
-- 分层:'local'(纯文本/AST)与 'semantic'(索引依赖)分开记账;per-URI 键控使无关文件变更零任务;同版本+同诊断代零重算(`skippedCurrentVersion`)。
+- **M1 基线与追踪。** 先保留旧路径的结果和性能数据。按事实类型与分区明确发布者和回滚开关（73），用故意注入的异常验证 CI 能发现副作用（76）。每次切换都要验证迟到结果不会越过发布者切换边界。
+- **M2 文件与解析、M3 只读导航。** 先统一文件身份、版本与取消预算，再发布符号。以现有局部绑定为对照，不新增独立的长期索引。先定义含访问操作与可信度的引用边（79），再建反向表（33）。定义和引用查询可独立于类型补算交付；签名与领域依赖就绪后立即移除生成器同步遍历（47）。
+- **M4 增量与恢复、M5 类型与读写。** 验证保存、重启与断线一致性后清理旧路径。在同一快照和声明开关下对照读写命令与 Shift+F12（90）。同机基线稳定后再验收延迟、内存和后台压力下的取消（77），不能用速度抵消错误结果或副作用。
+- **M6 重命名与用法浏览、M7 后续高级重构。** F2 使用完整影响集，验证预览与整组撤销（106）。数据流、安全删除、签名调整和提取等单独评审，保留原编号，不作为前六阶段的交付条件。
 
 ## 3. 作用域规则(多资产根)
 
@@ -78,40 +67,109 @@ L0–L6 描述全局数据依赖。IDXRECON 的 L1–L5 只描述 Python 类索�
 
 ## 4. 失效规则
 
-| 变更 | 失效范围 | 机制 |
-|---|---|---|
-| Python 文件编辑 | 该文件 revisions+1 → classes/bases/methods/mro 轴按解析结果重建;MRO 缓存清空 | documentStore 版本检查 + pythonClassIndex 单文件路径 |
-| .def / entities.xml / types.xml / alias.xml | 组合根指纹(mtime+size)失配才重派生;受影响符号经 SemanticDependencyGraph 裁断 | notifySemanticFilesChanged → InvalidationPlan |
-| 类型注册表文件 | 仅该根的类型注册表快照作废,按 (根, 开关) 键控重建 | PR4:逐次 statSync 指纹已废除,重建只由更新事件驱动 |
-| 文件删除/重命名 | unindexFile 精确摘除旧符号项 | 场景 6:11.3ms,0 旧命中 |
-| 诊断配置变更 | 仅诊断相关节(enableDiagnostics/enableStructureDiagnostics/diagnostics.*)触发清理(invalidateAll)或重算;其余 kbengine.* 变更 0 重算 | extension.ts 配置面 + diagnosticScheduler |
-| VS Code 文件事件不可靠时 | 显式一致性检查入口(有界重扫/手动刷新),不做逐查询全量元数据检查 | scanRoots 结果生命周期缓存 |
+文件变化先生成变更集，再更新语法、符号与依赖边。后台任务携带根、角色、文件版本和输入代号，发布前复核。取消、失败或旧代完成时不得覆盖新结果。读者可以继续使用版本相容的分区。解析失败应标明缺失或过期，不能把旧位置当成当前文件的位置。
 
-## 5. 任务调度(src/indexScheduler.ts)
+| 事件 | 需要更新 | 不应触发 |
+| --- | --- | --- |
+| Python 私有实现变化 | 当前文件、局部类型与引用边，导出签名变化时再通知调用方 | 仅注释变化导致全仓推导 |
+| Avatar.def 新增 Base 方法，随后保存实现 | 声明与实现绑定、受影响继承者、RPC 引用、实体桩和缺失实现诊断 | 重扫无关实体，或由旧诊断重新发布警告 |
+| types.xml、alias.xml 或 entities.xml 变化 | 所属根的注册表、组合根和消费相关类型的实体 | 清空另一资产根的快照 |
+| 配置字段、值或译文变化 | 字段变化传播类型，值变化只刷新消费者。参与 Literal、分支收窄或返回值的记录也失效对应类型 | 全量重跑 Pyrefly |
+| 删除、重命名、关闭未保存文件 | 移除旧符号和反向边，关闭缓冲区时回到磁盘版本 | 继续使用旧路径或丢失更新后的磁盘文本 |
+| 写入生成桩 | 更新生成物索引，按写入版本识别自身事件，保留用户编辑 | 将自身输出反复作为新推导输入 |
 
-- 任务种类:`initial-scan` / `single-file-update` / `dependency-update` / `delete-cleanup` / `full-reindex` / `non-interactive`。
-- 优先级(数值小者先):CurrentFileLight 0 → RequestLocal 1 → DependencyUpdate 2 → BackgroundFull 3 → NonInteractive 4;`isInteractivePriority` = priority < 3。
-- 机制:
-  - 同键任务合并(同 URI 最新版本胜出,过期任务取消/丢弃);
-  - 交互冷却(interactiveCooldownMs):后台全量任务在交互任务后让路,分块 16 路并发/块,块间可插队;
-  - 失败恢复:任务失败可重试,不永久停留 pending(锁定测试);staging 探测失败不永久缓存;
-  - 状态查询:`SchedulerStatus` / `SchedulerMetrics`(含 backgroundDelayMs);
-  - 激活即排程 initial-scan(实体发现)+ full-reindex(extension.ts),Provider 只等 RequestLocal 级任务;Python 全仓发现自 KODE-RESP-002 起在调度器外类内代际单飞(不占单并发执行位,换代守卫晚到结果不落缓存),调度器只承载分块解析与单文件补载。
+**类型推导顺序**遵循[两阶段推导设计](../design/python-typings-strategy.md)。先读取进程 API、KBE_SYMBOLS、Engine API Catalog、DEF 和配置结构，再分析源码写入和返回路径。动态 ID 缓存用 `dict[int, ItemConfig]`，有稳定字段证据的行用 `TypedDict`，可能缺失的 `get` 保留 `None`。先发布基础事实并生成 Pyrefly 输入，补算后按相同身份合并。明确声明优先，缺少证据标为未知。最终桩由合并结果生成，不能反向覆盖源码。关闭 Pyrefly 时仍能查引擎符号、配置和语言值。
 
-## 6. 数据流示例(冷启动 Definition,对应最终报告 U1=475.34ms)
+## 5. 调度、启动与恢复
 
-```text
-激活 ─▶ 调度器排程 initial-scan(实体发现)+ full-reindex(分块后台;Python 全仓发现在调度器外单飞)
-用户首次 Definition ─▶ Provider:①静态 MRO 命中?②组合根命中? ──是──▶ 即答(不等全量)
-                                        └──否──▶ RequestLocal 单文件按需解析(查询文件/import 候选/同目录)
-                                                 仍落空 ▶ 等后台收敛后重查(③ 反向形态)
-后台 30,001 文件扫描继续 ▶ U2=106.6s 收尾,期间交互不被阻塞
-```
+下表为 R3 服务优先级。现有 IndexTaskPriority 使用 CurrentFileLight、RequestLocal、DependencyUpdate、BackgroundFull、NonInteractive。迁移时显式映射，避免按数字直接替换。
 
-## 7. 关联文档
+| 优先级 | 工作 | 调度要求 |
+| --- | --- | --- |
+| P0 | F12、Shift+F12、补全 | 保留执行容量，传递取消和统一截止时间 |
+| P1 | 当前文档、Hover、可见行提示 | 编辑后丢弃过期工作，保留同版本已完成结果 |
+| P2 | 保存、局部诊断和依赖更新 | 同键合并，重算后仅发布变化的诊断 |
+| P3 | 类型传播、Pyrefly 和桩生成 | 分批执行，交互到来时在安全边界让出 |
+| P4 | 后台校验、全量重建、可选面板 | 空闲推进，持续交互后仍能排空 |
 
-- [Python 统一类型推导架构](../design/python-typings-strategy.md)
-- 性能最终报告:docs/perf/2026-final-report.md
-- 基线:docs/perf/2026-baseline.md;各 PR 报告:docs/perf/2026-pr2/3/5/6-*.md
-- 查找顺序取证:docs/review/2026-10-23-pr4-lookup-order-forensics.md
-- 评审总纲:docs/review/2026-10-22-unified-semantic-index-refactor.md
+**启动**按根识别项目，校验持久化快照，先开放当前文档和已就绪分区，再后台校验差异。快照校验包含格式、工作区、资产根、角色、引擎、解释器和输入指纹。损坏或中断写入只拒绝对应分区。架构图、数据库 Schema、完整依赖图和调用图由实际消费者请求，面板关闭时不再为它单独预热。`src/backend/warmupStages.ts` 的旧阶段数不再作为可导航条件。
+
+**核心状态**是目标行为。Healthy 正常运行，Busy 限制后台任务，Degraded 复用有效分区并停止高成本补算，Recovering 重连和补齐变更，Offline 保留有界的本地导航并提示缺口。只有工作区代号匹配且查询探针成功才恢复 Healthy。单次宿主延迟不能直接判定 Rust 故障。日志按请求关联宿主延迟、RPC 往返、排队、锁等待、执行、序列化、超时预算、取消原因和后台任务，避免记录源码或进程命令行。
+
+## 6. 导航与诊断
+
+1. 以工作区、资产根、进程、模块、限定名和词法作用域定位 SymbolId。文件版本用于校验位置。保留别名、局部遮蔽、MRO、DEF 声明和 Python 实现的区别。
+2. F12 读取定义，Shift+F12 读取反向引用，按 URI 和范围去重，遵循 includeDeclaration。即使 ClosedBuyer.py 未打开，查找 ShopQuery.py 导入的 CostBook.calc_price 也要包含对应引用。同名无关函数不得混入。
+3. 就绪且无匹配才返回确定空集。未就绪时仅允许调度器按剩余预算补算当前文件及有限候选，发布后重新固定快照。到期返回已证实的部分结果或让出请求，并通过状态栏提示索引进度。动态分派保留候选和不确定性，不能把猜测当成精确引用。
+4. Provider 不启动全扫、Pyrefly、桩生成或诊断刷新。导航打开新文件可触发正常的首次诊断。验证时按 URI、版本和发布来源区分首次诊断、延迟到达的任务与递归重算。
+
+首批实现按文档版本复用函数内局部变量的语法绑定，供导航、读写查找和 F2 使用。支持直接赋值、链式赋值、解构、增强赋值和删除。双重位置在各组显示，总计只算一次。当前限 65536 个 UTF-16 代码单元及 12000 行以内。未检测到 Pylance 且项目已识别时，Kode 在非托管 .py 文件中提供局部 F2。参数、含嵌套作用域或导入的函数，以及无法确认的动态访问不由该重命名器处理。跨文件和跨语言统一改名仍是目标。
+
+### 6.1 通用读写引用
+
+**现状。** `kbengine.findReferencesRW` 已支持 KBEngine 数据键、DEF 属性和普通符号。`src/rwReferencesCommand.ts` 对未命中局部索引的普通符号先调用 `vscode.executeReferenceProvider`，再逐文件调用 `vscode.executeDocumentHighlights`。`$/kode/rwReferences` 提供同名候选，失败时可能回到 TS 词法扫描。`src/backend/rwReferencesCore.ts` 中有些缺少证据的数据键默认按读处理，仅凭高亮无法区分同名遮蔽。因此现有分组不能保证语义完整性。
+
+**目标。** L2 识别表达式中的目标与操作数，L3 解析符号及访问路径，在同一反向引用表中保存访问事实。L5 按操作和可信度筛选，L6 复用现有侧栏与 QuickPick。Shift+F12 仍返回所有相关位置，保留 VS Code 的声明开关。读写命令直接查询相同服务，不再以嵌套调用引用 Provider 或逐文件打开文档为正常路径。
+
+每条记录保存根和进程限定的 SymbolId、文件版本、精确范围、访问路径、操作集合、来源和可信度。路径区分变量、属性、容器对象和具体元素。读、写、删除是访问操作，声明、导入、调用是可组合的语法角色，对象修改单独记录。未知操作归入“其他”，同名词法候选默认与确定结果分列。声明可同时是一次初始化写入。筛选某个具体键时不能把动态下标当成已知键。
+
+| Python 写法 | 应命中的位置与分组 |
+| --- | --- |
+| `x = y`、`a, b = pair` | 左侧绑定为写，右侧为读。参数、for 目标、with/as、except/as、海象和推导式目标按各自作用域绑定 |
+| `x += n`、`self.hp -= damage` | x 或 hp 同时读写，self 和操作数只读。双重位置可见于两组，总计只算一次 |
+| `self.hp = value`、`del self.hp` | hp 分别为写和删除。self 是接收者读取。DEF 属性与 Python 成员用语义关系关联 |
+| `items[i] = v`、`del items[i]` | 元素分别为写和删除，i 为读。items 被读取且对象内容被修改，变量本身没有重新绑定 |
+| `data["hp"] += delta` | 已解析的 hp 键同时读写，data 记录对象修改。不同表中同名键不合并 |
+| `items.append(v)`、`data.update(m)` | 类型和方法契约明确时标记接收对象修改。普通同名自定义方法仅记录调用，未知副作用不推断为写 |
+| `f(arg)`、`from m import f as g` | f 的调用也是读取，arg 是读取。导入记录来源和别名绑定，g 的局部写入不能算作改写 m.f |
+
+**查询体验。** 侧栏和 QuickPick 提供全部、读、写、删除、其他筛选。写入视图可包含对象修改，并区分“重新绑定”和“修改内容”。读写双重位置保留 ⇄。按文件和完整范围去重，明确显示唯一位置数及各组数量。筛选复用同一快照，修改被引用文件也会使旧结果失效。保留 globalData、spaceData、cellData、配置键及 DEF 的专用证据。对动态属性、未知别名、反射和缺少语义的其他语言，只展示有依据的分类并标明不完整。外部语言适配器可在显式请求时读取已有高亮，不得递归调用自身。
+
+**验收。** 扩充 `tests/fixtures/rwReferencesParity`，逐位置核对 Rust 与 TS 的目标、范围、操作和可信度。在未打开文件、未保存修改、同名遮蔽、跨模块别名、多个进程和无 Pylance 的情况下复测。热查和切换筛选不得触发全仓 stat、词法扫描、打开目标文档或诊断刷新。新旧容器分组差异需用金样说明，不能为了保持旧总数而重复计数。
+
+### 6.2 F2 语义重命名与重构
+
+**现状。** `src/activate/languageServices.ts` 对 defDocumentSelector 注册 KBEngineRenameProvider，另有独立的 PythonLocalRenameProvider 处理上述局部变量。`src/languageProviders/rename.ts` 已处理 DEF 属性和方法、冲突、版本变化及部分已解析的 Python 属性与接收者调用。保留既有 DEF 继承、接口和进程段规则。下面是拟扩展能力。
+
+**操作。** 光标放到定义或引用，按 F2，输入新名称并确认。安全且完整的计划返回一个 WorkspaceEdit，交给 VS Code 统一应用和撤销。跨文件、涉及 RPC 或存在风险时支持先预览差异。用户可以取消，不能静默跳过必须修改的站点。无需为普通重命名另设快捷键。
+
+1. **确定对象。** prepareRename 复用光标解析，固定符号身份、范围和输入版本。局部变量遵守作用域，参数包含能解析到该签名的关键字实参。函数、类、模块变量、属性、方法和 DEF/RPC 逐类扩展。普通 Python 由其他扩展负责时验证共存，避免重复应用。保留显式 Kode 命令作为选择入口。
+2. **收集影响。** 以完整引用集为输入，收集声明、读、写、删除、调用和导入。当前读写筛选不能缩小重命名范围。改 `from m import price as p` 的源函数时改 price，保留 p。改别名时只改 p 及其绑定引用。改 `Avatar.hp` 只联动已证明归属的声明、重声明和访问，其他实体同名字段不变。DEF 重声明起点沿既有方向传播，不反向改祖先。
+3. **检查风险。** 校验 Python 版本对应的标识符和关键字、DEF 命名规则、局部遮蔽、导入冲突、继承及进程段冲突。模拟改名前后的绑定，捕获会意外改指向的未编辑引用。拒绝不完整、冲突、跨出授权根或包含必需只读编辑的计划。注释、普通字符串、同名词法候选、未知反射、外部依赖、引擎 API 和生成桩不进入默认编辑。动态调用、持久化字段、网络协议和外部客户端风险需明示。无法确定必要改动时阻止直接应用。
+4. **预览与提交。** 纯计划按 URI 和 UTF-16 范围去重，拒绝重叠编辑。返回前复核所有输入版本、文件身份和原词。输入漂移后重新计算并要求复核，或终止。支持未保存缓冲区，不自动保存。预览取消、执行失败不触发自定义逐文件补写。应用及撤销后通过正常变更集更新引用、类型和诊断。
+5. **后续重构。** 将“定位符号 → 收集影响 → 检查冲突 → 预览 → WorkspaceEdit”提取为无 UI 的计划接口。F2 为首个消费者。配置固定键改名仅在声明和静态键路径闭合时显式启用，动态 ID、数据库迁移、文件移动、提取方法和签名变更不属于首版 F2。
+
+### 6.3 对照 IntelliJ IDEA 与 PyCharm 的开发流程
+
+以下是拟议的产品能力。参考 IntelliJ IDEA 的交互方式，Python 改写范围按 PyCharm 的语言场景评估。优先发布能在 KBEngine demo 上证明正确的子集。不同 IDE 和语言的支持范围有差异。
+
+| 日常问题 | Kode 可复用的入口 | R3 补齐的行为与验收样例 |
+| --- | --- | --- |
+| 谁在改这个值？ | Shift+F12、读写引用树、QuickPick | 参考 [Find Usages](https://www.jetbrains.com/help/idea/find-highlight-usages.html) 和 [Find 工具窗口](https://www.jetbrains.com/help/idea/find-tool-window.html)。按根、进程、文件、访问类型和可信度筛选。树内预览上下文、固定结果和重新查询。固定的旧结果要标注过期 |
+| 谁调用或覆盖了这个方法？ | Call Hierarchy、MRO CodeLens、跳转实现 | 参考[源码层级](https://www.jetbrains.com/help/idea/viewing-structure-and-hierarchy-of-the-source-code.html)。从引用位置切到调用方、被调用方和覆盖链。按需展开一层，区分 Python 调用、RPC、接口和父类，循环必须终止 |
+| 当前值从哪里来，流向哪里？ | 通用读写索引、类型证据、配置键和调用图 | 参考[数据流分析](https://www.jetbrains.com/help/idea/analyzing-data-flow.html)。从 `self.hp` 向上查可能到达此处的写入，向下看使用点。第一版先做函数内赋值、分支和返回，再沿可证明的实参与形参、返回值与接收者扩展。不能直接把所有同名写入当作来源 |
+| 如何在当前位置修复或重构？ | VS Code 代码操作、已有 DEF 实现生成和签名检查 | 参考[上下文操作](https://www.jetbrains.com/help/idea/intention-actions.html)。按光标和诊断提供适用操作，预览可修改的文件及被阻止的原因。已满足条件后不重复建议 |
+| 这个符号可以删除吗？ | 引用边、覆盖关系、实体注册和进程 API | 参考 [Safe Delete](https://www.jetbrains.com/help/pycharm/safe-delete.html)。先列出调用、导入、覆盖、外部契约和未知风险。仅允许删除已证明无使用且无副作用的支持对象。引擎回调可能没有 Python 调用点，不能由零引用推断可删 |
+| 调整参数会影响谁？ | DEF/Python 一致性检查、类型影响分析、F2 编辑计划 | 参考[修改签名](https://www.jetbrains.com/help/pycharm/change-signature.html?section=Windows)。先支持可静态绑定的 Python 函数，逐个预览位置实参、关键字、默认值和覆盖实现。改变求值顺序、未知解包、装饰器或外部 RPC 协议时只展示风险，不静默改写 |
+| 如何拆分长函数或模块？ | 语法范围、作用域、读写事实与编辑计划 | 参考[提取函数](https://www.jetbrains.com/help/pycharm/extract-method.html?section=Windows)、[内联](https://www.jetbrains.com/help/pycharm/inline.html)及[移动符号](https://www.jetbrains.com/help/pycharm/move-refactorings.html?keymap=primary_default_for_windows)。先支持纯表达式、单一出口及无捕获的局部片段。跨模块移动先预览导入、循环依赖和角色冲突 |
+
+**贯穿场景。** 在 demo 副本中增加可重复的 Avatar.hp 示例。从 DEF 属性定位 Python 写入，切换到仅看 Cell 进程，查看伤害计算如何影响 hp，再执行 F2。预览应列出已绑定的属性和实现，排除其他实体的同名字段，并指出外部协议或持久化风险。撤销后用相同查询核对原始位置。该场景串联查找、分析和重构，不能用演示代码替代真实业务协议的确认。
+
+**依赖和边界。** 第 6 组定义共享引用边，第 15 组补充访问分类与查询，第 16 组提供可复核的编辑计划。第 17 组的用法浏览属于 M6，第 18–19 组的分析与改写属于 M7。浏览时禁止全仓重算。层级和数据流按节点分页，显示未知、截断和循环原因，支持取消。改写所需的证据必须完整，不能把分页视图、选中分组或搜索范围当成完整影响集。每类编辑先验证精确差异、解析、行为和撤销，再开放自动应用。
+
+## 7. 性能与回归验收
+
+VS Code 1.151.1 隔离实例，基于 `templates/assets` 扩充到 727 个 Python 文件和 158 个 DEF，未启用 Pylance。下表各阶段各一次，单位为毫秒。每 20 ms 采集扩展宿主定时器迟到量。启动窗口约 12 秒，导航窗口独立统计。命令耗时与宿主迟到量分开计算。
+
+| 指标 | 优化前 | 第一轮 | 第二轮 |
+| --- | ---: | ---: | ---: |
+| 启动最大迟到 | 780 | 399 | 129 |
+| 导航最大迟到 | 380 | 86 | 73 |
+| 跨文件首次 F12 | 190 | 51 | 59 |
+| 跨文件首次 Shift+F12 | 85 | 19 | 20 |
+
+这些是开发工作区的单轮观察，不能证明 P95 达标。第二轮导航峰值仍超过目标。旧的 [ARCH-R2 报告](https://github.com/cuihairu/kode/blob/main/docs/review/arch-r2-validation.md)使用不同规模，单独保留。
+
+**建议验收目标**为热态 P95 的 F12 和 Hover 各 ≤30 ms，Shift+F12 和补全各 ≤50 ms。导航窗口宿主最大迟到 ≤50 ms，后台索引窗口 ≤100 ms。普通导航触发的全扫、无关诊断、PYI 生成次数均为零。同版本同选项在缓存有效期内重复语法解析为零，非项目自动创建辅助目录为零。
+
+固定种子生成 727、3000、10000 文件三档。分别测试纯 Kode 与共启 Pylance，区分冷启动、热态、后台索引、连续保存和故障恢复。每组热态收集至少 30 个有效请求，分别报告样本数、P50、P95、最大值、错误、超时、取消、引用结果和峰值内存。记录平台与版本，缺失样本标记未测，不把空结果算成性能改善。debugpy 的 pickProcess 计时截止列表可见，不含人工选择。先建立稳定基线再启用耗时门禁。
