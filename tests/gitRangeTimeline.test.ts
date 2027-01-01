@@ -313,7 +313,9 @@ describe('IDE-GIT-009 真实临时仓库:-L 追踪', () => {
       // 多次修改的作者与时间逐条列出
       expect(r.entries[0].authorName).toBe('乙');
       expect(r.entries[1].authorName).toBe('甲');
-      expect(r.entries[0].authorDate).toMatch(/^2026-/);
+      // commit dates are "now" at test runtime — assert ISO-8601 shape,
+      // not a hardcoded year (time bomb on year rollover)
+      expect(r.entries[0].authorDate).toMatch(/^\d{4}-\d{2}-\d{2}T/);
       // 追溯到行段引入(origin)
       expect(r.boundary.kind).toBe('origin');
       expect(r.boundary.atCommit).toBe(r.entries[1].hash);
